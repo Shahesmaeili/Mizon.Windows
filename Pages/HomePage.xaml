@@ -64,6 +64,10 @@ Color="Transparent" />
         <controls:HomeHeaderPanel x:Name="HeaderLayout" FlowDirection="LeftToRight"
                                   XYFocusKeyboardNavigation="Enabled">
             <NavigationView Loaded="NavigationViewMain_Loaded" Background="Transparent" ElementSoundMode="Default" SelectionChanged="NavigationViewMain_SelectionChanged" IsSettingsVisible="False" CanDrag="False" IsBackEnabled="{x:Bind InternalFrame.CanGoBack, Mode=OneWay}" IsBackButtonVisible="Visible" BackRequested="NavigationViewMain_BackRequested" x:Name="NavigationViewMain" PaneDisplayMode="Top" IsTitleBarAutoPaddingEnabled="False" MinWidth="0" MinHeight="0" AlwaysShowHeader="False">
+                <NavigationView.Resources>
+                    <!-- Search is a sibling. The template does not need to reserve a PaneCustomContent slot. -->
+                    <x:Double x:Key="TopNavigationViewPaneCustomContentMinWidth">0</x:Double>
+                </NavigationView.Resources>
                 <NavigationView.MenuItems>
                     <NavigationViewItem Tag="MusicPage" common:CursorExtensions.Cursor="Hand">
                         <NavigationViewItem.Content>
@@ -101,7 +105,7 @@ Color="Transparent" />
                 </NavigationView.MenuItems>
             </NavigationView>
 
-            <controls:MainSearchBox x:Name="SearchBox" MaxWidth="640"
+            <controls:MainSearchBox x:Name="SearchBox"
                                     Style="{StaticResource MainSearchStyle}"
                                     ResultsSource="{x:Bind ViewModel.MainSearch, Mode=OneWay}"
                                     VerticalAlignment="Center" HorizontalAlignment="Stretch"

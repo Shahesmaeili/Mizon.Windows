@@ -10,7 +10,12 @@ they no longer fit on the title row. NavigationView keeps its native Back
 and overflow behavior. Only first-row controls register title-bar input
 regions. The internal navigation frame retains its existing lifecycle.
 
-See [the task record](tasks/2026-11-29-responsive-home-header.md) for validation.
+Search now fills the space after the measured section menu. The native
+placeholder for empty pane content is set to zero only in this header.
+
+See [the responsive header record](tasks/2026-11-29-responsive-home-header.md)
+and [the search width follow-up](tasks/2026-11-29-header-search-width.md) for
+validation.
 
 ## Shared native skeleton shimmer
 

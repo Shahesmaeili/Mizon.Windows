@@ -11,10 +11,10 @@ public sealed partial class HomeHeaderPanel : Panel
     private const double CompactRowHeight = 48;
     private const double Edge = 8;
     private const double Gap = 8;
-    private const double PreferredNavigationWidth = 560;
     private const double MinimumInlineNavigationWidth = 360;
     private const double MinimumInlineSearchWidth = 176;
-    private const double MaximumCompactSearchWidth = 320;
+    private const double MinimumCompactNavigationWidth = 200;
+    private const double MinimumCompactSearchWidth = 112;
 
     private double _leftInset, _rightInset;
 
@@ -42,12 +42,18 @@ public sealed partial class HomeHeaderPanel : Panel
         // The profile, mood and nearby devices remain together on the title row.
         var accounts = Children[2];
         accounts.Measure(new Size(double.PositiveInfinity, CaptionHeight));
-        var width = double.IsFinite(availableSize.Width)
-            ? availableSize.Width
-            : _leftInset + _rightInset + PreferredNavigationWidth + MinimumInlineSearchWidth +
-                accounts.DesiredSize.Width + 2 * Edge + 2 * Gap;
-        var layout = GetLayout(width, accounts.DesiredSize.Width);
-        Children[0].Measure(new Size(layout.Navigation.Width, layout.Navigation.Height));
+        var navigation = Children[0];
+        var width = availableSize.Width;
+        if (!double.IsFinite(width))
+        {
+            navigation.Measure(new Size(double.PositiveInfinity, CaptionHeight));
+            width = _leftInset + _rightInset + Math.Max(MinimumInlineNavigationWidth, navigation.DesiredSize.Width) +
+                MinimumInlineSearchWidth + accounts.DesiredSize.Width + 2 * Edge + 2 * Gap;
+        }
+
+        var limit = GetLayout(width, accounts.DesiredSize.Width, double.PositiveInfinity);
+        navigation.Measure(new Size(limit.Navigation.Width, limit.Navigation.Height));
+        var layout = GetLayout(width, accounts.DesiredSize.Width, navigation.DesiredSize.Width);
         Children[1].Measure(new Size(layout.Search.Width, layout.Search.Height));
         return new Size(width, layout.Height);
     }
@@ -56,7 +62,7 @@ public sealed partial class HomeHeaderPanel : Panel
     {
         if (Children.Count != 3) return base.ArrangeOverride(finalSize);
 
-        var layout = GetLayout(finalSize.Width, Children[2].DesiredSize.Width);
+        var layout = GetLayout(finalSize.Width, Children[2].DesiredSize.Width, Children[0].DesiredSize.Width);
         Children[0].Arrange(layout.Navigation);
         Children[1].Arrange(layout.Search);
         Children[2].Arrange(layout.Accounts);
@@ -64,7 +70,7 @@ public sealed partial class HomeHeaderPanel : Panel
         return finalSize;
     }
 
-    private HeaderLayout GetLayout(double width, double desiredAccountWidth)
+    private HeaderLayout GetLayout(double width, double desiredAccountWidth, double desiredNavigationWidth)
     {
         var left = Math.Min(width, _leftInset + Edge);
         var right = Math.Max(left, width - _rightInset - Edge);
@@ -75,7 +81,7 @@ public sealed partial class HomeHeaderPanel : Panel
         var inlineNavigation = available - accountWidth - MinimumInlineSearchWidth - 2 * Gap;
         if (inlineNavigation >= MinimumInlineNavigationWidth)
         {
-            var navigationWidth = Math.Min(PreferredNavigationWidth, inlineNavigation);
+            var navigationWidth = Math.Min(desiredNavigationWidth, inlineNavigation);
             var navigation = new Rect(left, 0, navigationWidth, CaptionHeight);
             var search = new Rect(left + navigationWidth + Gap, 0,
                 available - navigationWidth - accountWidth - 2 * Gap, CaptionHeight);
@@ -85,9 +91,12 @@ public sealed partial class HomeHeaderPanel : Panel
         // Below the native caption, NavigationView can use its usual overflow
         // menu and the existing search field gets a usable width.
         var lowerWidth = Math.Max(0, width - 2 * Edge - Gap);
-        var lowerSearchWidth = Math.Min(MaximumCompactSearchWidth, Math.Floor(lowerWidth / 2));
-        var lowerNavigation = new Rect(Edge, CaptionHeight, lowerWidth - lowerSearchWidth, CompactRowHeight);
-        var lowerSearch = new Rect(width - Edge - lowerSearchWidth, CaptionHeight, lowerSearchWidth, CompactRowHeight);
+        var lowerNavigationLimit = Math.Min(Math.Max(MinimumCompactNavigationWidth, Math.Ceiling(lowerWidth / 2)),
+            Math.Max(0, lowerWidth - MinimumCompactSearchWidth));
+        var lowerNavigationWidth = Math.Min(desiredNavigationWidth, lowerNavigationLimit);
+        var lowerNavigation = new Rect(Edge, CaptionHeight, lowerNavigationWidth, CompactRowHeight);
+        var lowerSearch = new Rect(Edge + lowerNavigationWidth + Gap, CaptionHeight,
+            lowerWidth - lowerNavigationWidth, CompactRowHeight);
         return new(lowerNavigation, lowerSearch, accounts, CaptionHeight + CompactRowHeight);
     }
 
