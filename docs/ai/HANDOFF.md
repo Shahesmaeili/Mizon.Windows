@@ -2,6 +2,16 @@
 
 Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Responsive signed-in header
+
+The profile, mood and nearby devices stay inside the native caption insets.
+A compact second row holds the existing search and section navigation when
+they no longer fit on the title row. NavigationView keeps its native Back
+and overflow behavior. Only first-row controls register title-bar input
+regions. The internal navigation frame retains its existing lifecycle.
+
+See [the task record](tasks/2026-11-29-responsive-home-header.md) for validation.
+
 ## Shared native skeleton shimmer
 
 The Shimmer Labs NuGet package has been removed. The widget, track artwork,

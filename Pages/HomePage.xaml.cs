@@ -60,7 +60,7 @@ namespace Mizon.Windows.Pages
             this.InitializeComponent();
             NearbyDevicePicker.ViewModel = ViewModel;
             if (App.MainMizonWindow is { } window && window.Content?.XamlRoot is { RasterizationScale: > 0 } root)
-                SetRightCaptionInset(GetRightCaptionInset(window.AppWindow, root.RasterizationScale));
+                UpdateCaptionInsets(window.AppWindow, root.RasterizationScale);
             DataContext = ViewModel;
 
             Loaded += HomePage_Loaded;
@@ -231,8 +231,8 @@ namespace Mizon.Windows.Pages
                 // waiting for a low-priority round-trip through title-bar hit testing.
                 var target = CurrentProfileAvatar.ConnectedAnimationTarget;
                 if (App.MainMizonWindow is not { } window || XamlRoot is not { RasterizationScale: > 0 } root
-                    || SetRightCaptionInset(GetRightCaptionInset(window.AppWindow, root.RasterizationScale))
-                    || Math.Abs(RightCaptionInset.ActualWidth - RightCaptionInset.Width.Value) > .75
+                    || UpdateCaptionInsets(window.AppWindow, root.RasterizationScale)
+                    || !HeaderLayout.HasArrangedCaptionInsets
                     || Common.TitleBarRegions.GetPixelBounds(target) is not { Width: > 0, Height: > 0 })
                     return;
 
@@ -292,14 +292,15 @@ namespace Mizon.Windows.Pages
             }
         }
 
-        private static double GetRightCaptionInset(AppWindow window, double scale) =>
-            window.Presenter.Kind == AppWindowPresenterKind.FullScreen ? 0 : window.TitleBar.RightInset / scale;
-
-        private bool SetRightCaptionInset(double width)
+        private bool UpdateCaptionInsets(AppWindow window, double scale)
         {
-            if (Math.Abs(RightCaptionInset.Width.Value - width) <= .01) return false;
-            RightCaptionInset.Width = new GridLength(width);
-            return true;
+            if (!double.IsFinite(scale) || scale <= 0) return false;
+            if (window.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+                return HeaderLayout.SetCaptionInsets(0, 0, 0);
+
+            var titleBar = window.TitleBar;
+            return HeaderLayout.SetCaptionInsets(titleBar.LeftInset / scale, titleBar.RightInset / scale,
+                titleBar.Height / scale);
         }
 
         private void InitializeTitleBarPointerRegions()
@@ -313,10 +314,10 @@ namespace Mizon.Windows.Pages
             _titleBarWindow.Changed += TitleBarWindow_Changed;
             if (_titleBarRoot is { RasterizationScale: > 0 } root)
             {
-                SetRightCaptionInset(GetRightCaptionInset(_titleBarWindow, root.RasterizationScale));
+                UpdateCaptionInsets(_titleBarWindow, root.RasterizationScale);
                 root.Changed += TitleBarRoot_Changed;
             }
-            DragAreaOverlayGrid.LayoutUpdated += TitleBar_LayoutUpdated;
+            HeaderLayout.LayoutUpdated += TitleBar_LayoutUpdated;
             QueueTitleBarRegionUpdate();
         }
 
@@ -371,14 +372,9 @@ namespace Mizon.Windows.Pages
             var fullScreen = presenter == AppWindowPresenterKind.FullScreen;
             var scale = XamlRoot?.RasterizationScale ?? 1;
             if (!double.IsFinite(scale) || scale <= 0) return;
-            var rightInset = fullScreen ? 0 : titleBar.RightInset / scale;
             if (_lastTitleBarPresenter != presenter)
                 AppLog.Information($"Title-bar native regions: presenter={presenter}, leftInset={titleBar.LeftInset}, rightInset={titleBar.RightInset}, scale={scale}, previousRegions={_titleBarInteractiveRects.Length}.");
-            if (SetRightCaptionInset(rightInset))
-            {
-                // The new inset must be arranged before publishing hit-test bounds.
-                if (!fullScreen) return;
-            }
+            UpdateCaptionInsets(window, scale);
 
             // Fullscreen has no native caption region. Let all header controls and
             // the window's top-edge reveal surface receive normal client input.
@@ -395,13 +391,16 @@ namespace Mizon.Windows.Pages
 
             // WinUI owns the native full-width Tall caption. Only register the
             // interactive holes: writing Caption here competes with its layout updates.
-            var header = Common.TitleBarRegions.GetPixelBounds(DragAreaOverlay);
+            if (!HeaderLayout.HasArrangedCaptionInsets) return;
+            var header = Common.TitleBarRegions.GetPixelBounds(HeaderLayout);
             if (header is not RectInt32 headerRect)
                 return;
             var left = Math.Max(headerRect.X, titleBar.LeftInset);
             var right = Math.Max(left, headerRect.X + headerRect.Width - titleBar.RightInset);
-            var captionRect = new RectInt32(left, headerRect.Y, right - left, headerRect.Height);
-            var interactiveRects = Common.TitleBarRegions.GetInteractiveRects(NavigationViewMain, captionRect);
+            var height = Math.Min(headerRect.Height, titleBar.Height);
+            if (height <= 0) return;
+            var captionRect = new RectInt32(left, headerRect.Y, right - left, height);
+            var interactiveRects = Common.TitleBarRegions.GetInteractiveRects(HeaderLayout, captionRect);
 
             if (!_titleBarInteractiveRects.SequenceEqual(interactiveRects))
             {
@@ -447,7 +446,7 @@ namespace Mizon.Windows.Pages
             _homeLandingPending = false;
             StopProfileEntrance(cancel: true);
 
-            DragAreaOverlayGrid.LayoutUpdated -= TitleBar_LayoutUpdated;
+            HeaderLayout.LayoutUpdated -= TitleBar_LayoutUpdated;
             if (_titleBarWindow is not null)
             {
                 _titleBarWindow.Changed -= TitleBarWindow_Changed;

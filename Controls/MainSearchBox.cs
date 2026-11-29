@@ -44,6 +44,7 @@ public sealed partial class MainSearchBox : Control
     private ListView? _list;
     private TextBox? _input;
     private TextBlock? _count, _feedback, _hint, _queryLabel, _allCount, _musicCount, _peopleCount, _resultsHeader;
+    private FrameworkElement? _voiceSearchPreview;
     private FrameworkElement? _previewPane, _header, _footer;
     private ColumnDefinition? _previewColumn;
     private ContentControl? _preview;
@@ -126,6 +127,7 @@ public sealed partial class MainSearchBox : Control
         _count = GetTemplateChild("ResultCount") as TextBlock;
         _feedback = GetTemplateChild("FeedbackText") as TextBlock;
         _hint = GetTemplateChild("KeyboardHint") as TextBlock;
+        _voiceSearchPreview = GetTemplateChild("VoiceSearchPreview") as FrameworkElement;
         _queryLabel = GetTemplateChild("QueryLabel") as TextBlock;
         _allCount = GetTemplateChild("AllCount") as TextBlock;
         _musicCount = GetTemplateChild("MusicCount") as TextBlock;
@@ -709,6 +711,7 @@ public sealed partial class MainSearchBox : Control
                 _queryLabel.Visibility = _queryLabel.MaxWidth >= 40 ? Visibility.Visible : Visibility.Collapsed;
             }
             if (_hint is not null) _hint.Visibility = ActualWidth >= 470 ? Visibility.Visible : Visibility.Collapsed;
+            if (_voiceSearchPreview is not null) _voiceSearchPreview.Visibility = ActualWidth >= 200 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally { _sizing = false; }
     }
