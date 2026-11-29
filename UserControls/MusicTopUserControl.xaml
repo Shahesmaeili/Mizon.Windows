@@ -7,7 +7,6 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d" SizeChanged="UserControl_SizeChanged"
-    xmlns:labs="using:CommunityToolkit.Labs.WinUI"
     xmlns:controls="using:Mizon.Windows.Controls">
 
 
@@ -43,7 +42,6 @@
                                     </ToolTipService.ToolTip>
                                 </Grid>
 
-                                --><!--<labs:Shimmer />--><!--
 
                                 <PersonPicture Margin="8" VerticalAlignment="Top" HorizontalAlignment="Left" Grid.Column="1" Width="52" ProfilePicture="/Assets/photo.jpg" />
 

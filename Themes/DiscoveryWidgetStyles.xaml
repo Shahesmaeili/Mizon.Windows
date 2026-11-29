@@ -45,6 +45,7 @@
     </Style>
     <Style x:Key="DiscoverySkeletonBlockStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource DiscoverySkeletonBrush}"/>
+        <Setter Property="controls:SkeletonShimmer.IsEnabled" Value="True"/>
     </Style>
     <Style x:Key="DiscoveryLoadingStatusStyle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>

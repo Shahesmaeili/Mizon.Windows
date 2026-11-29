@@ -2,6 +2,18 @@
 
 Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Shared native skeleton shimmer
+
+The Shimmer Labs NuGet package has been removed. The widget, track artwork,
+track metadata and waveform skeletons share a managed attachment backed by
+WinUI Composition. It uses the original 1.6-second sweep and its light and
+dark gradient stops over the existing geometry. The sweep is shared by
+visible placeholders with the same theme and compositor. The base fills
+remain available when the effect is disabled or the window uses high
+contrast or reduced motion.
+
+See [the task record](tasks/2026-11-29-native-shimmer.md) for validation.
+
 ## Stable mood picker and animation handoff
 
 The picker sets its column width before opening, retains the current result

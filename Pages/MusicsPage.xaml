@@ -329,6 +329,7 @@
                                         </Grid.RowDefinitions>
                                         <Path x:Name="TrackWaveformSkeleton" Grid.RowSpan="2" Stretch="Fill" Margin="0,19,0,19"
                                               Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="2" Opacity="0.19"
+                                              controls:SkeletonShimmer.IsEnabled="True"
                                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"
                                               Data="M0,27 L0,44 M4,18 L4,49 M8,4 L8,56 M12,12 L12,52 M16,24 L16,46 M20,16 L20,49 M24,3 L24,57 M28,10 L28,53 M32,21 L32,48 M36,28 L36,44 M40,19 L40,49 M44,6 L44,54 M48,15 L48,51 M52,24 L52,46 M56,6 L56,54 M60,2 L60,57 M64,13 L64,54 M68,20 L68,49 M72,27 L72,44 M76,16 L76,49 M80,4 L80,56 M84,8 L84,53 M88,21 L88,48 M92,15 L92,49 M96,7 L96,55 M100,13 L100,51 M104,22 L104,48 M108,10 L108,52 M112,6 L112,54 M116,15 L116,51 M120,26 L120,44 M124,20 L124,48 M128,12 L128,52 M132,4 L132,57 M136,10 L136,53 M140,21 L140,48 M144,26 L144,44 M148,18 L148,48 M152,8 L152,54 M156,15 L156,49 M160,26 L160,44 M164,18 L164,48 M168,5 L168,57 M172,11 L172,53 M176,23 L176,47 M180,16 L180,49 M184,5 L184,56 M188,13 L188,51 M192,25 L192,47 M196,22 L196,48 M200,9 L200,54 M204,20 L204,47 M208,26 L208,43"/>
                                         <Grid x:Name="TrackWaveformLayer" Grid.RowSpan="2" UseLayoutRounding="False">

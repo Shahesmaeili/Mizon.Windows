@@ -9,6 +9,7 @@
 		<Content Include="Assets\Mizon.ico" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Assets\AppIcon\**\*" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Controls\FlipSide.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+		<Content Include="Controls\SkeletonShimmer.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Controls\Particles\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Assets\JumpList\**\*" CopyToOutputDirectory="PreserveNewest" />
 		<None Remove="Assets\AppActions\registration.json" />
@@ -203,7 +204,6 @@
 		<ProjectCapability Include="Msix" />
 	</ItemGroup>
 	<ItemGroup>
-		<PackageReference Include="CommunityToolkit.Labs.WinUI.Shimmer" Version="0.1.250828-build.2223" />
 		<PackageReference Include="CommunityToolkit.WinUI.Animations" Version="8.3.260402-preview2" />
 		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.3.260402-preview2" />
 		<PackageReference Include="CommunityToolkit.WinUI.Lottie" Version="8.2.250604" />
