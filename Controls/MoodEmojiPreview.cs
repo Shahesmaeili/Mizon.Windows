@@ -19,7 +19,13 @@ namespace Mizon.Windows.Controls;
 public sealed partial class MoodEmojiPreview : Grid
 {
     private readonly Image _image = new() { Width = 32, Height = 32, Stretch = Stretch.Uniform };
-    private readonly TextBlock _fallback = new() { FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly SymbolIcon _fallback = new()
+    {
+        Symbol = Symbol.Emoji, Opacity = .35, Visibility = Visibility.Collapsed,
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+    };
+    private ImageBrush? _atlasBrush;
+    private MatrixTransform? _atlasTransform;
     private CancellationTokenSource? _request;
     private ClientMoodItemResponse? _item;
     private HomePageViewModel? _model;
@@ -33,9 +39,9 @@ public sealed partial class MoodEmojiPreview : Grid
         HorizontalAlignment = HorizontalAlignment.Center;
         VerticalAlignment = VerticalAlignment.Center;
         IsHitTestVisible = false;
+        FlowDirection = FlowDirection.LeftToRight;
         CornerRadius = new CornerRadius(10);
-        _fallback.FontFamily = new FontFamily("Segoe UI Emoji");
-        _fallback.FlowDirection = FlowDirection.LeftToRight;
+
         Children.Add(_fallback);
         Children.Add(_image);
         Loaded += Preview_Loaded;
@@ -52,10 +58,7 @@ public sealed partial class MoodEmojiPreview : Grid
         _cache = item is null ? null : cache;
         _previewMediaId = item?.PreviewMediaPublicId;
         Opacity = selected ? 1 : .88;
-        _fallback.Text = item?.Emoji ?? string.Empty;
-        // A downloaded Telegram preview must not flash a different system-font
-        // emoji first. Unicode is only the fallback when no preview is available.
-        if (!sameItem) _fallback.Visibility = item?.PreviewMediaPublicId is null ? Visibility.Visible : Visibility.Collapsed;
+
         if (IsLoaded) _ = LoadAsync();
     }
 
@@ -67,8 +70,27 @@ public sealed partial class MoodEmojiPreview : Grid
 
     private async Task LoadAsync()
     {
-        if (!IsLoaded || _request is not null || _image.Source is not null ||
-            _previewMediaId is not Guid mediaId || _model is not { } model || _cache is not { } cache) return;
+        if (!IsLoaded || Background is not null || _request is not null || _image.Source is not null ||
+            _item is not { } item || _cache is not { } cache) return;
+        if (cache.Atlas?.TryGetCell(item.Emoji, out var source, out var transform) == true)
+        {
+            _atlasTransform ??= new MatrixTransform();
+            _atlasBrush ??= new ImageBrush
+            {
+                Stretch = Stretch.Fill, RelativeTransform = _atlasTransform
+            };
+            _atlasTransform.Matrix = transform;
+            _atlasBrush.ImageSource = source;
+            Background = _atlasBrush;
+            _fallback.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (_previewMediaId is not Guid mediaId || mediaId == Guid.Empty || _model is not { } model)
+        {
+            _fallback.Visibility = Visibility.Visible;
+            return;
+        }
         if (cache.TryGet(mediaId, out var cached))
         {
             _image.Source = cached;
@@ -105,7 +127,9 @@ public sealed partial class MoodEmojiPreview : Grid
         _request?.Cancel();
         _request = null; // The operation owns and disposes its CancellationTokenSource.
         _image.Source = null;
-        _fallback.Visibility = _previewMediaId is null ? Visibility.Visible : Visibility.Collapsed;
+        Background = null;
+        if (_atlasBrush is not null) _atlasBrush.ImageSource = null;
+        _fallback.Visibility = Visibility.Collapsed;
     }
 }
 
@@ -115,8 +139,7 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
 {
     private const int Capacity = 64;
     private const int RecentBatchCapacity = 4;
-    // At most seven columns fit the picker. Two batches cover its first viewport.
-    private const int FirstViewportBatchCount = 2;
+
     private readonly Dictionary<Guid, ImageSource> _images = [];
     private readonly Queue<Guid> _order = new(Capacity);
     private readonly SemaphoreSlim _decodes = new(2, 2);
@@ -124,7 +147,16 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
     private readonly Dictionary<Guid, PreviewBatch> _batches = [];
     private readonly Queue<PreviewBatch> _recentBatches = new(RecentBatchCapacity);
     private IReadOnlyList<ClientMoodItemResponse>? _catalog;
-    private readonly List<PreviewBatch> _firstViewportBatches = new(FirstViewportBatchCount);
+    private Task? _atlasLoad;
+    internal MoodEmojiAtlas? Atlas { get; private set; }
+
+    internal Task PrepareAtlasAsync() => _atlasLoad ??= LoadAtlasAsync();
+
+    private async Task LoadAtlasAsync()
+    {
+        var atlas = await MoodEmojiAtlas.LoadAsync(_lifetime.Token);
+        if (!_disposed) Atlas = atlas;
+    }
     private int _active;
     private bool _disposed, _released;
 
@@ -138,38 +170,18 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
     {
         if (ReferenceEquals(_catalog, catalog)) return;
         _catalog = catalog;
-        _firstViewportBatches.Clear();
+
         _batches.Clear();
         _recentBatches.Clear();
-        var previewIds = catalog.Select(static item => item.PreviewMediaPublicId)
+        var previewIds = catalog.Where(item => Atlas?.Contains(item.Emoji) != true)
+            .Select(static item => item.PreviewMediaPublicId)
             .Where(static id => id.HasValue && id.Value != Guid.Empty)
             .Select(static id => id.GetValueOrDefault()).Distinct();
         foreach (var ids in previewIds.Chunk(ClientMoodPreviewsOperation.MaximumImages))
         {
             var batch = new PreviewBatch(ids);
-            if (_firstViewportBatches.Count < FirstViewportBatchCount) _firstViewportBatches.Add(batch);
-            foreach (var id in ids) _batches.Add(id, batch);
-        }
-    }
 
-    internal async Task WarmFirstViewportAsync(HomePageViewModel model, CancellationToken cancellationToken)
-    {
-        if (_disposed || cancellationToken.IsCancellationRequested || _firstViewportBatches.Count == 0) return;
-        _active++;
-        try
-        {
-            using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-            var loads = new Task[_firstViewportBatches.Count];
-            for (var index = 0; index < loads.Length; index++)
-            {
-                loads[index] = ReadBatchAsync(_firstViewportBatches[index], model, request.Token, delayRetryOnFailure: false).AsTask();
-            }
-            await Task.WhenAll(loads);
-        }
-        finally
-        {
-            _active--;
-            ReleaseWhenIdle();
+            foreach (var id in ids) _batches.Add(id, batch);
         }
     }
 
@@ -217,7 +229,7 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
     }
 
     private async ValueTask<ClientMoodPreviewsResponse> ReadBatchAsync(
-        PreviewBatch batch, HomePageViewModel model, CancellationToken token, bool delayRetryOnFailure = true)
+        PreviewBatch batch, HomePageViewModel model, CancellationToken token)
     {
         if (batch.Result is { } cached) return cached;
         if (batch.RetryAfter > Environment.TickCount64)
@@ -238,7 +250,7 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
             }
             return response;
         }
-        catch (IOException) when (delayRetryOnFailure && !token.IsCancellationRequested)
+        catch (IOException) when (!token.IsCancellationRequested)
         {
             batch.RetryAfter = Environment.TickCount64 + 5000;
             throw;
@@ -261,7 +273,9 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
         _images.Clear();
         _order.Clear();
         _catalog = null;
-        _firstViewportBatches.Clear();
+        Atlas = null;
+        _atlasLoad = null;
+
         _batches.Clear();
         _recentBatches.Clear();
         ReleaseWhenIdle();

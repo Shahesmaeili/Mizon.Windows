@@ -63,7 +63,9 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         if (!_hasCatalog) EmptySurface.Visibility = Visibility.Collapsed;
         try
         {
+            var atlas = _previews.PrepareAtlasAsync();
             var catalog = await _model.GetMoodTypesAsync(token);
+            await atlas.WaitAsync(token);
             token.ThrowIfCancellationRequested();
             if (revision != _loadRevision || _disposed || !IsLoaded) return;
             if (!ReferenceEquals(catalog, _catalog))

@@ -185,6 +185,8 @@
 		<Content Include="Assets\Fonts\BodoniModa-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
 		<None Remove="Assets\Discovery\Models\**\*" />
 		<Content Include="Assets\Discovery\Models\**\*" CopyToOutputDirectory="PreserveNewest" />
+		<None Remove="Assets\MoodEmojis\Previews.png;Assets\MoodEmojis\Previews.txt" />
+		<Content Include="Assets\MoodEmojis\Previews.png;Assets\MoodEmojis\Previews.txt" CopyToOutputDirectory="PreserveNewest" />
 		<None Remove="Assets\Cursors\*.cur" />
 		<Content Include="Assets\Cursors\*.cur" CopyToOutputDirectory="PreserveNewest" />
 		<Content Update="Assets\Discovery\SOURCES.md;Assets\Discovery\TOP-ARTISTS-SOURCES.md">

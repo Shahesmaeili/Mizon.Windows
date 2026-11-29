@@ -43,7 +43,7 @@ public sealed partial class MoodButton : UserControl, IDisposable
     {
         InitializeComponent();
         _hoverTimer = DispatcherQueue.CreateTimer();
-        _hoverTimer.Interval = TimeSpan.FromMilliseconds(280);
+        _hoverTimer.Interval = TimeSpan.FromMilliseconds(125);
         _hoverTimer.IsRepeating = false;
         _hoverTimer.Tick += HoverTimer_Tick;
         _dismissTimer = DispatcherQueue.CreateTimer();
@@ -72,27 +72,25 @@ public sealed partial class MoodButton : UserControl, IDisposable
         try
         {
             if (ViewModel is not { } model) return;
-            // Give the header its first layout before warming the first viewport.
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => _ = WarmPickerAsync(model, token));
+            // Prepare the authenticated list after the header can render, even if
+            // the selected mood was already received with the account profile.
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (token.IsCancellationRequested) return;
+                _ = (_previews ??= new MoodEmojiPreviewCache()).PrepareAtlasAsync();
+                _ = WarmCatalogAsync(model, token);
+            });
             await model.EnsureMoodAsync(token);
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) { AppLog.Error("Initial mood could not be loaded.", exception); }
     }
 
-    private async Task WarmPickerAsync(HomePageViewModel model, CancellationToken token)
+    private static async Task WarmCatalogAsync(HomePageViewModel model, CancellationToken token)
     {
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            var catalog = await model.GetMoodTypesAsync(token);
-            if (token.IsCancellationRequested || !ReferenceEquals(ViewModel, model) || model.IsSigningOut) return;
-            var previews = _previews ??= new MoodEmojiPreviewCache();
-            previews.SetCatalog(catalog);
-            await previews.WarmFirstViewportAsync(model, token);
-        }
+        try { await model.GetMoodTypesAsync(token); }
         catch (OperationCanceledException) { }
-        catch (Exception exception) { AppLog.Information("Mood preview warm-up did not complete: " + exception.GetType().Name); }
+        catch (Exception exception) { AppLog.Information("Mood catalog warm-up did not complete: " + exception.GetType().Name); }
     }
 
     private void Observe()
@@ -159,8 +157,9 @@ public sealed partial class MoodButton : UserControl, IDisposable
     private void Emoji_PointerEntered(object sender, PointerRoutedEventArgs args)
     {
         _dismissTimer.Stop();
-        _ = WarmEffectAsync();
-        if (!_pickerOpen) { _hoverTimer.Stop(); _hoverTimer.Start(); }
+        if (_pickerOpen) return;
+        _hoverTimer.Start();
+        if (_lifetime is not null) _ = (_previews ??= new MoodEmojiPreviewCache()).PrepareAtlasAsync();
     }
 
     private void Emoji_PointerExited(object sender, PointerRoutedEventArgs args)

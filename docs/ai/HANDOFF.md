@@ -2,7 +2,24 @@
 
 Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
-## Mood picker opening and async cache paths
+## Local emoji previews and DevWinUI removal
+
+The WinUI mood picker crops one bundled image sheet for the 580 existing
+Telegram preview images. Opening and scrolling no longer need image requests
+for those items. The authenticated catalog still controls selection, and the
+existing preview API remains the fallback for newly added catalog entries.
+Missing artwork uses a neutral symbol so the Windows emoji font stays out of
+the picker. The sheet is held by the signed-in header and released on unload.
+
+WinUI no longer references the DevWinUI or DevWinUI.Shader packages or their
+resource dictionary. The store carousel uses local artwork, shadows and lights,
+a native determinate progress ring and a dispatcher timer. CompactOverlay
+uses the same project-owned acrylic implementation as the main window.
+
+See [the task record](tasks/2026-11-29-mood-scroll-devwinui.md) for timings
+and coverage.
+
+## Previous mood prefetch and async cache paths
 
 The header preloads the first viewport's two encoded emoji batches at low
 dispatcher priority. The picker shares that bounded cache, creates its grid on
