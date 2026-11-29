@@ -127,8 +127,8 @@ namespace Mizon.Windows.Pages
             _pendingCommentPublicId = parameters.TryGetValue(PageConstants.MUSIC_COMMENT_ID, out var comment)
                 && Guid.TryParse(comment?.ToString(), out var commentId) ? commentId : Guid.Empty;
             CommentNavigationNotice.IsOpen = false;
-            CoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
-            TrackCoverSkeleton.Visibility = CoverImage.Opacity > 0 ? Visibility.Collapsed : Visibility.Visible;
+            TrackCoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
+            TrackCoverSkeleton.Visibility = TrackCoverImage.Opacity > 0 ? Visibility.Collapsed : Visibility.Visible;
             RefreshTrackLoadingPresentation();
             if (!parameters.Remove(MusicCoverTransition.ParameterKey, out var payload)
                 || payload is not MusicCoverTransition transition) return;
@@ -137,7 +137,7 @@ namespace Mizon.Windows.Pages
             _coverNavigationSettled = new(TaskCreationOptions.RunContinuationsAsynchronously);
             // Hide both cached and newly-arriving destination content before the first
             // frame. Only the connected animation may reveal the incoming artwork.
-            CoverImage.Opacity = 0;
+            TrackCoverImage.Opacity = 0;
             NavigationCoverImage.Opacity = 0;
             _musicVisual?.StopAnimation("Scale");
             if (_musicVisual is not null) _musicVisual.Scale = Vector3.One;
@@ -180,7 +180,7 @@ namespace Mizon.Windows.Pages
         {
             if (MusicPublicId == Guid.Empty || ViewModel.CurrentMusicPublicId != MusicPublicId
                 || string.IsNullOrWhiteSpace(ViewModel.CoverImagePath)
-                || CoverImage.Source is not BitmapImage { PixelWidth: > 0, UriSource: { } actual }) return false;
+                || TrackCoverImage.Source is not BitmapImage { PixelWidth: > 0, UriSource: { } actual }) return false;
             return Uri.TryCreate(ViewModel.CoverImagePath, UriKind.Absolute, out var expected) && actual.Equals(expected);
         }
 
@@ -231,13 +231,13 @@ namespace Mizon.Windows.Pages
             if (_destinationCoverReady) ClearCoverTransition();
         }
 
-        private void CoverImage_ImageOpened(object sender, RoutedEventArgs args)
+        private void TrackCoverImage_ImageOpened(object sender, RoutedEventArgs args)
         {
             _destinationCoverReady = HasCurrentDestinationCover();
             if (!_destinationCoverReady) return;
             if (_coverTransition is null)
             {
-                CoverImage.Opacity = 1;
+                TrackCoverImage.Opacity = 1;
                 TrackCoverSkeleton.Visibility = Visibility.Collapsed;
             }
             if (_coverTransitionCompleted) ClearCoverTransition();
@@ -259,8 +259,8 @@ namespace Mizon.Windows.Pages
                 _coverTransition.Dispose();
                 _coverTransition = null;
             }
-            CoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
-            TrackCoverSkeleton.Visibility = CoverImage.Opacity > 0 ? Visibility.Collapsed : Visibility.Visible;
+            TrackCoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
+            TrackCoverSkeleton.Visibility = TrackCoverImage.Opacity > 0 ? Visibility.Collapsed : Visibility.Visible;
             NavigationCoverImage.Opacity = 0;
             NavigationCoverImage.Source = null;
             NavigationCoverImage.Visibility = Visibility.Collapsed;
@@ -633,7 +633,7 @@ namespace Mizon.Windows.Pages
         }
 
         private Image PrepareReturnSource() =>
-            _navigationPreviewReady && NavigationCoverImage.Opacity > 0 ? NavigationCoverImage : CoverImage;
+            _navigationPreviewReady && NavigationCoverImage.Opacity > 0 ? NavigationCoverImage : TrackCoverImage;
 
         private ConnectedAnimation? PreparePreviewAnimation(Image image, string key)
         {

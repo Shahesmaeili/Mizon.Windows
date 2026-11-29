@@ -2,6 +2,17 @@
 
 Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## XAML build warnings
+
+Device-session loading and track-details bindings no longer produce the
+shadowing and binding diagnostics from the reported build. The main app
+registers the core WinUI XAML metadata provider explicitly. Add other
+library providers explicitly if new controls require them. The inherited
+ItemContainer evaluation diagnostics still reproduce with the native
+selector on a newer experimental SDK.
+
+See [the build warning record](tasks/2026-11-29-xaml-build-warnings.md).
+
 ## Responsive signed-in header
 
 The profile, mood and nearby devices stay inside the native caption insets.

@@ -134,8 +134,8 @@ public sealed partial class DeviceSessionsPanel : UserControl
         _busy = true;
         if (DeviceList.Visibility != Visibility.Visible)
         {
-            Loading.IsActive = true;
-            Loading.Visibility = Visibility.Visible;
+            SessionsLoadingRing.IsActive = true;
+            SessionsLoadingRing.Visibility = Visibility.Visible;
         }
         try
         {
@@ -174,8 +174,8 @@ public sealed partial class DeviceSessionsPanel : UserControl
         finally
         {
             _busy = false;
-            Loading.IsActive = false;
-            Loading.Visibility = Visibility.Collapsed;
+            SessionsLoadingRing.IsActive = false;
+            SessionsLoadingRing.Visibility = Visibility.Collapsed;
             if (_lifetime is not null && !ReferenceEquals(_lifetime, lifetime))
                 await RefreshAsync();
         }

@@ -37,7 +37,7 @@
                        AutomationProperties.HeadingLevel="Level3" TextWrapping="Wrap"/>
             <TextBlock Text="{x:Bind Text('DevicesDescription', Localization.Revision), Mode=OneWay}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
-            <ProgressRing x:Name="Loading" IsActive="False" Width="24" Height="24" Visibility="Collapsed"
+            <ProgressRing x:Name="SessionsLoadingRing" IsActive="False" Width="24" Height="24" Visibility="Collapsed"
                           HorizontalAlignment="Left" AutomationProperties.Name="{x:Bind Text('DevicesLoading', Localization.Revision), Mode=OneWay}"/>
             <InfoBar x:Name="StatusMessage" IsClosable="True" AutomationProperties.LiveSetting="Polite"/>
             <StackPanel x:Name="DeviceList" Spacing="9" Visibility="Collapsed">

@@ -32,6 +32,7 @@ public partial class App : Application
     public App()
     {
         Services = ConfigureServices();
+        AddOtherProvider(new Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider());
         this.InitializeComponent();
         this.UnhandledException += App_UnhandledException;
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;

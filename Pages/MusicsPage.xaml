@@ -104,7 +104,7 @@
                                         </ItemsRepeater.Layout>
                                         <ItemsRepeater.ItemTemplate>
                                             <DataTemplate x:DataType="viewmodelsItems:MusicDetailsContributorItemViewModel">
-                                                <TextBlock Text="{x:Bind FullName, Mode=OneWay}" FontSize="10" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{x:Bind FullName}" FontSize="10" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
                                             </DataTemplate>
                                         </ItemsRepeater.ItemTemplate>
                                     </ItemsRepeater>
@@ -161,8 +161,8 @@
                                         <Border x:Name="TrackCoverSkeleton" CornerRadius="8"
                                                 Style="{StaticResource DiscoverySkeletonBlockStyle}"
                                                 IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-                                        <Image Stretch="Fill" Opacity="0" x:Name="CoverImage"
-                                               Source="{Binding CoverImagePath, Mode=OneWay}" ImageOpened="CoverImage_ImageOpened">
+                                        <Image Stretch="Fill" Opacity="0" x:Name="TrackCoverImage"
+                                               Source="{Binding CoverImagePath, Mode=OneWay}" ImageOpened="TrackCoverImage_ImageOpened">
                                             <Image.Lights>
                                                 <trackControls:AmbLight/>
                                                 <trackControls:HoverLight/>
@@ -1056,7 +1056,7 @@
             </Grid.Background>
             <Grid>
                 <Button HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0" BorderThickness="0" Background="Transparent" Click="BackButton_Click" IsTabStop="False" AutomationProperties.AccessibilityView="Raw"/>
-                <Image Source="{x:Bind CoverImage.Source, Mode=OneWay}" Stretch="UniformToFill" Opacity="0.12" IsHitTestVisible="False"/>
+                <Image Source="{x:Bind TrackCoverImage.Source, Mode=OneWay}" Stretch="UniformToFill" Opacity="0.12" IsHitTestVisible="False"/>
                 <Rectangle Fill="#B0000000" IsHitTestVisible="False"/>
                 <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8" Margin="16" Canvas.ZIndex="1">
                     <Button Click="ZoomOutCover_Click" Height="40" Width="40" AutomationProperties.Name="{x:Bind Text('ZoomOut', Localization.Revision), Mode=OneWay}">
@@ -1076,7 +1076,7 @@
                 </StackPanel>
                 <Border x:Name="IamgeBorder" CornerRadius="12" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="900" MaxHeight="800" Margin="16,64,16,16" Background="{ThemeResource CardBackgroundFillColorSecondary}" Canvas.ZIndex="1">
                     <ScrollViewer x:Name="CoverPreviewScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled" ZoomMode="Enabled" MinZoomFactor="1" MaxZoomFactor="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                        <Image x:Name="ExpandedCoverImage" Source="{x:Bind CoverImage.Source, Mode=OneWay}" Stretch="Uniform" MaxWidth="900" MaxHeight="800"/>
+                        <Image x:Name="ExpandedCoverImage" Source="{x:Bind TrackCoverImage.Source, Mode=OneWay}" Stretch="Uniform" MaxWidth="900" MaxHeight="800"/>
                     </ScrollViewer>
                 </Border>
             </Grid>
