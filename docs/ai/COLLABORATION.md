@@ -1,6 +1,6 @@
 # Mizon: shared AI development workflow
 
-Policy revision: **2026-11-20.1**. Applies to Codex, Claude, Copilot and human contributors.
+Policy revision: **2026-11-29.1**. Applies to Codex, Claude, Copilot and human contributors.
 The user's current request takes precedence. Read the repository's AGENTS.md first.
 
 ## Read before editing
@@ -30,6 +30,22 @@ Keep sibling folder names when using existing relative ProjectReferences. The se
 solution currently also contains machine-specific absolute Windows/SDK paths.
 Inspect solution paths on another machine rather than creating duplicate projects
 or silently rewriting a collaborator's Visual Studio setup.
+
+## EF Core is the database access layer
+
+Use EF Core LINQ and DbSet operations for every data read and write,
+including diagnostics, tools, seed operations and maintenance. Use typed
+projections, SaveChangesAsync, ExecuteUpdateAsync, ExecuteDeleteAsync and
+EF transaction APIs as appropriate. Keep runtime database business rules
+in Mizon.Server.Logic/Operations.
+
+Do not add handwritten SQL, raw EF query/command APIs (including FromSql,
+SqlQuery and ExecuteSql), ADO.NET command execution, Dapper SQL, stored
+procedure calls or SQL scripts for data access. Inspecting EF-generated
+commands in diagnostics is allowed. Use code-first EF migration operations
+for schema changes and the EF migration APIs to apply them. Use EF model
+configuration for schema expressions and LINQ for new data maintenance.
+Preserve published migration history, including its legacy upgrade steps.
 
 ## Commit and push is part of completion
 
