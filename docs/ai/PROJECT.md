@@ -38,6 +38,21 @@ has been implemented; opening Windows settings is not a tunnel connection.
 - The build also builds/packages the MCP host, taskbar profile companion and ExplorerCommands payload. Inspect custom targets before changing build ordering or resource merging. A build may stop the Mizon Explorer command host to release its binaries; do not replace this with an indiscriminate Explorer restart.
 - Package installation/registration, certificates and native shell integration have additional machine requirements. Build-only checks do not install or enable them.
 
+## Async return types
+
+Prefer `ValueTask<T>` for measured hot paths that frequently return a
+synchronous result, such as a memory-cache hit, and have one direct await
+per call. Keep `Task<T>` for shared in-flight work, repeated awaits, task
+combinators, and public or framework contracts that already require it.
+Only call `AsTask()` once at an actual composition boundary. Preserve
+cancellation, timeouts, and fault behavior, and apply the CA2012 guidance.
+Non-generic methods that already return `Task.CompletedTask` need their
+own allocation or throughput evidence before a conversion.
+
+Review the cache-hit and cache-miss paths together. Check allocations on the
+hot path, and exercise pending work, cancellation and the existing consumer
+contract. Keep source-generated JSON and test NativeAOT where supported.
+
 ## UI and feature ownership
 
 | Area | Main source locations and constraints |

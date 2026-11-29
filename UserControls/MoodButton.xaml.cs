@@ -28,6 +28,7 @@ public sealed partial class MoodButton : UserControl, IDisposable
     private HomePageViewModel? _observed;
     private CancellationTokenSource? _lifetime, _animationRequest, _effectRequest, _effectPreparationRequest;
     private MoodPicker? _picker;
+    private MoodEmojiPreviewCache? _previews;
     private Popup? _effectPopup;
     private AnimatedMoodEmoji? _effectPlayer;
     private XamlRoot? _effectRoot;
@@ -67,12 +68,31 @@ public sealed partial class MoodButton : UserControl, IDisposable
         _lifetime?.Dispose();
         _lifetime = new CancellationTokenSource();
         Observe();
+        var token = _lifetime.Token;
         try
         {
-            if (ViewModel is { } model) await model.EnsureMoodAsync(_lifetime.Token);
+            if (ViewModel is not { } model) return;
+            // Give the header its first layout before warming the first viewport.
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => _ = WarmPickerAsync(model, token));
+            await model.EnsureMoodAsync(token);
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) { AppLog.Error("Initial mood could not be loaded.", exception); }
+    }
+
+    private async Task WarmPickerAsync(HomePageViewModel model, CancellationToken token)
+    {
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var catalog = await model.GetMoodTypesAsync(token);
+            if (token.IsCancellationRequested || !ReferenceEquals(ViewModel, model) || model.IsSigningOut) return;
+            var previews = _previews ??= new MoodEmojiPreviewCache();
+            previews.SetCatalog(catalog);
+            await previews.WarmFirstViewportAsync(model, token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception exception) { AppLog.Information("Mood preview warm-up did not complete: " + exception.GetType().Name); }
     }
 
     private void Observe()
@@ -188,7 +208,7 @@ public sealed partial class MoodButton : UserControl, IDisposable
         _pickerOpen = true;
         if (_picker is null && ViewModel is { } model)
         {
-            _picker = new MoodPicker(model);
+            _picker = new MoodPicker(model, _previews ??= new MoodEmojiPreviewCache());
             _picker.SelectionSaved += Picker_SelectionSaved;
             _picker.PointerEntered += Picker_PointerEntered;
             _picker.PointerExited += Picker_PointerExited;
@@ -462,6 +482,8 @@ public sealed partial class MoodButton : UserControl, IDisposable
             _picker = null;
             PickerHost.Content = null;
         }
+        _previews?.Dispose();
+        _previews = null;
         if (_observed is not null) _observed.PropertyChanged -= Model_PropertyChanged;
         _observed = null;
     }

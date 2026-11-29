@@ -1,6 +1,18 @@
 # Windows handoff
 
-Updated: 2026-11-28. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+
+## Mood picker opening and async cache paths
+
+The header preloads the first viewport's two encoded emoji batches at low
+dispatcher priority. The picker shares that bounded cache, creates its grid on
+demand, and decodes only realized tiles. A failed preload can be retried by the
+picker, and unloading the header cancels the preload. The taskbar mood button
+no longer opens a tooltip and still exposes its automation name and help text.
+
+The [task record](tasks/2026-11-29-mood-open-valuetask.md) contains the WinUI
+timings, test limits, and the matching server/SDK commits. Follow the async
+return type guidance in [PROJECT.md](PROJECT.md#async-return-types).
 
 ## Mood picker and taskbar presentation — 2026-11-28
 

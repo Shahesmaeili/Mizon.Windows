@@ -17,7 +17,7 @@ public sealed partial class MoodPicker : UserControl, IDisposable
 {
     private readonly HomePageViewModel _model;
     private readonly DispatcherQueueTimer _searchTimer;
-    private readonly MoodEmojiPreviewCache _previews = new();
+    private readonly MoodEmojiPreviewCache _previews;
     private CancellationTokenSource? _lifetime;
     private IReadOnlyList<ClientMoodItemResponse> _catalog = [];
     private SearchEntry[] _searchIndex = [];
@@ -28,9 +28,10 @@ public sealed partial class MoodPicker : UserControl, IDisposable
     private int _loadRevision;
     public event EventHandler? SelectionSaved;
 
-    public MoodPicker(HomePageViewModel model)
+    internal MoodPicker(HomePageViewModel model, MoodEmojiPreviewCache previews)
     {
         _model = model;
+        _previews = previews;
         InitializeComponent();
         _searchTimer = DispatcherQueue.CreateTimer();
         _searchTimer.Interval = TimeSpan.FromMilliseconds(120);
@@ -307,7 +308,6 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         _catalog = [];
         _visibleItems = [];
         _searchIndex = [];
-        _previews.Dispose();
         _searchTimer.Tick -= SearchTimer_Tick;
         Loaded -= Picker_Loaded;
         Unloaded -= Picker_Unloaded;

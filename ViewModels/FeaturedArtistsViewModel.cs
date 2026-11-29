@@ -167,7 +167,7 @@ public sealed partial class FeaturedArtistsViewModel(MizonApi api, MediaDownload
         artist.UpdateFollowing(following, followersCount);
     }
 
-    internal async Task<string> GetMediaPathAsync(Guid id, long maximumBytes, CancellationToken token)
+    internal async ValueTask<string> GetMediaPathAsync(Guid id, long maximumBytes, CancellationToken token)
     {
         // The same shared downloader owns the disk cache. Bound concurrent reads
         // when a row of cards is realized after a resize or navigation.

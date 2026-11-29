@@ -240,7 +240,7 @@ public sealed partial class FeatureArtwork : UserControl
 
     private readonly record struct ArtworkColors(Color? Edge, HeroMediaPalette? Palette);
 
-    private async Task<ArtworkColors> GetColorsAsync(Uri source, string path, CancellationToken token)
+    private async ValueTask<ArtworkColors> GetColorsAsync(Uri source, string path, CancellationToken token)
     {
         if (_colors.TryGetValue(source, out var cached)) return cached;
         try

@@ -109,18 +109,22 @@ public sealed partial class MoodEmojiPreview : Grid
     }
 }
 
-// Scoped to one picker, not a global cache. Closing it releases realized images;
+// Scoped to one header and its picker. Closing the picker releases realized images;
 // at most 64 original 96px previews remain for instant reopen/back-scroll.
 internal sealed class MoodEmojiPreviewCache : IDisposable
 {
     private const int Capacity = 64;
     private const int RecentBatchCapacity = 4;
+    // At most seven columns fit the picker. Two batches cover its first viewport.
+    private const int FirstViewportBatchCount = 2;
     private readonly Dictionary<Guid, ImageSource> _images = [];
     private readonly Queue<Guid> _order = new(Capacity);
     private readonly SemaphoreSlim _decodes = new(2, 2);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<Guid, PreviewBatch> _batches = [];
     private readonly Queue<PreviewBatch> _recentBatches = new(RecentBatchCapacity);
+    private IReadOnlyList<ClientMoodItemResponse>? _catalog;
+    private readonly List<PreviewBatch> _firstViewportBatches = new(FirstViewportBatchCount);
     private int _active;
     private bool _disposed, _released;
 
@@ -132,6 +136,9 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
 
     internal void SetCatalog(IReadOnlyList<ClientMoodItemResponse> catalog)
     {
+        if (ReferenceEquals(_catalog, catalog)) return;
+        _catalog = catalog;
+        _firstViewportBatches.Clear();
         _batches.Clear();
         _recentBatches.Clear();
         var previewIds = catalog.Select(static item => item.PreviewMediaPublicId)
@@ -140,7 +147,29 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
         foreach (var ids in previewIds.Chunk(ClientMoodPreviewsOperation.MaximumImages))
         {
             var batch = new PreviewBatch(ids);
+            if (_firstViewportBatches.Count < FirstViewportBatchCount) _firstViewportBatches.Add(batch);
             foreach (var id in ids) _batches.Add(id, batch);
+        }
+    }
+
+    internal async Task WarmFirstViewportAsync(HomePageViewModel model, CancellationToken cancellationToken)
+    {
+        if (_disposed || cancellationToken.IsCancellationRequested || _firstViewportBatches.Count == 0) return;
+        _active++;
+        try
+        {
+            using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+            var loads = new Task[_firstViewportBatches.Count];
+            for (var index = 0; index < loads.Length; index++)
+            {
+                loads[index] = ReadBatchAsync(_firstViewportBatches[index], model, request.Token, delayRetryOnFailure: false).AsTask();
+            }
+            await Task.WhenAll(loads);
+        }
+        finally
+        {
+            _active--;
+            ReleaseWhenIdle();
         }
     }
 
@@ -187,8 +216,8 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
         }
     }
 
-    private async Task<ClientMoodPreviewsResponse> ReadBatchAsync(
-        PreviewBatch batch, HomePageViewModel model, CancellationToken token)
+    private async ValueTask<ClientMoodPreviewsResponse> ReadBatchAsync(
+        PreviewBatch batch, HomePageViewModel model, CancellationToken token, bool delayRetryOnFailure = true)
     {
         if (batch.Result is { } cached) return cached;
         if (batch.RetryAfter > Environment.TickCount64)
@@ -209,7 +238,7 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
             }
             return response;
         }
-        catch (IOException) when (!token.IsCancellationRequested)
+        catch (IOException) when (delayRetryOnFailure && !token.IsCancellationRequested)
         {
             batch.RetryAfter = Environment.TickCount64 + 5000;
             throw;
@@ -231,6 +260,8 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
         _lifetime.Cancel();
         _images.Clear();
         _order.Clear();
+        _catalog = null;
+        _firstViewportBatches.Clear();
         _batches.Clear();
         _recentBatches.Clear();
         ReleaseWhenIdle();

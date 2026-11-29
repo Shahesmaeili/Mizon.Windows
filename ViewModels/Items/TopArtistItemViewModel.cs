@@ -69,7 +69,7 @@ public sealed partial class TopArtistItemViewModel : ViewModelBase
         OnPropertyChanged(string.Empty);
     }
 
-    internal Task<string> GetMediaPathAsync(Guid id, long maximumBytes, CancellationToken token) =>
+    internal ValueTask<string> GetMediaPathAsync(Guid id, long maximumBytes, CancellationToken token) =>
         _owner.GetMediaPathAsync(id, maximumBytes, token);
 
     internal async Task LoadArtworkAsync(bool includeCover, CancellationToken token)

@@ -28,7 +28,7 @@ public partial class HomePageViewModel
     public bool IsMoodSaving { get => field; private set => SetField(ref field, value); }
     public string MoodStatus { get => field; private set => SetField(ref field, value); } = string.Empty;
 
-    public async Task<IReadOnlyList<ClientMoodItemResponse>> GetMoodTypesAsync(CancellationToken cancellationToken)
+    internal async ValueTask<IReadOnlyList<ClientMoodItemResponse>> GetMoodTypesAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (_moodCatalog is not null && DateTimeOffset.UtcNow - _moodCatalogLoaded < TimeSpan.FromMinutes(30))
