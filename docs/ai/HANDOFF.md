@@ -2,6 +2,13 @@
 
 Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Music home featured player compact layout
+
+The featured-player visual states live on the WinUI control root so
+the existing 560-DIP media threshold activates the compact overlay.
+The compact title, artist and transport layout follows the current Mac
+reference. See [the compact player check](tasks/2026-11-29-featured-player-mac-compact.md).
+
 ## XAML build warnings
 
 Device-session loading and track-details bindings no longer produce the
