@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using DevWinUI;
 namespace Mizon.Windows.Controls;
 
 public partial class StoreCarousel
@@ -32,7 +31,7 @@ public partial class StoreCarousel
         var ctl = (StoreCarousel)d;
         if (ctl != null && ctl.timer != null)
         {
-            ctl.timer.Interval = (TimeSpan)e.NewValue;
+            ctl.RestartRotation();
         }
     }
 
@@ -50,10 +49,7 @@ public partial class StoreCarousel
         var ctl = (StoreCarousel)d;
         if (ctl != null && ctl.timer != null)
         {
-            if ((bool)e.NewValue)
-                ctl.timer.Start();
-            else
-                ctl.timer.Stop();
+            ctl.RestartRotation();
         }
     }
 
@@ -66,32 +62,32 @@ public partial class StoreCarousel
     public static readonly DependencyProperty PipsPagerVisibilityProperty =
         DependencyProperty.Register(nameof(PipsPagerVisibility), typeof(Visibility), typeof(StoreCarousel), new PropertyMetadata(Visibility.Visible));
 
-    public object? PrimaryImageSource
+    public Uri? PrimaryImageSource
     {
-        get { return GetValue(PrimaryImageSourceProperty); }
+        get { return (Uri?)GetValue(PrimaryImageSourceProperty); }
         set { SetValue(PrimaryImageSourceProperty, value); }
     }
 
     public static readonly DependencyProperty PrimaryImageSourceProperty =
-        DependencyProperty.Register(nameof(PrimaryImageSource), typeof(object), typeof(StoreCarousel), new PropertyMetadata(null));
+        DependencyProperty.Register(nameof(PrimaryImageSource), typeof(Uri), typeof(StoreCarousel), new PropertyMetadata(null));
 
-    public object? SecondaryImageSource
+    public Uri? SecondaryImageSource
     {
-        get { return GetValue(SecondaryImageSourceProperty); }
+        get { return (Uri?)GetValue(SecondaryImageSourceProperty); }
         set { SetValue(SecondaryImageSourceProperty, value); }
     }
 
     public static readonly DependencyProperty SecondaryImageSourceProperty =
-        DependencyProperty.Register(nameof(SecondaryImageSource), typeof(object), typeof(StoreCarousel), new PropertyMetadata(null));
+        DependencyProperty.Register(nameof(SecondaryImageSource), typeof(Uri), typeof(StoreCarousel), new PropertyMetadata(null));
 
-    public object? TertiaryImageSource
+    public Uri? TertiaryImageSource
     {
-        get { return GetValue(TertiaryImageSourceProperty); }
+        get { return (Uri?)GetValue(TertiaryImageSourceProperty); }
         set { SetValue(TertiaryImageSourceProperty, value); }
     }
 
     public static readonly DependencyProperty TertiaryImageSourceProperty =
-        DependencyProperty.Register(nameof(TertiaryImageSource), typeof(object), typeof(StoreCarousel), new PropertyMetadata(null));
+        DependencyProperty.Register(nameof(TertiaryImageSource), typeof(Uri), typeof(StoreCarousel), new PropertyMetadata(null));
 
     public IList<StoreCarouselItem>? ItemsSource
     {

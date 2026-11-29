@@ -1,5 +1,4 @@
 using FluentIcons.Common;
-using DevWinUI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
@@ -83,7 +82,7 @@ public sealed partial class PictureInPictureWindow : Window
             AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon", "Mizon.ico"));
             AppWindow.IsShownInSwitchers = false;
             // Use the same backdrop and defaults as MainWindow.
-            SystemBackdrop = new AcrylicSystemBackdrop(DesktopAcrylicKind.Default);
+            SystemBackdrop = new AppearanceAcrylicBackdrop(DesktopAcrylicKind.Default);
             SetSize(CompactOverlaySize.Large);
             SetSession(session);
         }

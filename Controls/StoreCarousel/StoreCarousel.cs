@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using DevWinUI;
-using DevCompositionShadow = DevWinUI.CompositionShadow;
-using DevColorHelper = DevWinUI.ColorHelper;
+using System.Diagnostics;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Shapes;
+using Mizon.Windows.Controls.TrackDetails;
 
 namespace Mizon.Windows.Controls;
 
@@ -14,17 +14,17 @@ namespace Mizon.Windows.Controls;
 [TemplatePart(Name = nameof(PART_ActionButton), Type = typeof(Button))]
 [TemplatePart(Name = nameof(PART_PreviousBtnRectangle), Type = typeof(Rectangle))]
 [TemplatePart(Name = nameof(PART_NextBtnRectangle), Type = typeof(Rectangle))]
-[TemplatePart(Name = nameof(PART_TertiaryCompositionShadow), Type = typeof(DevCompositionShadow))]
-[TemplatePart(Name = nameof(PART_SecondaryCompositionShadow), Type = typeof(DevCompositionShadow))]
-[TemplatePart(Name = nameof(PART_PrimaryCompositionShadow), Type = typeof(DevCompositionShadow))]
+[TemplatePart(Name = nameof(PART_TertiaryCompositionShadow), Type = typeof(Grid))]
+[TemplatePart(Name = nameof(PART_SecondaryCompositionShadow), Type = typeof(Grid))]
+[TemplatePart(Name = nameof(PART_PrimaryCompositionShadow), Type = typeof(Grid))]
 [TemplatePart(Name = nameof(PART_FadeRectangle), Type = typeof(Rectangle))]
 [TemplatePart(Name = nameof(PART_ActionPanel), Type = typeof(StackPanel))]
 [TemplatePart(Name = nameof(PART_NextBtn), Type = typeof(Button))]
 [TemplatePart(Name = nameof(PART_PreviousBtn), Type = typeof(Button))]
-[TemplatePart(Name = nameof(PART_Arc), Type = typeof(ArcProgress))]
+[TemplatePart(Name = nameof(PART_Arc), Type = typeof(ProgressRing))]
 [TemplatePart(Name = nameof(PART_PipsPager), Type = typeof(PipsPager))]
 [TemplatePart(Name = nameof(PART_SliderGrid), Type = typeof(Grid))]
-[TemplatePart(Name = nameof(PART_Image), Type = typeof(ImageFrame))]
+[TemplatePart(Name = nameof(PART_Image), Type = typeof(FeatureArtwork))]
 public partial class StoreCarousel : Control
 {
     private const string PART_RootGrid = "PART_RootGrid";
@@ -50,15 +50,15 @@ public partial class StoreCarousel : Control
     private const string PART_DescriptionBlock = "PART_DescriptionBlock";
     private const string PART_ActionButtonTextBlock = "PART_ActionButtonTextBlock";
 
-    private DevCompositionShadow? primaryBox;
-    private DevCompositionShadow? secondaryBox;
-    private DevCompositionShadow? tertiaryBox;
+    private Grid? primaryBox;
+    private Grid? secondaryBox;
+    private Grid? tertiaryBox;
 
-    private ImageFrame? image;
+    private FeatureArtwork? image;
     private Grid? rootGrid;
     private Grid? sliderGrid;
     private PipsPager? pipsPager;
-    private ArcProgress? arc;
+    private ProgressRing? arc;
     private Button? nextButton;
     private Button? previousButton;
     private StackPanel? actionPanel;
@@ -75,11 +75,13 @@ public partial class StoreCarousel : Control
 
     private readonly List<StoreCarouselItem> imageList = new();
     private int _index = 0;
-    private PausableDispatcherTimer? timer;
+    private DispatcherQueueTimer? timer;
+    private readonly Stopwatch rotation = new();
+    private readonly global::Windows.UI.ViewManagement.UISettings settings = new();
+    private Storyboard? textAnimation;
+    private bool pointerInside;
     private int hoverStateVersion;
     private bool isUpdatingPager;
-    private int _previousIndex = -1;
-    private bool isCallFromPipsPager = false;
     private string? layoutState;
     private string? typographyState;
 
@@ -88,6 +90,8 @@ public partial class StoreCarousel : Control
     public StoreCarousel()
     {
         DefaultStyleKey = typeof(StoreCarousel);
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
     }
 
     protected override void OnApplyTemplate()
@@ -103,6 +107,9 @@ public partial class StoreCarousel : Control
         previousButton?.Click -= OnPreviousClick;
         pipsPager?.SelectedIndexChanged -= OnPipsPagerSelectedIndexChanged;
         image?.SizeChanged -= OnImageSizeChanged;
+        image?.ImagePresented -= OnImagePresented;
+        textAnimation?.Stop();
+        textAnimation = null;
         StopTimer();
         hoverStateVersion++;
 
@@ -111,10 +118,10 @@ public partial class StoreCarousel : Control
         rootGrid = GetTemplateChild(PART_RootGrid) as Grid;
         layoutState = null;
         typographyState = null;
-        image = GetTemplateChild(PART_Image) as ImageFrame;
+        image = GetTemplateChild(PART_Image) as FeatureArtwork;
         sliderGrid = GetTemplateChild(PART_SliderGrid) as Grid;
         pipsPager = GetTemplateChild(PART_PipsPager) as PipsPager;
-        arc = GetTemplateChild(PART_Arc) as ArcProgress;
+        arc = GetTemplateChild(PART_Arc) as ProgressRing;
         nextButton = GetTemplateChild(PART_NextBtn) as Button;
         previousButton = GetTemplateChild(PART_PreviousBtn) as Button;
         actionPanel = GetTemplateChild(PART_ActionPanel) as StackPanel;
@@ -123,9 +130,9 @@ public partial class StoreCarousel : Control
         nextBtnRectangle = GetTemplateChild(PART_NextBtnRectangle) as Rectangle;
         previousBtnRectangle = GetTemplateChild(PART_PreviousBtnRectangle) as Rectangle;
 
-        primaryBox = GetTemplateChild(PART_PrimaryCompositionShadow) as DevCompositionShadow;
-        secondaryBox = GetTemplateChild(PART_SecondaryCompositionShadow) as DevCompositionShadow;
-        tertiaryBox = GetTemplateChild(PART_TertiaryCompositionShadow) as DevCompositionShadow;
+        primaryBox = GetTemplateChild(PART_PrimaryCompositionShadow) as Grid;
+        secondaryBox = GetTemplateChild(PART_SecondaryCompositionShadow) as Grid;
+        tertiaryBox = GetTemplateChild(PART_TertiaryCompositionShadow) as Grid;
 
         titleTextBlock = GetTemplateChild(PART_TitleBlock) as TextBlock;
         descriptionTextBlock = GetTemplateChild(PART_DescriptionBlock) as TextBlock;
@@ -149,15 +156,17 @@ public partial class StoreCarousel : Control
         SizeChanged -= OnSizeChanged;
         SizeChanged += OnSizeChanged;
         image?.SizeChanged += OnImageSizeChanged;
+        image?.ImagePresented += OnImagePresented;
         UpdateLayoutState(ActualWidth);
 
         pipsPager?.NumberOfPages = imageList.Count;
         if (image is not null)
         {
             if ((uint)_index < (uint)imageList.Count) ShowItem(imageList[_index]);
-            timer = new PausableDispatcherTimer(ShuffleDuration);
+            timer = DispatcherQueue.CreateTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(50);
             timer.Tick += OnTimerTick;
-            if (AutoShuffle) timer.Start();
+            RestartRotation();
         }
 
         ClearLights(sliderGrid);
@@ -170,19 +179,29 @@ public partial class StoreCarousel : Control
         AddLights(secondaryBox);
         AddLights(tertiaryBox);
 
-        Unloaded -= OnUnloaded;
-        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        KeyDown -= OnKeyDown;
+        KeyDown += OnKeyDown;
+        RestartRotation();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         KeyDown -= OnKeyDown;
         hoverStateVersion++;
-        StopTimer();
+        pointerInside = false;
+        rotation.Reset();
+        timer?.Stop();
+        textAnimation?.Stop();
+        textAnimation = null;
     }
 
     private void StopTimer()
     {
+        rotation.Reset();
         timer?.Tick -= OnTimerTick;
         timer?.Stop();
         timer = null;
@@ -226,8 +245,8 @@ public partial class StoreCarousel : Control
             if (exitVersion != hoverStateVersion)
                 return;
 
-            arc?.ResumeFillAnimation();
-            timer?.Resume();
+            pointerInside = false;
+            ResumeRotation();
 
             nextButton?.Visibility = Visibility.Collapsed;
             previousButton?.Visibility = Visibility.Collapsed;
@@ -237,8 +256,9 @@ public partial class StoreCarousel : Control
     private void OnSliderPointerEntered(object sender, PointerRoutedEventArgs e)
     {
         hoverStateVersion++;
-        arc?.PauseFillAnimation();
-        timer?.Pause();
+        pointerInside = true;
+        rotation.Stop();
+        timer?.Stop();
 
         nextButton?.Visibility = Visibility.Visible;
         previousButton?.Visibility = Visibility.Visible;
@@ -340,108 +360,71 @@ public partial class StoreCarousel : Control
         GoToNextPrev(true);
     }
 
-    private void OnTimerTick(object? sender, EventArgs e)
+    private void OnTimerTick(DispatcherQueueTimer sender, object args)
     {
-        StartTransition();
+        if (!rotation.IsRunning || imageList.Count < 2) return;
+        if (rotation.Elapsed >= ShuffleDuration)
+        {
+            ChangeIndex((_index + 1) % imageList.Count, direction: 1);
+        }
+        else if (arc is not null)
+        {
+            arc.Value = 100 * rotation.Elapsed.TotalMilliseconds / Math.Max(ShuffleDuration.TotalMilliseconds, 1);
+        }
     }
     private void OnPipsPagerSelectedIndexChanged(PipsPager sender, PipsPagerSelectedIndexChangedEventArgs args)
     {
-        if (!ReferenceEquals(sender, pipsPager) || isUpdatingPager)
-            return;
-
-        SelectedIndexChanged?.Invoke(this, sender.SelectedPageIndex);
-
-        isCallFromPipsPager = true;
+        if (!ReferenceEquals(sender, pipsPager) || isUpdatingPager) return;
         GoToIndex(sender.SelectedPageIndex);
     }
 
-    private void StartTransition()
+    private void RestartRotation()
     {
-        if (imageList.Count < 2 || image is not { } artwork)
-            return;
-
+        rotation.Reset();
         timer?.Stop();
-
-        if (pipsPager != null)
-        {
-            isUpdatingPager = true;
-            pipsPager.SelectedPageIndex = _index;
-            isUpdatingPager = false;
-        }
-
-        int previousIndex = _previousIndex >= 0 ? _previousIndex : _index;
-        _previousIndex = _index;
-
-        if (AutoShuffle)
-            _index = (_index + 1) % imageList.Count;
-
-        ImageFrameTransitionMode effectiveDirection = ImageFrameTransitionMode.SlideLeft;
-
-        if (AutoShuffle && !isCallFromPipsPager)
-            effectiveDirection = ImageFrameTransitionMode.SlideLeft;
-        else
-        {
-            if (_index > previousIndex || pipsPager?.SelectedPageIndex > _index)
-                effectiveDirection = ImageFrameTransitionMode.SlideLeft;
-            else
-                effectiveDirection = ImageFrameTransitionMode.SlideRight;
-
-            isCallFromPipsPager = false;
-        }
-
-        artwork.TransitionMode = effectiveDirection;
-
-        var item = imageList[_index];
-        if (artwork.Source?.ToString() != item.ImageSource)
-        {
-            if (arc is { } target) FadeOutInArc(target);
-            ShowItem(item);
-        }
-
-        if (AutoShuffle)
-        {
-            timer?.Start();
-        }
+        if (arc is not null) arc.Value = 0;
+        ResumeRotation();
     }
+
+    private void ResumeRotation()
+    {
+        if (!IsLoaded || !AutoShuffle || pointerInside || imageList.Count < 2 ||
+            ShuffleDuration <= TimeSpan.Zero || timer is null) return;
+        rotation.Start();
+        timer.Start();
+    }
+
     private void GoToNextPrev(bool isNext)
     {
-        if (pipsPager is not { NumberOfPages: > 0 } pager)
-            return;
-
-        int newIndex = pager.SelectedPageIndex;
-
-        if (isNext)
-        {
-            newIndex++;
-            if (newIndex >= pager.NumberOfPages)
-                newIndex = 0;
-        }
-        else
-        {
-            newIndex--;
-            if (newIndex < 0)
-                newIndex = pager.NumberOfPages - 1;
-        }
-
-        pager.SelectedPageIndex = newIndex;
+        if (imageList.Count < 2) return;
+        var direction = isNext ? 1 : -1;
+        ChangeIndex((_index + direction + imageList.Count) % imageList.Count, direction);
     }
 
-    public void GoToNext()
-    {
-        GoToNextPrev(true);
-    }
-    public void GoToPrevious()
-    {
-        GoToNextPrev(false);
-    }
+    public void GoToNext() => GoToNextPrev(true);
+    public void GoToPrevious() => GoToNextPrev(false);
 
     public void GoToIndex(int index)
     {
-        if (imageList.Count < 1) return;
-        if (index < 0 || index >= imageList.Count) return;
+        if ((uint)index >= (uint)imageList.Count || index == _index) return;
+        ChangeIndex(index, index > _index ? 1 : -1);
+    }
 
+    private void ChangeIndex(int index, int direction)
+    {
+        if ((uint)index >= (uint)imageList.Count || index == _index) return;
         _index = index;
-        StartTransition();
+        if (pipsPager is { } pager && pager.SelectedPageIndex != index)
+        {
+            isUpdatingPager = true;
+            try { pager.SelectedPageIndex = index; }
+            finally { isUpdatingPager = false; }
+        }
+
+        if (image is { } artwork) artwork.TransitionDirection = direction;
+        ShowItem(imageList[index]);
+        RestartRotation();
+        SelectedIndexChanged?.Invoke(this, index);
     }
 
     private void OnItemsSourceChanged(IList<StoreCarouselItem>? newList)
@@ -452,10 +435,20 @@ public partial class StoreCarousel : Control
             imageList.AddRange(newList);
 
         _index = 0;
-        _previousIndex = -1;
         if (imageList.Count > 0) ShowItem(imageList[0]);
+        else image?.ClearArtwork();
 
-        pipsPager?.NumberOfPages = imageList.Count;
+        if (pipsPager is { } pager)
+        {
+            isUpdatingPager = true;
+            try
+            {
+                pager.NumberOfPages = imageList.Count;
+                if (imageList.Count > 0) pager.SelectedPageIndex = 0;
+            }
+            finally { isUpdatingPager = false; }
+        }
+        RestartRotation();
     }
 
     private void ShowItem(StoreCarouselItem item)
@@ -470,24 +463,38 @@ public partial class StoreCarousel : Control
         RunTextAnimation(artwork);
     }
 
-    private void UpdateVisuals(ImageFrame artwork)
+    private void OnImagePresented(object? sender, EventArgs args)
     {
-        var color = artwork.ShadowColor;
+        if (ReferenceEquals(sender, image) && image is { } artwork) UpdateVisuals(artwork);
+    }
+
+    private void UpdateVisuals(FeatureArtwork artwork)
+    {
+        var color = artwork.EffectiveShadowColor;
+        var darkened = Color.FromArgb(color.A, (byte)(color.R / 2), (byte)(color.G / 2), (byte)(color.B / 2));
+        var controlBrush = new SolidColorBrush(darkened) { Opacity = 0.9 };
         if (fadeRectangle is { } fade)
         {
             fade.Width = artwork.ActualWidth * 0.4;
-            fade.Fill = new SolidColorBrush(color) { Opacity = 0.5 };
+            var fadeBrush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0), EndPoint = new Point(1, 0), Opacity = .5
+            };
+            fadeBrush.GradientStops.Add(new GradientStop { Color = color, Offset = 0 });
+            fadeBrush.GradientStops.Add(new GradientStop { Color = color, Offset = .7 });
+            fadeBrush.GradientStops.Add(new GradientStop { Color = Colors.Transparent, Offset = 1 });
+            fade.Fill = fadeBrush;
         }
         if (actionButton is { } button)
         {
-            button.Background = new SolidColorBrush(DevColorHelper.DarkenColor(color, 0.5f)) { Opacity = 0.9 };
+            button.Background = controlBrush;
             button.BorderBrush = CreateLinearGradientBrush(color);
             button.Resources["ButtonBackgroundPointerOver"] = new SolidColorBrush(color);
             button.Resources["ButtonForegroundPointerOver"] = new SolidColorBrush(Colors.White);
         }
 
-        nextBtnRectangle?.Fill = new SolidColorBrush(DevColorHelper.DarkenColor(color, 0.5f)) { Opacity = 0.9 };
-        previousBtnRectangle?.Fill = new SolidColorBrush(DevColorHelper.DarkenColor(color, 0.5f)) { Opacity = 0.9 };
+        nextBtnRectangle?.Fill = controlBrush;
+        previousBtnRectangle?.Fill = controlBrush;
     }
 
     private LinearGradientBrush CreateLinearGradientBrush(Color color)
@@ -512,9 +519,10 @@ public partial class StoreCarousel : Control
         return brush;
     }
 
-    private void RunTextAnimation(ImageFrame artwork)
+    private void RunTextAnimation(FeatureArtwork artwork)
     {
-        if (actionPanel is not { } panel) return;
+        if (actionPanel is not { } panel || !settings.AnimationsEnabled) return;
+        textAnimation?.Stop();
         if (panel.RenderTransform is not CompositeTransform transform)
         {
             transform = new CompositeTransform();
@@ -522,7 +530,7 @@ public partial class StoreCarousel : Control
             panel.RenderTransformOrigin = new global::Windows.Foundation.Point(0.5, 0.5);
         }
 
-        var storyboard = new Storyboard();
+        var storyboard = textAnimation = new Storyboard();
 
         var slideAnimation = new DoubleAnimation
         {
@@ -569,47 +577,5 @@ public partial class StoreCarousel : Control
         storyboard.Children.Add(scaleYAnimation);
 
         storyboard.Begin();
-    }
-    private async void FadeOutInArc(ArcProgress target)
-    {
-        if (!AutoShuffle) return;
-
-        var fadeOutDuration = TimeSpan.FromMilliseconds(200);
-        var fadeInDuration = TimeSpan.FromMilliseconds(200);
-        var postImageDelay = TimeSpan.FromMilliseconds(900);
-
-        var totalInterval = ShuffleDuration;
-
-        var arcFillDuration = totalInterval - fadeOutDuration - fadeInDuration - postImageDelay;
-
-        var fadeOut = new DoubleAnimation
-        {
-            To = 0,
-            Duration = fadeOutDuration,
-            EnableDependentAnimation = true
-        };
-        var storyboardOut = new Storyboard();
-        storyboardOut.Children.Add(fadeOut);
-        Storyboard.SetTarget(fadeOut, target);
-        Storyboard.SetTargetProperty(fadeOut, "Opacity");
-        storyboardOut.Begin();
-
-        await Task.Delay(fadeOutDuration + postImageDelay);
-        if (!IsLoaded || !ReferenceEquals(target, arc)) return;
-
-        var fadeIn = new DoubleAnimation
-        {
-            To = 1,
-            Duration = fadeInDuration,
-            EnableDependentAnimation = true
-        };
-        var storyboardIn = new Storyboard();
-        storyboardIn.Children.Add(fadeIn);
-        Storyboard.SetTarget(fadeIn, target);
-        Storyboard.SetTargetProperty(fadeIn, "Opacity");
-        storyboardIn.Begin();
-
-        if (arcFillDuration.TotalMilliseconds > 0)
-            target.StartFillAnimation(arcFillDuration);
     }
 }

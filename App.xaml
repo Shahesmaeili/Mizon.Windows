@@ -15,7 +15,6 @@
                 <ResourceDictionary Source="Themes/DiscoveryWidgetStyles.xaml"/>
                 <!-- Other merged dictionaries here -->
 
-                <ResourceDictionary Source="ms-appx:///DevWinUI/Themes/Generic.xaml" />
 
             </ResourceDictionary.MergedDictionaries>
             <!-- Other app resources here -->

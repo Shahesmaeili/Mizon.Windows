@@ -1,5 +1,4 @@
 using System;
-using DevWinUI;
 using Microsoft.UI.Xaml;
 using Mizon.API;
 using Mizon.Windows.Services;
@@ -20,8 +19,6 @@ public partial class MainViewModel : ViewModelBase
 
     private Window? _window { get; set; }
 
-    private RainbowFrame? _rainbowFrame { get; set; }
-
     public MainViewModel(MizonApi mizonApi,
         Lazy<MizonSocket> mizonSocket,
         NavigationService navigationService,
@@ -39,7 +36,6 @@ public partial class MainViewModel : ViewModelBase
     public void InitializeMainWindow(Window window)
     {
         _window = window;
-        _rainbowFrame = new RainbowFrame(window);
     }
 
     public void ChangeWindowBorderColor(Color color)

@@ -29,6 +29,8 @@ public sealed partial class FeatureArtwork : UserControl
         nameof(Source), typeof(Uri), typeof(FeatureArtwork), new PropertyMetadata(null, SourceChanged));
     public static readonly DependencyProperty ShadowColorProperty = DependencyProperty.Register(
         nameof(ShadowColor), typeof(Color), typeof(FeatureArtwork), new PropertyMetadata(Colors.Black, AppearanceChanged));
+    public static readonly DependencyProperty ShadowBlurRadiusProperty = DependencyProperty.Register(
+        nameof(ShadowBlurRadius), typeof(double), typeof(FeatureArtwork), new PropertyMetadata(80d, AppearanceChanged));
     public static readonly DependencyProperty UseAutoShadowColorProperty = DependencyProperty.Register(
         nameof(UseAutoShadowColor), typeof(bool), typeof(FeatureArtwork), new PropertyMetadata(true, AppearanceChanged));
     public static readonly DependencyProperty TransitionDurationProperty = DependencyProperty.Register(
@@ -86,6 +88,7 @@ public sealed partial class FeatureArtwork : UserControl
 
     public Uri? Source { get => (Uri?)GetValue(SourceProperty); set => SetValue(SourceProperty, value); }
     public Color ShadowColor { get => (Color)GetValue(ShadowColorProperty); set => SetValue(ShadowColorProperty, value); }
+    public double ShadowBlurRadius { get => (double)GetValue(ShadowBlurRadiusProperty); set => SetValue(ShadowBlurRadiusProperty, value); }
     public bool UseAutoShadowColor { get => (bool)GetValue(UseAutoShadowColorProperty); set => SetValue(UseAutoShadowColorProperty, value); }
     public TimeSpan TransitionDuration { get => (TimeSpan)GetValue(TransitionDurationProperty); set => SetValue(TransitionDurationProperty, value); }
     public Stretch Stretch { get => (Stretch)GetValue(StretchProperty); set => SetValue(StretchProperty, value); }
@@ -93,6 +96,7 @@ public sealed partial class FeatureArtwork : UserControl
     internal event EventHandler? ImagePresented;
     internal HeroMediaPalette? Palette { get; private set; }
     internal int TransitionDirection { get; set; } = 1;
+    internal Color EffectiveShadowColor => UseAutoShadowColor && _edgeColor is { } color ? color : ShadowColor;
     internal bool HasArtwork => _image.Source is not null;
     internal bool IsDisplaying(Uri source) => Equals(_decodedSource, source);
 
@@ -295,7 +299,7 @@ public sealed partial class FeatureArtwork : UserControl
         var compositor = ElementCompositionPreview.GetElementVisual(this).Compositor;
         _geometry = compositor.CreateRoundedRectangleGeometry();
         _shadow = compositor.CreateDropShadow();
-        _shadow.BlurRadius = 80;
+
         _shadow.Offset = Vector3.Zero;
         // Use the live XAML shape's alpha mask instead of an unattached visual
         // surface. XAML updates this mask as the rounded artwork is resized.
@@ -315,7 +319,8 @@ public sealed partial class FeatureArtwork : UserControl
     {
         if (_decodedSource is not null && _image.Stretch != Stretch) _image.Stretch = Stretch;
         if (_shadow is null) return;
-        _shadow.Color = UseAutoShadowColor && _edgeColor is { } color ? color : ShadowColor;
+        _shadow.BlurRadius = (float)Math.Clamp(ShadowBlurRadius, 0, 100);
+        _shadow.Color = EffectiveShadowColor;
         _shadow.Opacity = _image.Source is null ? 0 : 1;
     }
 

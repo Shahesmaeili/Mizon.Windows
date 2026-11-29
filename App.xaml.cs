@@ -79,16 +79,6 @@ public partial class App : Application
         AppInitialize();
 
         WindowNativeInterop.RemoveNativeWindowMenu(MainMizonWindow);
-        RainbowFrameInitialize();
-
-
-
-    }
-
-    private void RainbowFrameInitialize()
-    {
-        //var rainbowFrame = new RainbowFrame(MainMizonWindow);
-        //rainbowFrame.ChangeFrameColor(Colors.Blue);
     }
 
     public static Window? MainMizonWindow;

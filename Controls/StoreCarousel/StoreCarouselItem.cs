@@ -1,5 +1,4 @@
 using System;
-using DevWinUI;
 namespace Mizon.Windows.Controls;
 
 public partial class StoreCarouselItem
