@@ -28,8 +28,13 @@ internal static partial class Program
         Assert(state is { Success: true, State: null, MusicHome: { HasSession: true, IsAvailable: true } }
             && state.MusicHome.Sections[0] is { Source: "api", Items.Length: 1 }, "Actual pipe reads typed home card/source state through production adapter");
         Assert(!(await peer.Call(HomeAction("pause"))).Success, "Music read cannot control playback");
+        Assert(!(await peer.Call(HomeAction("suggest", "suggestion"))).Success && !host.MusicPage.SuggestionOpen,
+            "Read-only consent cannot open the song suggestion widget");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicControl: true);
+        var suggested = await peer.Call(HomeAction("suggest", "suggestion"));
+        Assert(suggested is { Success: true, MusicHome: null } && host.MusicPage.SuggestionOpen,
+            "Control opens a suggestion without disclosing the state under control-only consent");
         var pause = await peer.Call(HomeAction("pause"));
         Assert(pause is { Success: true, MusicHome: null } && !host.MusicPage.Playing,
             "Control uses the live page and returns no snapshot without read consent");
@@ -40,6 +45,12 @@ internal static partial class Program
             "Music home control does not authorize an artist follow");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicRead: true, musicControl: true, musicSubmit: true);
+        var suggestionState = await peer.Call("get_music_home");
+        Assert(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion").Items.Single() is { IsDemo: true }
+            && suggestionState.MusicHome.ActiveDialog == "suggestion", "Read consent returns the bounded sample result");
+        var dismissed = await peer.Call(HomeAction("dismiss", "suggestion"));
+        Assert(dismissed.Success && dismissed.MusicHome?.ActiveDialog is null && !host.MusicPage.SuggestionOpen,
+            "Suggestion dismissal releases the shared active result");
         var followed = await peer.Call(follow);
         Assert(followed.Success && host.MusicPage.ArtistFollowed
             && followed.MusicHome?.Sections.Single(x => x.Id == "spotlight").Items.Single().Artist?.IsFollowing == true,
@@ -157,6 +168,7 @@ internal static partial class Program
         public bool Playing { get; set; } = true;
         public bool Liked { get; set; }
         public bool ArtistFollowed { get; private set; }
+        public bool SuggestionOpen { get; private set; }
         public string Language { get; set; } = "fa-IR";
         public int Reads { get; private set; }
         public int Actions { get; private set; }
@@ -168,9 +180,12 @@ internal static partial class Program
             {
                 IsAvailable = true, HasSession = true, Language = Language,
                 Hero = new() { IsPlaying = Playing, IsLiked = Liked },
+                ActiveDialog = SuggestionOpen ? "suggestion" : null,
                 Sections =
                 [
                     new() { Id = "featured", Source = "api", Items = [new() { Id = "synthetic-track", Kind = "music", Title = "Synthetic track" }] },
+                    new() { Id = "suggestion", Source = "demo", Items = SuggestionOpen
+                        ? [new() { Id = "suggestion:fixture", Title = "Synthetic suggestion", IsDemo = true }] : [] },
                     new()
                     {
                         Id = "spotlight",
@@ -196,6 +211,7 @@ internal static partial class Program
             if (request.Action == "like") Liked = request.Enabled!.Value;
             if (request.Action == "follow") ArtistFollowed = request.Enabled!.Value;
             if (request.Action == "set_language") Language = request.Language!;
+            if (request.Section == "suggestion") SuggestionOpen = request.Action == "suggest";
             return Task.FromResult(new McpResponse { Success = true, Code = "updated" });
         }
         public void Close() { IsActive = false; _lifetime.Cancel(); }

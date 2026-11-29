@@ -181,4 +181,9 @@ Story publishing will be available when this preview is connected.</value></data
   <data name="FeaturedUnfollowed" xml:space="preserve"><value>You unfollowed {0}.</value></data>
   <data name="FeaturedFollowFailed" xml:space="preserve"><value>Could not update your follow status for {0}.</value></data>
   <data name="NoFeaturedArtistTracks" xml:space="preserve"><value>No tracks are available in Mizon yet.</value></data>
+  <data name="ShellSuggestionTitle" xml:space="preserve"><value>A song for you</value></data>
+  <data name="ShellSuggestionHint" xml:space="preserve"><value>Pull and release for a song suggestion.</value></data>
+  <data name="ShellSuggestionClose" xml:space="preserve"><value>Close song suggestion</value></data>
+  <data name="ShellSuggestionGenreReason" xml:space="preserve"><value>From your selected genre · Sample suggestion</value></data>
+  <data name="ShellSuggestionSampleReason" xml:space="preserve"><value>From Mizon’s sample collection</value></data>
 </root>

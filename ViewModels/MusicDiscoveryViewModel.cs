@@ -18,6 +18,7 @@ public sealed partial class MusicDiscoveryViewModel : ViewModelBase
     private readonly ImageSource? _malePortrait = ImageSourceFactory.Create("/Assets/Discovery/friend-amir.jpg", 96);
     private readonly ImageSource? _femalePortrait = ImageSourceFactory.Create("/Assets/Discovery/friend-sara.jpg", 96);
     private string _genreFilter = string.Empty;
+    private IReadOnlyList<DiscoveryMusicItemViewModel>? _genreMusics;
 
     public MusicDiscoveryViewModel()
     {
@@ -66,6 +67,7 @@ public sealed partial class MusicDiscoveryViewModel : ViewModelBase
         if (!force && _genreFilter == filter) return Task.CompletedTask;
         _genreFilter = filter;
         SelectedGenreTitle = string.IsNullOrWhiteSpace(genreTitle) ? string.Empty : genreTitle;
+        _genreMusics = null;
         IReadOnlyList<DiscoveryMusicItemViewModel> musics = _previewMusics;
         PreviewNotice = "MusicHome/Demo";
         if (genrePublicId is not null && !string.IsNullOrWhiteSpace(genreTitle))
@@ -74,13 +76,24 @@ public sealed partial class MusicDiscoveryViewModel : ViewModelBase
                 || NormalizeGenre(item.PersianGenreTitle) == filter).ToArray();
             if (filtered.Length > 0)
             {
-                musics = filtered;
+                musics = _genreMusics = filtered;
                 SelectedGenreTitle = filtered[0].PersianGenreTitle;
             }
             else PreviewNotice = "MusicHome/NoGenreDemo";
         }
         Populate(musics);
         return Task.CompletedTask;
+    }
+
+    internal (DiscoveryMusicItemViewModel Item, bool MatchesGenre) NextSuggestion(DiscoveryMusicItemViewModel? previous)
+    {
+        var pool = _genreMusics ?? _previewMusics;
+        var matches = _genreMusics is not null;
+        for (var index = 0; index < pool.Count; index++)
+            if (ReferenceEquals(pool[index], previous))
+                return (pool[(index + 1) % pool.Count], matches);
+
+        return (pool[0], matches);
     }
 
     public void RefreshLocalization()

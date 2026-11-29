@@ -146,6 +146,7 @@ public sealed partial class MusicPage : Page
         _sideWidgetGlow?.Dispose();
         _sideWidgetGlow = null;
         DeactivateMcpHome();
+        SongSuggestion.Dismiss();
         Localization.PropertyChanged -= MusicHomeLocalizationChanged;
         CloseStory();
         _followingStoryPresenter?.Dispose();

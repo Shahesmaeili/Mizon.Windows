@@ -2,6 +2,15 @@
 
 Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Music suggestion in the first left-rail widget
+
+The Windows music home ports the macOS pull-to-suggest signal to Win2D.
+Drag its center past the activation threshold and release, or use the
+focused button with the keyboard or controller. It opens the same local,
+bilingual sample catalog and pauses rendering outside the viewport.
+The existing Music Home MCP scope exposes this action and its result.
+See [the parity and verification record](tasks/2026-11-29-mac-music-suggestion-widget.md).
+
 ## Music home featured player compact layout
 
 The featured-player visual states live on the WinUI control root so

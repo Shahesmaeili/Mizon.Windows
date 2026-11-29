@@ -41,6 +41,11 @@ internal static class MusicHomeContractTests
             "Raw pipe could disguise a like as a control operation.");
         Check.That(!McpMusicHomeContract.IsValid(new() { Operation = "music_home_action", MusicHome = new() { Section = "spotlight", Action = "follow", Enabled = true } }),
             "Raw pipe could disguise a follow as a control operation.");
+        var suggestion = new McpRequest { Operation = "music_home_action", MusicHome = new() { Section = "suggestion", Action = "suggest" } };
+        Check.That(McpMusicHomeContract.IsValid(suggestion)
+            && !McpMusicHomeContract.IsValid(suggestion with { MusicHome = suggestion.MusicHome! with { Id = "injected" } })
+            && !McpMusicHomeContract.IsValid(suggestion with { Operation = "music_home_submit" }),
+            "Suggestion access must be a bounded control action without an arbitrary track.");
         return Task.CompletedTask;
     }
 

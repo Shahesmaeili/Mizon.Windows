@@ -126,7 +126,7 @@ public static class McpMusicHomeContract
 
     public static bool IsSection(string? section) => section is "featured" or "spotlight" or "stories"
         or "genres" or "artists" or "recommended" or "recent" or "library" or "weekly"
-        or "news" or "trending" or "following";
+        or "news" or "trending" or "following" or "suggestion";
 
     public static bool IsValid(McpRequest request)
     {
@@ -175,7 +175,8 @@ public static class McpMusicHomeContract
         "show_recent" => section == "library",
         "add_story" => section == "stories",
         "open_widget" => section == "stories",
-        "dismiss" => section is "stories" or "all",
+        "suggest" => section == "suggestion",
+        "dismiss" => section is "stories" or "suggestion" or "all",
         "set_language" => section == "all",
         "reset_model" => section == "spotlight",
         "profile" => section is "spotlight" or "artists" or "stories" or "following" or "recommended" or "recent" or "trending",

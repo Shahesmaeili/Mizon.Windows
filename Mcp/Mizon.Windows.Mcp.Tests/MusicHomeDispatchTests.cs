@@ -13,7 +13,7 @@ internal static partial class ConnectionLifecycleTests
         await using var client = await CreateFixtureClientAsync(timeout.Token);
         var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
         var schema = tools.Single(item => item.Name == "mizon_music_home_action").ProtocolTool.InputSchema;
-        Check.That(schema.GetProperty("properties").GetProperty("action").GetProperty("enum").GetArrayLength() == 24,
+        Check.That(schema.GetProperty("properties").GetProperty("action").GetProperty("enum").GetArrayLength() == 25,
             "Music home discovery omitted supported actions.");
         var cases = new (string Tool, string Arguments, string Operation)[]
         {
@@ -30,6 +30,8 @@ internal static partial class ConnectionLifecycleTests
             ("mizon_music_home_action", """{"section":"library","action":"open","id":"5fe68f29-5928-4bd9-9251-c8ca8c640ca5"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"weekly","action":"select","index":2}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"news","action":"pause"}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"suggestion","action":"suggest"}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"suggestion","action":"dismiss"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"all","action":"set_language","language":"en-US"}""", "music_home_action")
         };
         foreach (var item in cases)
@@ -51,6 +53,7 @@ internal static partial class ConnectionLifecycleTests
         foreach (var json in new[]
         {
             "{}", """{"section":"genres","action":"open","id":"pop"}""",
+            """{"section":"suggestion","action":"suggest","id":"injected"}""",
             """{"section":"featured","action":"seek","value":-1}""",
             """{"section":"featured","action":"seek","value":1e300}""",
             """{"section":"featured","action":"volume","value":1.1}""",
