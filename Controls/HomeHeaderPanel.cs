@@ -88,8 +88,17 @@ public sealed partial class HomeHeaderPanel : Panel
             return new(navigation, search, accounts, CaptionHeight);
         }
 
-        // Below the native caption, NavigationView can use its usual overflow
-        // menu and the existing search field gets a usable width.
+        var titleSearchWidth = available - accountWidth - Gap;
+        if (titleSearchWidth >= MinimumCompactSearchWidth)
+        {
+            // Move only navigation while search still fits inside the caption insets.
+            var navigation = new Rect(Edge, CaptionHeight,
+                Math.Min(desiredNavigationWidth, Math.Max(0, width - 2 * Edge)), CompactRowHeight);
+            var search = new Rect(left, 0, titleSearchWidth, CaptionHeight);
+            return new(navigation, search, accounts, CaptionHeight + CompactRowHeight);
+        }
+
+        // Below the native caption, give the remaining width to search and overflow navigation.
         var lowerWidth = Math.Max(0, width - 2 * Edge - Gap);
         var lowerNavigationLimit = Math.Min(Math.Max(MinimumCompactNavigationWidth, Math.Ceiling(lowerWidth / 2)),
             Math.Max(0, lowerWidth - MinimumCompactSearchWidth));

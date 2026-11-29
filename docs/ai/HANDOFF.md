@@ -16,17 +16,18 @@ See [the build warning record](tasks/2026-11-29-xaml-build-warnings.md).
 ## Responsive signed-in header
 
 The profile, mood and nearby devices stay inside the native caption insets.
-A compact second row holds the existing search and section navigation when
-they no longer fit on the title row. NavigationView keeps its native Back
-and overflow behavior. Only first-row controls register title-bar input
+When controls need a second row, section navigation moves first. Search
+stays beside the account cluster until its caption slot is narrower than
+the compact search minimum. NavigationView keeps its native Back and
+overflow behavior. Only first-row controls register title-bar input
 regions. The internal navigation frame retains its existing lifecycle.
 
 Search now fills the space after the measured section menu. The native
 placeholder for empty pane content is set to zero only in this header.
 
 See [the responsive header record](tasks/2026-11-29-responsive-home-header.md)
-and [the search width follow-up](tasks/2026-11-29-header-search-width.md) for
-validation.
+and the [search width](tasks/2026-11-29-header-search-width.md) and
+[search row](tasks/2026-11-29-retain-caption-search.md) follow-ups.
 
 ## Shared native skeleton shimmer
 
