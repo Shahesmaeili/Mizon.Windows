@@ -89,7 +89,6 @@ internal sealed partial class TaskbarMoodButton : Grid, IDisposable
         var title = string.IsNullOrWhiteSpace(snapshot.MoodTitle) ? snapshot.MoodEmoji : snapshot.MoodTitle;
         AutomationProperties.SetName(_button, hasMood ? $"حال‌وهوای من: {title}" : "حال‌وهوا");
         AutomationProperties.SetHelpText(_button, "برای پخش انیمیشن حال‌وهوا کلیک کنید یا کلید فاصله را بزنید.");
-        ToolTipService.SetToolTip(_button, hasMood ? title : null);
         _button.IsEnabled = hasMood;
         if (identityChanged || !PathEquals(_animationPath, animationPath))
         {
