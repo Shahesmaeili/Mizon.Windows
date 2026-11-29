@@ -23,7 +23,7 @@ internal sealed partial class TaskbarMoodButton : Grid, IDisposable
     private readonly AnimatedMoodEmoji _loop;
     private readonly UISettings _settings = new();
     private readonly CancellationTokenSource _lifetime = new();
-    private Guid? _moodId;
+    private Guid? _clientId, _moodId;
     private string? _animationPath, _effectPath;
     private AnimatedMoodEmoji? _effect;
     private Popup? _popup;
@@ -75,7 +75,10 @@ internal sealed partial class TaskbarMoodButton : Grid, IDisposable
             && !string.IsNullOrWhiteSpace(snapshot.MoodEmoji);
         var animationPath = hasMood ? CachedPath(snapshot.MoodAnimationPath) : null;
         var effectPath = hasMood ? CachedPath(snapshot.MoodEffectPath) ?? animationPath : null;
-        var identityChanged = _moodId != (hasMood ? snapshot.MoodPublicId : null);
+        var clientId = snapshot.IsAuthenticated ? snapshot.ClientPublicId : null;
+        var accountChanged = _clientId != clientId;
+        _clientId = clientId;
+        var identityChanged = accountChanged || _moodId != (hasMood ? snapshot.MoodPublicId : null);
         if (identityChanged || !PathEquals(_effectPath, effectPath))
         {
             ++_identity;
@@ -93,7 +96,9 @@ internal sealed partial class TaskbarMoodButton : Grid, IDisposable
         if (identityChanged || !PathEquals(_animationPath, animationPath))
         {
             _animationPath = animationPath;
-            _loop.AnimationPath = animationPath;
+            if (!hasMood || accountChanged) _loop.AnimationPath = null;
+            if (animationPath is not null) _loop.AnimationPath = animationPath;
+            else if (hasMood && !accountChanged) _loop.KeepCurrentAnimation();
         }
         _loop.IsPlaybackEnabled = hasMood && _hostVisible;
         if (hasMood && _loaded && _hostVisible) _ = WarmEffectAsync();

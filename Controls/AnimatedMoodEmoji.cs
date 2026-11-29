@@ -142,6 +142,12 @@ public sealed partial class AnimatedMoodEmoji : Grid, IDisposable
         _player?.SetProgress(0);
     }
 
+    // A newer selection can cancel a pending parse while the old loop stays visible.
+    internal void KeepCurrentAnimation()
+    {
+        if (IsLooping) AnimationPath = _sourcePath;
+    }
+
     private static void PathChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
         => ((AnimatedMoodEmoji)sender).StartLoad();
 
@@ -174,25 +180,26 @@ public sealed partial class AnimatedMoodEmoji : Grid, IDisposable
     private void StartLoad(bool allowUnloaded = false)
     {
         if (_disposed || (!_loaded && !allowUnloaded)) return;
-        if (IsPrepared)
+        var path = AnimationPath;
+        if (_loadCancellation is { IsCancellationRequested: false } &&
+            string.Equals(_loadingPath, path, StringComparison.OrdinalIgnoreCase)) return;
+
+        _version++;
+        _loadCancellation?.Cancel();
+        ErrorMessage = null;
+        if (IsPrepared && _source is { } prepared && path is not null)
         {
+            _loadTask = Task.CompletedTask;
             if (_loaded && !IsReady)
             {
-                try { AttachSource(); }
+                try { AttachSource(prepared, path); }
                 catch (Exception exception) { ReportLoadFailure(exception); }
             }
             return;
         }
-        if (_loadCancellation is { IsCancellationRequested: false }
-            && string.Equals(_loadingPath, AnimationPath, StringComparison.OrdinalIgnoreCase)) return;
-        _version++;
-        _loadCancellation?.Cancel();
-        StopPlayback();
-        if (_player is not null) _player.Source = null;
-        _source = null;
-        _sourcePath = null;
-        ErrorMessage = null;
-        if (string.IsNullOrWhiteSpace(AnimationPath))
+
+        if (!IsLooping || string.IsNullOrWhiteSpace(path)) ClearSource();
+        if (string.IsNullOrWhiteSpace(path))
         {
             _loadTask = Task.CompletedTask;
             return;
@@ -200,8 +207,8 @@ public sealed partial class AnimatedMoodEmoji : Grid, IDisposable
 
         var cancellation = new CancellationTokenSource();
         _loadCancellation = cancellation;
-        _loadingPath = AnimationPath;
-        _loadTask = LoadAsync(AnimationPath, _version, cancellation);
+        _loadingPath = path;
+        _loadTask = LoadAsync(path, _version, cancellation);
     }
 
     private async Task LoadAsync(string path, long version, CancellationTokenSource cancellation)
@@ -214,7 +221,7 @@ public sealed partial class AnimatedMoodEmoji : Grid, IDisposable
             await LoadGate.WaitAsync(cancellation.Token);
             gateEntered = true;
             cancellation.Token.ThrowIfCancellationRequested();
-            var file = await StorageFile.GetFileFromPathAsync(path).AsTask(cancellation.Token);
+            var file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(path)).AsTask(cancellation.Token);
             var source = new LottieVisualSource { Options = LottieVisualOptions.Optimize };
             // Own the input explicitly; StorageFileLoader otherwise opens its own
             // stream without exposing a deterministic way for us to close it.
@@ -223,9 +230,12 @@ public sealed partial class AnimatedMoodEmoji : Grid, IDisposable
                 await source.SetSourceAsync(input);
             if (version != _version || _disposed || cancellation.IsCancellationRequested) return;
 
-            _source = source;
-            _sourcePath = path;
-            if (_loaded) AttachSource();
+            if (_loaded) AttachSource(source, path);
+            else
+            {
+                _source = source;
+                _sourcePath = path;
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception exception)
@@ -247,16 +257,21 @@ public sealed partial class AnimatedMoodEmoji : Grid, IDisposable
 
     private void ReportLoadFailure(Exception exception)
     {
+        if (!IsReady) ClearSource();
         ErrorMessage = exception.Message;
-        if (_player is not null) _player.Source = null;
-        _source = null;
-        _sourcePath = null;
         Failed?.Invoke(this, ErrorMessage);
     }
 
-    private void AttachSource()
+    private void ClearSource()
     {
-        if (_source is null || !_loaded || _disposed) return;
+        StopPlayback();
+        if (_player is not null) _player.Source = null;
+        _source = null;
+        _sourcePath = null;
+    }
+
+    private void AttachSource(LottieVisualSource source, string path)
+    {
         if (_player is null)
         {
             _player = new AnimatedVisualPlayer { AutoPlay = false, Stretch = Stretch.Uniform, IsHitTestVisible = false };
@@ -264,9 +279,21 @@ public sealed partial class AnimatedMoodEmoji : Grid, IDisposable
             Children.Add(_player);
         }
 
-        _player.Source = _source;
-        _player.SetProgress(0);
-        if (!_player.IsAnimatedVisualLoaded) throw new InvalidDataException("The animation could not be rendered.");
+        if (IsLooping) StopPlayback();
+        try
+        {
+            _player.Source = source;
+            _player.SetProgress(0);
+            if (!_player.IsAnimatedVisualLoaded) throw new InvalidDataException("The animation could not be rendered.");
+        }
+        catch
+        {
+            _player.Source = _source;
+            ApplyPlayback();
+            throw;
+        }
+        _source = source;
+        _sourcePath = path;
         Ready?.Invoke(this, EventArgs.Empty);
         ApplyPlayback();
     }

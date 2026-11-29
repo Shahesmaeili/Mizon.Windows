@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Mizon.API.Client.Responses.Clients;
 using Mizon.Windows.Controls;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels;
@@ -37,7 +38,7 @@ public sealed partial class MoodButton : UserControl, IDisposable
     private Task? _pickerCloseTask;
     private TaskCompletionSource? _pickerCloseCompletion;
     private bool _disposed, _pickerOpen, _keyboardOpen, _pointerOverPicker;
-    private int _animationRevision;
+    private int _animationRevision, _presentedAnimationRevision = -1;
 
     public MoodButton()
     {
@@ -115,7 +116,7 @@ public sealed partial class MoodButton : UserControl, IDisposable
         var name = mood is null ? "انتخاب حال‌وهوا" : "حال‌وهوای من: " + (string.IsNullOrWhiteSpace(mood.PersianTitle) ? mood.Title : mood.PersianTitle);
         AutomationProperties.SetName(EmojiButton, name);
         // Refreshing Me must not rebuild or restart the same composition scene.
-        if (mood?.AnimationMediaPublicId == _animationMediaId &&
+        if (mood is not null && mood.AnimationMediaPublicId == _animationMediaId &&
             ((LoopPlayer.AnimationPath is not null && LoopPlayer.ErrorMessage is null) || _animationRequest is not null))
         {
             if (mood?.PublicId != _effectMoodId) _ = WarmEffectAsync();
@@ -126,9 +127,17 @@ public sealed partial class MoodButton : UserControl, IDisposable
         InvalidateEffect();
         var revision = ++_animationRevision;
         _animationMediaId = mood?.AnimationMediaPublicId;
-        FallbackEmoji.Visibility = Visibility.Visible;
-        LoopPlayer.AnimationPath = null;
-        if (mood is null || ViewModel is not { } model) return;
+        if (mood is null || ViewModel is not { } model)
+        {
+            LoopPlayer.AnimationPath = null;
+            HideSelectedPreview();
+            FallbackEmoji.Visibility = Visibility.Visible;
+            return;
+        }
+
+        LoopPlayer.KeepCurrentAnimation();
+        if (!LoopPlayer.IsReady || LoopPlayer.Opacity == 0)
+            _ = ShowSelectedPreviewAsync(mood, model, revision);
         var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _animationRequest = request;
         try
@@ -136,10 +145,20 @@ public sealed partial class MoodButton : UserControl, IDisposable
             var path = await model.GetMoodMediaPathAsync(mood.AnimationMediaPublicId, request.Token);
             if (revision != _animationRevision || request.IsCancellationRequested || !IsLoaded) return;
             LoopPlayer.AnimationPath = path;
+            if (LoopPlayer.IsPrepared && LoopPlayer.IsReady && _presentedAnimationRevision != revision)
+                PresentLoop();
             _ = WarmEffectAsync();
         }
-        catch (OperationCanceledException) { }
-        catch (Exception exception) { AppLog.Error("Mood animation could not be downloaded.", exception); }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            if (revision == _animationRevision)
+            {
+                _animationMediaId = null;
+                await ShowSelectedPreviewAsync(mood, model, revision);
+            }
+            AppLog.Error("Mood animation could not be downloaded.", exception);
+        }
         finally
         {
             if (ReferenceEquals(_animationRequest, request)) _animationRequest = null;
@@ -147,10 +166,47 @@ public sealed partial class MoodButton : UserControl, IDisposable
         }
     }
 
-    private void Loop_Ready(object? sender, EventArgs args) => FallbackEmoji.Visibility = Visibility.Collapsed;
+    private async Task ShowSelectedPreviewAsync(ClientMoodItemResponse mood, HomePageViewModel model, int revision)
+    {
+        if (_lifetime is null) return;
+        var cache = _previews ??= new MoodEmojiPreviewCache();
+        await cache.PrepareAtlasAsync();
+        if (_lifetime is null || revision != _animationRevision || revision == _presentedAnimationRevision) return;
+
+        // A missing or unsupported animation still shows the confirmed emoji,
+        // using the same artwork as the picker.
+        SelectedPreview.SetItem(mood, model, selected: true, cache);
+        SelectedPreview.Visibility = Visibility.Visible;
+        FallbackEmoji.Visibility = Visibility.Collapsed;
+        // Leave the visual attached so the incoming Lottie can be prepared.
+        LoopPlayer.Opacity = 0;
+        LoopPlayer.IsPlaybackEnabled = false;
+    }
+
+    private void HideSelectedPreview()
+    {
+        SelectedPreview.Visibility = Visibility.Collapsed;
+        if (_previews is { } cache) SelectedPreview.SetItem(null, null, false, cache);
+    }
+
+    private void Loop_Ready(object? sender, EventArgs args) => PresentLoop();
+
+    private void PresentLoop()
+    {
+        _presentedAnimationRevision = _animationRevision;
+        LoopPlayer.Opacity = 1;
+        LoopPlayer.IsPlaybackEnabled = true;
+        HideSelectedPreview();
+        FallbackEmoji.Visibility = Visibility.Collapsed;
+    }
+
     private void Loop_Failed(object? sender, string message)
     {
-        FallbackEmoji.Visibility = Visibility.Visible;
+        if (ViewModel is { CurrentMood: { } mood } model)
+        {
+            _presentedAnimationRevision = -1;
+            _ = ShowSelectedPreviewAsync(mood, model, _animationRevision);
+        }
         AppLog.Information("Mood renderer: " + message);
     }
 
@@ -198,6 +254,7 @@ public sealed partial class MoodButton : UserControl, IDisposable
         catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             _pickerOpen = _keyboardOpen = _pointerOverPicker = false;
+            _picker?.Suspend();
             AppLog.Error("The mood picker could not open.", error);
         }
     }
@@ -212,13 +269,11 @@ public sealed partial class MoodButton : UserControl, IDisposable
             _picker.PointerEntered += Picker_PointerEntered;
             _picker.PointerExited += Picker_PointerExited;
             _picker.KeyDown += Picker_KeyDown;
-            PickerHost.Content = _picker;
         }
         if (_picker is null) return;
         var size = XamlRoot?.Size ?? new Size(360, 600);
-        _picker.Width = Math.Clamp(size.Width - 32, 1, 344);
-        _picker.Height = Math.Clamp(size.Height - 100, 180, 390);
-        _picker.PrepareForOpen();
+        _picker.PrepareForOpen(Math.Clamp(size.Width - 32, 1, 344), Math.Clamp(size.Height - 100, 180, 390));
+        if (!ReferenceEquals(PickerHost.Content, _picker)) PickerHost.Content = _picker;
     }
 
     private void Picker_Opened(object sender, object args)
@@ -481,6 +536,7 @@ public sealed partial class MoodButton : UserControl, IDisposable
             _picker = null;
             PickerHost.Content = null;
         }
+        HideSelectedPreview();
         _previews?.Dispose();
         _previews = null;
         if (_observed is not null) _observed.PropertyChanged -= Model_PropertyChanged;

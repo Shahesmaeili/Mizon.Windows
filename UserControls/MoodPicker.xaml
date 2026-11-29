@@ -28,7 +28,7 @@
         <TextBox x:Name="SearchInput" Grid.Row="1" PlaceholderText="جستجوی ایموجی…" TextChanged="Search_TextChanged"
                  CornerRadius="10" FontSize="12" TextAlignment="Right" FlowDirection="LeftToRight"
                  AutomationProperties.Name="جستجوی حال‌وهوا" AutomationProperties.HelpText="نام فارسی یا انگلیسی یا خود ایموجی را وارد کن."/>
-        <Grid Grid.Row="2" MinHeight="48" SizeChanged="EmojiViewport_SizeChanged">
+        <Grid Grid.Row="2" MinHeight="48">
             <controls:MoodEmojiGrid x:Name="EmojiGrid" SelectionMode="Single" IsItemClickEnabled="True" ItemClick="Emoji_ItemClick"
                       ContainerContentChanging="Emoji_ContainerContentChanging" Padding="0,2" IsTabStop="True"
                       HorizontalAlignment="Center" XYFocusKeyboardNavigation="Enabled"
@@ -57,7 +57,7 @@
                     </DataTemplate>
                 </controls:MoodEmojiGrid.ItemTemplate>
             </controls:MoodEmojiGrid>
-            <StackPanel x:Name="LoadingSurface" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <StackPanel x:Name="LoadingSurface" Visibility="Collapsed" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <ProgressRing x:Name="LoadingRing" Width="28" Height="28" IsActive="False" AutomationProperties.Name="دریافت ایموجی‌ها"/>
                 <TextBlock Text="حال‌وهواها در راه‌اند…" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </StackPanel>

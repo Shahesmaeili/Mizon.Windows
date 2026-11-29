@@ -50,14 +50,27 @@ public sealed partial class MoodEmojiPreview : Grid
 
     internal void SetItem(ClientMoodItemResponse? item, HomePageViewModel? model, bool selected, MoodEmojiPreviewCache cache)
     {
-        var sameItem = item is not null && _item?.PublicId == item.PublicId &&
+        var sameItem = item is not null && _item is { } previous && previous.PublicId == item.PublicId && previous.Emoji == item.Emoji &&
             _previewMediaId == item.PreviewMediaPublicId && ReferenceEquals(_model, model) && ReferenceEquals(_cache, cache);
-        if (!sameItem) Reset();
-        _item = item;
-        _model = model;
-        _cache = item is null ? null : cache;
-        _previewMediaId = item?.PreviewMediaPublicId;
         Opacity = selected ? 1 : .88;
+        if (!sameItem)
+        {
+            CancelRequest();
+            _item = item;
+            _model = model;
+            _cache = item is null ? null : cache;
+            _previewMediaId = item?.PreviewMediaPublicId;
+
+            // Set a bundle tile as part of binding, before WinUI can paint a
+            // recycled container. Keep the shared source bound on local-to-local swaps.
+            if (item is not null && cache.Atlas?.TryGetCell(item.Emoji, out var source, out var transform) == true)
+            {
+                ShowAtlasCell(source, transform);
+                return;
+            }
+
+            ClearArtwork();
+        }
 
         if (IsLoaded) _ = LoadAsync();
     }
@@ -65,7 +78,7 @@ public sealed partial class MoodEmojiPreview : Grid
     private void Preview_Loaded(object sender, RoutedEventArgs args) => _ = LoadAsync();
     private void Preview_Unloaded(object sender, RoutedEventArgs args)
     {
-        if (!IsLoaded) Reset();
+        if (!IsLoaded) CancelRequest();
     }
 
     private async Task LoadAsync()
@@ -74,15 +87,7 @@ public sealed partial class MoodEmojiPreview : Grid
             _item is not { } item || _cache is not { } cache) return;
         if (cache.Atlas?.TryGetCell(item.Emoji, out var source, out var transform) == true)
         {
-            _atlasTransform ??= new MatrixTransform();
-            _atlasBrush ??= new ImageBrush
-            {
-                Stretch = Stretch.Fill, RelativeTransform = _atlasTransform
-            };
-            _atlasTransform.Matrix = transform;
-            _atlasBrush.ImageSource = source;
-            Background = _atlasBrush;
-            _fallback.Visibility = Visibility.Collapsed;
+            ShowAtlasCell(source, transform);
             return;
         }
 
@@ -121,11 +126,26 @@ public sealed partial class MoodEmojiPreview : Grid
         }
     }
 
-    private void Reset()
+    private void ShowAtlasCell(ImageSource source, Matrix transform)
+    {
+        _atlasTransform ??= new MatrixTransform();
+        _atlasBrush ??= new ImageBrush { Stretch = Stretch.Fill, RelativeTransform = _atlasTransform };
+        _atlasTransform.Matrix = transform;
+        if (!ReferenceEquals(_atlasBrush.ImageSource, source)) _atlasBrush.ImageSource = source;
+        if (!ReferenceEquals(Background, _atlasBrush)) Background = _atlasBrush;
+        if (_image.Source is not null) _image.Source = null;
+        _fallback.Visibility = Visibility.Collapsed;
+    }
+
+    private void CancelRequest()
     {
         _revision++;
         _request?.Cancel();
         _request = null; // The operation owns and disposes its CancellationTokenSource.
+    }
+
+    private void ClearArtwork()
+    {
         _image.Source = null;
         Background = null;
         if (_atlasBrush is not null) _atlasBrush.ImageSource = null;
@@ -199,8 +219,10 @@ internal sealed class MoodEmojiPreviewCache : IDisposable
             await _decodes.WaitAsync(token);
             entered = true;
             if (TryGet(mediaId, out cached)) return cached!;
+            // The header can need one selected preview before the picker has
+            // supplied the full catalog.
             if (!_batches.TryGetValue(mediaId, out var batch))
-                throw new IOException("Mood preview is missing from the catalog.");
+                _batches.Add(mediaId, batch = new PreviewBatch([mediaId]));
             var response = await ReadBatchAsync(batch, model, token);
             token.ThrowIfCancellationRequested();
             if (!response.Images.TryGetValue(mediaId, out var bytes))

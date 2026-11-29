@@ -16,7 +16,7 @@ namespace Mizon.Windows.UserControls;
 public sealed partial class MoodPicker : UserControl, IDisposable
 {
     private readonly HomePageViewModel _model;
-    private readonly DispatcherQueueTimer _searchTimer;
+    private readonly DispatcherQueueTimer _searchTimer, _loadingTimer;
     private readonly MoodEmojiPreviewCache _previews;
     private CancellationTokenSource? _lifetime;
     private IReadOnlyList<ClientMoodItemResponse> _catalog = [];
@@ -37,19 +37,25 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         _searchTimer.Interval = TimeSpan.FromMilliseconds(120);
         _searchTimer.IsRepeating = false;
         _searchTimer.Tick += SearchTimer_Tick;
-        Loaded += Picker_Loaded;
-        Unloaded += Picker_Unloaded;
+        _loadingTimer = DispatcherQueue.CreateTimer();
+        _loadingTimer.Interval = TimeSpan.FromMilliseconds(450);
+        _loadingTimer.IsRepeating = false;
+        _loadingTimer.Tick += LoadingTimer_Tick;
     }
 
     internal bool IsSaving => _saving;
 
-    private void Picker_Loaded(object sender, RoutedEventArgs args) => Resume();
-
-    private void Resume()
+    internal void PrepareForOpen(double width, double height)
     {
-        if (_disposed || _lifetime is not null || !IsLoaded) return;
+        if (_disposed || _lifetime is not null) return;
+        Width = width;
+        Height = height;
+        const double cellWidth = 48;
+        double availableWidth = Math.Max(0, width - PickerSurface.Padding.Left - PickerSurface.Padding.Right);
+        double columns = Math.Max(1, Math.Floor(availableWidth / cellWidth));
+        EmojiGrid.Width = Math.Min(availableWidth, columns * cellWidth);
+
         _lifetime = new CancellationTokenSource();
-        SynchronizeSelection();
         _ = LoadAsync();
     }
 
@@ -59,15 +65,18 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         var revision = ++_loadRevision;
         _loading = true;
         var token = _lifetime.Token;
-        SetLoading(!_hasCatalog);
-        if (!_hasCatalog) EmptySurface.Visibility = Visibility.Collapsed;
+        if (!_hasCatalog)
+        {
+            EmptySurface.Visibility = Visibility.Collapsed;
+            _loadingTimer.Start();
+        }
         try
         {
             var atlas = _previews.PrepareAtlasAsync();
             var catalog = await _model.GetMoodTypesAsync(token);
             await atlas.WaitAsync(token);
             token.ThrowIfCancellationRequested();
-            if (revision != _loadRevision || _disposed || !IsLoaded) return;
+            if (revision != _loadRevision || _disposed) return;
             if (!ReferenceEquals(catalog, _catalog))
             {
                 _catalog = catalog;
@@ -102,7 +111,8 @@ public sealed partial class MoodPicker : UserControl, IDisposable
             if (revision == _loadRevision)
             {
                 _loading = false;
-                if (!token.IsCancellationRequested) SetLoading(false);
+                _loadingTimer.Stop();
+                SetLoading(false);
             }
         }
     }
@@ -174,11 +184,9 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         LoadingRing.IsActive = loading;
     }
 
-    internal void PrepareForOpen()
+    private void LoadingTimer_Tick(DispatcherQueueTimer sender, object args)
     {
-        if (_disposed) return;
-        SetLoading(!_hasCatalog);
-        Resume();
+        if (_loading && !_hasCatalog && _lifetime is not null) SetLoading(true);
     }
 
     private void SynchronizeSelection()
@@ -274,15 +282,10 @@ public sealed partial class MoodPicker : UserControl, IDisposable
     private async void Retry_Click(object sender, RoutedEventArgs args) { if (!_loading) await LoadAsync(); }
     internal void FocusSearch() => SearchInput.Focus(FocusState.Keyboard);
 
-    private void Picker_Unloaded(object sender, RoutedEventArgs args)
-    {
-        if (IsLoaded && !_disposed) return;
-        Suspend();
-    }
-
     internal void Suspend()
     {
         _searchTimer.Stop();
+        _loadingTimer.Stop();
         _loadRevision++;
         _loading = false;
         _lifetime?.Cancel();
@@ -291,28 +294,17 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         SetLoading(false);
     }
 
-    private void EmojiViewport_SizeChanged(object sender, SizeChangedEventArgs args)
-    {
-        const double cellWidth = 48;
-        var width = args.NewSize.Width;
-        if (width <= 0 || !double.IsFinite(width)) return;
-        var columns = Math.Max(1, (int)Math.Floor(width / cellWidth));
-        var gridWidth = Math.Min(width, columns * cellWidth);
-        if (EmojiGrid.Width != gridWidth) EmojiGrid.Width = gridWidth;
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        Picker_Unloaded(this, new RoutedEventArgs());
+        Suspend();
         EmojiGrid.ItemsSource = null;
         _catalog = [];
         _visibleItems = [];
         _searchIndex = [];
         _searchTimer.Tick -= SearchTimer_Tick;
-        Loaded -= Picker_Loaded;
-        Unloaded -= Picker_Unloaded;
+        _loadingTimer.Tick -= LoadingTimer_Tick;
         SelectionSaved = null;
     }
 }

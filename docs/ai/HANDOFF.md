@@ -2,6 +2,21 @@
 
 Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Stable mood picker and animation handoff
+
+The picker sets its column width before opening, retains the current result
+source across native closes, and shows the loading ring only for a cold
+request still pending after 450 ms. Bundled emoji bind to recycled cells
+before their Loaded event and retain the shared image on same-cell swaps.
+
+The current loop stays visible while a replacement is being fetched and
+parsed. If the header cannot render the replacement, it uses the confirmed
+emoji's own preview. Superseded loads cannot replace the newer selection;
+clearing a mood releases the displayed animation. The taskbar companion
+retains the last animation during a pending replacement for the same account.
+
+See [the task record](tasks/2026-11-29-mood-picker-stability.md) for validation.
+
 ## Local emoji previews and DevWinUI removal
 
 The WinUI mood picker crops one bundled image sheet for the 580 existing

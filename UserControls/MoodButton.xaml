@@ -22,6 +22,8 @@
             </controls:AuthActionButton.Template>
             <Grid>
                 <icon:SymbolIcon x:Name="FallbackEmoji" Symbol="Emoji" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
+                <controls:MoodEmojiPreview x:Name="SelectedPreview" Width="26" Height="26"
+                                           Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw"/>
                 <controls:AnimatedMoodEmoji x:Name="LoopPlayer" IsLooping="True" Ready="Loop_Ready" Failed="Loop_Failed"/>
             </Grid>
         </controls:AuthActionButton>
