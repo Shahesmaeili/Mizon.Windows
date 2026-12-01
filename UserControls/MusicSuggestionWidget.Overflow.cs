@@ -25,7 +25,8 @@ public sealed partial class MusicSuggestionWidget
     private bool _overflowUnavailable;
     private CanvasGeometry? _overflowClip;
     private Rect _clipBounds;
-    private Size _clipRoot;
+    private Rect _clipPageBounds;
+    private Rect _inlinePageBounds;
 
     private static Vector2 BoundedSignalPoint(Vector2 point) =>
         Vector2.Clamp(point, new(-MaximumSignalReach), new(MaximumSignalReach));
@@ -49,6 +50,7 @@ public sealed partial class MusicSuggestionWidget
     private void UpdateOverflow(double now, bool bursting)
     {
         if (_overflowUnavailable || _reduced || !CanInteract || !_inViewport || _root is not { } root
+            || OverlayHost is not { IsLoaded: true, ActualWidth: > 0, ActualHeight: > 0 } host
             || (_stretchSurface is null && !MayDrawArrivalOutside))
         {
             CloseOverflow();
@@ -75,7 +77,12 @@ public sealed partial class MusicSuggestionWidget
             effects.Union(new Rect(left - padding, top - padding, right - left + padding * 2, bottom - top + padding * 2));
         }
 
-        var exterior = OutsideRoot(effects, root.Size);
+        // The inline canvases belong to the music page beneath the shell header.
+        // Fill every area they cannot reach, including the header inside the XAML root.
+        var inlinePage = host.TransformToVisual(null).TransformBounds(new Rect(0, 0, host.ActualWidth, host.ActualHeight));
+        inlinePage.Intersect(new Rect(0, 0, root.Size.Width, root.Size.Height));
+        _inlinePageBounds = inlinePage;
+        var exterior = GetPopupBounds(effects, inlinePage);
         if (exterior.IsEmpty)
         {
             CloseOverflow();
@@ -126,28 +133,27 @@ public sealed partial class MusicSuggestionWidget
         canvas.Invalidate();
     }
 
-    private static Rect OutsideRoot(Rect content, Size root)
+    private static Rect GetPopupBounds(Rect content, Rect inlinePage)
     {
         if (content.IsEmpty) return Rect.Empty;
 
-        // Put only the exterior in the native window. Tile size keeps the backing
-        // surface stable between adjacent pointer samples and across fractional DPI.
+        var inside = content;
+        inside.Intersect(inlinePage);
         var outside = Rect.Empty;
-        if (content.Left < 0)
-            outside.Union(new Rect(content.Left, content.Top, Math.Min(content.Right, 0) - content.Left, content.Height));
-        if (content.Right > root.Width)
+        if (inside.IsEmpty) outside = content;
+        else
         {
-            var left = Math.Max(root.Width, content.Left);
-            outside.Union(new Rect(left, content.Top, content.Right - left, content.Height));
-        }
-        if (content.Top < 0)
-            outside.Union(new Rect(content.Left, content.Top, content.Width, Math.Min(content.Bottom, 0) - content.Top));
-        if (content.Bottom > root.Height)
-        {
-            var top = Math.Max(root.Height, content.Top);
-            outside.Union(new Rect(content.Left, top, content.Width, content.Bottom - top));
+            if (content.Left < inside.Left)
+                outside.Union(new Rect(content.Left, content.Top, inside.Left - content.Left, content.Height));
+            if (content.Right > inside.Right)
+                outside.Union(new Rect(inside.Right, content.Top, content.Right - inside.Right, content.Height));
+            if (content.Top < inside.Top)
+                outside.Union(new Rect(inside.Left, content.Top, inside.Width, inside.Top - content.Top));
+            if (content.Bottom > inside.Bottom)
+                outside.Union(new Rect(inside.Left, inside.Bottom, inside.Width, content.Bottom - inside.Bottom));
         }
 
+        // Tiling keeps the backing surface stable between adjacent pointer samples.
         if (outside.IsEmpty) return outside;
         const double tile = 32;
         var x = Math.Floor(outside.Left / tile) * tile;
@@ -166,19 +172,24 @@ public sealed partial class MusicSuggestionWidget
 
     private void Overflow_Draw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        if (_overflowRenderer is not { } renderer || _root is not { } root) return;
+        if (_overflowRenderer is not { } renderer) return;
         var drawing = args.DrawingSession;
         var world = _overflowBounds;
-        var rootSize = root.Size;
-        if (_overflowClip is null || !_clipBounds.Equals(world) || !_clipRoot.Equals(rootSize))
+        var page = _inlinePageBounds;
+        if (_overflowClip is null || !_clipBounds.Equals(world) || !_clipPageBounds.Equals(page))
         {
             _overflowClip?.Dispose();
-            using var outer = CanvasGeometry.CreateRectangle(drawing, 0, 0, (float)world.Width, (float)world.Height);
-            using var inner = CanvasGeometry.CreateRectangle(drawing, (float)-world.X, (float)-world.Y,
-                (float)rootSize.Width, (float)rootSize.Height);
-            _overflowClip = outer.CombineWith(inner, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+            var outer = CanvasGeometry.CreateRectangle(drawing, 0, 0, (float)world.Width, (float)world.Height);
+            if (page.IsEmpty || page.Width <= 0 || page.Height <= 0) _overflowClip = outer;
+            else
+            {
+                using (outer)
+                using (var inline = CanvasGeometry.CreateRectangle(drawing, (float)(page.X - world.X), (float)(page.Y - world.Y),
+                    (float)page.Width, (float)page.Height))
+                    _overflowClip = outer.CombineWith(inline, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+            }
             _clipBounds = world;
-            _clipRoot = rootSize;
+            _clipPageBounds = page;
         }
         using var visible = drawing.CreateLayer(1, _overflowClip);
         var original = drawing.Transform;

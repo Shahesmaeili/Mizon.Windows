@@ -49,3 +49,20 @@ The WinUI fixture verified half alpha, the absence of the exterior rim
 on direct opening, a held pull both below and above the new threshold,
 and the existing window-edge cleanup. The JIT and x64 NativeAOT particle
 checks each passed 206,872 assertions, and the scoped MCP suite passed 386.
+
+## Shell header follow-up
+
+Baseline: 466b021b5c1d12d23037269ea38a2fade5d20c43.
+
+The music-page frame clips its inline canvases below the shell header.
+The native popup now draws the part of the effect outside that page
+rectangle in XAML-root coordinates, which includes the shell tabs and
+the area beyond the window. The popup and the inline surfaces share
+one drawing boundary. This boundary follows header height changes
+within the same window size and keeps the popup input-transparent.
+
+The WinUI fixture confirmed that the native drawing clip includes a
+tab above the page and excludes a point already covered by the inline
+canvas. It also checked a live header-height change, focus after
+dismissal and extension beyond the owner window. The scoped MCP suite
+passed 386 assertions.
