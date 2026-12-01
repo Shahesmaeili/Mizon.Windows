@@ -32,7 +32,6 @@ public sealed class RgbMusicLightingService : IDisposable
     private RgbColor? _playbackColor;
     private object? _cloudOwner;
     private MusicCloudLightFrame? _cloudFrame;
-    private long _lastCloudFrameTick;
     private Microsoft.UI.Xaml.Window? _shutdownWindow;
     private volatile bool _isAvailable;
     private int _disposed;
@@ -119,7 +118,6 @@ public sealed class RgbMusicLightingService : IDisposable
             if (_outputCompleted || Volatile.Read(ref _disposed) != 0) return false;
             _cloudOwner = owner;
             _cloudFrame = null;
-            _lastCloudFrameTick = Environment.TickCount64 - TargetFrameIntervalMilliseconds;
             return true;
         }
     }
@@ -129,9 +127,6 @@ public sealed class RgbMusicLightingService : IDisposable
         lock (_outputGate)
         {
             if (!ReferenceEquals(_cloudOwner, owner)) return;
-            var tick = Environment.TickCount64;
-            if (tick - _lastCloudFrameTick < TargetFrameIntervalMilliseconds) return;
-            _lastCloudFrameTick = tick;
             _cloudFrame = frame;
             _outputFrames.Writer.TryWrite(0);
         }
@@ -202,7 +197,7 @@ public sealed class RgbMusicLightingService : IDisposable
     {
         RGBSurface? surface = null;
         OpenRGBDeviceProvider? provider = null;
-        CloudLed[]? lights = null;
+        CloudDevice[]? lights = null;
         var cloudWasShown = false;
         try
         {
@@ -279,9 +274,9 @@ public sealed class RgbMusicLightingService : IDisposable
     private static bool SupportsDirect(OpenRGB.NET.Device device) =>
         Array.Exists(device.Modes, static mode => mode.Name == "Direct");
 
-    private static CloudLed[] CaptureLights(RGBSurface surface)
+    private static CloudDevice[] CaptureLights(RGBSurface surface)
     {
-        var lights = new List<CloudLed>();
+        var controllers = new Dictionary<int, CloudDevice>();
         foreach (var device in surface.Devices)
         {
             if (device.DeviceInfo is not OpenRGBDeviceInfo info) continue;
@@ -291,8 +286,16 @@ public sealed class RgbMusicLightingService : IDisposable
             var center = bounds.Center;
             var size = bounds.Size;
             var spatial = leds.Length > 1;
-            var direct = SupportsDirect(info.OpenRGBDevice);
-            var original = info.OpenRGBDevice.Colors;
+            var source = info.OpenRGBDevice;
+            if (!controllers.TryGetValue(source.Index, out var controller))
+            {
+                var layout = source.Leds.Length <= 1
+                    ? MusicCloudLightLayout.SingleZone
+                    : info.DeviceType == RGBDeviceType.Keyboard ? MusicCloudLightLayout.PerKeyKeyboard : MusicCloudLightLayout.Peripheral;
+                controller = new(SupportsDirect(source), layout);
+                controllers.Add(source.Index, controller);
+            }
+            var original = source.Colors;
             foreach (var led in leds)
             {
                 var point = led.AbsoluteBoundary.Center;
@@ -301,32 +304,42 @@ public sealed class RgbMusicLightingService : IDisposable
                 var color = led.CustomData is int index && (uint)index < (uint)original.Length
                     ? new RgbColor(original[index].R, original[index].G, original[index].B)
                     : new RgbColor(led.Color.GetR(), led.Color.GetG(), led.Color.GetB());
-                lights.Add(new(led, position, spatial, direct, color));
+                controller.Lights.Add(new(led, position, spatial, color));
             }
         }
-        return lights.ToArray();
+        return controllers.Values.ToArray();
     }
 
-    private static void ShowLights(RGBSurface surface, CloudLed[] lights, RgbColor? playback,
+    private static void ShowLights(RGBSurface surface, CloudDevice[] devices, RgbColor? playback,
         MusicCloudLightFrame? cloud, bool restoreCloud)
     {
-        foreach (var light in lights)
+        var now = Environment.TickCount64;
+        var submitted = false;
+        foreach (var device in devices)
         {
-            if (!light.Direct && cloud is null && !restoreCloud) continue;
-            var color = light.Direct && playback.HasValue ? playback.Value : light.Original;
-            if (cloud is { } frame)
+            if (!device.Direct && cloud is null && !restoreCloud) continue;
+            if (cloud is not null && !device.Cadence.TrySubmit(now, device.Layout)) continue;
+
+            var sample = cloud?.Resolve(device.Layout);
+            foreach (var light in device.Lights)
             {
-                var gain = frame.BrightnessAt(light.Position, light.Spatial);
-                var target = gain >= 0 ? 255 : 0;
-                var mix = Math.Abs(gain);
-                color = new(
-                    (byte)MathF.Round(color.Red + (target - color.Red) * mix),
-                    (byte)MathF.Round(color.Green + (target - color.Green) * mix),
-                    (byte)MathF.Round(color.Blue + (target - color.Blue) * mix));
+                var color = device.Direct && playback.HasValue ? playback.Value : light.Original;
+                if (sample is { } frame)
+                {
+                    var gain = frame.BrightnessAt(light.Position, light.Spatial);
+                    var target = gain >= 0 ? 255 : 0;
+                    var mix = Math.Abs(gain);
+                    color = new(
+                        (byte)MathF.Round(color.Red + (target - color.Red) * mix),
+                        (byte)MathF.Round(color.Green + (target - color.Green) * mix),
+                        (byte)MathF.Round(color.Blue + (target - color.Blue) * mix));
+                }
+                light.Led.Color = new RGB.NET.Core.Color(255, (int)color.Red, (int)color.Green, (int)color.Blue);
             }
-            light.Led.Color = new RGB.NET.Core.Color(255, (int)color.Red, (int)color.Green, (int)color.Blue);
+            submitted = true;
         }
-        surface.Update();
+
+        if (submitted) surface.Update();
     }
 
     private void MainWindow_Closed(object? sender, Microsoft.UI.Xaml.WindowEventArgs args) => Dispose();
@@ -381,6 +394,14 @@ public sealed class RgbMusicLightingService : IDisposable
         return true;
     }
 
-    private readonly record struct CloudLed(Led Led, Vector2 Position, bool Spatial, bool Direct, RgbColor Original);
+    private sealed class CloudDevice(bool direct, MusicCloudLightLayout layout)
+    {
+        internal readonly List<CloudLed> Lights = [];
+        internal readonly bool Direct = direct;
+        internal readonly MusicCloudLightLayout Layout = layout;
+        internal MusicCloudLightCadence Cadence;
+    }
+
+    private readonly record struct CloudLed(Led Led, Vector2 Position, bool Spatial, RgbColor Original);
     private readonly record struct RgbColor(byte Red, byte Green, byte Blue);
 }

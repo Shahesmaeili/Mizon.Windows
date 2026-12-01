@@ -50,3 +50,26 @@ card directly. Direct opening can cancel a captured pointer gesture.
   controller navigation suite passed 70 synthetic assertions. Physical
   trackpad feedback, a physical Xbox controller and Narrator require hardware
   or accessibility verification outside these tests.
+
+## Keyboard cadence follow-up
+
+Baseline: 8fa5175be477f52618611a343420be66cda96d16.
+
+The OpenRGB worker paces each physical controller and samples the newest
+render state when it is due. Per-key boards use a 40 ms minimum interval
+and a wider wave whose reach follows the distance from the grab point.
+Single-zone boards use a 90 ms interval and a rounded pulse with a longer
+rise and fade. A release or cancellation still restores the original or
+current playback color immediately through the shared worker.
+
+In the same 60 Hz scripted gesture, OpenRGB color readbacks changed every
+45 ms before and 47 ms after at the median on the Razer DeathStalker V2.
+The median interval on the ASUS TUF keyboard moved from 50 ms to 95 ms.
+The number of observed ASUS changes in the 1.45-second measurement window
+went from 30 to 15. Both devices returned to their starting colors.
+The readbacks measure the OpenRGB controller state, and the model checks
+cover the visible wave's outward travel, including an off-center tear.
+The .NET 11 and NativeAOT model harnesses passed 206,864 assertions,
+the scoped MCP suite passed 386 and the controller navigator passed 70.
+The NativeAOT controller probe also measured roughly 46 ms on Razer and
+93 ms on ASUS and confirmed restoration on both devices.

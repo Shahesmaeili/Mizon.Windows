@@ -6,7 +6,9 @@ Updated: 2026-12-01. This records the latest source and verification checkpoint.
 
 The music cloud follows Mac revision 26f04ac for input feedback. The
 Windows projector exposes InputHapticsManager and RGB.NET renders the
-same gesture locally through the existing OpenRGB service.
+same gesture locally through the existing OpenRGB service. Per-key
+keyboards use a broader, slower wave. Single-zone controllers use a
+longer pulse and an independent 90 ms submission interval.
 See [the haptics and RGB verification](tasks/2026-12-01-music-suggestion-haptics-rgb.md).
 
 ## Mac experimental music cloud and grab cursor

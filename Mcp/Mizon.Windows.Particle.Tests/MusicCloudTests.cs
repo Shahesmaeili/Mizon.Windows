@@ -54,25 +54,53 @@ internal static class MusicCloudTests
 
     private static void VerifyLights(Action<bool, string> check)
     {
-        var shade = MusicCloudLightFrame.Sample(new(28, 0), 1, 0.9f, 0, -1);
+        const MusicCloudLightLayout keyboard = MusicCloudLightLayout.PerKeyKeyboard;
+        const MusicCloudLightLayout oneZone = MusicCloudLightLayout.SingleZone;
+        const MusicCloudLightLayout peripheral = MusicCloudLightLayout.Peripheral;
+        var shade = MusicCloudLightFrame.Sample(new(28, 0), 1, 0.9f, 0, -1, -1).Resolve(keyboard);
         check(shade.BrightnessAt(new(0.5f, 0), true) > shade.BrightnessAt(new(-0.5f, 0), true)
             && shade.BrightnessAt(new(-1, 0), true) < 0,
             "The glow follows the drag and casts a softer shadow on LEDs away from it.");
-        var preBurst = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, MusicCloudShockwave.Delay - 0.01);
-        var near = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, MusicCloudShockwave.Delay + 0.02);
-        var far = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, MusicCloudShockwave.Delay + 0.26);
-        check(preBurst.WaveGain == 0 && near.WaveRadius < far.WaveRadius
-            && near.BrightnessAt(new(0.2f, 0), true) > near.BrightnessAt(new(1, 0), true)
-            && far.BrightnessAt(new(1, 0), true) > far.BrightnessAt(new(0.2f, 0), true),
-            "The LED ring starts on the visual shockwave clock and travels outward.");
-        var oneZone = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, -1);
-        check(oneZone.BrightnessAt(new(-1, 0), false) == oneZone.BrightnessAt(new(1, 0), false)
-            && oneZone.BrightnessAt(Vector2.Zero, false) > 0.5f,
-            "A single-zone device plays the same pulse without relying on spatial coordinates.");
-        var completed = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0,
-            MusicCloudShockwave.Delay + MusicCloudShockwave.Duration + 0.01);
-        check(completed.BrightnessAt(Vector2.Zero, true) == 0 && completed.BrightnessAt(Vector2.Zero, false) == 0,
+
+        var preBurst = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay - 0.01);
+        var near = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay + 0.085);
+        var far = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay + 0.63);
+        var nearKeys = near.Resolve(keyboard);
+        var farKeys = far.Resolve(keyboard);
+        check(preBurst.Resolve(keyboard).WaveGain == 0 && preBurst.Resolve(oneZone).WaveGain == 0
+            && nearKeys.WaveRadius < farKeys.WaveRadius
+            && nearKeys.BrightnessAt(new(0.2f, 0), true) > nearKeys.BrightnessAt(new(1, 0), true)
+            && farKeys.BrightnessAt(new(1, 0), true) > farKeys.BrightnessAt(new(0.2f, 0), true),
+            "The keyboard ring starts on the visual trigger and moves outward over a readable interval.");
+        check(nearKeys.WaveWidth < near.Resolve(peripheral).WaveWidth
+            && farKeys.WaveRadius < far.Resolve(peripheral).WaveRadius,
+            "The per-key wave has a broader, slower front than the peripheral wave.");
+        var diagonal = MusicCloudLightFrame.Sample(new(42, -42), 0.42f, 0, 0, -1,
+            MusicCloudShockwave.Delay + 0.75).Resolve(keyboard);
+        check(diagonal.BrightnessAt(new(-1, 1), true) > 0.12f
+            && diagonal.BrightnessAt(new(-1, 1), true) > diagonal.BrightnessAt(diagonal.Center, true),
+            "An off-center tear sends the visible wave to the far end of the keyboard.");
+
+        var start = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0, -1).Resolve(oneZone);
+        var peak = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0.14, -1).Resolve(oneZone);
+        var tail = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0.32, -1).Resolve(oneZone);
+        check(start.Pulse < peak.Pulse && tail.Pulse < peak.Pulse && tail.Pulse > start.Pulse
+            && peak.BrightnessAt(new(-1, 0), false) == peak.BrightnessAt(new(1, 0), false),
+            "One-zone keyboards ramp up and fade over successive device frames.");
+        var completed = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, MusicCloudLightFrame.PulseDuration + 0.01,
+            MusicCloudShockwave.Delay + MusicCloudLightFrame.WaveDuration + 0.01);
+        check(completed.Resolve(keyboard).BrightnessAt(Vector2.Zero, true) == 0
+            && completed.Resolve(oneZone).BrightnessAt(Vector2.Zero, false) == 0,
             "After the final phase there is no additional color or brightness.");
+
+        var keys = new MusicCloudLightCadence();
+        var zone = new MusicCloudLightCadence();
+        check(keys.TrySubmit(0, keyboard) && zone.TrySubmit(0, oneZone)
+            && !keys.TrySubmit(39, keyboard) && keys.TrySubmit(40, keyboard)
+            && !zone.TrySubmit(89, oneZone) && zone.TrySubmit(90, oneZone),
+            "Each keyboard controller enforces its cadence independently.");
+        check(!zone.TrySubmit(100, oneZone) && zone.TrySubmit(700, oneZone) && !zone.TrySubmit(701, oneZone),
+            "Late updates consume the newest sample without replaying a backlog.");
     }
 
     private static void VerifyFrameGate(Action<bool, string> check)
