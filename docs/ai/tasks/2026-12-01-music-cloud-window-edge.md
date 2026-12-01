@@ -66,3 +66,21 @@ tab above the page and excludes a point already covered by the inline
 canvas. It also checked a live header-height change, focus after
 dismissal and extension beyond the owner window. The scoped MCP suite
 passed 386 assertions.
+
+## Result card material and shadow follow-up
+
+Baseline: 5cecd675a329ac668dd4e1998fd291d931012224.
+
+The card uses a theme-aware in-app AcrylicBrush so it softens the music
+page beneath it. The rim uses the header profile menu's theme resources.
+The card's theme dictionary follows it into the overlay after reparenting.
+A centered Composition drop shadow uses a rounded mask, 20% opacity and
+40 DIPs of blur. The decorative visual is input-transparent and is released
+when the overlay unmounts. The page scrim, gesture and result actions retain
+their existing behavior.
+
+The Debug x64 build passed with nullable warnings treated as errors.
+An isolated native WinUI fixture used the card's XAML and shadow handlers to
+verify dark and light theme brushes after reparenting, resize, release and
+reopen. The scoped MCP access suite passed 386 assertions. The signed-in app's
+rendered appearance and physical controller were outside this check.

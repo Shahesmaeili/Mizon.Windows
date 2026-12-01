@@ -1,11 +1,13 @@
 using Microsoft.Graphics.Canvas.UI;
 using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Mizon.Windows.Common;
@@ -39,6 +41,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private readonly TranslateTransform _detailsOffset = new();
     private readonly Canvas _stretchHost = new() { IsHitTestVisible = false };
     private CanvasControl? _quietSurface, _stretchSurface, _arrivalSurface;
+    private SpriteVisual? _resultShadowVisual;
     private MusicSuggestionSignal? _renderer;
     private MusicCloudActivity? _activity;
     private Window? _window;
@@ -767,6 +770,36 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         Dismiss();
         args.Handled = true;
+    }
+
+    private void ResultShadow_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (!ResultShadowHost.IsLoaded || _resultShadowVisual is not null) return;
+
+        var compositor = ElementCompositionPreview.GetElementVisual(ResultShadowHost).Compositor;
+        var shadow = compositor.CreateDropShadow();
+        shadow.Mask = ResultShadowMask.GetAlphaMask();
+        shadow.Opacity = 0.20f;
+        shadow.BlurRadius = 40;
+        shadow.Offset = Vector3.Zero;
+
+        var visual = compositor.CreateSpriteVisual();
+        visual.RelativeSizeAdjustment = Vector2.One;
+        visual.Shadow = shadow;
+        ElementCompositionPreview.SetElementChildVisual(ResultShadowHost, visual);
+        _resultShadowVisual = visual;
+    }
+
+    private void ResultShadow_Unloaded(object sender, RoutedEventArgs args)
+    {
+        if (ResultShadowHost.IsLoaded || _resultShadowVisual is not { } visual) return;
+
+        _resultShadowVisual = null;
+        ElementCompositionPreview.SetElementChildVisual(ResultShadowHost, null);
+        using var shadow = (DropShadow)visual.Shadow;
+        visual.Shadow = null;
+        shadow.Mask = null;
+        visual.Dispose();
     }
 
     private void Overlay_SizeChanged(object sender, SizeChangedEventArgs args)

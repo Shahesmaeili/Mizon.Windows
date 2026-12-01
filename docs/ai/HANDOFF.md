@@ -4,8 +4,9 @@ Updated: 2026-12-01. This records the latest source and verification checkpoint.
 
 ## Music cloud settling, result backdrop and window edge
 
-The suggestion card fades in a translucent scrim. An unconstrained
-WinUI popup extends the cloud and arrival strands over the shell tabs
+The suggestion card uses in-app acrylic with the profile-menu stroke and
+a soft, centered shadow. It fades in a translucent page scrim.
+An unconstrained WinUI popup extends the cloud and arrival strands over the shell tabs
 and past the window. Its mask follows the live music-page bounds.
 The tear threshold is about 276 DIPs.
 See [the window-edge and RGB check](tasks/2026-12-01-music-cloud-window-edge.md).
