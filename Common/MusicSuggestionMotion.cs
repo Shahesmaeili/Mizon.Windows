@@ -6,7 +6,7 @@ namespace Mizon.Windows.Common;
 internal readonly record struct MusicSuggestionPull(Vector2 Offset, double Strength)
 {
     internal const double Side = 116;
-    internal const double ActivationDistance = Side * 0.36 * 4.4;
+    internal const double ActivationDistance = Side * 0.36 * 6.6;
     internal const double CollapseSeconds = 0.32;
     internal const double BurstSeconds = 1.92;
     internal const double ExpandedSeconds = 2;

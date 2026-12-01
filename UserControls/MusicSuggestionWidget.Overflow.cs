@@ -44,10 +44,12 @@ public sealed partial class MusicSuggestionWidget
     private Rect CardBoundsInRoot() => ResultCard.TransformToVisual(null)
         .TransformBounds(new(0, 0, ResultCard.ActualWidth, ResultCard.ActualHeight));
 
+    private bool MayDrawArrivalOutside => _arrivalSurface is not null && _arrivalOffset != Vector2.Zero;
+
     private void UpdateOverflow(double now, bool bursting)
     {
         if (_overflowUnavailable || _reduced || !CanInteract || !_inViewport || _root is not { } root
-            || (_stretchSurface is null && _arrivalSurface is null))
+            || (_stretchSurface is null && !MayDrawArrivalOutside))
         {
             CloseOverflow();
             return;
@@ -61,7 +63,7 @@ public sealed partial class MusicSuggestionWidget
             var half = StretchSide(bursting) / 2;
             effects = new(center.X - half, center.Y - half, half * 2, half * 2);
         }
-        if (_arrivalSurface is not null && ResultCard.ActualWidth > 0 && ResultCard.ActualHeight > 0)
+        if (MayDrawArrivalOutside && ResultCard.ActualWidth > 0 && ResultCard.ActualHeight > 0)
         {
             var card = CardBoundsInRoot();
             var end = center + _arrivalOffset;
@@ -191,7 +193,7 @@ public sealed partial class MusicSuggestionWidget
                     _burstStart < 0 ? -1 : _frameTime - _burstStart);
             }
 
-            if (_arrivalSurface is not null && ResultCard.ActualWidth > 0 && ResultCard.ActualHeight > 0)
+            if (MayDrawArrivalOutside && ResultCard.ActualWidth > 0 && ResultCard.ActualHeight > 0)
                 renderer.DrawArrival(drawing, center, center + _arrivalOffset, CardBoundsInRoot(), _overflowTime - _arrivalStart, IsDark);
         }
         finally { drawing.Transform = original; }

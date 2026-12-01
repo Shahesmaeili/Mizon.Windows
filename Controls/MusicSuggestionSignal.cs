@@ -365,7 +365,6 @@ internal sealed class MusicSuggestionSignal : IDisposable
     {
         if (age is < 0 or >= 1.12 || bounds.Width <= 0 || bounds.Height <= 0) return;
         var ink = dark ? DarkInk : LightInk;
-        DrawArrivalHalo(drawing, bounds, age, ink);
         Span<Vector2> outline = stackalloc Vector2[53];
         var outlineLength = RoundedOutline(bounds, outline);
         var border = outline[..outlineLength];
@@ -391,20 +390,6 @@ internal sealed class MusicSuggestionSignal : IDisposable
         }
     }
 
-    private void DrawArrivalHalo(CanvasDrawingSession drawing, Rect bounds, double age, Color ink)
-    {
-        var phase = (age - 0.34) / 0.78;
-        if (phase is <= 0 or >= 1) return;
-        var spread = 42 * (1 - Math.Pow(1 - phase, 2));
-        var radius = (float)(20 + spread * 0.42);
-        var outer = new Rect(bounds.X - spread, bounds.Y - spread, bounds.Width + spread * 2, bounds.Height + spread * 2);
-        var light = Math.Pow(Math.Sin(Math.PI * phase), 1.4);
-        using var shadow = new CanvasCommandList(_device);
-        using (var source = shadow.CreateDrawingSession())
-            source.DrawRoundedRectangle(outer, radius, radius, Opacity(ink, 0.27 * light), 5f);
-        DrawBlur(drawing, shadow, 5f);
-        drawing.DrawRoundedRectangle(outer, radius, radius, Opacity(ink, 0.26 * light), 1.1f);
-    }
 
     private void Streak(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, double time, Color ink, float width)
     {

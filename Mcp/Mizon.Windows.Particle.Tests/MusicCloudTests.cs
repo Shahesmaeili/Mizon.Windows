@@ -137,6 +137,16 @@ internal static class MusicCloudTests
     private static void VerifyFrameGate(Action<bool, string> check)
     {
         var gate = new MusicCloudTearGate();
+        const float formerDistance = 183.744f;
+        var shorterPull = MusicSuggestionPull.FromTranslation(new(formerDistance, 0));
+        check(Math.Abs(shorterPull.Strength - 2d / 3) < 0.00001
+            && MusicSuggestionPull.FromTranslation(new(275, 0)).Strength < 1
+            && MusicSuggestionPull.FromTranslation(new(276, 0)).Strength == 1,
+            "The trigger needs one and a half times the former pointer travel.");
+        gate.Begin(0);
+        gate.Update(shorterPull.Strength, 0.02);
+        check(!gate.TrySample(0.04), "Holding at the former threshold stays in the pull state.");
+
         gate.Begin(1);
         gate.Update(1, 1.029);
         check(!gate.TrySample(1.02), "A stale display tick cannot sample a newer pointer crossing.");

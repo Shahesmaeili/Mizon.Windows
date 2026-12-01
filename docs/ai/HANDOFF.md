@@ -4,9 +4,9 @@ Updated: 2026-12-01. This records the latest source and verification checkpoint.
 
 ## Music cloud settling, result backdrop and window edge
 
-The suggestion card fades in a darker scrim. The cloud and its soft
-arrival rim continue at the edge through an unconstrained WinUI popup.
-The particle recovery and keyboard gain follow continuous easing curves.
+The suggestion card fades in a translucent scrim. The cloud and the
+pull's arrival strands continue at the edge through an unconstrained
+WinUI popup. The tear threshold is now about 276 DIPs.
 See [the window-edge and RGB check](tasks/2026-12-01-music-cloud-window-edge.md).
 
 ## Music suggestion haptics and RGB

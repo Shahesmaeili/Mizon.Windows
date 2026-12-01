@@ -34,3 +34,18 @@ The existing scoped MCP suite passed 386 and the synthetic controller
 navigator passed 70. The RGB readings come from OpenRGB's controller
 state. Physical color output and multi-monitor DPI were outside the
 native fixture.
+
+## Backdrop and pull distance follow-up
+
+Baseline: cb1ff71b002abd5aaead71314f8ae54a08449f05.
+
+The scrim's black alpha is halved from 166 to 83. The card retains its
+fade and original arrival paths. The expanding decorative halo has been
+removed. Pulling about 276 DIPs triggers a frame-sampled tear, compared
+with about 184 DIPs before. Pointer-driven paths can still travel past the
+edge of the owner window.
+
+The WinUI fixture verified half alpha, the absence of the exterior rim
+on direct opening, a held pull both below and above the new threshold,
+and the existing window-edge cleanup. The JIT and x64 NativeAOT particle
+checks each passed 206,872 assertions, and the scoped MCP suite passed 386.
