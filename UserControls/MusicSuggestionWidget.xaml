@@ -6,7 +6,7 @@
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
     Loaded="Widget_Loaded" Unloaded="Widget_Unloaded" ActualThemeChanged="Theme_Changed"
-    EffectiveViewportChanged="Widget_ViewportChanged">
+    EffectiveViewportChanged="Widget_ViewportChanged" PreviewKeyDown="Widget_PreviewKeyDown">
     <Grid Height="116" FlowDirection="LeftToRight">
         <Grid Width="116" Height="116" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Grid x:Name="SignalHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>

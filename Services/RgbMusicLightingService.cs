@@ -1,10 +1,12 @@
 using Mizon.API.Client.Responses.Musics;
+using Mizon.Windows.Common;
 using RGB.NET.Core;
 using RGB.NET.Devices.OpenRGB;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -12,8 +14,7 @@ using System.Threading.Tasks;
 namespace Mizon.Windows.Services;
 
 /// <summary>
-/// Drives the OpenRGB surface from server-authored waveform frames. It never reads the
-/// local audio stream, so every device renders the same beat envelope for a given track.
+/// Shares one OpenRGB output between the playback waveform and the music suggestion cloud.
 /// </summary>
 public sealed class RgbMusicLightingService : IDisposable
 {
@@ -21,14 +22,17 @@ public sealed class RgbMusicLightingService : IDisposable
     private readonly List<WaveformResponse> _waveforms = [];
     private readonly List<RgbColor> _palette = [];
     private static readonly RgbColor PausedColor = new(230, 255, 13);
-    private readonly Channel<RgbColor> _outputFrames = Channel.CreateBounded<RgbColor>(new BoundedChannelOptions(1)
+    private readonly Lock _outputGate = new();
+    private readonly Channel<byte> _outputFrames = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
     {
         SingleReader = true,
-        SingleWriter = true,
         FullMode = BoundedChannelFullMode.DropOldest,
         AllowSynchronousContinuations = false
     });
-    private Task? _outputTask;
+    private RgbColor? _playbackColor;
+    private object? _cloudOwner;
+    private MusicCloudLightFrame? _cloudFrame;
+    private long _lastCloudFrameTick;
     private Microsoft.UI.Xaml.Window? _shutdownWindow;
     private volatile bool _isAvailable;
     private int _disposed;
@@ -38,6 +42,7 @@ public sealed class RgbMusicLightingService : IDisposable
     private double _smoothedBrightness = MinimumPlaybackBrightness;
     private long _lastFrameTick;
     private bool _initializationAttempted;
+    private bool _outputCompleted;
     private bool _isPaused;
 
     public bool IsAvailable => _isAvailable && Volatile.Read(ref _disposed) == 0;
@@ -66,7 +71,7 @@ public sealed class RgbMusicLightingService : IDisposable
 
     public void Update(TimeSpan position, bool isPlaying)
     {
-        if (!IsAvailable || _isPaused)
+        if (!IsAvailable || _isPaused || _palette.Count == 0)
             return;
 
         var tick = Environment.TickCount64;
@@ -98,7 +103,7 @@ public sealed class RgbMusicLightingService : IDisposable
     public void SetPaused()
     {
         _isPaused = true;
-        if (!IsAvailable)
+        if (Volatile.Read(ref _disposed) != 0 || _palette.Count == 0)
             return;
 
         _smoothedBrightness = 1d;
@@ -106,42 +111,52 @@ public sealed class RgbMusicLightingService : IDisposable
         ApplyFrame(PausedColor, 1d);
     }
 
+    internal bool BeginCloud(object owner)
+    {
+        EnsureInitialized();
+        lock (_outputGate)
+        {
+            if (_outputCompleted || Volatile.Read(ref _disposed) != 0) return false;
+            _cloudOwner = owner;
+            _cloudFrame = null;
+            _lastCloudFrameTick = Environment.TickCount64 - TargetFrameIntervalMilliseconds;
+            return true;
+        }
+    }
+
+    internal void ShowCloud(object owner, MusicCloudLightFrame frame)
+    {
+        lock (_outputGate)
+        {
+            if (!ReferenceEquals(_cloudOwner, owner)) return;
+            var tick = Environment.TickCount64;
+            if (tick - _lastCloudFrameTick < TargetFrameIntervalMilliseconds) return;
+            _lastCloudFrameTick = tick;
+            _cloudFrame = frame;
+            _outputFrames.Writer.TryWrite(0);
+        }
+    }
+
+    internal void EndCloud(object owner)
+    {
+        lock (_outputGate)
+        {
+            if (!ReferenceEquals(_cloudOwner, owner)) return;
+            _cloudOwner = null;
+            _cloudFrame = null;
+            _outputFrames.Writer.TryWrite(0);
+        }
+    }
+
     private void EnsureInitialized()
     {
-        if (_initializationAttempted || Volatile.Read(ref _disposed) != 0)
-            return;
-
-        _initializationAttempted = true;
-        _shutdownWindow = App.MainMizonWindow;
-        if (_shutdownWindow is not null)
-            _shutdownWindow.Closed += MainWindow_Closed;
-
-        RGBSurface? surface = null;
-        try
+        lock (_outputGate)
         {
-            var definition = new OpenRGBServerDefinition
-            {
-                Ip = "127.0.0.1",
-                Port = 6742,
-                ClientName = "Mizon"
-            };
-
-            OpenRGBDeviceProvider.Instance.AddDeviceDefinition(definition);
-            OpenRGBDeviceProvider.Instance.Initialize(throwExceptions: false);
-
-            surface = new RGBSurface();
-            surface.Attach(OpenRGBDeviceProvider.Instance.Devices);
-            _isAvailable = surface.Devices.Any();
-            var outputSurface = surface;
-            _outputTask = Task.Run(() => ProcessOutputFramesAsync(outputSurface));
-            surface = null; // The output worker now owns cleanup, including during shutdown.
-        }
-        catch (Exception exception)
-        {
-            // OpenRGB is optional. A missing server/device must never interrupt music playback.
-            AppLog.Error("OpenRGB initialization failed.", exception);
-            _isAvailable = false;
-            surface?.Dispose();
+            if (_initializationAttempted || Volatile.Read(ref _disposed) != 0) return;
+            _initializationAttempted = true;
+            _shutdownWindow = App.MainMizonWindow;
+            if (_shutdownWindow is not null) _shutdownWindow.Closed += MainWindow_Closed;
+            _ = Task.Run(ProcessOutputFramesAsync);
         }
     }
 
@@ -166,7 +181,7 @@ public sealed class RgbMusicLightingService : IDisposable
 
     private void ApplyFrame(RgbColor color, double brightness)
     {
-        if (!IsAvailable)
+        if (Volatile.Read(ref _disposed) != 0 || _palette.Count == 0)
             return;
 
         // Preserve the PrimaryAccentColor hue, but normalize its value so a naturally dark
@@ -176,38 +191,142 @@ public sealed class RgbMusicLightingService : IDisposable
         var red = (byte)Math.Round(Math.Min(255d, color.Red * colorScale * brightness));
         var green = (byte)Math.Round(Math.Min(255d, color.Green * colorScale * brightness));
         var blue = (byte)Math.Round(Math.Min(255d, color.Blue * colorScale * brightness));
-        // A slow driver retains only the latest pending color; UI/audio callbacks
-        // never wait for hardware I/O and never create a task for each frame.
-        _outputFrames.Writer.TryWrite(new RgbColor(red, green, blue));
+        lock (_outputGate)
+        {
+            _playbackColor = new(red, green, blue);
+            _outputFrames.Writer.TryWrite(0);
+        }
     }
 
-    private async Task ProcessOutputFramesAsync(RGBSurface surface)
+    private async Task ProcessOutputFramesAsync()
     {
+        RGBSurface? surface = null;
+        OpenRGBDeviceProvider? provider = null;
+        CloudLed[]? lights = null;
+        var cloudWasShown = false;
         try
         {
-            await foreach (var color in _outputFrames.Reader.ReadAllAsync().ConfigureAwait(false))
+            provider = OpenRGBDeviceProvider.Instance;
+            provider.ForceAddAllDevices = true;
+            provider.AddDeviceDefinition(new() { Ip = "127.0.0.1", Port = 6742, ClientName = "Mizon" });
+            provider.Initialize(throwExceptions: false);
+            surface = new();
+            surface.Attach(provider.Devices.Where(SupportsCloud));
+            lights = CaptureLights(surface);
+            if (lights.Length == 0) return;
+            _isAvailable = true;
+
+            await foreach (var _ in _outputFrames.Reader.ReadAllAsync().ConfigureAwait(false))
             {
-                if (Volatile.Read(ref _disposed) != 0)
-                    break;
+                if (Volatile.Read(ref _disposed) != 0) break;
 
-                foreach (var device in surface.Devices)
-                    foreach (var led in device)
-                        led.Color = new RGB.NET.Core.Color(255, (int)color.Red, (int)color.Green, (int)color.Blue);
-
-                surface.Update();
+                RgbColor? playback;
+                MusicCloudLightFrame? cloud;
+                lock (_outputGate)
+                {
+                    playback = _playbackColor;
+                    cloud = _cloudFrame;
+                }
+                if (playback is null && cloud is null && !cloudWasShown) continue;
+                ShowLights(surface, lights, playback, cloud, cloudWasShown);
+                cloudWasShown = cloud.HasValue;
             }
         }
         catch (Exception exception)
         {
-            AppLog.Error("OpenRGB frame output failed.", exception);
+            AppLog.Error("OpenRGB output failed.", exception);
         }
         finally
         {
             _isAvailable = false;
-            _outputFrames.Writer.TryComplete();
-            try { surface.Dispose(); }
+            RgbColor? playback;
+            lock (_outputGate)
+            {
+                _outputCompleted = true;
+                _outputFrames.Writer.TryComplete();
+                _cloudOwner = null;
+                _cloudFrame = null;
+                playback = _playbackColor;
+            }
+            try
+            {
+                if (surface is not null && lights is not null && cloudWasShown)
+                    ShowLights(surface, lights, playback, null, restoreCloud: true);
+                surface?.Dispose();
+            }
             catch (Exception exception) { AppLog.Error("OpenRGB surface cleanup failed.", exception); }
+            finally
+            {
+                try { provider?.Dispose(); }
+                catch (Exception exception) { AppLog.Error("OpenRGB connection cleanup failed.", exception); }
+            }
         }
+    }
+
+    private static bool SupportsCloud(IRGBDevice device)
+    {
+        if (device.DeviceInfo is not OpenRGBDeviceInfo info) return false;
+        var source = info.OpenRGBDevice;
+        if (SupportsDirect(source)) return true;
+
+        // Some built-in keyboard controllers accept colors in their existing Static mode.
+        // Leave fixed/vendor animations alone and keep those controllers out of playback sync.
+        return (uint)source.ActiveModeIndex < (uint)source.Modes.Length
+            && source.ActiveMode is { Name: "Static" } mode
+            && mode.Flags.HasFlag(OpenRGB.NET.ModeFlags.HasPerLedColor);
+    }
+
+    private static bool SupportsDirect(OpenRGB.NET.Device device) =>
+        Array.Exists(device.Modes, static mode => mode.Name == "Direct");
+
+    private static CloudLed[] CaptureLights(RGBSurface surface)
+    {
+        var lights = new List<CloudLed>();
+        foreach (var device in surface.Devices)
+        {
+            if (device.DeviceInfo is not OpenRGBDeviceInfo info) continue;
+            var leds = device.ToArray();
+            if (leds.Length == 0) continue;
+            var bounds = new RGB.NET.Core.Rectangle(leds.Select(led => led.AbsoluteBoundary));
+            var center = bounds.Center;
+            var size = bounds.Size;
+            var spatial = leds.Length > 1;
+            var direct = SupportsDirect(info.OpenRGBDevice);
+            var original = info.OpenRGBDevice.Colors;
+            foreach (var led in leds)
+            {
+                var point = led.AbsoluteBoundary.Center;
+                var position = new Vector2((point.X - center.X) * 2 / Math.Max(1f, size.Width),
+                    (point.Y - center.Y) * 2 / Math.Max(1f, size.Height));
+                var color = led.CustomData is int index && (uint)index < (uint)original.Length
+                    ? new RgbColor(original[index].R, original[index].G, original[index].B)
+                    : new RgbColor(led.Color.GetR(), led.Color.GetG(), led.Color.GetB());
+                lights.Add(new(led, position, spatial, direct, color));
+            }
+        }
+        return lights.ToArray();
+    }
+
+    private static void ShowLights(RGBSurface surface, CloudLed[] lights, RgbColor? playback,
+        MusicCloudLightFrame? cloud, bool restoreCloud)
+    {
+        foreach (var light in lights)
+        {
+            if (!light.Direct && cloud is null && !restoreCloud) continue;
+            var color = light.Direct && playback.HasValue ? playback.Value : light.Original;
+            if (cloud is { } frame)
+            {
+                var gain = frame.BrightnessAt(light.Position, light.Spatial);
+                var target = gain >= 0 ? 255 : 0;
+                var mix = Math.Abs(gain);
+                color = new(
+                    (byte)MathF.Round(color.Red + (target - color.Red) * mix),
+                    (byte)MathF.Round(color.Green + (target - color.Green) * mix),
+                    (byte)MathF.Round(color.Blue + (target - color.Blue) * mix));
+            }
+            light.Led.Color = new RGB.NET.Core.Color(255, (int)color.Red, (int)color.Green, (int)color.Blue);
+        }
+        surface.Update();
     }
 
     private void MainWindow_Closed(object? sender, Microsoft.UI.Xaml.WindowEventArgs args) => Dispose();
@@ -262,5 +381,6 @@ public sealed class RgbMusicLightingService : IDisposable
         return true;
     }
 
+    private readonly record struct CloudLed(Led Led, Vector2 Position, bool Spatial, bool Direct, RgbColor Original);
     private readonly record struct RgbColor(byte Red, byte Green, byte Blue);
 }

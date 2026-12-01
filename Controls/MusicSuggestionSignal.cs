@@ -71,7 +71,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
                 DrawStrike(drawing, tip, center + dots[strike.EchoTarget].Point, age - strike.Echo, strike.Seed + 12, ink, glow);
         }
         if (activity.Motes.Count > 0) DrawMotes(drawing, center, activity.Motes, time, ink);
-        DrawShockwave(drawing, center, burstAge - 0.255, ink, glow);
+        DrawShockwave(drawing, center, burstAge - MusicCloudShockwave.Delay, ink, glow);
         if (activity.Burst is not { } burst) return;
 
         DrawBurst(drawing, center, burst, ink);
@@ -88,9 +88,9 @@ internal sealed class MusicSuggestionSignal : IDisposable
     private void DrawShockwave(CanvasDrawingSession drawing, Vector2 center, double age, Color ink,
         CanvasRadialGradientBrush glow)
     {
-        if (age is < 0 or >= 0.92) return;
-        var radius = (float)(6 + 150 * (1 - Math.Exp(-3.5 * age)));
-        var gain = Math.Exp(-4.3 * age);
+        if (age is < 0 or >= MusicCloudShockwave.Duration) return;
+        var radius = (float)MusicCloudShockwave.Radius(age);
+        var gain = MusicCloudShockwave.Gain(age);
         BlurCircle(drawing, center, radius, Opacity(ink, 0.58 * gain), 8, 3.2f);
         BlurCircle(drawing, center, radius, Opacity(ink, 0.82 * gain), 3.1f, 0.85f);
         DrawGlow(drawing, center, radius + 8, 0.55 * Math.Exp(-4.8 * age), glow);

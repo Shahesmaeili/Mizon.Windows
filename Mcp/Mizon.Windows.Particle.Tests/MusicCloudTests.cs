@@ -8,6 +8,71 @@ internal static class MusicCloudTests
         VerifyFrameGate(check);
         VerifyPressAndReturn(check);
         VerifyDelayedFilaments(check);
+        VerifyFeedback(check);
+        VerifyLights(check);
+    }
+
+    private static void VerifyFeedback(Action<bool, string> check)
+    {
+        var feedback = new MusicSuggestionFeedback();
+        check(feedback.Begin(0) == MusicSuggestionPulse.Alignment, "Press plays a Mac alignment tap.");
+        check(feedback.Move(0.45, 0.1) == MusicSuggestionPulse.Alignment && feedback.Hold(2) == MusicSuggestionPulse.None,
+            "At 45 percent the step can tick while the held pointer remains silent.");
+        check(feedback.Move(0.5, 2.1) == MusicSuggestionPulse.Alignment
+            && feedback.Hold(2.47) == MusicSuggestionPulse.None
+            && feedback.Hold(2.50) == MusicSuggestionPulse.Generic
+            && feedback.Hold(2.52) == MusicSuggestionPulse.None
+            && feedback.Hold(2.90) == MusicSuggestionPulse.Generic,
+            "A half-strength hold repeats at the Mac interval without new movement.");
+        check(feedback.Move(0.95, 3) == MusicSuggestionPulse.Alignment
+            && feedback.Hold(3.10) == MusicSuggestionPulse.None
+            && feedback.Hold(3.12) == MusicSuggestionPulse.Generic,
+            "Near the threshold, the hold ticks faster.");
+        feedback.Begin(0);
+        check(feedback.Move(0.7, 0.02) == MusicSuggestionPulse.None
+            && feedback.Move(0.7, 0.04) == MusicSuggestionPulse.None
+            && feedback.Move(0.6, 0.05) == MusicSuggestionPulse.Alignment
+            && feedback.Move(0.8, 0.1) == MusicSuggestionPulse.Alignment,
+            "Movement ticks in both directions and remembers steps suppressed by the 30 ms cooldown.");
+        check(feedback.End() == MusicSuggestionPulse.Generic && feedback.Hold(10) == MusicSuggestionPulse.None,
+            "Short release plays one pulse and clears the held feedback.");
+        feedback.Begin(0);
+        check(feedback.Move(0.15, 0.3) == MusicSuggestionPulse.None && feedback.End() == MusicSuggestionPulse.None,
+            "A release at the lower boundary has no extra tap.");
+        feedback.Begin(0);
+        feedback.Move(1, 0.3);
+        check(feedback.Hold(0.8) == MusicSuggestionPulse.None
+            && feedback.Tear(1) == MusicSuggestionPulse.LevelChange
+            && feedback.Hold(2) == MusicSuggestionPulse.None && feedback.End() == MusicSuggestionPulse.None,
+            "A confirmed tear plays once, suppresses the hold and leaves release silent.");
+        feedback.Begin(0);
+        feedback.Move(0.8, 0.5);
+        feedback = default;
+        check(feedback.Hold(2) == MusicSuggestionPulse.None && feedback.End() == MusicSuggestionPulse.None,
+            "Cancel drops feedback without sending release or later pulses.");
+    }
+
+    private static void VerifyLights(Action<bool, string> check)
+    {
+        var shade = MusicCloudLightFrame.Sample(new(28, 0), 1, 0.9f, 0, -1);
+        check(shade.BrightnessAt(new(0.5f, 0), true) > shade.BrightnessAt(new(-0.5f, 0), true)
+            && shade.BrightnessAt(new(-1, 0), true) < 0,
+            "The glow follows the drag and casts a softer shadow on LEDs away from it.");
+        var preBurst = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, MusicCloudShockwave.Delay - 0.01);
+        var near = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, MusicCloudShockwave.Delay + 0.02);
+        var far = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, MusicCloudShockwave.Delay + 0.26);
+        check(preBurst.WaveGain == 0 && near.WaveRadius < far.WaveRadius
+            && near.BrightnessAt(new(0.2f, 0), true) > near.BrightnessAt(new(1, 0), true)
+            && far.BrightnessAt(new(1, 0), true) > far.BrightnessAt(new(0.2f, 0), true),
+            "The LED ring starts on the visual shockwave clock and travels outward.");
+        var oneZone = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, -1);
+        check(oneZone.BrightnessAt(new(-1, 0), false) == oneZone.BrightnessAt(new(1, 0), false)
+            && oneZone.BrightnessAt(Vector2.Zero, false) > 0.5f,
+            "A single-zone device plays the same pulse without relying on spatial coordinates.");
+        var completed = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0,
+            MusicCloudShockwave.Delay + MusicCloudShockwave.Duration + 0.01);
+        check(completed.BrightnessAt(Vector2.Zero, true) == 0 && completed.BrightnessAt(Vector2.Zero, false) == 0,
+            "After the final phase there is no additional color or brightness.");
     }
 
     private static void VerifyFrameGate(Action<bool, string> check)

@@ -92,7 +92,9 @@ permissions. Suggestion actions take only section and action. Opening
 it brings the visible home page's widget into view and uses the same local
 picker as keyboard and controller input. It never starts playback or makes
 an API request. A control-only caller receives the usual outcome without
-the suggested track snapshot.
+the suggested track snapshot. Haptics and OpenRGB are local signals
+from the captured pointer gesture. MCP and controller activation use
+the direct suggestion action and share its card and dismissal state.
 
 ## Arguments and bounded state
 

@@ -31,6 +31,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private readonly DispatcherQueueTimer _clock;
     private readonly DispatcherQueueTimer _reveal;
     private readonly DispatcherQueueTimer _autoClose;
+    private readonly DispatcherQueueTimer _holdFeedback;
+    private readonly MusicSuggestionHaptics _haptics = new();
     private readonly MusicCloudProjection.Dot[] _dots = new MusicCloudProjection.Dot[MusicCloudProjection.Count];
     private readonly TranslateTransform _headerOffset = new();
     private readonly TranslateTransform _titleOffset = new();
@@ -45,6 +47,10 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private Vector2 _press, _burstRest, _burstTip, _arrivalOffset;
     private Vector2? _pointerSpot;
     private MusicCloudTearGate _tearGate;
+    private MusicSuggestionFeedback _feedback;
+    private bool _inputFeedback, _rgbGesture;
+    private float _pulseStrength;
+    private double _pulseStart = -1;
     private bool _tracking, _illuminated, _samplingPull;
     private double _illumination = 0.42, _illuminationFrom = 0.42, _illuminationStart;
     private double _frameTime, _textStart = -1;
@@ -71,11 +77,15 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _autoClose = DispatcherQueue.CreateTimer();
         _autoClose.IsRepeating = false;
         _autoClose.Tick += AutoClose_Tick;
+        _holdFeedback = DispatcherQueue.CreateTimer();
+        _holdFeedback.Interval = TimeSpan.FromMilliseconds(40);
+        _holdFeedback.Tick += HoldFeedback_Tick;
     }
 
     public LocalizationService Localization => LocalizationService.Current;
     public MusicDiscoveryViewModel? Discovery { get; set; }
     internal Grid? OverlayHost { get; set; }
+    internal RgbMusicLightingService? Lighting { get; set; }
     internal DiscoveryMusicItemViewModel? ActiveSuggestion { get; private set; }
     internal bool MatchesGenre { get; private set; }
     internal int Position { get; private set; }
@@ -196,7 +206,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void UpdateTimer()
     {
-        var shouldRun = CanInteract && _inViewport && !_reduced;
+        var shouldRun = CanInteract && _inViewport && (!_reduced || _rgbGesture);
         if (shouldRun && !_clock.IsRunning) _clock.Start();
         else if (!shouldRun && _clock.IsRunning) _clock.Stop();
     }
@@ -277,6 +287,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var returning = _activity?.Motion.IsReturning(now) == true;
         var moving = !_reduced && (_tracking || bursting || returning || _spring.At(now).Offset.LengthSquared() > 0.25f * 0.25f);
         var opacity = UpdateIllumination(now, _tracking || bursting || tension > 0.01);
+        UpdateCloudLighting(now, (float)opacity, (float)tension);
         if (moving && OverlayHost is { IsLoaded: true } host)
         {
             if (_stretchSurface is null)
@@ -376,7 +387,14 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
         BeginPull(centered, selected);
         _pointer = args.Pointer;
-        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse) PullTarget.SetGrabbing(true);
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse)
+        {
+            PullTarget.SetGrabbing(true);
+            _inputFeedback = true;
+            _haptics.Begin();
+            _holdFeedback.Start();
+        }
+        BeginCloudLighting(Time);
         OpenButton.Focus(FocusState.Pointer);
         args.Handled = true;
     }
@@ -420,6 +438,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _pull = MusicSuggestionPull.FromTranslation(_pointerSpot.Value - _press);
         _tearGate.Update(_pull.Strength, now);
         _spring.Retarget(_pull.Offset, now);
+        if (_inputFeedback) ApplyFeedback(_feedback.Move(_pull.Strength, now), now);
     }
 
     private static Vector2 PointerPosition(Point point) => AsVector(point) - new Vector2((float)MusicSuggestionPull.Side / 2);
@@ -449,6 +468,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
         }
         StopSamplingPull();
         _burstStart = time;
+        _holdFeedback.Stop();
+        if (_inputFeedback) ApplyFeedback(_feedback.Tear(time), time);
+        else MarkLightingPulse(MusicSuggestionPulse.LevelChange, time);
         Settle(time);
     }
 
@@ -466,8 +488,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
         StopSamplingPull();
         _tracking = false;
         _pointerSpot = PointerPosition(position);
-        ReleaseCapture(position);
         var now = Time;
+        EndFeedback(now);
+        ReleaseCapture(position);
         if (_burstStart < 0)
         {
             _activity?.Motion.Release(now, _spring.At(now));
@@ -526,6 +549,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void StopPull()
     {
+        CancelFeedback();
         ReleaseCapture();
         PullTarget.ClearState();
         _tracking = _illuminated = false;
@@ -538,6 +562,14 @@ public sealed partial class MusicSuggestionWidget : UserControl
         RemoveStretch();
         if (_quietSurface is { } quiet) quiet.Opacity = 0.42;
         UpdateTimer();
+    }
+
+    private void Widget_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (!_tracking || (args.Key is not (VirtualKey.Escape or VirtualKey.GamepadB)
+            && args.OriginalKey != VirtualKey.GamepadB)) return;
+        StopPull();
+        args.Handled = true;
     }
 
     private void Open_Click(object sender, RoutedEventArgs args) => TryOpen(default, autoClose: false);
@@ -571,6 +603,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         if (!CanInteract || !_inViewport || Discovery is null || OverlayHost is not { IsLoaded: true } host) return false;
         if (ActiveSuggestion is not null) return true;
+        if (_tracking) StopPull();
         _reveal.Stop();
         _pointerResult = autoClose;
         AdvanceSuggestion();

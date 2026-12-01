@@ -2,6 +2,13 @@
 
 Updated: 2026-12-01. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Music suggestion haptics and RGB
+
+The music cloud follows Mac revision 26f04ac for input feedback. The
+Windows projector exposes InputHapticsManager and RGB.NET renders the
+same gesture locally through the existing OpenRGB service.
+See [the haptics and RGB verification](tasks/2026-12-01-music-suggestion-haptics-rgb.md).
+
 ## Mac experimental music cloud and grab cursor
 
 The first music widget follows Mac experimental revision b890b99. Press

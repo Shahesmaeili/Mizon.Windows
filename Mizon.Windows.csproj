@@ -120,7 +120,7 @@
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
 		<TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
-		<WindowsSdkPackageVersion>10.0.26100.75</WindowsSdkPackageVersion>
+		<WindowsSdkPackageVersion>10.0.26100.87</WindowsSdkPackageVersion>
 		<CsWinRTAotOptimizerEnabled Condition="'$(PublishAot)' == 'true'">true</CsWinRTAotOptimizerEnabled>
 		<GenerateActionsWinRTComServer>true</GenerateActionsWinRTComServer>
 		<!-- Page actions have no input entities. Keep their registration explicit;
