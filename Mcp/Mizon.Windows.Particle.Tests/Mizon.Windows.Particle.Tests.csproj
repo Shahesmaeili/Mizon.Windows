@@ -10,5 +10,9 @@
   <ItemGroup>
     <Compile Include="../../Controls/Particles/ParticleModel.cs" Link="Production/ParticleModel.cs"/>
     <Compile Include="../../Controls/Particles/ParticleScene.cs" Link="Production/ParticleScene.cs"/>
+    <Compile Include="../../Common/MusicSuggestionMotion.cs" Link="Production/MusicSuggestionMotion.cs"/>
+    <Compile Include="../../Common/MusicCloudDynamics.cs" Link="Production/MusicCloudDynamics.cs"/>
+    <Compile Include="../../Common/MusicCloudActivity.cs" Link="Production/MusicCloudActivity.cs"/>
+    <Compile Include="../../Common/MusicCloudBurst.cs" Link="Production/MusicCloudBurst.cs"/>
   </ItemGroup>
 </Project>

@@ -2,14 +2,14 @@
 
 Updated: 2026-12-01. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
-## Experimental Mac music suggestion in the first left-rail widget
+## Mac experimental music cloud and grab cursor
 
-The first music widget uses the experimental Mac cloud at local commit
-e215050. The 90-point cloud produces idle lightning, stretches from a
-grabbed node, collapses and bursts at the pull threshold, and traces
-the centered suggestion card from the release point. The same card and
-next action serve pointer, keyboard, controller and consented MCP input.
-See [the experimental Mac parity record](tasks/2026-12-01-experimental-mac-music-suggestion.md).
+The first music widget follows Mac experimental revision b890b99. Press
+and partial pull drive the charged cloud without opening the card. Only
+a composition frame that samples a held threshold crossing tears it.
+Released filaments use the latest pointer position and the card's arrival
+follows the tear clock. Windows uses native open and closed hand cursors.
+See [the December music-cloud check](tasks/2026-12-01-music-cloud-frame-parity.md).
 
 ## Music home featured player compact layout
 

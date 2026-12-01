@@ -8,40 +8,53 @@ internal sealed class MusicCloudActivity
 {
     internal readonly record struct Strike(double Birth, int Source, int Target, int EchoTarget, double Echo,
         double Intensity, int Seed, bool ToGrab);
-    internal readonly record struct Mote(double Birth, Vector2 Start, Vector2 Velocity, double Life, double Opacity)
+    internal readonly record struct Mote(double Birth, Vector2 Start, Vector2 Velocity, double Life, double Radius, double Opacity)
     {
-        internal Vector2 Position(double age) => Start + Velocity * (float)((1 - Math.Exp(-2.8 * age)) / 2.8);
+        internal const double Drag = 2.6;
+        internal Vector2 Position(double age) => Start + Velocity * (float)((1 - Math.Exp(-Drag * age)) / Drag);
     }
 
     private readonly List<Strike> _strikes = new(20);
     private readonly List<Mote> _motes = new(900);
     private double _lastTime = -1;
-    private double _strikePhase;
+    private double _nextStrike = -1;
     private double _moteRemainder;
     private double _burstStart = -1;
     private double _tearStart = -1;
-    private double _interval = 1.8;
-    private double _rapidInterval = 0.07;
+    private Vector2? _lastPointer;
     private ulong _randomState = 0x4c8e_91da_134b_1527;
 
+    internal MusicCloudDynamics Motion { get; } = new();
     internal IReadOnlyList<Strike> Strikes => _strikes;
     internal IReadOnlyList<Mote> Motes => _motes;
     internal MusicCloudBurst? Burst { get; private set; }
 
     internal void Reset()
     {
+        Motion.Reset();
+        ResetTransient();
+    }
+
+    private void ResetTransient()
+    {
         _strikes.Clear();
         _motes.Clear();
         Burst = null;
         _lastTime = _burstStart = _tearStart = -1;
-        _strikePhase = _moteRemainder = 0;
+        _nextStrike = -1;
+        _lastPointer = null;
+        _moteRemainder = 0;
     }
 
-    internal void Advance(double time, double level, double age, Vector2 rest, Vector2 resistedTip, Vector2 pointer,
-        int grabbed, ReadOnlySpan<MusicCloudProjection.Dot> dots)
+    internal void Advance(double time, double age, Vector2 rest, Vector2 resistedTip, Vector2? pointer,
+        ReadOnlySpan<MusicCloudProjection.Dot> dots)
     {
-        if (time < _lastTime || (_lastTime >= 0 && time - _lastTime > 1)) Reset();
-        var elapsed = _lastTime >= 0 ? Math.Min(0.05, time - _lastTime) : 0;
+        if (!double.IsFinite(time)) return;
+        if (time < _lastTime || (_lastTime >= 0 && time - _lastTime > 1)) ResetTransient();
+        var bursting = age is >= 0 and < MusicSuggestionPull.BurstSeconds;
+        if (pointer.HasValue || !bursting) _lastPointer = pointer;
+        var previousTime = _lastTime < 0 ? time : _lastTime;
+        var elapsed = Math.Min(0.05, time - previousTime);
         _lastTime = time;
         if (elapsed <= 0) return;
 
@@ -49,8 +62,36 @@ internal sealed class MusicCloudActivity
             if (time - _motes[index].Birth >= _motes[index].Life) _motes.RemoveAt(index);
         for (var index = _strikes.Count - 1; index >= 0; index--)
             if (time - _strikes[index].Birth >= (_strikes[index].ToGrab ? 0.36 : 0.745)) _strikes.RemoveAt(index);
+        foreach (var strike in _strikes)
+        {
+            if (strike.ToGrab) continue;
+            var arrival = strike.Birth + 0.045;
+            if (previousTime < arrival && time >= arrival) Motion.LandStrike(strike.Target, arrival, strike.Intensity);
+            if (strike.Echo < 0) continue;
+            var echo = strike.Birth + strike.Echo;
+            if (previousTime < echo && time >= echo) Motion.LightStrikeSource(strike.Target);
+            if (previousTime < echo + 0.045 && time >= echo + 0.045)
+                Motion.LandStrike(strike.EchoTarget, echo + 0.045, strike.Intensity);
+        }
 
-        var bursting = age is >= 0 and < MusicSuggestionPull.BurstSeconds;
+        var tension = Motion.Tension;
+        if (!bursting) Burst = null;
+        var pace = Math.Pow(tension, 0.6);
+        var deadline = _nextStrike < 0 ? previousTime + 1.8 : _nextStrike;
+        if (Motion.Grabbed >= 0 && tension > 0.05)
+            deadline = Math.Min(deadline, time + 0.06 + 0.9 * (1 - pace));
+        if (!bursting && time >= deadline)
+        {
+            var idleInterval = 1.5 + 2.3 * Unit();
+            var rapidInterval = 0.03 + 0.05 * Unit();
+            deadline = time + idleInterval + (rapidInterval - idleInterval) * pace;
+            var live = 0;
+            foreach (var strike in _strikes)
+                if (time - strike.Birth < 0.36) live++;
+            if (live < 1 + (int)(tension * 10)) AddStrike(time, tension, Motion.Grabbed, dots);
+        }
+        _nextStrike = deadline;
+
         if (bursting)
         {
             var start = time - age;
@@ -65,30 +106,14 @@ internal sealed class MusicCloudActivity
             {
                 if (Math.Abs(_burstStart - start) > 0.001)
                 {
-                    Burst = new(resistedTip, pointer, dots, this);
+                    Burst = new(_lastPointer, dots, this);
                     _burstStart = start;
                 }
-                Burst?.Step(age - MusicSuggestionPull.CollapseSeconds, dots);
-            }
-        }
-        else
-        {
-            Burst = null;
-            var cadence = _interval + (_rapidInterval - _interval) * Math.Pow(level, 0.6);
-            _strikePhase += elapsed / cadence;
-            if (_strikePhase >= 1)
-            {
-                _strikePhase %= 1;
-                var live = 0;
-                foreach (var strike in _strikes)
-                    if (time - strike.Birth < 0.36) live++;
-                if (live < 1 + (int)(level * 10)) AddStrike(time, level, grabbed, dots);
-                _interval = 1.5 + 2.3 * Unit();
-                _rapidInterval = 0.03 + 0.05 * Unit();
+                Burst?.Step(age - MusicSuggestionPull.CollapseSeconds, dots, _lastPointer);
             }
         }
 
-        var emission = !bursting ? level : age < MusicSuggestionPull.CollapseSeconds
+        var emission = !bursting ? tension : age < MusicSuggestionPull.CollapseSeconds
             ? 1 + age / MusicSuggestionPull.CollapseSeconds : 0;
         if (emission <= 0.01)
         {
@@ -104,9 +129,10 @@ internal sealed class MusicCloudActivity
         {
             var point = dots[(int)(Unit() * dots.Length)].Point;
             var angle = Math.Atan2(point.Y, point.X) + (Unit() - 0.5) * 2.4;
-            var speed = (30 + 190 * Math.Pow(Unit(), 1.5)) * (0.7 + 0.3 * emission);
+            var speed = (30 + 190 * Math.Pow(Unit(), 1.5)) * (0.7 + 0.9 * Math.Min(1, emission));
             var birth = time - Unit() * elapsed;
-            _motes.Add(new(birth, point, Direction(angle) * (float)speed, 0.22 + 0.45 * Unit(), 0.40 + 0.55 * Unit()));
+            _motes.Add(new(birth, point, Direction(angle) * (float)speed, 0.22 + 0.45 * Unit(),
+                0.4 + 0.75 * Unit(), Unit() < 0.34 ? 0.55 : 1));
         }
     }
 
@@ -115,6 +141,7 @@ internal sealed class MusicCloudActivity
         var hubs = MusicCloudProjection.Hubs;
         var source = hubs[(int)(Unit() * hubs.Length)];
         var seed = (int)(Unit() * 1_000_000);
+        Motion.LightStrikeSource(source);
         if (grabbed >= 0 && source != grabbed && level > 0.2 && Unit() < 0.3 + 0.4 * level)
         {
             _strikes.Add(new(time, source, grabbed, grabbed, -1, 1, seed, true));
@@ -164,7 +191,7 @@ internal sealed class MusicCloudActivity
             var heading = angle + (Unit() < 0.5 ? Math.PI : 0) + (Unit() - 0.5) * 1.5;
             var speed = 40 + 250 * Math.Pow(Unit(), 1.5);
             _motes.Add(new(time, point, Direction(heading) * (float)speed,
-                0.2 + 0.36 * Unit(), Unit() < 0.34 ? 0.55 : 1));
+                0.2 + 0.36 * Unit(), 0.4 + 0.75 * Unit(), Unit() < 0.34 ? 0.55 : 1));
         }
     }
 

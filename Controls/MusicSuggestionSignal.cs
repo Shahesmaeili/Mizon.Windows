@@ -1,5 +1,6 @@
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Brushes;
+using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.Geometry;
 using Mizon.Windows.Common;
 using System;
@@ -37,57 +38,125 @@ internal sealed class MusicSuggestionSignal : IDisposable
     }
 
     internal void Draw(CanvasDrawingSession drawing, Vector2 center, ReadOnlySpan<MusicCloudProjection.Dot> dots,
-        MusicCloudActivity activity, double time, double level, bool dark, bool reduced, double burstAge = -1)
+        MusicCloudActivity activity, double time, bool dark, bool reduced, double burstAge = -1)
     {
         var ink = dark ? DarkInk : LightInk;
         var dotBrush = dark ? _darkDot : _lightDot;
         var glow = dark ? _darkGlow : _lightGlow;
+        var motion = activity.Motion;
         var compression = !reduced && burstAge is >= 0 and < MusicSuggestionPull.CollapseSeconds
             ? burstAge / MusicSuggestionPull.CollapseSeconds : 0;
-        var fieldLevel = compression > 0 ? 1 : level;
-        var field = FieldBrush(fieldLevel, dark, ink);
-        var fieldRadius = (float)((57 + 16 * fieldLevel) * (1 - 0.63 * compression));
-        var fieldAlpha = (dark ? 0.108 + 0.205 * fieldLevel : 0.09 + 0.173 * fieldLevel) + 0.32 * compression;
-        DrawGlow(drawing, center, fieldRadius, fieldAlpha, field);
-        foreach (var dot in dots) DrawGlow(drawing, center + dot.Point, dot.Radius * 3, dot.Opacity, dotBrush);
+        var tension = reduced ? 0 : motion.Tension;
+        var level = compression > 0 ? 1 : reduced ? 0 : Math.Max(tension, motion.Energy);
+        var field = FieldBrush(level, dark, ink);
+        var fieldRadius = (float)((57 + 16 * level) * (1 - 0.63 * compression));
+        var rest = (dark ? 0.058 : 0.054) * (1 + 0.52 * Math.Sin(time * (Math.Tau / 1.4)));
+        var full = dark ? 0.313 : 0.263;
+        var pullGlow = (dark ? 0.055 : 0.046) * tension * tension * tension;
+        DrawGlow(drawing, center, fieldRadius, rest + (full - rest) * level + pullGlow + 0.32 * compression, field);
+
+        var charge = !reduced && motion.Grabbed >= 0 ? 1 : Math.Min(1, 2 * level);
+        var radius = (float)(3 * (1.065 + 0.085 * charge));
+        foreach (var dot in dots) DrawGlow(drawing, center + dot.Point, dot.Radius * radius, dot.Opacity, dotBrush);
         if (reduced) return;
 
+        DrawGrab(drawing, center, dots, motion, time, ink, glow);
         foreach (var strike in activity.Strikes)
         {
             var head = center + dots[strike.Source].Point;
             var tip = center + dots[strike.Target].Point;
             var age = time - strike.Birth;
             DrawStrike(drawing, head, tip, age, strike.Seed, ink, glow);
-            if (!strike.ToGrab && age - 0.045 is >= 0 and < 0.7)
-            {
-                var progress = (age - 0.045) / 0.7;
-                var energy = strike.Intensity * (1 - progress);
-                DrawGlow(drawing, tip, (float)(3.5 + 5 * progress), 0.3 * energy, glow);
-                Ripple(drawing, tip, 1.8 + 20 * progress, 0.22 * energy, strike.Seed, ink);
-            }
             if (strike.Echo >= 0)
                 DrawStrike(drawing, tip, center + dots[strike.EchoTarget].Point, age - strike.Echo, strike.Seed + 12, ink, glow);
         }
         if (activity.Motes.Count > 0) DrawMotes(drawing, center, activity.Motes, time, ink);
-        if (activity.Burst is { } burst)
+        DrawShockwave(drawing, center, burstAge - 0.255, ink, glow);
+        if (activity.Burst is not { } burst) return;
+
+        DrawBurst(drawing, center, burst, ink);
+        var impactAge = burst.Age - 0.9;
+        if (impactAge is >= 0 and < 0.7)
         {
-            if (burst.Age < 0.92)
-            {
-                var radius = (float)(6 + 150 * (1 - Math.Exp(-3.5 * burst.Age)));
-                var gain = Math.Exp(-4.3 * burst.Age);
-                drawing.DrawCircle(center, radius, Opacity(ink, 0.19 * gain), 4.6f);
-                drawing.DrawCircle(center, radius, Opacity(ink, 0.28 * gain), 3);
-                drawing.DrawCircle(center, radius, Opacity(ink, 0.54 * gain), 0.95f);
-            }
-            DrawBurst(drawing, center, burst, ink);
-            var progress = (burst.Age - 0.9) / 0.7;
-            if (progress is >= 0 and < 1)
-            {
-                var tip = center + dots[burst.ImpactNode].Point;
-                DrawGlow(drawing, tip, (float)(3 + 3 * progress), (1 - progress) * 0.4, glow);
-                Ripple(drawing, tip, 1.8 + 20 * progress, 0.19 * (1 - progress), burst.ImpactNode, ink);
-            }
+            var tip = center + dots[burst.ImpactNode].Point;
+            var progress = impactAge / 0.7;
+            DrawGlow(drawing, tip, (float)(3 + 3 * progress), (1 - progress) * 0.4, glow);
+            Ripple(drawing, tip, impactAge, time, tension, 0.86, burst.ImpactNode, ink);
         }
+    }
+
+    private void DrawShockwave(CanvasDrawingSession drawing, Vector2 center, double age, Color ink,
+        CanvasRadialGradientBrush glow)
+    {
+        if (age is < 0 or >= 0.92) return;
+        var radius = (float)(6 + 150 * (1 - Math.Exp(-3.5 * age)));
+        var gain = Math.Exp(-4.3 * age);
+        BlurCircle(drawing, center, radius, Opacity(ink, 0.58 * gain), 8, 3.2f);
+        BlurCircle(drawing, center, radius, Opacity(ink, 0.82 * gain), 3.1f, 0.85f);
+        DrawGlow(drawing, center, radius + 8, 0.55 * Math.Exp(-4.8 * age), glow);
+    }
+
+    private void BlurCircle(CanvasDrawingSession drawing, Vector2 center, float radius, Color ink, float width, float blur)
+    {
+        using var list = new CanvasCommandList(_device);
+        using (var source = list.CreateDrawingSession())
+            source.DrawCircle(center, radius, ink, width);
+        DrawBlur(drawing, list, blur);
+    }
+
+    private static void DrawBlur(CanvasDrawingSession drawing, CanvasCommandList source, float amount)
+    {
+        using var effect = new GaussianBlurEffect { Source = source, BlurAmount = amount, BorderMode = EffectBorderMode.Soft };
+        drawing.DrawImage(effect);
+    }
+
+    private void DrawGrab(CanvasDrawingSession drawing, Vector2 center, ReadOnlySpan<MusicCloudProjection.Dot> dots,
+        MusicCloudDynamics motion, double time, Color ink, CanvasRadialGradientBrush glow)
+    {
+        var highPull = Math.Clamp((motion.Tension - 0.6) / 0.35, 0, 1);
+        var ringGain = 1 / Math.Sqrt(1 + highPull * Math.Max(0, motion.Impacts.Count - 1));
+        var scale = MathF.Sqrt(116f / 20);
+        foreach (var impact in motion.Impacts)
+        {
+            var age = time - impact.Birth;
+            if (age is < 0 or >= 0.7) continue;
+            var point = center + dots[impact.Node].Point;
+            var progress = age / 0.7;
+            if (progress < 0.22)
+                DrawGlow(drawing, point, (float)(scale * (0.45 + 2.2 * progress) * 3),
+                    Math.Min(1, (0.22 - progress) * 5), glow);
+            Ripple(drawing, point, age, time, motion.Tension, impact.Strength * ringGain, impact.Node, ink);
+        }
+
+        if (motion.Grabbed < 0) return;
+        var dot = dots[motion.Grabbed];
+        var tip = center + dot.Point;
+        var rest = center + dot.Rest;
+        var delta = tip - rest;
+        var span = delta.Length();
+        var tension = motion.Tension;
+        if (span > 2)
+        {
+            var normal = new Vector2(-delta.Y, delta.X) / span;
+            Span<Vector2> tether = stackalloc Vector2[10];
+            for (var index = 0; index < tether.Length; index++)
+            {
+                var t = index / 9d;
+                var wave = 2.2 * scale * tension * Math.Sin(Math.PI * t) * Math.Sin(2 * motion.Phase + 5 * t);
+                tether[index] = Vector2.Lerp(rest, tip, (float)t) + normal * (float)wave;
+            }
+            using var geometry = Polyline(drawing, tether);
+            using var shadow = new CanvasCommandList(_device);
+            using (var source = shadow.CreateDrawingSession())
+                source.DrawGeometry(geometry, Opacity(ink, 0.13 + 0.23 * tension), scale * 1.1f, _round);
+            DrawBlur(drawing, shadow, 1.1f);
+            drawing.DrawGeometry(geometry, Opacity(ink, 0.2 + 0.5 * tension), scale * 0.5f, _round);
+        }
+        var radius = scale * (float)(0.6 + 0.6 * tension);
+        var bead = Math.Min(1, tension * 2.4);
+        DrawGlow(drawing, tip, 2.3f * radius, 0.09 + 0.43 * bead, glow);
+        if (bead > 0.001)
+            drawing.FillCircle(tip, radius * (float)(0.64 + 0.28 * bead), Opacity(ink, 0.95 * bead));
     }
 
     private CanvasRadialGradientBrush FieldBrush(double level, bool dark, Color ink)
@@ -124,67 +193,94 @@ internal sealed class MusicSuggestionSignal : IDisposable
         Color ink, CanvasRadialGradientBrush glow)
     {
         if (age is < 0 or >= 0.36) return;
-        var difference = tip - head;
-        var perpendicular = new Vector2(-difference.Y, difference.X);
-        var knee = head + difference * 0.49f + perpendicular * 0.13f;
-        var branch = knee + difference * 0.26f + perpendicular * 0.29f;
-        var alpha = Math.Min(1, age / 0.024) * Math.Exp(-Math.Max(0, age - 0.08) * 12);
-        Span<Vector2> points = stackalloc Vector2[43];
-        var length = Bolt(head, knee, seed, 1, points);
-        length += Bolt(knee, tip, seed + 23, 1.15, points[(length - 1)..]) - 1;
-        var portion = Math.Min(1, age / 0.045);
-        using var path = new CanvasPathBuilder(drawing);
-        if (AppendSegment(path, points[..length], 0, portion, out _))
-        {
-            using var geometry = CanvasGeometry.CreatePath(path);
-            drawing.DrawGeometry(geometry, Opacity(ink, 0.13 * alpha), 4, _round);
-            drawing.DrawGeometry(geometry, Opacity(ink, 0.25 * alpha), 2.8f, _round);
-            drawing.DrawGeometry(geometry, Opacity(ink, 0.96 * alpha), 1.12f, _round);
-        }
-        if (age >= 0.022)
-        {
-            var count = Bolt(knee, branch, seed + 11, 0.75, points);
-            Stroke(drawing, points[..count], 0, 1, Opacity(ink, 0.72 * alpha), 0.68f);
-        }
-        DrawGlow(drawing, head, 4.2f, alpha * 0.54, glow);
-        if (age >= 0.045) drawing.FillCircle(tip, 1.45f, Opacity(ink, alpha));
-    }
+        var delta = tip - head;
+        var span = delta.Length();
+        var intensity = age < 0.03 ? age / 0.03 : Math.Exp(-3.2 * age / 0.36);
+        var alpha = intensity * ((int)(age * 40) % 3 == 1 ? 0.4 : 1);
+        if (span <= 0.001 || alpha <= 0.02) return;
 
-    private static int Bolt(Vector2 start, Vector2 end, int seed, double roughness, Span<Vector2> points)
-    {
-        var delta = end - start;
-        var length = Math.Max(1, delta.Length());
-        var normal = new Vector2(-delta.Y, delta.X) / length;
-        var count = Math.Clamp((int)(length / 3.2), 4, 21);
-        points[0] = start;
-        for (var i = 1; i < count; i++)
-        {
-            var t = (double)i / count;
-            var jag = (MusicCloudProjection.Hash(seed * 19 + i, 143) - 0.5) * 5.1 * Math.Sin(Math.PI * t) * roughness;
-            points[i] = Vector2.Lerp(start, end, (float)t) + normal * (float)jag;
-        }
-        points[count] = end;
-        return count + 1;
-    }
-
-    private void Ripple(CanvasDrawingSession drawing, Vector2 center, double radius, double alpha, int seed, Color ink)
-    {
-        Span<Vector2> points = stackalloc Vector2[43];
-        var phase = MusicCloudProjection.Hash(seed, 909) * Math.Tau;
+        var normal = new Vector2(-delta.Y, delta.X) / span;
+        var shape = seed + (int)(age * 22) * 31;
+        Span<Vector2> points = stackalloc Vector2[7];
         for (var i = 0; i < points.Length; i++)
         {
-            var angle = Math.Tau * i / (points.Length - 1);
-            var wobble = 1 + 0.09 * Math.Sin(3 * angle + phase) + 0.06 * Math.Cos(5 * angle - phase);
-            points[i] = center + MusicCloudActivity.Direction(angle) * (float)(radius * wobble);
+            var t = i / 6d;
+            var bend = (MusicCloudProjection.Hash(shape, i + 143) - 0.5) * span * 0.38 * Math.Sin(Math.PI * t);
+            points[i] = Vector2.Lerp(head, tip, (float)t) + normal * (float)bend;
         }
-        Stroke(drawing, points, 0, 1, Opacity(ink, alpha * .64), 1.6f);
-        Stroke(drawing, points, 0, 1, Opacity(ink, alpha), 0.64f);
+        var light = 1 - Math.Exp(-1.85 * alpha);
+        using var line = Polyline(drawing, points);
+        using var shadow = new CanvasCommandList(_device);
+        using (var source = shadow.CreateDrawingSession())
+        {
+            source.DrawGeometry(line, Opacity(ink, light), 2.8f, _round);
+            if (MusicCloudProjection.Hash(shape, 257) < 0.6)
+            {
+                var start = points[1 + (int)(MusicCloudProjection.Hash(shape, 279) * 4)];
+                var branch = normal * (span * (MusicCloudProjection.Hash(shape, 280) < 0.5 ? -1 : 1));
+                Span<Vector2> twigPoints = [start, start + delta * 0.10f + branch * 0.12f, start + delta * 0.18f + branch * 0.19f];
+                using var twig = Polyline(drawing, twigPoints);
+                source.DrawGeometry(twig, Opacity(ink, 0.4 * light), 1.4f, _round);
+                drawing.DrawGeometry(twig, Opacity(ink, 0.5 * light), 0.65f, _round);
+            }
+        }
+        DrawBlur(drawing, shadow, 1.3f);
+        drawing.DrawGeometry(line, Opacity(ink, light), 0.95f, _round);
+        DrawGlow(drawing, head, 5.6f, alpha * 0.7, glow);
+        DrawGlow(drawing, tip, 5.6f, alpha * 0.7, glow);
+        var color = Opacity(ink, alpha);
+        drawing.FillCircle(head, 1.85f, color);
+        drawing.FillCircle(tip, 1.85f, color);
     }
 
-    private void DrawMotes(CanvasDrawingSession drawing, Vector2 center,
+    private static CanvasGeometry Polyline(ICanvasResourceCreator device, ReadOnlySpan<Vector2> points)
+    {
+        using var path = new CanvasPathBuilder(device);
+        path.BeginFigure(points[0]);
+        for (var i = 1; i < points.Length; i++) path.AddLine(points[i]);
+        path.EndFigure(CanvasFigureLoop.Open);
+        return CanvasGeometry.CreatePath(path);
+    }
+
+    private void Ripple(CanvasDrawingSession drawing, Vector2 center, double age, double time, double tension,
+        double strength, int seed, Color ink)
+    {
+        var remaining = 1 - age / 0.7;
+        var pulse = 1 + 0.06 * Math.Sin(time * (Math.Tau / 1.4)) + 0.08 * tension;
+        var radius = Math.Max(0.5, 116 * 0.36 * 2.4 * age * pulse);
+        var alpha = 1 - Math.Exp(-1.6 * 0.38 * strength * remaining * remaining);
+        var phase = MusicCloudProjection.Hash(seed, 909) * Math.Tau;
+        var width = (float)(0.55 + 0.088 * radius);
+        ReadOnlySpan<double> density = [0.85, 0.34, 1, 0.45, 0.86, 0.23, 0.85];
+        using var list = new CanvasCommandList(_device);
+        using (var source = list.CreateDrawingSession())
+        {
+            var before = RipplePoint(center, radius, 0, phase, age);
+            for (var i = 1; i <= 72; i++)
+            {
+                var angle = Math.Tau * i / 72;
+                var point = RipplePoint(center, radius, angle, phase, age);
+                var fraction = ((angle - phase) / Math.Tau + 1) % 1;
+                var band = fraction * (density.Length - 1);
+                var index = (int)band;
+                var shade = density[index] + (density[index + 1] - density[index]) * (band - index);
+                source.DrawLine(before, point, Opacity(ink, alpha * shade), width, _round);
+                before = point;
+            }
+        }
+        DrawBlur(drawing, list, (float)(0.35 + radius * 0.033));
+    }
+
+    private static Vector2 RipplePoint(Vector2 center, double radius, double angle, double phase, double age)
+    {
+        var bend = 0.075 * Math.Sin(3 * angle + phase) + 0.055 * Math.Cos(5 * angle - phase)
+            + 0.028 * Math.Sin(8 * angle + phase + 1.8 * age);
+        return center + MusicCloudActivity.Direction(angle) * (float)(radius * (1 + bend));
+    }
+
+    private static void DrawMotes(CanvasDrawingSession drawing, Vector2 center,
         System.Collections.Generic.IReadOnlyList<MusicCloudActivity.Mote> motes, double time, Color ink)
     {
-        // Emit all trails with eight draw calls, independent of the number of motes.
         for (var bucket = 0; bucket < 8; bucket++)
         {
             using var path = new CanvasPathBuilder(drawing);
@@ -193,25 +289,25 @@ internal sealed class MusicSuggestionSignal : IDisposable
             {
                 var mote = motes[i];
                 var age = Math.Max(0, time - mote.Birth);
-                var alpha = Math.Max(0, 1 - age / mote.Life) * Math.Min(1, age * 30) * mote.Opacity;
+                var progress = age / mote.Life;
+                var alpha = Math.Max(0, 1 - progress) * Math.Min(1, 8 * progress) * mote.Opacity;
                 if (alpha < 0.015 || Bucket(alpha) != bucket) continue;
-                var head = mote.Position(age);
-                var tail = mote.Position(Math.Max(0, age - 0.018));
-                if (Vector2.DistanceSquared(head, tail) < 0.35f * 0.35f) tail.Y -= 0.35f;
-                path.BeginFigure(center + tail);
-                path.AddLine(center + head);
-                path.EndFigure(CanvasFigureLoop.Open);
+                var launchSpeed = mote.Velocity.Length();
+                if (launchSpeed <= 0) continue;
+                var velocity = launchSpeed * Math.Exp(-MusicCloudActivity.Mote.Drag * age);
+                var length = (float)(mote.Radius * Math.Min(3, 1 + velocity / 120));
+                AddEllipse(path, center + mote.Position(age), mote.Velocity * (length / launchSpeed), (float)mote.Radius);
                 any = true;
             }
             if (!any) continue;
             using var geometry = CanvasGeometry.CreatePath(path);
-            drawing.DrawGeometry(geometry, Opacity(ink, (bucket + 0.5) / 8), 0.65f + bucket * 0.065f, _round);
+            drawing.FillGeometry(geometry, Opacity(ink, (bucket + 0.5) / 8));
         }
     }
 
     private void DrawBurst(CanvasDrawingSession drawing, Vector2 center, MusicCloudBurst burst, Color ink)
     {
-        var strandFade = Math.Clamp((1.12 - burst.Age) / 0.18, 0, 1);
+
         for (var bucket = 0; bucket < 8; bucket++)
         {
             using var particles = new CanvasPathBuilder(drawing);
@@ -232,20 +328,28 @@ internal sealed class MusicSuggestionSignal : IDisposable
             for (var index = 0; index < filaments.Length; index++)
             {
                 var filament = filaments[index];
-                if (filament.Finished || filament.Samples < 2 || Bucket(strandFade * filament.Shade) != bucket) continue;
-                trails.BeginFigure(center + burst.TrailPoint(index, 0));
+                if (filament.Finished || filament.Samples < 2) continue;
+                var fade = Math.Min(1, (burst.Age - filament.Start) / 0.04)
+                    * (1 - 0.7 * MusicCloudBurst.Smooth((filament.CaptureTime - 0.05) * 4));
+                var shade = fade * filament.Shade;
                 for (var step = 1; step < filament.Samples; step++)
+                {
+                    if (Bucket(shade * step / (filament.Samples - 1)) != bucket) continue;
+                    trails.BeginFigure(center + burst.TrailPoint(index, step - 1));
                     trails.AddLine(center + burst.TrailPoint(index, step));
-                trails.EndFigure(CanvasFigureLoop.Open);
+                    trails.EndFigure(CanvasFigureLoop.Open);
+                    hasTrails = true;
+                }
+                if (Bucket(shade) != bucket) continue;
                 var radius = (float)(filament.Width * 1.55);
                 AddEllipse(particles, center + filament.Position, new(radius, 0), radius);
-                hasParticles = hasTrails = true;
+                hasParticles = true;
             }
             var alpha = (bucket + 0.5) / 8;
             if (hasTrails)
             {
                 using var geometry = CanvasGeometry.CreatePath(trails);
-                drawing.DrawGeometry(geometry, Opacity(ink, 0.65 * alpha), 0.52f, _round);
+                drawing.DrawGeometry(geometry, Opacity(ink, 0.91 * alpha), 0.82f, _round);
             }
             if (hasParticles)
             {

@@ -2,7 +2,7 @@
     x:Class="Mizon.Windows.UserControls.MusicSuggestionWidget"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:common="using:Mizon.Windows.Common"
+
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
     Loaded="Widget_Loaded" Unloaded="Widget_Unloaded" ActualThemeChanged="Theme_Changed"
@@ -17,11 +17,11 @@
                                     AutomationProperties.HelpText="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}">
                 <controls:FeatureButton.Template>
                     <ControlTemplate TargetType="Button">
-                        <controls:AuthInputActionSurface Background="Transparent"/>
+                        <Grid Background="Transparent"/>
                     </ControlTemplate>
                 </controls:FeatureButton.Template>
             </controls:FeatureButton>
-            <Border x:Name="PullTarget" Background="Transparent" common:CursorExtensions.Cursor="Hand"
+            <controls:MusicCloudPointerSurface x:Name="PullTarget" Background="Transparent"
                     AutomationProperties.AccessibilityView="Raw" PointerPressed="Pull_Pressed" PointerMoved="Pull_Moved"
                     PointerReleased="Pull_Released" PointerCanceled="Pull_Canceled" PointerCaptureLost="Pull_Canceled"
                     ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}"/>

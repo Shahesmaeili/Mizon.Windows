@@ -1,6 +1,7 @@
 using Microsoft.Graphics.Canvas.UI;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -41,7 +42,12 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private Window? _window;
     private XamlRoot? _root;
     private Pointer? _pointer;
-    private Vector2 _press, _pointerSpot, _burstRest, _burstTip, _arrivalOffset;
+    private Vector2 _press, _burstRest, _burstTip, _arrivalOffset;
+    private Vector2? _pointerSpot;
+    private MusicCloudTearGate _tearGate;
+    private bool _tracking, _illuminated, _samplingPull;
+    private double _illumination = 0.42, _illuminationFrom = 0.42, _illuminationStart;
+    private double _frameTime, _textStart = -1;
     private MusicSuggestionPull _pull;
     private MusicCloudSpring _spring;
     private double _burstStart = -1, _arrivalStart = -1;
@@ -61,7 +67,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _clock.Tick += Tick;
         _reveal = DispatcherQueue.CreateTimer();
         _reveal.IsRepeating = false;
-        _reveal.Tick += (_, _) => TryOpen(_pointerSpot, autoClose: true);
+        _reveal.Tick += (_, _) => OpenAfterTear();
         _autoClose = DispatcherQueue.CreateTimer();
         _autoClose.IsRepeating = false;
         _autoClose.Tick += AutoClose_Tick;
@@ -156,8 +162,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var offset = _pointerSpot;
         StopPull();
         StopArrival();
+        FinishText();
         UpdateClock();
-        if (open && _reduced) TryOpen(offset, autoClose: true);
+        if (open && _reduced) TryOpen(offset.GetValueOrDefault(), autoClose: true);
     });
 
     private void UpdateClock()
@@ -168,6 +175,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
             if (_quietSurface is null)
             {
                 _quietSurface = CreateSurface(DrawQuiet);
+                _quietSurface.Opacity = _illumination;
                 SignalHost.Children.Add(_quietSurface);
             }
             Project(Time);
@@ -175,6 +183,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         }
         else
         {
+            PullTarget.Suspend();
             RemoveSurface(ref _quietSurface, SignalHost, DrawQuiet);
             RemoveStretch();
             _renderer?.Dispose();
@@ -182,6 +191,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
             _activity = null;
         }
 
+        UpdateTimer();
+    }
+
+    private void UpdateTimer()
+    {
         var shouldRun = CanInteract && _inViewport && !_reduced;
         if (shouldRun && !_clock.IsRunning) _clock.Start();
         else if (!shouldRun && _clock.IsRunning) _clock.Stop();
@@ -218,10 +232,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void DrawSignal(CanvasControl sender, CanvasDrawEventArgs args)
     {
         if (_activity is not { } activity) return;
-        var now = Time;
         _renderer?.Draw(args.DrawingSession, new((float)sender.ActualWidth / 2, (float)sender.ActualHeight / 2),
-            _dots, activity, now, _reduced ? 0 : _pull.Strength, IsDark, _reduced,
-            _burstStart < 0 ? -1 : now - _burstStart);
+            _dots, activity, _reduced ? 0 : _frameTime, IsDark, _reduced,
+            _burstStart < 0 ? -1 : _frameTime - _burstStart);
     }
 
     private void DrawArrival(CanvasControl sender, CanvasDrawEventArgs args)
@@ -234,21 +247,36 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void Project(double now)
     {
-        var age = _burstStart < 0 ? -1 : now - _burstStart;
+        _frameTime = now;
+        var activity = _activity;
+        if (_reduced || activity is null)
+        {
+            MusicCloudProjection.Project(_dots, 0, -1, default, -1, null);
+            if (_quietSurface is { } quiet) quiet.Opacity = _tracking ? 1 : 0.42;
+            return;
+        }
+
+        var age = _burstStart >= 0 ? now - _burstStart : -1;
         var offset = _spring.At(now).Offset;
-        if (age >= MusicSuggestionPull.BurstSeconds) age = -1;
-        MusicCloudProjection.Project(_dots, _reduced ? 0 : now, _reduced ? -1 : _grabbed,
-            _reduced ? Vector2.Zero : offset, _reduced ? 0 : _pull.Strength, _reduced ? -1 : age);
-        if (!_reduced)
-            _activity?.Advance(now, _pull.Strength, age, _burstRest, _burstTip, _pointerSpot, _grabbed, _dots);
+        Span<Vector3> rests = stackalloc Vector3[MusicCloudProjection.Count];
+        var motion = activity.Motion;
+        var computedRests = motion.Advance(now, age is > 0 and < MusicSuggestionPull.CollapseSeconds ? 1 : _pull.Strength,
+            offset, rests);
+        MusicCloudProjection.Project(_dots, now, _grabbed, offset, age, motion, computedRests ? rests : default);
+        activity.Advance(now, age, _burstRest, _burstTip, _pointerSpot, _dots);
     }
 
-    private void Tick(DispatcherQueueTimer sender, object args)
+    private void Tick(DispatcherQueueTimer sender, object args) => AdvanceFrame(Time);
+
+    private void AdvanceFrame(double now)
     {
-        var now = Time;
+
         Project(now);
-        var bursting = _burstStart >= 0 && now - _burstStart < MusicSuggestionPull.BurstSeconds;
-        var moving = _pointer is not null || bursting || _spring.At(now).Offset.LengthSquared() > 0.25f * 0.25f;
+        var bursting = !_reduced && _burstStart >= 0 && now - _burstStart < MusicSuggestionPull.ExpandedSeconds;
+        var tension = _activity?.Motion.Tension ?? 0;
+        var returning = _activity?.Motion.IsReturning(now) == true;
+        var moving = !_reduced && (_tracking || bursting || returning || _spring.At(now).Offset.LengthSquared() > 0.25f * 0.25f);
+        var opacity = UpdateIllumination(now, _tracking || bursting || tension > 0.01);
         if (moving && OverlayHost is { IsLoaded: true } host)
         {
             if (_stretchSurface is null)
@@ -263,22 +291,65 @@ public sealed partial class MusicSuggestionWidget : UserControl
             var center = CenterIn(host);
             Canvas.SetLeft(_stretchSurface, center.X - side / 2);
             Canvas.SetTop(_stretchSurface, center.Y - side / 2);
+            _stretchSurface.Opacity = opacity;
             _stretchSurface.Invalidate();
         }
         else
         {
             RemoveStretch();
-            _quietSurface?.Invalidate();
+            if (_quietSurface is { } quiet)
+            {
+                quiet.Opacity = opacity;
+                quiet.Invalidate();
+            }
         }
 
-        if (_arrivalStart < 0) return;
-        var age = now - _arrivalStart;
-        if (age >= 1.12) StopArrival();
-        else
+        if (_textStart >= 0)
         {
-            RevealText(age);
-            _arrivalSurface?.Invalidate();
+            var elapsed = now - _textStart;
+            RevealText(elapsed);
+            if (elapsed >= 0.638) _textStart = -1;
         }
+        if (_arrivalStart >= 0)
+        {
+            if (now - _arrivalStart >= 1.12) StopArrival();
+            else _arrivalSurface?.Invalidate();
+        }
+        UpdateTimer();
+    }
+
+    private double UpdateIllumination(double now, bool illuminated)
+    {
+        if (_illuminated != illuminated)
+        {
+            _illuminated = illuminated;
+            _illuminationFrom = _illumination;
+            _illuminationStart = now;
+        }
+        var target = _illuminated ? 1 : 0.42;
+        var duration = _illuminated ? 0.20 : 0.55;
+        var progress = _reduced ? 1 : Math.Clamp((now - _illuminationStart) / duration, 0, 1);
+        _illumination = _illuminationFrom + (target - _illuminationFrom) * EaseInOut(progress);
+        return _illumination;
+    }
+
+    private static double EaseInOut(double progress)
+    {
+        if (progress is <= 0 or >= 1) return progress;
+        const double x1 = 0.42;
+        const double x2 = 0.58;
+        // Solve the same cubic curve used by the Mac animation's opacity transition.
+        var parameter = progress;
+        for (var step = 0; step < 5; step++)
+        {
+            var remaining = 1 - parameter;
+            var position = 3 * remaining * remaining * parameter * x1
+                + 3 * remaining * parameter * parameter * x2 + parameter * parameter * parameter;
+            var slope = 3 * remaining * remaining * x1 + 6 * remaining * parameter * (x2 - x1)
+                + 3 * parameter * parameter * (1 - x2);
+            parameter -= (position - progress) / slope;
+        }
+        return MusicCloudBurst.Smooth(parameter);
     }
 
     private Vector2 CenterIn(UIElement target) => AsVector(OpenButton.TransformToVisual(target)
@@ -300,11 +371,12 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
         var centered = AsVector(point.Position) - new Vector2((float)MusicSuggestionPull.Side / 2);
         var now = Time;
-        var selected = MusicCloudProjection.FindNode(centered, _reduced ? 0 : now);
+        var selected = MusicCloudProjection.FindNode(centered, _reduced ? 0 : now, _reduced ? null : _activity?.Motion);
         if (selected < 0 || !PullTarget.CapturePointer(args.Pointer)) return;
 
         BeginPull(centered, selected);
         _pointer = args.Pointer;
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse) PullTarget.SetGrabbing(true);
         OpenButton.Focus(FocusState.Pointer);
         args.Handled = true;
     }
@@ -312,9 +384,25 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void BeginPull(Vector2 centered, int selected)
     {
         StopPending();
+        var now = Time;
+        _tracking = true;
+        _tearGate.Begin(now);
+        if (!_samplingPull)
+        {
+            CompositionTarget.Rendering += SamplePullOnRender;
+            _samplingPull = true;
+        }
         _press = centered;
         _pointerSpot = centered;
         _grabbed = selected;
+        if (!_reduced && _activity?.Motion is { } motion)
+        {
+            Span<MusicCloudProjection.Dot> dots = stackalloc MusicCloudProjection.Dot[MusicCloudProjection.Count];
+            MusicCloudProjection.Project(dots, now, -1, default, -1, motion);
+            motion.BeginGrab(selected, dots[selected].Point, now);
+        }
+        else if (_reduced && _quietSurface is { } quiet) quiet.Opacity = 1;
+        UpdateTimer();
     }
 
     private void Pull_Moved(object sender, PointerRoutedEventArgs args)
@@ -326,18 +414,42 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void UpdatePull(Point point)
     {
-        _pointerSpot = AsVector(point) - new Vector2((float)MusicSuggestionPull.Side / 2);
+        _pointerSpot = PointerPosition(point);
         if (_burstStart >= 0) return;
         var now = Time;
-        _pull = MusicSuggestionPull.FromTranslation(_pointerSpot - _press);
+        _pull = MusicSuggestionPull.FromTranslation(_pointerSpot.Value - _press);
+        _tearGate.Update(_pull.Strength, now);
         _spring.Retarget(_pull.Offset, now);
-        if (!_pull.IsArmed) return;
-        Span<MusicCloudProjection.Dot> projected = stackalloc MusicCloudProjection.Dot[MusicCloudProjection.Count];
-        MusicCloudProjection.Project(projected, _reduced ? 0 : now, _grabbed, default, 1, -1);
-        _burstRest = projected[_grabbed].Point;
-        _burstTip = _burstRest + _spring.At(now).Offset;
-        _burstStart = now;
-        Settle(now);
+    }
+
+    private static Vector2 PointerPosition(Point point) => AsVector(point) - new Vector2((float)MusicSuggestionPull.Side / 2);
+
+    private void SamplePullOnRender(object? sender, object args) => SamplePull(Time);
+
+    private void StopSamplingPull()
+    {
+        _tearGate.End();
+        if (!_samplingPull) return;
+        CompositionTarget.Rendering -= SamplePullOnRender;
+        _samplingPull = false;
+    }
+
+    private void SamplePull(double time)
+    {
+        if (!CanInteract || !_tracking || ActiveSuggestion is not null || _burstStart >= 0 || !_tearGate.TrySample(time))
+            return;
+
+        if (!_reduced && _activity?.Motion is { } motion)
+        {
+            Span<MusicCloudProjection.Dot> dots = stackalloc MusicCloudProjection.Dot[MusicCloudProjection.Count];
+            MusicCloudProjection.Project(dots, time, _grabbed, _spring.At(time).Offset, -1, motion);
+            _burstRest = dots[_grabbed].Rest;
+            _burstTip = dots[_grabbed].Point;
+            motion.EndGrab();
+        }
+        StopSamplingPull();
+        _burstStart = time;
+        Settle(time);
     }
 
     private void Pull_Released(object sender, PointerRoutedEventArgs args)
@@ -349,21 +461,40 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void CompletePull(Point position)
     {
-        UpdatePull(position);
-        ReleaseCapture();
+        if (!_tracking) return;
+        // A release between frames never promotes its endpoint into an armed pull.
+        StopSamplingPull();
+        _tracking = false;
+        _pointerSpot = PointerPosition(position);
+        ReleaseCapture(position);
         var now = Time;
-        Settle(now);
-        if (_burstStart >= 0 && CanInteract)
+        if (_burstStart < 0)
+        {
+            _activity?.Motion.Release(now, _spring.At(now));
+            _spring = default;
+            _pull = default;
+            _pointerSpot = null;
+        }
+        else if (CanInteract)
         {
             var remaining = MusicSuggestionPull.CollapseSeconds - (now - _burstStart);
-            if (_reduced || remaining <= 0) TryOpen(_pointerSpot, autoClose: true);
+            if (_reduced || remaining <= 0) OpenAfterTear();
             else
             {
                 _reveal.Interval = TimeSpan.FromSeconds(remaining);
                 _reveal.Start();
             }
         }
+        UpdateTimer();
+        if (_reduced && _quietSurface is { } quiet)
+        {
+            quiet.Opacity = 0.42;
+            quiet.Invalidate();
+        }
     }
+
+    private void OpenAfterTear() => TryOpen(_pointerSpot.GetValueOrDefault(), autoClose: true,
+        _burstStart + MusicSuggestionPull.CollapseSeconds);
 
     private void Pull_Canceled(object sender, PointerRoutedEventArgs args)
     {
@@ -377,10 +508,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _pull = default;
     }
 
-    private void ReleaseCapture()
+    private void ReleaseCapture(Point? position = null)
     {
         var pointer = _pointer;
         _pointer = null;
+        if (pointer?.PointerDeviceType == PointerDeviceType.Mouse) PullTarget.SetGrabbing(false, position);
         if (pointer is not null) PullTarget.ReleasePointerCapture(pointer);
     }
 
@@ -395,10 +527,17 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void StopPull()
     {
         ReleaseCapture();
+        PullTarget.ClearState();
+        _tracking = _illuminated = false;
+        _illumination = _illuminationFrom = 0.42;
+        StopSamplingPull();
         StopPending();
         _grabbed = -1;
+        _pointerSpot = null;
         _activity?.Reset();
         RemoveStretch();
+        if (_quietSurface is { } quiet) quiet.Opacity = 0.42;
+        UpdateTimer();
     }
 
     private void Open_Click(object sender, RoutedEventArgs args) => TryOpen(default, autoClose: false);
@@ -428,7 +567,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         return TryOpen(default, autoClose: false);
     }
 
-    private bool TryOpen(Vector2 offset, bool autoClose)
+    private bool TryOpen(Vector2 offset, bool autoClose, double arrivalTime = -1)
     {
         if (!CanInteract || !_inViewport || Discovery is null || OverlayHost is not { IsLoaded: true } host) return false;
         if (ActiveSuggestion is not null) return true;
@@ -440,11 +579,17 @@ public sealed partial class MusicSuggestionWidget : UserControl
         UpdateCardSize();
         if (!_reduced)
         {
+            var now = Time;
+            _textStart = now;
             _arrivalOffset = offset;
-            _arrivalStart = Time;
-            _arrivalSurface = CreateSurface(DrawArrival);
-            ArrivalHost.Children.Add(_arrivalSurface);
-            ResizeArrival();
+            if (arrivalTime < 0) arrivalTime = now;
+            if (now - arrivalTime < 1.12)
+            {
+                _arrivalStart = arrivalTime;
+                _arrivalSurface = CreateSurface(DrawArrival);
+                ArrivalHost.Children.Add(_arrivalSurface);
+                ResizeArrival();
+            }
             RevealText(0);
         }
         ResultLayer.Visibility = Visibility.Visible;
@@ -492,6 +637,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _autoClose.Stop();
         StopPull();
         StopArrival();
+        FinishText();
         if (!wasOpen) return;
         ResultLayer.Visibility = Visibility.Collapsed;
         OverlayHost?.Children.Remove(ResultLayer);
@@ -502,6 +648,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         _arrivalStart = -1;
         RemoveSurface(ref _arrivalSurface, ArrivalHost, DrawArrival);
+    }
+
+    private void FinishText()
+    {
+        _textStart = -1;
         RevealText(1.12);
     }
 

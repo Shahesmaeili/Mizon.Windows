@@ -5,11 +5,12 @@ namespace Mizon.Windows.Common;
 
 internal sealed class MusicCloudBurst
 {
-    private const int TrailLength = 20;
+    private const int TrailLength = 13;
     private const int StrandCount = 150;
     private readonly Mote[] _motes;
-    private readonly Filament[] _filaments = new Filament[StrandCount];
-    private readonly Vector2[] _trails = new Vector2[StrandCount * TrailLength];
+    private readonly Filament[] _filaments;
+    private readonly Vector2[] _trails;
+    private readonly Vector2 _origin;
 
     internal struct Mote
     {
@@ -31,9 +32,12 @@ internal sealed class MusicCloudBurst
     internal ReadOnlySpan<Mote> Motes => _motes;
     internal ReadOnlySpan<Filament> Filaments => _filaments;
 
-    internal MusicCloudBurst(Vector2 resistedTip, Vector2 pointer, ReadOnlySpan<MusicCloudProjection.Dot> dots,
+    internal MusicCloudBurst(Vector2? pointer, ReadOnlySpan<MusicCloudProjection.Dot> dots,
         MusicCloudActivity random)
     {
+        _origin = pointer.GetValueOrDefault();
+        _filaments = pointer.HasValue ? new Filament[StrandCount] : [];
+        _trails = new Vector2[_filaments.Length * TrailLength];
         var hubs = MusicCloudProjection.Hubs;
         ImpactNode = hubs[(int)(random.Unit() * hubs.Length)];
         var returning = 4 * dots.Length;
@@ -55,29 +59,29 @@ internal sealed class MusicCloudBurst
             };
         }
 
-        // Keep launch speed tied to the resisted spring and land the origin at the raw pointer.
-        var distance = resistedTip.Length();
-        var outward = distance > 1 ? resistedTip / distance : Vector2.UnitX;
+        if (!pointer.HasValue) return;
+        var distance = _origin.Length();
+        var outward = distance > 1 ? _origin / distance : Vector2.UnitX;
         var tangent = new Vector2(-outward.Y, outward.X) * (random.Unit() < 0.5 ? -1 : 1);
-        var speedAtTip = (float)(0.75 * Math.Sqrt(46 * 300_000_000d * 0.55) / Math.Max(distance, 46));
+        var speedAtTip = (float)(Math.Sqrt(46 * 300_000_000d * 0.55) / Math.Max(distance, 46));
         for (var index = 0; index < _filaments.Length; index++)
         {
             var spread = Math.Pow(random.Unit(), 1.3);
-            var velocity = tangent * (speedAtTip * (float)(0.15 + 0.85 * spread))
-                + outward * (speedAtTip * (float)((random.Unit() - 0.5) * 0.44));
+            var heading = MusicCloudActivity.Direction(random.Unit() * Math.Tau);
+            var velocity = tangent * (0.22f * speedAtTip) + heading * (speedAtTip * (float)(0.75 * (0.15 + 0.85 * spread)));
             _filaments[index] = new()
             {
                 Start = 0.02 + 0.14 * Math.Pow(random.Unit(), 1.3),
                 Target = (int)(random.Unit() * returning),
                 Width = 0.3 + 0.38 * random.Unit(),
                 Shade = random.Unit() < 0.3 ? 0.55 : 1,
-                Position = pointer,
+                Position = _origin,
                 Velocity = velocity
             };
         }
     }
 
-    internal void Step(double time, ReadOnlySpan<MusicCloudProjection.Dot> nodes)
+    internal void Step(double time, ReadOnlySpan<MusicCloudProjection.Dot> nodes, Vector2? pointer)
     {
         var elapsed = Math.Min(0.05, time - Age);
         if (elapsed <= 0) return;
@@ -103,6 +107,11 @@ internal sealed class MusicCloudBurst
         {
             ref var filament = ref _filaments[index];
             if (filament.Finished || time < filament.Start) continue;
+            if (filament.Samples == 0)
+            {
+                filament.Position = pointer ?? _origin;
+                AppendTrail(index, ref filament);
+            }
             ref readonly var target = ref _motes[filament.Target];
             for (var step = 0; step < steps; step++)
             {
@@ -123,9 +132,7 @@ internal sealed class MusicCloudBurst
                 }
                 filament.Velocity = velocity;
                 filament.Position += velocity * (float)dt;
-                _trails[index * TrailLength + filament.Next] = filament.Position;
-                filament.Next = (filament.Next + 1) % TrailLength;
-                filament.Samples = Math.Min(filament.Samples + 1, TrailLength);
+                AppendTrail(index, ref filament);
                 if (time > 1.1 || (filament.CaptureTime > 0.18 && distance < 4))
                 {
                     filament.Finished = true;
@@ -135,13 +142,20 @@ internal sealed class MusicCloudBurst
         }
     }
 
+    private void AppendTrail(int index, ref Filament filament)
+    {
+        _trails[index * TrailLength + filament.Next] = filament.Position;
+        filament.Next = (filament.Next + 1) % TrailLength;
+        filament.Samples = Math.Min(filament.Samples + 1, TrailLength);
+    }
+
     internal Vector2 TrailPoint(int index, int step)
     {
         ref readonly var filament = ref _filaments[index];
         return _trails[index * TrailLength + (filament.Next + TrailLength - filament.Samples + step) % TrailLength];
     }
 
-    private static double Smooth(double value)
+    internal static double Smooth(double value)
     {
         var t = Math.Clamp(value, 0, 1);
         return t * t * (3 - 2 * t);
