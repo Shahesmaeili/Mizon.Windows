@@ -377,5 +377,6 @@
         </ScrollViewer>
       </Grid>
     </Grid>
+    <Grid x:Name="SuggestionOverlayHost" FlowDirection="LeftToRight"/>
   </Grid>
 </Page>

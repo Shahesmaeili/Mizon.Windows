@@ -5,64 +5,74 @@
     xmlns:common="using:Mizon.Windows.Common"
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
-    Loaded="Widget_Loaded" Unloaded="Widget_Unloaded"
+    Loaded="Widget_Loaded" Unloaded="Widget_Unloaded" ActualThemeChanged="Theme_Changed"
     EffectiveViewportChanged="Widget_ViewportChanged">
-    <Grid Height="270" MaxWidth="270" FlowDirection="LeftToRight">
-        <Grid x:Name="SignalHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-        <controls:FeatureButton x:Name="OpenButton" Width="60" Height="38" Padding="0" CornerRadius="8"
-                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                                UseSystemFocusVisuals="True" Click="Open_Click"
-                                AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/ShellSuggestionTitle', Localization.Revision), Mode=OneWay}"
-                                AutomationProperties.HelpText="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}">
-            <controls:FeatureButton.Template>
-                <ControlTemplate TargetType="Button">
-                    <controls:AuthInputActionSurface Background="Transparent"/>
-                </ControlTemplate>
-            </controls:FeatureButton.Template>
-        </controls:FeatureButton>
-        <Border x:Name="PullTarget" Width="60" Height="38" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="Transparent" common:CursorExtensions.Cursor="Hand" AutomationProperties.AccessibilityView="Raw"
-                PointerPressed="Pull_Pressed" PointerMoved="Pull_Moved" PointerReleased="Pull_Released"
-                PointerCanceled="Pull_Canceled" PointerCaptureLost="Pull_Canceled"
-                ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}"/>
-        <FlyoutBase.AttachedFlyout>
-            <Flyout x:Name="ResultFlyout" Placement="Top" Closed="Result_Closed" Opened="Result_Opened">
-                <Flyout.SystemBackdrop>
-                    <DesktopAcrylicBackdrop/>
-                </Flyout.SystemBackdrop>
-                <Flyout.FlyoutPresenterStyle>
-                    <Style TargetType="FlyoutPresenter">
-                        <Setter Property="Padding" Value="0"/>
-                        <Setter Property="Background" Value="#C41E1E2E"/>
-                        <Setter Property="CornerRadius" Value="9"/>
-                    </Style>
-                </Flyout.FlyoutPresenterStyle>
-                <StackPanel Width="270" Padding="14" Spacing="12" PreviewKeyDown="Result_KeyDown"
-                            FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
-                    <Grid ColumnSpacing="9" ColumnDefinitions="Auto,*,Auto">
-                        <icon:SymbolIcon Symbol="Pulse" FontSize="15" Foreground="#FFCBA6F7" VerticalAlignment="Center"
-                                         AutomationProperties.AccessibilityView="Raw"/>
-                        <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Foreground="#FFCDD6F4"
-                                   FontSize="14" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level4"
-                                   Text="{x:Bind Localization.GetString('MusicHome/ShellSuggestionTitle', Localization.Revision), Mode=OneWay}"/>
-                        <controls:FeatureButton x:Name="CloseButton" Grid.Column="2" Width="23" Height="23" Padding="0"
-                                                CornerRadius="6" BorderThickness="0" Background="Transparent" Click="Close_Click"
-                                                AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/ShellSuggestionClose', Localization.Revision), Mode=OneWay}">
-                            <icon:SymbolIcon Symbol="Dismiss" FontSize="10"/>
-                        </controls:FeatureButton>
-                    </Grid>
-                    <Grid ColumnSpacing="11" ColumnDefinitions="Auto,*">
-                        <Border Width="54" Height="54" CornerRadius="9" AutomationProperties.AccessibilityView="Raw">
-                            <Image x:Name="Cover" Stretch="UniformToFill"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock x:Name="TrackTitle" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Foreground="#FFCDD6F4" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="TrackSubtitle" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="11" Foreground="#C5CDD6F4" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="Reason" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="11" Foreground="#C5CDD6F4" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Flyout>
-        </FlyoutBase.AttachedFlyout>
+    <Grid Height="116" FlowDirection="LeftToRight">
+        <Grid Width="116" Height="116" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid x:Name="SignalHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+            <controls:FeatureButton x:Name="OpenButton" Width="116" Height="116" Padding="0" CornerRadius="18"
+                                    UseSystemFocusVisuals="True" Click="Open_Click"
+                                    AutomationProperties.AutomationId="music.home.suggestion.pull"
+                                    AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/ShellSuggestionTitle', Localization.Revision), Mode=OneWay}"
+                                    AutomationProperties.HelpText="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}">
+                <controls:FeatureButton.Template>
+                    <ControlTemplate TargetType="Button">
+                        <controls:AuthInputActionSurface Background="Transparent"/>
+                    </ControlTemplate>
+                </controls:FeatureButton.Template>
+            </controls:FeatureButton>
+            <Border x:Name="PullTarget" Background="Transparent" common:CursorExtensions.Cursor="Hand"
+                    AutomationProperties.AccessibilityView="Raw" PointerPressed="Pull_Pressed" PointerMoved="Pull_Moved"
+                    PointerReleased="Pull_Released" PointerCanceled="Pull_Canceled" PointerCaptureLost="Pull_Canceled"
+                    ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}"/>
+        </Grid>
+        <ContentControl x:Name="ResultParking" Visibility="Collapsed">
+            <Grid x:Name="ResultLayer" Visibility="Collapsed" PreviewKeyDown="Result_KeyDown"
+                  TabFocusNavigation="Cycle" AutomationProperties.AutomationId="music.home.suggestion.result">
+                <Border Background="#1F000000" PointerPressed="Scrim_Pressed"
+                        AutomationProperties.AccessibilityView="Raw"/>
+                <Grid x:Name="ResultCard" MaxWidth="372" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
+                    <Border CornerRadius="20" Background="{ThemeResource LayerFillColorDefaultBrush}" Translation="0,0,26">
+                        <Border.Shadow>
+                            <ThemeShadow/>
+                        </Border.Shadow>
+                    </Border>
+                    <SystemBackdropElement IsHitTestVisible="False" CornerRadius="20">
+                        <SystemBackdropElement.SystemBackdrop>
+                            <DesktopAcrylicBackdrop/>
+                        </SystemBackdropElement.SystemBackdrop>
+                    </SystemBackdropElement>
+                    <Border Background="{ThemeResource LayerFillColorDefaultBrush}" CornerRadius="20"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="0.5"/>
+                    <StackPanel Padding="20,19,20,22">
+                        <Grid x:Name="ResultHeader" ColumnSpacing="7" ColumnDefinitions="Auto,*,Auto">
+                            <icon:SymbolIcon Symbol="Sparkle" FontSize="11" VerticalAlignment="Center"
+                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                             AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock x:Name="ResultHeading" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Grid.Column="1" FontSize="11" FontWeight="Medium"
+                                       VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.HeadingLevel="Level4"
+                                       Text="{x:Bind Localization.GetString('MusicHome/ShellSuggestionTitle', Localization.Revision), Mode=OneWay}"/>
+                            <controls:FeatureButton x:Name="NextButton" Grid.Column="2" Padding="3,1" Background="Transparent"
+                                                    BorderThickness="0" MinHeight="24" CornerRadius="4" Click="Next_Click"
+                                                    AutomationProperties.AutomationId="music.home.suggestion.next"
+                                                    AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/ShellSuggestionNext', Localization.Revision), Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock x:Name="ResultPosition" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center"/>
+                                    <icon:SymbolIcon Symbol="ChevronRight" FontSize="11" VerticalAlignment="Center"
+                                                     AutomationProperties.AccessibilityView="Raw"/>
+                                </StackPanel>
+                            </controls:FeatureButton>
+                        </Grid>
+                        <TextBlock x:Name="TrackTitle" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Margin="0,15,0,0" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock x:Name="TrackDetails" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="13.5" Margin="0,7,0,0" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </Grid>
+                <Canvas x:Name="ArrivalHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+            </Grid>
+        </ContentControl>
     </Grid>
 </UserControl>

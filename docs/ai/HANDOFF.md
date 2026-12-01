@@ -1,15 +1,15 @@
 # Windows handoff
 
-Updated: 2026-11-29. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+Updated: 2026-12-01. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
-## Music suggestion in the first left-rail widget
+## Experimental Mac music suggestion in the first left-rail widget
 
-The Windows music home ports the macOS pull-to-suggest signal to Win2D.
-Drag its center past the activation threshold and release, or use the
-focused button with the keyboard or controller. It opens the same local,
-bilingual sample catalog and pauses rendering outside the viewport.
-The existing Music Home MCP scope exposes this action and its result.
-See [the parity and verification record](tasks/2026-11-29-mac-music-suggestion-widget.md).
+The first music widget uses the experimental Mac cloud at local commit
+e215050. The 90-point cloud produces idle lightning, stretches from a
+grabbed node, collapses and bursts at the pull threshold, and traces
+the centered suggestion card from the release point. The same card and
+next action serve pointer, keyboard, controller and consented MCP input.
+See [the experimental Mac parity record](tasks/2026-12-01-experimental-mac-music-suggestion.md).
 
 ## Music home featured player compact layout
 

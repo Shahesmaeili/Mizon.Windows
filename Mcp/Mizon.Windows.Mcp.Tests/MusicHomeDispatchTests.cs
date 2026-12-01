@@ -31,6 +31,7 @@ internal static partial class ConnectionLifecycleTests
             ("mizon_music_home_action", """{"section":"weekly","action":"select","index":2}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"news","action":"pause"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"suggestion","action":"suggest"}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"suggestion","action":"next"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"suggestion","action":"dismiss"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"all","action":"set_language","language":"en-US"}""", "music_home_action")
         };

@@ -69,7 +69,7 @@ tokens, cache paths or stack traces.
 | `library` | API | Open an available playlist, play a nonempty playlist, copy its link, `open_all` playlists, or `show_recent` on the home page. |
 | `weekly` | Demo | Select an existing day, preserving the chart and selected-day state. |
 | `news` | Demo editorial samples | Previous/next/select, pause/resume automatic rotation and open an article preview. These are not live news reports. |
-| `suggestion` | Local demo tracks | `suggest` opens the same sample result as the drag target or keyboard/controller. `dismiss` closes it. Read state shows at most one result while open. |
+| `suggestion` | Local demo tracks | `suggest` opens the same result as the drag or keyboard/controller action. `next` advances an open card and `dismiss` closes it. Read state shows one current result and its position while open. |
 | `following` | API, music feed | Open an activity's supported destination or actor profile; `open_all` navigates to the shared all-domain activity page. |
 | `all` | Page control | `set_language` or `dismiss` the current home overlays/previews. |
 
@@ -88,7 +88,7 @@ destination. The tool cannot supply an arbitrary filesystem path, and
 `save_request_completed` does not assert that the user saved a file.
 
 The song suggestion widget uses the existing music home read and control
-permissions. Both suggestion actions take only section and action. Opening
+permissions. Suggestion actions take only section and action. Opening
 it brings the visible home page's widget into view and uses the same local
 picker as keyboard and controller input. It never starts playback or makes
 an API request. A control-only caller receives the usual outcome without
@@ -131,6 +131,7 @@ Examples using already-approved music home control:
 {"section":"all","action":"set_language","language":"en-US"}
 {"section":"weekly","action":"select","index":2}
 {"section":"suggestion","action":"suggest"}
+{"section":"suggestion","action":"next"}
 {"section":"suggestion","action":"dismiss"}
 {"section":"news","action":"open","id":"news:0"}
 {"section":"all","action":"dismiss"}

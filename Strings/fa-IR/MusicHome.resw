@@ -183,7 +183,8 @@
   <data name="NoFeaturedArtistTracks" xml:space="preserve"><value>هنوز آهنگی از این هنرمند در میزون ثبت نشده است.</value></data>
   <data name="ShellSuggestionTitle" xml:space="preserve"><value>یه آهنگ برای تو</value></data>
   <data name="ShellSuggestionHint" xml:space="preserve"><value>برای دیدن پیشنهاد آهنگ، بکش و رها کن.</value></data>
-  <data name="ShellSuggestionClose" xml:space="preserve"><value>بستن پیشنهاد آهنگ</value></data>
+  <data name="ShellSuggestionNext" xml:space="preserve"><value>پیشنهاد آهنگ بعدی</value></data>
+  <data name="ShellSuggestionPosition" xml:space="preserve"><value>{0} از {1}</value></data>
   <data name="ShellSuggestionGenreReason" xml:space="preserve"><value>از سبک انتخابی تو · پیشنهاد آزمایشی</value></data>
   <data name="ShellSuggestionSampleReason" xml:space="preserve"><value>از مجموعهٔ آزمایشی میزون</value></data>
 </root>

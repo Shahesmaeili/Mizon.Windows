@@ -55,6 +55,7 @@ public sealed partial class MusicPage : Page
         Features = new(api, downloader);
         FeaturedArtists = new(api, downloader);
         InitializeComponent();
+        SongSuggestion.OverlayHost = SuggestionOverlayHost;
         FeatureHero.SpectrumPointerRoot = LayoutRoot;
         FeatureHero.PresentationViewport = MainFeedScroll;
         _scrollPositions = new(LayoutRoot, MainFeedScroll, EditorialScroll, CommunityScroll, TopArtistsScroll,

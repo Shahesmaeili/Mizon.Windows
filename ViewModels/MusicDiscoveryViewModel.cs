@@ -85,15 +85,18 @@ public sealed partial class MusicDiscoveryViewModel : ViewModelBase
         return Task.CompletedTask;
     }
 
-    internal (DiscoveryMusicItemViewModel Item, bool MatchesGenre) NextSuggestion(DiscoveryMusicItemViewModel? previous)
+    internal (DiscoveryMusicItemViewModel Item, bool MatchesGenre, int Position, int Count) NextSuggestion(DiscoveryMusicItemViewModel? previous)
     {
         var pool = _genreMusics ?? _previewMusics;
         var matches = _genreMusics is not null;
         for (var index = 0; index < pool.Count; index++)
             if (ReferenceEquals(pool[index], previous))
-                return (pool[(index + 1) % pool.Count], matches);
+            {
+                var next = (index + 1) % pool.Count;
+                return (pool[next], matches, next + 1, pool.Count);
+            }
 
-        return (pool[0], matches);
+        return (pool[0], matches, 1, pool.Count);
     }
 
     public void RefreshLocalization()
