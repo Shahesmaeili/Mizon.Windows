@@ -21,6 +21,21 @@ internal readonly record struct MusicSuggestionPull(Vector2 Offset, double Stren
     }
 }
 
+internal static class MusicCloudRecovery
+{
+    internal static double Compression(double burstAge)
+    {
+        if (burstAge < 0) return 0;
+        var collapse = MusicSuggestionPull.CollapseSeconds;
+        return burstAge < collapse
+            ? MusicCloudBurst.Smooth(burstAge / collapse)
+            : 1 - MusicCloudBurst.Smooth(Math.Clamp((burstAge - collapse) / 0.64, 0, 1));
+    }
+
+    internal static double BurstOpacity(double burstAge) =>
+        1 - MusicCloudBurst.Smooth(Math.Clamp((burstAge - 1.45) / (MusicSuggestionPull.BurstSeconds - 1.45), 0, 1));
+}
+
 internal struct MusicCloudSpring
 {
     internal readonly record struct Sample(Vector2 Offset, Vector2 Velocity);
@@ -129,12 +144,7 @@ internal static class MusicCloudProjection
             rests = computed;
         }
         var energy = motion?.Energy ?? 0;
-        var collapse = burstAge switch
-        {
-            < 0 => 1,
-            < MusicSuggestionPull.CollapseSeconds => 1 - 0.82 * Math.Pow(burstAge / MusicSuggestionPull.CollapseSeconds, 2),
-            _ => 1 - 0.82 * Math.Exp(-(burstAge - MusicSuggestionPull.CollapseSeconds) * 15)
-        };
+        var collapse = 1 - 0.82 * MusicCloudRecovery.Compression(burstAge);
         var radius = ProjectionRadius(time, energy) * collapse;
         var pulse = 0.9 + 0.1 * Math.Sin(time * (Math.Tau / 1.4)) + 0.25 * energy;
         for (var index = 0; index < Neurons.Length; index++)

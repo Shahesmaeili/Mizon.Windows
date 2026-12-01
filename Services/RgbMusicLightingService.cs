@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -318,15 +319,18 @@ public sealed class RgbMusicLightingService : IDisposable
         foreach (var device in devices)
         {
             if (!device.Direct && cloud is null && !restoreCloud) continue;
-            if (cloud is not null && !device.Cadence.TrySubmit(now, device.Layout)) continue;
+            var seconds = 0f;
+            if (cloud is not null && !device.Cadence.TrySubmit(now, device.Layout, out seconds)) continue;
 
             var sample = cloud?.Resolve(device.Layout);
-            foreach (var light in device.Lights)
+            if (sample is null) device.Cadence = default;
+            foreach (ref var light in CollectionsMarshal.AsSpan(device.Lights))
             {
                 var color = device.Direct && playback.HasValue ? playback.Value : light.Original;
                 if (sample is { } frame)
                 {
-                    var gain = frame.BrightnessAt(light.Position, light.Spatial);
+                    var desired = frame.BrightnessAt(light.Position, light.Spatial);
+                    var gain = light.Gain = MusicCloudLightCadence.Blend(light.Gain, desired, seconds, device.Layout);
                     var target = gain >= 0 ? 255 : 0;
                     var mix = Math.Abs(gain);
                     color = new(
@@ -334,6 +338,7 @@ public sealed class RgbMusicLightingService : IDisposable
                         (byte)MathF.Round(color.Green + (target - color.Green) * mix),
                         (byte)MathF.Round(color.Blue + (target - color.Blue) * mix));
                 }
+                else light.Gain = 0;
                 light.Led.Color = new RGB.NET.Core.Color(255, (int)color.Red, (int)color.Green, (int)color.Blue);
             }
             submitted = true;
@@ -402,6 +407,13 @@ public sealed class RgbMusicLightingService : IDisposable
         internal MusicCloudLightCadence Cadence;
     }
 
-    private readonly record struct CloudLed(Led Led, Vector2 Position, bool Spatial, RgbColor Original);
+    private struct CloudLed(Led led, Vector2 position, bool spatial, RgbColor original)
+    {
+        internal readonly Led Led = led;
+        internal readonly Vector2 Position = position;
+        internal readonly bool Spatial = spatial;
+        internal readonly RgbColor Original = original;
+        internal float Gain;
+    }
     private readonly record struct RgbColor(byte Red, byte Green, byte Blue);
 }

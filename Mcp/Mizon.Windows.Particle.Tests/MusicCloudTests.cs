@@ -10,6 +10,7 @@ internal static class MusicCloudTests
         VerifyDelayedFilaments(check);
         VerifyFeedback(check);
         VerifyLights(check);
+        VerifyRecovery(check);
     }
 
     private static void VerifyFeedback(Action<bool, string> check)
@@ -63,8 +64,8 @@ internal static class MusicCloudTests
             "The glow follows the drag and casts a softer shadow on LEDs away from it.");
 
         var preBurst = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay - 0.01);
-        var near = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay + 0.085);
-        var far = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay + 0.63);
+        var near = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay + 0.19);
+        var far = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0, -1, MusicCloudShockwave.Delay + 0.90);
         var nearKeys = near.Resolve(keyboard);
         var farKeys = far.Resolve(keyboard);
         check(preBurst.Resolve(keyboard).WaveGain == 0 && preBurst.Resolve(oneZone).WaveGain == 0
@@ -76,14 +77,14 @@ internal static class MusicCloudTests
             && farKeys.WaveRadius < far.Resolve(peripheral).WaveRadius,
             "The per-key wave has a broader, slower front than the peripheral wave.");
         var diagonal = MusicCloudLightFrame.Sample(new(42, -42), 0.42f, 0, 0, -1,
-            MusicCloudShockwave.Delay + 0.75).Resolve(keyboard);
+            MusicCloudShockwave.Delay + 1.05).Resolve(keyboard);
         check(diagonal.BrightnessAt(new(-1, 1), true) > 0.12f
             && diagonal.BrightnessAt(new(-1, 1), true) > diagonal.BrightnessAt(diagonal.Center, true),
             "An off-center tear sends the visible wave to the far end of the keyboard.");
 
         var start = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0, -1).Resolve(oneZone);
-        var peak = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0.14, -1).Resolve(oneZone);
-        var tail = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0.32, -1).Resolve(oneZone);
+        var peak = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0.25, -1).Resolve(oneZone);
+        var tail = MusicCloudLightFrame.Sample(Vector2.Zero, 0.42f, 0, 0.8f, 0.54, -1).Resolve(oneZone);
         check(start.Pulse < peak.Pulse && tail.Pulse < peak.Pulse && tail.Pulse > start.Pulse
             && peak.BrightnessAt(new(-1, 0), false) == peak.BrightnessAt(new(1, 0), false),
             "One-zone keyboards ramp up and fade over successive device frames.");
@@ -95,12 +96,42 @@ internal static class MusicCloudTests
 
         var keys = new MusicCloudLightCadence();
         var zone = new MusicCloudLightCadence();
-        check(keys.TrySubmit(0, keyboard) && zone.TrySubmit(0, oneZone)
-            && !keys.TrySubmit(39, keyboard) && keys.TrySubmit(40, keyboard)
-            && !zone.TrySubmit(89, oneZone) && zone.TrySubmit(90, oneZone),
+        check(keys.TrySubmit(0, keyboard, out _) && zone.TrySubmit(0, oneZone, out _)
+            && !keys.TrySubmit(49, keyboard, out _) && keys.TrySubmit(50, keyboard, out _)
+            && !zone.TrySubmit(109, oneZone, out _) && zone.TrySubmit(110, oneZone, out _),
             "Each keyboard controller enforces its cadence independently.");
-        check(!zone.TrySubmit(100, oneZone) && zone.TrySubmit(700, oneZone) && !zone.TrySubmit(701, oneZone),
-            "Late updates consume the newest sample without replaying a backlog.");
+        check(!zone.TrySubmit(111, oneZone, out _) && zone.TrySubmit(700, oneZone, out var elapsed)
+            && elapsed == 0.14f && !zone.TrySubmit(701, oneZone, out _),
+            "Late updates consume the newest sample without replaying a backlog or jumping to its gain.");
+
+        var initial = MusicCloudLightCadence.Blend(0, 0.8f, 0.05f, keyboard);
+        var brighter = MusicCloudLightCadence.Blend(initial, 0.8f, 0.05f, keyboard);
+        var falling = MusicCloudLightCadence.Blend(brighter, 0, 0.05f, keyboard);
+        check(initial is > 0 and < 0.3f && brighter > initial && brighter < 0.8f && falling > 0 && falling < brighter,
+            "The same RGB key ramps up and fades through intermediate gains.");
+        var stationary = MusicCloudLightCadence.Blend(0, 0.8f, 0.05f, oneZone);
+        check(stationary < initial && MusicCloudLightCadence.Blend(0, 0.8f, 0.05f, peripheral) == 0.8f,
+            "The single-zone envelope is more gradual and the fast peripheral can follow immediately.");
+        var limited = MusicCloudLightCadence.Blend(0, 0.9f, 0.14f, oneZone);
+        check(limited <= 0.075f && MusicCloudLightCadence.Blend(limited, -0.25f, 0.14f, oneZone) >= 0,
+            "A slow controller limits the size of one update even for skipped frames or a reversal.");
+    }
+
+    private static void VerifyRecovery(Action<bool, string> check)
+    {
+        var collapse = MusicSuggestionPull.CollapseSeconds;
+        var before = MusicCloudRecovery.Compression(collapse - 0.001);
+        var after = MusicCloudRecovery.Compression(collapse + 0.001);
+        check(Math.Abs(before - after) < 0.001 && before > 0.999 && after > 0.999,
+            "The field radius is continuous as the suggestions card opens.");
+        check(MusicCloudRecovery.Compression(collapse + 0.18) > MusicCloudRecovery.Compression(collapse + 0.4)
+            && MusicCloudRecovery.Compression(collapse + 0.4) > 0
+            && MusicCloudRecovery.Compression(collapse + 0.65) == 0,
+            "The compressed field eases back to its idle orbit over successive frames.");
+        check(MusicCloudRecovery.BurstOpacity(1.46) > MusicCloudRecovery.BurstOpacity(1.78)
+            && MusicCloudRecovery.BurstOpacity(MusicSuggestionPull.BurstSeconds - 0.005) < 0.001
+            && MusicCloudRecovery.BurstOpacity(MusicSuggestionPull.BurstSeconds) == 0,
+            "Returning motes reach zero opacity before the burst surface is removed.");
     }
 
     private static void VerifyFrameGate(Action<bool, string> check)

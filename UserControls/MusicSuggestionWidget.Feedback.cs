@@ -9,6 +9,7 @@ public sealed partial class MusicSuggestionWidget
     private void BeginCloudLighting(double now)
     {
         _rgbGesture = Lighting?.BeginCloud(this) == true;
+        _lightingReleased = -1;
         var pulse = _inputFeedback ? _feedback.Begin(now) : MusicSuggestionPulse.Alignment;
         // The native adapter plays the first alignment tap as it accepts the device.
         MarkLightingPulse(pulse, now);
@@ -33,18 +34,23 @@ public sealed partial class MusicSuggestionWidget
     private void MarkLightingPulse(MusicSuggestionPulse pulse, double now)
     {
         if (!_rgbGesture || pulse == MusicSuggestionPulse.None) return;
-        _pulseStart = now;
-        _pulseStrength = pulse switch
+        var strength = pulse switch
         {
             MusicSuggestionPulse.Alignment => 0.52f,
             MusicSuggestionPulse.LevelChange => 0.95f,
             _ => 0.32f
         };
+        // Closely spaced movement ticks feed one light pulse. The tear can still
+        // accent the wave immediately while the haptics keep their own cadence.
+        if (_pulseStart >= 0 && now - _pulseStart < 0.18 && strength <= _pulseStrength) return;
+        _pulseStart = now;
+        _pulseStrength = strength;
     }
 
     private void EndFeedback(double now)
     {
         _holdFeedback.Stop();
+        if (_rgbGesture) _lightingReleased = now;
         if (!_inputFeedback) return;
         _inputFeedback = false;
         var pulse = _feedback.End();
@@ -65,23 +71,29 @@ public sealed partial class MusicSuggestionWidget
     {
         if (_rgbGesture) Lighting?.EndCloud(this);
         _rgbGesture = false;
-        _pulseStart = -1;
+        _pulseStart = _lightingReleased = -1;
     }
 
     private void UpdateCloudLighting(double now, float illumination, float tension)
     {
         if (!_rgbGesture) return;
         var pulseAge = _pulseStart < 0 ? -1 : now - _pulseStart;
-        var pulsing = pulseAge is >= 0 and < MusicCloudLightFrame.PulseDuration;
+        var pulsing = pulseAge is >= 0 and < MusicCloudLightFrame.PulseDuration + MusicCloudLightFrame.SettleDuration;
         var age = _burstStart < 0 || _reduced ? -1 : now - _burstStart;
-        var waves = age is >= 0 and < MusicCloudShockwave.Delay + MusicCloudLightFrame.WaveDuration;
-        if (!_tracking && !waves && !pulsing)
+        var waves = age is >= 0 and < MusicCloudShockwave.Delay + MusicCloudLightFrame.WaveDuration + MusicCloudLightFrame.SettleDuration;
+        var releasing = _lightingReleased >= 0 && now - _lightingReleased < 0.62;
+        if (!_tracking && !waves && !pulsing && !releasing)
         {
             EndCloudLighting();
             return;
         }
 
         var origin = waves ? _burstTip : _spring.At(now).Offset;
+        if (_lightingReleased >= 0)
+        {
+            var fade = 1 - MusicCloudBurst.Smooth(System.Math.Clamp((now - _lightingReleased) / 0.42, 0, 1));
+            illumination = 0.42f + (illumination - 0.42f) * (float)fade;
+        }
         Lighting?.ShowCloud(this, _reduced ? new(Vector2.Zero, 0, _pulseStrength * 0.65f, pulseAge, -1)
             : MusicCloudLightFrame.Sample(origin, illumination, tension, _pulseStrength, pulseAge, age));
     }

@@ -29,7 +29,7 @@
         <ContentControl x:Name="ResultParking" Visibility="Collapsed">
             <Grid x:Name="ResultLayer" Visibility="Collapsed" PreviewKeyDown="Result_KeyDown"
                   TabFocusNavigation="Cycle" AutomationProperties.AutomationId="music.home.suggestion.result">
-                <Border Background="#1F000000" PointerPressed="Scrim_Pressed"
+                <Border x:Name="ResultScrim" Background="#A6000000" Opacity="0" PointerPressed="Scrim_Pressed"
                         AutomationProperties.AccessibilityView="Raw"/>
                 <Grid x:Name="ResultCard" MaxWidth="372" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                       FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">

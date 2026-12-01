@@ -51,7 +51,10 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private bool _inputFeedback, _rgbGesture;
     private float _pulseStrength;
     private double _pulseStart = -1;
+    private double _lightingReleased = -1;
     private bool _tracking, _illuminated, _samplingPull;
+    private bool _wantStretch, _stretchReady;
+    private CanvasControl? _pendingSurfaceSwap;
     private double _illumination = 0.42, _illuminationFrom = 0.42, _illuminationStart;
     private double _frameTime, _textStart = -1;
     private MusicSuggestionPull _pull;
@@ -162,6 +165,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _quietSurface?.Invalidate();
         _stretchSurface?.Invalidate();
         _arrivalSurface?.Invalidate();
+        _overflowSurface?.Invalidate();
     }
 
     private void Animations_Changed(UISettings sender, object args) => DispatcherQueue.TryEnqueue(() =>
@@ -173,6 +177,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         StopPull();
         StopArrival();
         FinishText();
+        FinishScrim();
         UpdateClock();
         if (open && _reduced) TryOpen(offset.GetValueOrDefault(), autoClose: true);
     });
@@ -201,6 +206,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
             _activity = null;
         }
 
+        UpdateOverflow(Time, _burstStart >= 0);
         UpdateTimer();
     }
 
@@ -236,8 +242,35 @@ public sealed partial class MusicSuggestionWidget : UserControl
         canvas.RemoveFromVisualTree();
     }
 
-    private void DrawQuiet(CanvasControl sender, CanvasDrawEventArgs args) => DrawSignal(sender, args);
-    private void DrawStretch(CanvasControl sender, CanvasDrawEventArgs args) => DrawSignal(sender, args);
+    private void DrawQuiet(CanvasControl sender, CanvasDrawEventArgs args)
+    {
+        DrawSignal(sender, args);
+        if (!_wantStretch && _stretchSurface is { } stretch) QueueSurfaceSwap(stretch, useStretch: false);
+    }
+
+    private void DrawStretch(CanvasControl sender, CanvasDrawEventArgs args)
+    {
+        DrawSignal(sender, args);
+        if (_wantStretch && !_stretchReady) QueueSurfaceSwap(sender, useStretch: true);
+    }
+
+    private void QueueSurfaceSwap(CanvasControl stretch, bool useStretch)
+    {
+        if (ReferenceEquals(_pendingSurfaceSwap, stretch)) return;
+        _pendingSurfaceSwap = stretch;
+        if (!DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ReferenceEquals(_pendingSurfaceSwap, stretch)) _pendingSurfaceSwap = null;
+            if (!ReferenceEquals(_stretchSurface, stretch) || _wantStretch != useStretch) return;
+            if (useStretch)
+            {
+                _stretchReady = true;
+                stretch.Opacity = _illumination;
+                SignalHost.Opacity = 0.001;
+            }
+            else RemoveStretch();
+        })) _pendingSurfaceSwap = null;
+    }
 
     private void DrawSignal(CanvasControl sender, CanvasDrawEventArgs args)
     {
@@ -273,7 +306,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var computedRests = motion.Advance(now, age is > 0 and < MusicSuggestionPull.CollapseSeconds ? 1 : _pull.Strength,
             offset, rests);
         MusicCloudProjection.Project(_dots, now, _grabbed, offset, age, motion, computedRests ? rests : default);
-        activity.Advance(now, age, _burstRest, _burstTip, _pointerSpot, _dots);
+        activity.Advance(now, age, _burstRest, _burstTip,
+            _pointerSpot is { } pointer ? BoundedSignalPoint(pointer) : null, _dots);
     }
 
     private void Tick(DispatcherQueueTimer sender, object args) => AdvanceFrame(Time);
@@ -288,30 +322,37 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var moving = !_reduced && (_tracking || bursting || returning || _spring.At(now).Offset.LengthSquared() > 0.25f * 0.25f);
         var opacity = UpdateIllumination(now, _tracking || bursting || tension > 0.01);
         UpdateCloudLighting(now, (float)opacity, (float)tension);
-        if (moving && OverlayHost is { IsLoaded: true } host)
+        _wantStretch = moving && OverlayHost is { IsLoaded: true };
+        if (_wantStretch && OverlayHost is { } host)
         {
             if (_stretchSurface is null)
             {
                 _stretchSurface = CreateSurface(DrawStretch);
+                _stretchSurface.Opacity = 0.001;
                 _stretchHost.Children.Add(_stretchSurface);
                 host.Children.Insert(0, _stretchHost);
-                SignalHost.Opacity = 0;
             }
-            var side = MusicSuggestionPull.Side * (bursting ? 4.4 : 3.2);
+            var side = StretchSide(bursting);
+            if (double.IsFinite(_stretchSurface.Width)) side = Math.Max(side, _stretchSurface.Width);
             if (_stretchSurface.Width != side) _stretchSurface.Width = _stretchSurface.Height = side;
             var center = CenterIn(host);
             Canvas.SetLeft(_stretchSurface, center.X - side / 2);
             Canvas.SetTop(_stretchSurface, center.Y - side / 2);
-            _stretchSurface.Opacity = opacity;
+            if (_stretchReady) _stretchSurface.Opacity = opacity;
             _stretchSurface.Invalidate();
         }
-        else
+        if (!_wantStretch || !_stretchReady)
         {
-            RemoveStretch();
             if (_quietSurface is { } quiet)
             {
                 quiet.Opacity = opacity;
                 quiet.Invalidate();
+            }
+            // Keep the previous surface until the replacement has painted a current frame.
+            if (!_wantStretch && _stretchSurface is { } previous)
+            {
+                previous.Opacity = opacity;
+                previous.Invalidate();
             }
         }
 
@@ -326,6 +367,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
             if (now - _arrivalStart >= 1.12) StopArrival();
             else _arrivalSurface?.Invalidate();
         }
+        AdvanceScrim(now);
+        UpdateOverflow(now, bursting);
         UpdateTimer();
     }
 
@@ -369,6 +412,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void RemoveStretch()
     {
         if (_stretchSurface is null) return;
+        _stretchReady = false;
+        _wantStretch = false;
+        _pendingSurfaceSwap = null;
         RemoveSurface(ref _stretchSurface, _stretchHost, DrawStretch);
         OverlayHost?.Children.Remove(_stretchHost);
         SignalHost.Opacity = 1;
@@ -402,6 +448,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void BeginPull(Vector2 centered, int selected)
     {
         StopPending();
+        _overflowUnavailable = false;
         var now = Time;
         _tracking = true;
         _tearGate.Begin(now);
@@ -560,6 +607,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _pointerSpot = null;
         _activity?.Reset();
         RemoveStretch();
+        CloseOverflow();
         if (_quietSurface is { } quiet) quiet.Opacity = 0.42;
         UpdateTimer();
     }
@@ -606,15 +654,19 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (_tracking) StopPull();
         _reveal.Stop();
         _pointerResult = autoClose;
+        if (!autoClose) _overflowUnavailable = false;
         AdvanceSuggestion();
         if (ReferenceEquals(ResultParking.Content, ResultLayer)) ResultParking.Content = null;
-        host.Children.Add(ResultLayer);
+        if (!host.Children.Contains(ResultLayer)) host.Children.Add(ResultLayer);
+        ResultLayer.IsHitTestVisible = true;
+        ResultCard.Visibility = Visibility.Visible;
+        ShowScrim();
         UpdateCardSize();
         if (!_reduced)
         {
             var now = Time;
             _textStart = now;
-            _arrivalOffset = offset;
+            _arrivalOffset = BoundedSignalPoint(offset);
             if (arrivalTime < 0) arrivalTime = now;
             if (now - arrivalTime < 1.12)
             {
@@ -671,10 +723,18 @@ public sealed partial class MusicSuggestionWidget : UserControl
         StopPull();
         StopArrival();
         FinishText();
+        CloseOverflow();
+        if (!CanInteract || !_inViewport)
+        {
+            FinishScrim();
+            return;
+        }
+
         if (!wasOpen) return;
-        ResultLayer.Visibility = Visibility.Collapsed;
-        OverlayHost?.Children.Remove(ResultLayer);
-        if (CanInteract && _inViewport) OpenButton.Focus(FocusState.Programmatic);
+        ResultLayer.IsHitTestVisible = false;
+        ResultCard.Visibility = Visibility.Collapsed;
+        HideScrim();
+        OpenButton.Focus(FocusState.Programmatic);
     }
 
     private void StopArrival()

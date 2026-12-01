@@ -12,8 +12,9 @@ internal enum MusicCloudLightLayout
 
 internal readonly record struct MusicCloudLightFrame(Vector2 Center, float Glow, float PulseStrength, double PulseAge, double WaveAge)
 {
-    internal const double PulseDuration = 0.48;
-    internal const double WaveDuration = 1.15;
+    internal const double PulseDuration = 0.74;
+    internal const double WaveDuration = 1.60;
+    internal const double SettleDuration = 0.52;
 
     internal static MusicCloudLightFrame Sample(Vector2 origin, float illumination, float tension,
         float pulseStrength, double pulseAge, double burstAge)
@@ -27,26 +28,26 @@ internal readonly record struct MusicCloudLightFrame(Vector2 Center, float Glow,
     {
         var pulse = PulseAge < 0 ? 0 : layout switch
         {
-            MusicCloudLightLayout.SingleZone => PulseStrength * Envelope(PulseAge, 0.14, PulseDuration, 0.28f),
-            MusicCloudLightLayout.PerKeyKeyboard => PulseStrength * Envelope(PulseAge, 0.07, 0.32, 0.52f),
+            MusicCloudLightLayout.SingleZone => PulseStrength * Envelope(PulseAge, 0.25, PulseDuration, 0.10f),
+            MusicCloudLightLayout.PerKeyKeyboard => PulseStrength * Envelope(PulseAge, 0.15, 0.58, 0.28f),
             _ => PulseAge < 0.18 ? PulseStrength * (float)Math.Exp(-14 * PulseAge) : 0
         };
 
         if (layout == MusicCloudLightLayout.SingleZone)
         {
-            var wash = Envelope(WaveAge, 0.22, WaveDuration, 0.10f);
+            var wash = Envelope(WaveAge, 0.40, WaveDuration, 0);
             return new(Center, Glow, pulse, 0, wash, 0);
         }
 
         if (layout == MusicCloudLightLayout.PerKeyKeyboard)
         {
-            var wave = Envelope(WaveAge, 0.085, WaveDuration, 0.50f);
+            var wave = Envelope(WaveAge, 0.19, WaveDuration, 0);
             // Normalize to the far corner from the grab point so an off-center wave
             // reaches the opposite side while it still has enough light to be seen.
             var reach = (Vector2.Abs(Center) + Vector2.One).Length();
-            var progress = Math.Clamp(WaveAge / 0.84, 0, 1);
+            var progress = Math.Clamp(WaveAge / 1.18, 0, 1);
             var radius = wave > 0 ? reach * (1 - (float)Math.Pow(1 - progress, 1.25)) : 0;
-            return new(Center, Glow, pulse, radius, wave, 9.0f);
+            return new(Center, Glow, pulse, radius, wave, 7.5f);
         }
 
         var gain = WaveAge is >= 0 and < MusicCloudShockwave.Duration ? (float)MusicCloudShockwave.Gain(WaveAge) : 0;
@@ -84,17 +85,34 @@ internal readonly record struct MusicCloudLightSample(
 internal struct MusicCloudLightCadence
 {
     private long _nextFrame;
+    private long _lastFrame;
 
-    internal bool TrySubmit(long milliseconds, MusicCloudLightLayout layout)
+    internal bool TrySubmit(long milliseconds, MusicCloudLightLayout layout, out float seconds)
     {
+        seconds = 0;
         if (milliseconds < _nextFrame) return false;
-        _nextFrame = milliseconds + (layout switch
+        var interval = layout switch
         {
-            MusicCloudLightLayout.SingleZone => 90,
-            MusicCloudLightLayout.PerKeyKeyboard => 40,
+            MusicCloudLightLayout.SingleZone => 110,
+            MusicCloudLightLayout.PerKeyKeyboard => 50,
             _ => 33
-        });
+        };
+        seconds = _nextFrame == 0 ? 0.025f : Math.Min(milliseconds - _lastFrame, 140) / 1000f;
+        _lastFrame = milliseconds;
+        _nextFrame = milliseconds + interval;
         return true;
+    }
+
+    internal static float Blend(float previous, float target, float seconds, MusicCloudLightLayout layout)
+    {
+        if (layout == MusicCloudLightLayout.Peripheral) return target;
+        var rising = Math.Abs(target) > Math.Abs(previous) && target * previous >= 0;
+        var response = layout == MusicCloudLightLayout.SingleZone
+            ? (rising ? 0.22f : 0.31f)
+            : (rising ? 0.135f : 0.225f);
+        var change = (target - previous) * (1 - MathF.Exp(-seconds / response));
+        var step = seconds * (layout == MusicCloudLightLayout.SingleZone ? 0.53f : 0.86f);
+        return previous + Math.Clamp(change, -step, step);
     }
 }
 

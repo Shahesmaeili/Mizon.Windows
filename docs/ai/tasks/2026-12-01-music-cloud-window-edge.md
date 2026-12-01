@@ -1,0 +1,36 @@
+# Smooth the music suggestion recovery, RGB and window-edge effect
+
+- Owner: Codex
+- Date: 2026-12-01
+- Windows baseline: 9b6a432052880f4919b91986260f5bf3747c10c5
+- Scope: suggestion cloud, result backdrop, WinUI overlay and OpenRGB.
+
+The card scrim eases to 65% black over 380 ms and clears over 230 ms.
+The model uses one continuous compression curve for the particle
+projection and its glow, then fades the returning particles before
+retiring the expanded layer. The receiving surface paints the current
+frame before it replaces the previous surface.
+
+A WinUI popup with unconstrained root bounds carries the exterior strip
+of the stretch and arrival rim. Coordinates come from the widget in
+XAML-root DIPs. Clipping and tile-aligned extents keep the popup surface
+small. The interactive card stays centered with the existing focus,
+dismissal and scoped MCP actions. Reduced motion uses a static result,
+and leaving the page or losing window activation releases the popup.
+
+RGB.NET coalesces close pulse accents and limits the per-LED gain change
+at each keyboard update. The burst advances more gradually and settles
+back onto the previous lighting state. In a 2.45-second scripted gesture,
+the 95th percentile of the largest change between adjacent OpenRGB
+readbacks fell from 84 to 15 on the Razer DeathStalker V2 and from 25 to
+15 on the single-zone ASUS TUF keyboard, on an 8-bit channel scale. Both
+controllers returned to their starting color values.
+
+The WinUI fixture painted the exterior clip, checked that the native
+window bounds extended beyond the owner, and exercised activation, the
+independent arrival rim, darkness ramp, cleanup, and reduced motion.
+The .NET 11 and x64 NativeAOT particle suites passed 206,870 assertions.
+The existing scoped MCP suite passed 386 and the synthetic controller
+navigator passed 70. The RGB readings come from OpenRGB's controller
+state. Physical color output and multi-monitor DPI were outside the
+native fixture.

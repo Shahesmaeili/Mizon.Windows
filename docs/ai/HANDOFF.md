@@ -2,6 +2,13 @@
 
 Updated: 2026-12-01. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Music cloud settling, result backdrop and window edge
+
+The suggestion card fades in a darker scrim. The cloud and its soft
+arrival rim continue at the edge through an unconstrained WinUI popup.
+The particle recovery and keyboard gain follow continuous easing curves.
+See [the window-edge and RGB check](tasks/2026-12-01-music-cloud-window-edge.md).
+
 ## Music suggestion haptics and RGB
 
 The music cloud follows Mac revision 26f04ac for input feedback. The

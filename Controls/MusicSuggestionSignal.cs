@@ -44,10 +44,10 @@ internal sealed class MusicSuggestionSignal : IDisposable
         var dotBrush = dark ? _darkDot : _lightDot;
         var glow = dark ? _darkGlow : _lightGlow;
         var motion = activity.Motion;
-        var compression = !reduced && burstAge is >= 0 and < MusicSuggestionPull.CollapseSeconds
-            ? burstAge / MusicSuggestionPull.CollapseSeconds : 0;
+        var compression = reduced ? 0 : MusicCloudRecovery.Compression(burstAge);
         var tension = reduced ? 0 : motion.Tension;
-        var level = compression > 0 ? 1 : reduced ? 0 : Math.Max(tension, motion.Energy);
+        var ambient = reduced ? 0 : Math.Max(tension, motion.Energy);
+        var level = ambient + (1 - ambient) * compression;
         var field = FieldBrush(level, dark, ink);
         var fieldRadius = (float)((57 + 16 * level) * (1 - 0.63 * compression));
         var rest = (dark ? 0.058 : 0.054) * (1 + 0.52 * Math.Sin(time * (Math.Tau / 1.4)));
@@ -74,14 +74,16 @@ internal sealed class MusicSuggestionSignal : IDisposable
         DrawShockwave(drawing, center, burstAge - MusicCloudShockwave.Delay, ink, glow);
         if (activity.Burst is not { } burst) return;
 
-        DrawBurst(drawing, center, burst, ink);
+        var burstOpacity = MusicCloudRecovery.BurstOpacity(burst.Age);
+        if (burstOpacity <= 0.002) return;
+        DrawBurst(drawing, center, burst, ink, burstOpacity);
         var impactAge = burst.Age - 0.9;
         if (impactAge is >= 0 and < 0.7)
         {
             var tip = center + dots[burst.ImpactNode].Point;
             var progress = impactAge / 0.7;
-            DrawGlow(drawing, tip, (float)(3 + 3 * progress), (1 - progress) * 0.4, glow);
-            Ripple(drawing, tip, impactAge, time, tension, 0.86, burst.ImpactNode, ink);
+            DrawGlow(drawing, tip, (float)(3 + 3 * progress), (1 - progress) * 0.4 * burstOpacity, glow);
+            Ripple(drawing, tip, impactAge, time, tension, 0.86 * burstOpacity, burst.ImpactNode, ink);
         }
     }
 
@@ -305,7 +307,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
         }
     }
 
-    private void DrawBurst(CanvasDrawingSession drawing, Vector2 center, MusicCloudBurst burst, Color ink)
+    private void DrawBurst(CanvasDrawingSession drawing, Vector2 center, MusicCloudBurst burst, Color ink, double opacity)
     {
 
         for (var bucket = 0; bucket < 8; bucket++)
@@ -345,7 +347,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
                 AddEllipse(particles, center + filament.Position, new(radius, 0), radius);
                 hasParticles = true;
             }
-            var alpha = (bucket + 0.5) / 8;
+            var alpha = (bucket + 0.5) / 8 * opacity;
             if (hasTrails)
             {
                 using var geometry = CanvasGeometry.CreatePath(trails);
@@ -363,6 +365,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
     {
         if (age is < 0 or >= 1.12 || bounds.Width <= 0 || bounds.Height <= 0) return;
         var ink = dark ? DarkInk : LightInk;
+        DrawArrivalHalo(drawing, bounds, age, ink);
         Span<Vector2> outline = stackalloc Vector2[53];
         var outlineLength = RoundedOutline(bounds, outline);
         var border = outline[..outlineLength];
@@ -386,6 +389,21 @@ internal sealed class MusicSuggestionSignal : IDisposable
                 Stroke(drawing, border, edgeFraction, Math.Min(1, edgeFraction + 0.12 * trace),
                     Opacity(ink, alpha * Math.Sin(Math.PI * trace)), 0.6f);
         }
+    }
+
+    private void DrawArrivalHalo(CanvasDrawingSession drawing, Rect bounds, double age, Color ink)
+    {
+        var phase = (age - 0.34) / 0.78;
+        if (phase is <= 0 or >= 1) return;
+        var spread = 42 * (1 - Math.Pow(1 - phase, 2));
+        var radius = (float)(20 + spread * 0.42);
+        var outer = new Rect(bounds.X - spread, bounds.Y - spread, bounds.Width + spread * 2, bounds.Height + spread * 2);
+        var light = Math.Pow(Math.Sin(Math.PI * phase), 1.4);
+        using var shadow = new CanvasCommandList(_device);
+        using (var source = shadow.CreateDrawingSession())
+            source.DrawRoundedRectangle(outer, radius, radius, Opacity(ink, 0.27 * light), 5f);
+        DrawBlur(drawing, shadow, 5f);
+        drawing.DrawRoundedRectangle(outer, radius, radius, Opacity(ink, 0.26 * light), 1.1f);
     }
 
     private void Streak(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, double time, Color ink, float width)
