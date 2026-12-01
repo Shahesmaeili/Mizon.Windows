@@ -66,6 +66,8 @@ internal sealed class MusicSuggestionAudio
 
     internal void SetPull(float stretch, float speed, float size) => _synth.SetPull(stretch, speed, size);
 
+    internal void SetPan(float horizontalPull) => _synth.SetPan(horizontalPull);
+
     internal void Cancel()
     {
         _stop.Stop();
@@ -111,7 +113,7 @@ internal sealed class MusicSuggestionAudio
             if (generation != _generation) return;
 
             var encoding = graph.EncodingProperties;
-            encoding.ChannelCount = 1;
+            encoding.ChannelCount = MusicSuggestionSynth.Channels;
             encoding.BitsPerSample = 32;
             encoding.Subtype = MediaEncodingSubtypes.Float;
             var input = graph.CreateFrameInputNode(encoding);
@@ -160,7 +162,8 @@ internal sealed class MusicSuggestionAudio
         AudioFrame? frame = null;
         try
         {
-            var count = args.RequiredSamples;
+            // RequiredSamples counts frames per channel. The PCM buffer interleaves both channels.
+            var count = args.RequiredSamples * MusicSuggestionSynth.Channels;
             if (count <= 0) return;
             frame = new AudioFrame((uint)count * sizeof(float));
             FillFrame(frame, count);

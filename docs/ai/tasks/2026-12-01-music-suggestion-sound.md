@@ -32,3 +32,16 @@ remain outside the automated checks.
 
 Validation passed with the Windows Debug x64 build, 206,890 linked assertions
 each in .NET 11 and NativeAOT, and 386 scoped MCP access assertions.
+
+## Stereo direction
+
+The Windows sound-effects node supplies interleaved stereo PCM. The fuse
+and tear follow the pointer's horizontal displacement from the grab point.
+The release sound follows the same side and returns toward center. A vertical
+pull and direct activation stay centered. The audio callback smooths changes
+in direction and keeps the combined channel power stable.
+
+The Debug x64 build and 206,896 assertions passed in both .NET 11 and
+NativeAOT. The native AudioGraph probe measured balanced output at the center
+and confirmed that the stronger channel switched direction as the pointer
+moved. It also verified tear placement and device graph cleanup.

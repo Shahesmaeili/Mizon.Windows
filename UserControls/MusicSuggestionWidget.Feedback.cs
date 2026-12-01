@@ -15,10 +15,16 @@ public sealed partial class MusicSuggestionWidget
         if (CanInteract && _inViewport) (_sound ??= new(DispatcherQueue)).Prepare();
     }
 
-    private void PlaySuggestionSound(MusicSuggestionSoundCue cue, float strength = 1)
+    private void PlaySuggestionSound(MusicSuggestionSoundCue cue, float strength = 1, bool center = false)
     {
-        if (CanInteract && _inViewport) (_sound ??= new(DispatcherQueue)).Play(cue, strength);
+        if (!CanInteract || !_inViewport) return;
+        var sound = _sound ??= new(DispatcherQueue);
+        if (center) sound.SetPan(0);
+        sound.Play(cue, strength);
     }
+
+    private void UpdateSuggestionPan(Vector2 pointer) =>
+        _sound?.SetPan((pointer.X - _press.X) / (float)(MusicSuggestionPull.ActivationDistance * 0.68));
 
     private void UpdateSuggestionSound(double now, MusicCloudSpring.Sample spring)
     {

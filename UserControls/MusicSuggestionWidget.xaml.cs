@@ -481,7 +481,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
             motion.BeginGrab(selected, dots[selected].Point, now);
         }
         else if (_reduced && _quietSurface is { } quiet) quiet.Opacity = 1;
-        PlaySuggestionSound(MusicSuggestionSoundCue.Grab, 0.48f);
+        PlaySuggestionSound(MusicSuggestionSoundCue.Grab, 0.48f, center: true);
         UpdateSuggestionSound(now, default);
         UpdateTimer();
     }
@@ -495,10 +495,12 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void UpdatePull(Point point)
     {
-        _pointerSpot = PointerPosition(point);
+        var pointer = PointerPosition(point);
+        _pointerSpot = pointer;
+        UpdateSuggestionPan(pointer);
         if (_burstStart >= 0) return;
         var now = Time;
-        _pull = MusicSuggestionPull.FromTranslation(_pointerSpot.Value - _press);
+        _pull = MusicSuggestionPull.FromTranslation(pointer - _press);
         _tearGate.Update(_pull.Strength, now);
         _spring.Retarget(_pull.Offset, now);
         if (_reduced) UpdateSuggestionSound(now, _spring.At(now));
@@ -553,7 +555,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
         // A release between frames never promotes its endpoint into an armed pull.
         StopSamplingPull();
         _tracking = false;
-        _pointerSpot = PointerPosition(position);
+        var pointer = PointerPosition(position);
+        _pointerSpot = pointer;
+        UpdateSuggestionPan(pointer);
         var now = Time;
         EndFeedback(now);
         ReleaseCapture(position);
@@ -702,7 +706,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         }
         ResultLayer.Visibility = Visibility.Visible;
         if (playSound && ActiveSuggestion is not null)
-            PlaySuggestionSound(MusicSuggestionSoundCue.Arrive, autoClose ? 1 : 0.65f);
+            PlaySuggestionSound(MusicSuggestionSoundCue.Arrive, autoClose ? 1 : 0.65f, center: !autoClose);
         if (!NextButton.Focus(FocusState.Programmatic))
             DispatcherQueue.TryEnqueue(() =>
             {
@@ -759,7 +763,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         ResultLayer.IsHitTestVisible = false;
         ResultCard.Visibility = Visibility.Collapsed;
         HideScrim();
-        if (playSound) PlaySuggestionSound(MusicSuggestionSoundCue.Dismiss, 0.58f);
+        if (playSound) PlaySuggestionSound(MusicSuggestionSoundCue.Dismiss, 0.58f, center: true);
         OpenButton.Focus(FocusState.Programmatic);
     }
 
@@ -786,7 +790,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void Next_Click(object sender, RoutedEventArgs args)
     {
-        if (NextSuggestion()) PlaySuggestionSound(MusicSuggestionSoundCue.Next, 0.72f);
+        if (NextSuggestion()) PlaySuggestionSound(MusicSuggestionSoundCue.Next, 0.72f, center: true);
     }
 
     private void Scrim_Pressed(object sender, PointerRoutedEventArgs args)
