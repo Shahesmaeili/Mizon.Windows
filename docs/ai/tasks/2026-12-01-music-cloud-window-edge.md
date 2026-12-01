@@ -97,3 +97,8 @@ content and the production scrim measured the dark card's neutral area at RGB
 64/64/64 (previously 34/34/34) and the light card at 219/219/219 (previously
 176/176/176). The colored area was still visible in both themes. The fixture
 also checked a live theme change and that removal released the shadow.
+
+### Restore the original glass background
+
+The result card uses the Desktop Acrylic and theme fill from `5cecd67`
+again. The soft shadow and sound feedback stay on their existing paths.

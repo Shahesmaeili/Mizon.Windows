@@ -33,39 +33,18 @@
                         AutomationProperties.AccessibilityView="Raw"/>
                 <Grid x:Name="ResultCard" MaxWidth="372" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                       FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
-                    <Grid.Resources>
-                        <ResourceDictionary>
-                            <ResourceDictionary.ThemeDictionaries>
-                                <ResourceDictionary x:Key="Default">
-                                    <AcrylicBrush x:Key="SuggestionCardBackground"
-                                                  TintColor="{ThemeResource SolidBackgroundFillColorTertiary}"
-                                                  FallbackColor="{ThemeResource SolidBackgroundFillColorTertiary}"
-                                                  TintOpacity="0.14" TintLuminosityOpacity="0.62"/>
-                                    <SolidColorBrush x:Key="SuggestionCardTint" Color="{ThemeResource SystemChromeHighColor}" Opacity="0.36"/>
-                                </ResourceDictionary>
-                                <ResourceDictionary x:Key="Light">
-                                    <AcrylicBrush x:Key="SuggestionCardBackground"
-                                                  TintColor="{ThemeResource SolidBackgroundFillColorTertiary}"
-                                                  FallbackColor="{ThemeResource SolidBackgroundFillColorTertiary}"
-                                                  TintOpacity="0.14" TintLuminosityOpacity="0.62"/>
-                                    <SolidColorBrush x:Key="SuggestionCardTint" Color="{ThemeResource SolidBackgroundFillColorTertiary}" Opacity="0.56"/>
-                                </ResourceDictionary>
-                                <ResourceDictionary x:Key="HighContrast">
-                                    <SolidColorBrush x:Key="SuggestionCardBackground" Color="{ThemeResource SystemColorWindowColor}"/>
-                                    <SolidColorBrush x:Key="SuggestionCardTint" Color="Transparent"/>
-                                </ResourceDictionary>
-                            </ResourceDictionary.ThemeDictionaries>
-                        </ResourceDictionary>
-                    </Grid.Resources>
                     <Grid x:Name="ResultShadowHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"
                           Loaded="ResultShadow_Loaded" Unloaded="ResultShadow_Unloaded"/>
-                    <!-- Keep the silhouette independent of the acrylic's backdrop sampling. -->
                     <Grid Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                         <Rectangle x:Name="ResultShadowMask" RadiusX="20" RadiusY="20" Stretch="Fill" Fill="Black"/>
                     </Grid>
-                    <Border CornerRadius="20" Background="{ThemeResource SuggestionCardBackground}" IsHitTestVisible="False"/>
-                    <!-- A translucent tint keeps the card readable when the compositor samples black. -->
-                    <Border CornerRadius="20" Background="{ThemeResource SuggestionCardTint}" IsHitTestVisible="False"
+                    <Border CornerRadius="20" Background="{ThemeResource LayerFillColorDefaultBrush}" IsHitTestVisible="False"/>
+                    <SystemBackdropElement IsHitTestVisible="False" CornerRadius="20">
+                        <SystemBackdropElement.SystemBackdrop>
+                            <DesktopAcrylicBackdrop/>
+                        </SystemBackdropElement.SystemBackdrop>
+                    </SystemBackdropElement>
+                    <Border CornerRadius="20" Background="{ThemeResource LayerFillColorDefaultBrush}" IsHitTestVisible="False"
                             BorderBrush="{ThemeResource MenuFlyoutPresenterBorderBrush}"
                             BorderThickness="{ThemeResource MenuFlyoutPresenterBorderThemeThickness}"
                             BackgroundSizing="InnerBorderEdge"/>
