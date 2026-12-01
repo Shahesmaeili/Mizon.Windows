@@ -153,13 +153,21 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void Window_Activated(object sender, WindowActivatedEventArgs args)
     {
         _windowActive = args.WindowActivationState != WindowActivationState.Deactivated;
-        if (!_windowActive) Dismiss();
+        if (!_windowActive)
+        {
+            Dismiss();
+            _sound?.Suspend();
+        }
         UpdateClock();
     }
 
     private void Root_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
     {
-        if (!sender.IsHostVisible) Dismiss();
+        if (!sender.IsHostVisible)
+        {
+            Dismiss();
+            _sound?.Suspend();
+        }
         UpdateClock();
     }
 
@@ -201,6 +209,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         }
         else
         {
+            _sound?.Suspend();
             PullTarget.Suspend();
             RemoveSurface(ref _quietSurface, SignalHost, DrawQuiet);
             RemoveStretch();
@@ -322,9 +331,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var bursting = !_reduced && _burstStart >= 0 && now - _burstStart < MusicSuggestionPull.ExpandedSeconds;
         var tension = _activity?.Motion.Tension ?? 0;
         var returning = _activity?.Motion.IsReturning(now) == true;
-        var moving = !_reduced && (_tracking || bursting || returning || _spring.At(now).Offset.LengthSquared() > 0.25f * 0.25f);
+        var spring = _spring.At(now);
+        var moving = !_reduced && (_tracking || bursting || returning || spring.Offset.LengthSquared() > 0.25f * 0.25f);
         var opacity = UpdateIllumination(now, _tracking || bursting || tension > 0.01);
         UpdateCloudLighting(now, (float)opacity, (float)tension);
+        UpdateSuggestionSound(now, spring);
         _wantStretch = moving && OverlayHost is { IsLoaded: true };
         if (_wantStretch && OverlayHost is { } host)
         {
@@ -470,6 +481,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
             motion.BeginGrab(selected, dots[selected].Point, now);
         }
         else if (_reduced && _quietSurface is { } quiet) quiet.Opacity = 1;
+        PlaySuggestionSound(MusicSuggestionSoundCue.Grab, 0.48f);
+        UpdateSuggestionSound(now, default);
         UpdateTimer();
     }
 
@@ -488,6 +501,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _pull = MusicSuggestionPull.FromTranslation(_pointerSpot.Value - _press);
         _tearGate.Update(_pull.Strength, now);
         _spring.Retarget(_pull.Offset, now);
+        if (_reduced) UpdateSuggestionSound(now, _spring.At(now));
         if (_inputFeedback) ApplyFeedback(_feedback.Move(_pull.Strength, now), now);
     }
 
@@ -508,16 +522,18 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (!CanInteract || !_tracking || ActiveSuggestion is not null || _burstStart >= 0 || !_tearGate.TrySample(time))
             return;
 
+        var spring = _spring.At(time);
         if (!_reduced && _activity?.Motion is { } motion)
         {
             Span<MusicCloudProjection.Dot> dots = stackalloc MusicCloudProjection.Dot[MusicCloudProjection.Count];
-            MusicCloudProjection.Project(dots, time, _grabbed, _spring.At(time).Offset, -1, motion);
+            MusicCloudProjection.Project(dots, time, _grabbed, spring.Offset, -1, motion);
             _burstRest = dots[_grabbed].Rest;
             _burstTip = dots[_grabbed].Point;
             motion.EndGrab();
         }
         StopSamplingPull();
         _burstStart = time;
+        PlaySuggestionSound(MusicSuggestionSoundCue.Tear, 0.68f + 0.32f * Math.Clamp(spring.Velocity.Length() / 810, 0, 1));
         _holdFeedback.Stop();
         if (_inputFeedback) ApplyFeedback(_feedback.Tear(time), time);
         else MarkLightingPulse(MusicSuggestionPulse.LevelChange, time);
@@ -543,7 +559,10 @@ public sealed partial class MusicSuggestionWidget : UserControl
         ReleaseCapture(position);
         if (_burstStart < 0)
         {
-            _activity?.Motion.Release(now, _spring.At(now));
+            var spring = _spring.At(now);
+            _activity?.Motion.Release(now, spring);
+            var strength = (float)_pull.Strength + spring.Velocity.Length() / 1000;
+            PlaySuggestionSound(MusicSuggestionSoundCue.Release, Math.Clamp(strength, 0, 1));
             _spring = default;
             _pull = default;
             _pointerSpot = null;
@@ -567,7 +586,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     }
 
     private void OpenAfterTear() => TryOpen(_pointerSpot.GetValueOrDefault(), autoClose: true,
-        _burstStart + MusicSuggestionPull.CollapseSeconds);
+        _burstStart + MusicSuggestionPull.CollapseSeconds, playSound: true);
 
     private void Pull_Canceled(object sender, PointerRoutedEventArgs args)
     {
@@ -599,6 +618,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void StopPull()
     {
+        _sound?.Cancel();
         CancelFeedback();
         ReleaseCapture();
         PullTarget.ClearState();
@@ -623,7 +643,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         args.Handled = true;
     }
 
-    private void Open_Click(object sender, RoutedEventArgs args) => TryOpen(default, autoClose: false);
+    private void Open_Click(object sender, RoutedEventArgs args) => TryOpen(default, autoClose: false, playSound: true);
 
     internal async Task<bool> RevealAndOpenAsync(CancellationToken token)
     {
@@ -650,7 +670,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         return TryOpen(default, autoClose: false);
     }
 
-    private bool TryOpen(Vector2 offset, bool autoClose, double arrivalTime = -1)
+    private bool TryOpen(Vector2 offset, bool autoClose, double arrivalTime = -1, bool playSound = false)
     {
         if (!CanInteract || !_inViewport || Discovery is null || OverlayHost is not { IsLoaded: true } host) return false;
         if (ActiveSuggestion is not null) return true;
@@ -681,6 +701,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
             RevealText(0);
         }
         ResultLayer.Visibility = Visibility.Visible;
+        if (playSound && ActiveSuggestion is not null)
+            PlaySuggestionSound(MusicSuggestionSoundCue.Arrive, autoClose ? 1 : 0.65f);
         if (!NextButton.Focus(FocusState.Programmatic))
             DispatcherQueue.TryEnqueue(() =>
             {
@@ -715,10 +737,10 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void AutoClose_Tick(DispatcherQueueTimer sender, object args)
     {
-        if (_pointerResult && !HasAccessibilityClient()) Dismiss();
+        if (_pointerResult && !HasAccessibilityClient()) Dismiss(playSound: true);
     }
 
-    internal void Dismiss()
+    internal void Dismiss(bool playSound = false)
     {
         var wasOpen = ActiveSuggestion is not null;
         ActiveSuggestion = null;
@@ -737,6 +759,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         ResultLayer.IsHitTestVisible = false;
         ResultCard.Visibility = Visibility.Collapsed;
         HideScrim();
+        if (playSound) PlaySuggestionSound(MusicSuggestionSoundCue.Dismiss, 0.58f);
         OpenButton.Focus(FocusState.Programmatic);
     }
 
@@ -757,18 +780,18 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _pointerResult = false;
         _autoClose.Stop();
         if (args.Key is not (VirtualKey.GamepadB or VirtualKey.Escape) && args.OriginalKey != VirtualKey.GamepadB) return;
-        Dismiss();
+        Dismiss(playSound: true);
         args.Handled = true;
     }
 
     private void Next_Click(object sender, RoutedEventArgs args)
     {
-        if (ActiveSuggestion is not null) AdvanceSuggestion();
+        if (NextSuggestion()) PlaySuggestionSound(MusicSuggestionSoundCue.Next, 0.72f);
     }
 
     private void Scrim_Pressed(object sender, PointerRoutedEventArgs args)
     {
-        Dismiss();
+        Dismiss(playSound: true);
         args.Handled = true;
     }
 

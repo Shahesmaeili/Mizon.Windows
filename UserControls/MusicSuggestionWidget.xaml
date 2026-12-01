@@ -11,7 +11,7 @@
         <Grid Width="116" Height="116" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Grid x:Name="SignalHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
             <controls:FeatureButton x:Name="OpenButton" Width="116" Height="116" Padding="0" CornerRadius="18"
-                                    UseSystemFocusVisuals="True" Click="Open_Click"
+                                    UseSystemFocusVisuals="True" Click="Open_Click" GotFocus="PrepareSuggestionSound"
                                     AutomationProperties.AutomationId="music.home.suggestion.pull"
                                     AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/ShellSuggestionTitle', Localization.Revision), Mode=OneWay}"
                                     AutomationProperties.HelpText="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}">
@@ -22,7 +22,7 @@
                 </controls:FeatureButton.Template>
             </controls:FeatureButton>
             <controls:MusicCloudPointerSurface x:Name="PullTarget" Background="Transparent"
-                    AutomationProperties.AccessibilityView="Raw" PointerPressed="Pull_Pressed" PointerMoved="Pull_Moved"
+                    AutomationProperties.AccessibilityView="Raw" PointerEntered="PrepareSuggestionSound" PointerPressed="Pull_Pressed" PointerMoved="Pull_Moved"
                     PointerReleased="Pull_Released" PointerCanceled="Pull_Canceled" PointerCaptureLost="Pull_Canceled"
                     ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}"/>
         </Grid>
@@ -41,9 +41,18 @@
                                                   TintColor="{ThemeResource SolidBackgroundFillColorTertiary}"
                                                   FallbackColor="{ThemeResource SolidBackgroundFillColorTertiary}"
                                                   TintOpacity="0.14" TintLuminosityOpacity="0.62"/>
+                                    <SolidColorBrush x:Key="SuggestionCardTint" Color="{ThemeResource SystemChromeHighColor}" Opacity="0.36"/>
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Light">
+                                    <AcrylicBrush x:Key="SuggestionCardBackground"
+                                                  TintColor="{ThemeResource SolidBackgroundFillColorTertiary}"
+                                                  FallbackColor="{ThemeResource SolidBackgroundFillColorTertiary}"
+                                                  TintOpacity="0.14" TintLuminosityOpacity="0.62"/>
+                                    <SolidColorBrush x:Key="SuggestionCardTint" Color="{ThemeResource SolidBackgroundFillColorTertiary}" Opacity="0.56"/>
                                 </ResourceDictionary>
                                 <ResourceDictionary x:Key="HighContrast">
                                     <SolidColorBrush x:Key="SuggestionCardBackground" Color="{ThemeResource SystemColorWindowColor}"/>
+                                    <SolidColorBrush x:Key="SuggestionCardTint" Color="Transparent"/>
                                 </ResourceDictionary>
                             </ResourceDictionary.ThemeDictionaries>
                         </ResourceDictionary>
@@ -54,7 +63,9 @@
                     <Grid Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                         <Rectangle x:Name="ResultShadowMask" RadiusX="20" RadiusY="20" Stretch="Fill" Fill="Black"/>
                     </Grid>
-                    <Border CornerRadius="20" Background="{ThemeResource SuggestionCardBackground}"
+                    <Border CornerRadius="20" Background="{ThemeResource SuggestionCardBackground}" IsHitTestVisible="False"/>
+                    <!-- A translucent tint keeps the card readable when the compositor samples black. -->
+                    <Border CornerRadius="20" Background="{ThemeResource SuggestionCardTint}" IsHitTestVisible="False"
                             BorderBrush="{ThemeResource MenuFlyoutPresenterBorderBrush}"
                             BorderThickness="{ThemeResource MenuFlyoutPresenterBorderThemeThickness}"
                             BackgroundSizing="InnerBorderEdge"/>

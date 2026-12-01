@@ -79,5 +79,6 @@ var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 var elapsed = Stopwatch.GetElapsedTime(started);
 Check(allocatedBytes == 0, "Steady physics and unchanged resize must allocate no managed bytes.");
 MusicCloudTests.Run(Check);
+MusicSuggestionSoundTests.Run(Check);
 Console.WriteLine($"PASS: {assertions} assertions; 10,000 frames / 144 particles: {elapsed.TotalMilliseconds:F1} ms, {allocatedBytes} allocated bytes.");
 Console.WriteLine("Scope: production physics/storage only; GPU, WinUI events and visible animation require separate runtime verification.");

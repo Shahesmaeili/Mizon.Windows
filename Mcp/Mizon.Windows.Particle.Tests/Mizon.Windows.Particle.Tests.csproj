@@ -16,5 +16,6 @@
     <Compile Include="../../Common/MusicCloudBurst.cs" Link="Production/MusicCloudBurst.cs"/>
     <Compile Include="../../Common/MusicSuggestionFeedback.cs" Link="Production/MusicSuggestionFeedback.cs"/>
     <Compile Include="../../Common/MusicCloudLightFrame.cs" Link="Production/MusicCloudLightFrame.cs"/>
+    <Compile Include="../../Common/MusicSuggestionSynth.cs" Link="Production/MusicSuggestionSynth.cs"/>
   </ItemGroup>
 </Project>

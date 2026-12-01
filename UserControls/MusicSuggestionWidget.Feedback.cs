@@ -1,11 +1,32 @@
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
 using Mizon.Windows.Common;
+using Mizon.Windows.Services;
 using System.Numerics;
 
 namespace Mizon.Windows.UserControls;
 
 public sealed partial class MusicSuggestionWidget
 {
+    private MusicSuggestionAudio? _sound;
+
+    private void PrepareSuggestionSound(object sender, RoutedEventArgs args)
+    {
+        if (CanInteract && _inViewport) (_sound ??= new(DispatcherQueue)).Prepare();
+    }
+
+    private void PlaySuggestionSound(MusicSuggestionSoundCue cue, float strength = 1)
+    {
+        if (CanInteract && _inViewport) (_sound ??= new(DispatcherQueue)).Play(cue, strength);
+    }
+
+    private void UpdateSuggestionSound(double now, MusicCloudSpring.Sample spring)
+    {
+        if (!_tracking || _burstStart >= 0 || _sound is null) return;
+        var radius = MusicCloudProjection.ProjectionRadius(now, _activity?.Motion.Energy ?? 0);
+        _sound.SetPull((float)_pull.Strength, spring.Velocity.Length() / 810, (float)((radius - 38) / 13));
+    }
+
     private void BeginCloudLighting(double now)
     {
         _rgbGesture = Lighting?.BeginCloud(this) == true;

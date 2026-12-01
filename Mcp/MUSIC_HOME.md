@@ -95,6 +95,7 @@ an API request. A control-only caller receives the usual outcome without
 the suggested track snapshot. Haptics and OpenRGB are local signals
 from the captured pointer gesture. MCP and controller activation use
 the direct suggestion action and share its card and dismissal state.
+The firework effect plays on local gestures and local activation.
 
 ## Arguments and bounded state
 

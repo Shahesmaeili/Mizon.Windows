@@ -84,3 +84,16 @@ An isolated native WinUI fixture used the card's XAML and shadow handlers to
 verify dark and light theme brushes after reparenting, resize, release and
 reopen. The scoped MCP access suite passed 386 assertions. The signed-in app's
 rendered appearance and physical controller were outside this check.
+
+### Black backdrop correction
+
+WinUI's in-app acrylic can sample transparent black where the host uses a
+window-level backdrop. A translucent theme tint now sits over the acrylic
+inside the card. High Contrast uses the system window color and no added
+tint. The card still samples the music content in its own XAML window.
+
+A native capture from a separate window with Desktop Acrylic, colored in-app
+content and the production scrim measured the dark card's neutral area at RGB
+64/64/64 (previously 34/34/34) and the light card at 219/219/219 (previously
+176/176/176). The colored area was still visible in both themes. The fixture
+also checked a live theme change and that removal released the shadow.
