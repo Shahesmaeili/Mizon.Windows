@@ -33,6 +33,10 @@
     </UserControl.Resources>
     <Grid CornerRadius="10" Background="{ThemeResource SleevePaper}">
         <Image x:Name="Poster" Stretch="UniformToFill" FlowDirection="LeftToRight" AutomationProperties.AccessibilityView="Raw"/>
+        <Grid x:Name="FilmLayer" Opacity="0">
+            <Image x:Name="FrameA" Stretch="UniformToFill" Opacity="0" FlowDirection="LeftToRight" AutomationProperties.AccessibilityView="Raw"/>
+            <Image x:Name="FrameB" Stretch="UniformToFill" Opacity="0" FlowDirection="LeftToRight" AutomationProperties.AccessibilityView="Raw"/>
+        </Grid>
         <Border Background="{ThemeResource SleeveScrim}"/>
         <!-- The edge of the contact print doubles as a selection tab. -->
         <Grid x:Name="PaperEdge" Width="11" HorizontalAlignment="Left" Background="{ThemeResource SleevePaper}">
@@ -49,6 +53,13 @@
                    FontSize="12" FontWeight="Bold" Foreground="{ThemeResource SleeveInk}"
                    TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis" MaxLines="1"
                    AutomationProperties.AccessibilityView="Raw"/>
+        <Grid x:Name="FrameMeter" Visibility="Collapsed" VerticalAlignment="Bottom" Height="2"
+              Margin="13,0,6,2" ColumnDefinitions="*,*,*,*" ColumnSpacing="2" FlowDirection="LeftToRight">
+            <Border Background="{ThemeResource SleeveInk}"/>
+            <Border Grid.Column="1" Background="{ThemeResource SleeveInk}"/>
+            <Border Grid.Column="2" Background="{ThemeResource SleeveInk}"/>
+            <Border Grid.Column="3" Background="{ThemeResource SleeveInk}"/>
+        </Grid>
         <Grid x:Name="SelectedFrame" Visibility="Collapsed">
             <Border BorderBrush="{StaticResource PrintAccent}" CornerRadius="10" BorderThickness="1.5"/>
             <Border BorderBrush="{ThemeResource SleeveSelectionOverride}" CornerRadius="10" BorderThickness="1.5"/>

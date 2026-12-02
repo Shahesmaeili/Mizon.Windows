@@ -14,8 +14,14 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
                     <SolidColorBrush x:Key="SpotInk" Color="#FF8BF3E9"/>
+                    <LinearGradientBrush x:Key="StudioWaveFill" StartPoint="0,.5" EndPoint="1,.5">
+                        <GradientStop Offset="0" Color="#FF8BF3E9"/>
+                        <GradientStop Offset="0" Color="#FF8BF3E9"/>
+                        <GradientStop Offset="0" Color="#8DE6E4EA"/>
+                        <GradientStop Offset="1" Color="#8DE6E4EA"/>
+                    </LinearGradientBrush>
                     <SolidColorBrush x:Key="StageLetter" Color="#FFFFFCF3"/>
-                    <SolidColorBrush x:Key="DeckInk" Color="#EB101219"/>
+                    <SolidColorBrush x:Key="DeckInk" Color="#EF10131D"/>
                     <SolidColorBrush x:Key="DeckEdge" Color="#35F8F5EC"/>
                     <SolidColorBrush x:Key="PunchInk" Color="#FF10131B"/>
                     <SolidColorBrush x:Key="Grip" Color="#BD11151C"/>
@@ -23,6 +29,12 @@
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="SpotInk" Color="{ThemeResource SystemColorHighlightColor}"/>
+                    <LinearGradientBrush x:Key="StudioWaveFill" StartPoint="0,.5" EndPoint="1,.5">
+                        <GradientStop Offset="0" Color="{ThemeResource SystemColorHighlightColor}"/>
+                        <GradientStop Offset="0" Color="{ThemeResource SystemColorHighlightColor}"/>
+                        <GradientStop Offset="0" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                        <GradientStop Offset="1" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    </LinearGradientBrush>
                     <SolidColorBrush x:Key="StageLetter" Color="{ThemeResource SystemColorWindowTextColor}"/>
                     <SolidColorBrush x:Key="DeckInk" Color="{ThemeResource SystemColorWindowColor}"/>
                     <SolidColorBrush x:Key="DeckEdge" Color="{ThemeResource SystemColorWindowTextColor}"/>
@@ -44,7 +56,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <StackPanel Spacing="12" XYFocusKeyboardNavigation="Enabled">
-        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
             <Path Width="27" Height="22" Stretch="Uniform" VerticalAlignment="Center"
                   Data="M0,5 L18,1 19,5 1,9 Z M2,11 L20,7 21,11 3,15 Z M4,17 L22,13 23,17 5,21 Z"
                   Fill="{ThemeResource AccentTextFillColorPrimaryBrush}" IsHitTestVisible="False"
@@ -53,6 +65,8 @@
                 Text="{x:Bind Localization.GetString('MusicHome/MusicVideosTitle', Localization.Revision), Mode=OneWay}"
                 AutomationProperties.HeadingLevel="Level2"/>
             <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+            <TextBlock x:Name="ReelLength" Grid.Column="3" VerticalAlignment="Center" FontSize="12"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </Grid>
         <Grid x:Name="StageLayout" SizeChanged="Layout_SizeChanged">
             <Grid.ColumnDefinitions>
@@ -82,14 +96,42 @@
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
-                    <local:MusicVideoPrint x:Name="PosterPrint"/>
+                    <Image x:Name="JogFrame" Stretch="UniformToFill" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw"/>
+                    <local:MusicVideoProjection x:Name="OpticalLens"/>
                 </Grid>
                 <MediaPlayerElement x:Name="PreviewVideo" Visibility="Collapsed" Stretch="UniformToFill"
                     AreTransportControlsEnabled="False" IsHitTestVisible="False" IsTabStop="False" AutomationProperties.AccessibilityView="Raw"/>
+                <Grid x:Name="JogSurface" Background="Transparent" IsTabStop="False"
+                      PointerMoved="Jog_Moved" PointerPressed="Jog_Pressed" PointerReleased="Jog_Released"
+                      PointerCanceled="Jog_Canceled" PointerCaptureLost="Jog_Canceled" PointerExited="Jog_Exited"
+                      AutomationProperties.AccessibilityView="Raw"/>
+                <Border x:Name="SceneMonitor" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="10,52,12,0" BorderThickness="1" BorderBrush="{ThemeResource SpotInk}" CornerRadius="9"
+                        Background="{ThemeResource DeckInk}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                    <Grid Width="148" Height="82" x:Name="MonitorViewport" CornerRadius="8">
+                        <Image x:Name="MonitorFrame" Stretch="UniformToFill"/>
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="{ThemeResource Grip}" CornerRadius="0,4,0,0" Padding="5,1">
+                            <TextBlock x:Name="MonitorTime" Foreground="{ThemeResource StageLetter}" FontFamily="Consolas" FontSize="11"/>
+                        </Border>
+                    </Grid>
+                </Border>
+                <Border x:Name="CueStamp" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        Margin="12" CornerRadius="6" Padding="8,3" Background="{ThemeResource Grip}"
+                        BorderBrush="{ThemeResource DeckEdge}" BorderThickness="1" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                    <TextBlock x:Name="CueTime" FontFamily="Consolas" Foreground="{ThemeResource SpotInk}" FontSize="12"/>
+                </Border>
                 <Grid x:Name="PosterCaption" Margin="20,0,20,66" VerticalAlignment="Bottom"
                       HorizontalAlignment="Left" Background="{ThemeResource CoverBacking}" IsHitTestVisible="False">
                     <Grid.RenderTransform><TranslateTransform x:Name="CaptionOffset"/></Grid.RenderTransform>
-                    <StackPanel>
+                    <TextBlock x:Name="ClipTitle" FontSize="42" FontWeight="Bold"
+                            Foreground="{ThemeResource StageLetter}" TextTrimming="CharacterEllipsis" MaxLines="1"
+                            FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
+                            HorizontalAlignment="Left" TextReadingOrder="DetectFromContent" AutomationProperties.LiveSetting="Polite"/>
+                </Grid>
+                <Grid Margin="12" VerticalAlignment="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Border x:Name="PosterGenreTag" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,3,0,0"
+                            Background="{ThemeResource Grip}" CornerRadius="13" Padding="8,4" BorderBrush="{ThemeResource DeckEdge}" BorderThickness="1"
+                            IsHitTestVisible="False">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                             <Path VerticalAlignment="Center" Fill="{ThemeResource SpotInk}"
                                 Data="M0,7 L4,0 H8 L4,7 Z M7,7 L11,0 H15 L11,7 Z"
@@ -97,13 +139,7 @@
                             <TextBlock x:Name="ClipGenre" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource StageLetter}"
                                 FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"/>
                         </StackPanel>
-                        <TextBlock x:Name="ClipTitle" FontSize="42" FontWeight="Bold"
-                            Foreground="{ThemeResource StageLetter}" TextTrimming="CharacterEllipsis" MaxLines="1"
-                            FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
-                            HorizontalAlignment="Left" TextReadingOrder="DetectFromContent" AutomationProperties.LiveSetting="Polite"/>
-                    </StackPanel>
-                </Grid>
-                <Grid Margin="12" VerticalAlignment="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    </Border>
                     <Border x:Name="ScreenTitleTag" HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="240"
                             Visibility="Collapsed" CornerRadius="6" Padding="8,4" Background="{ThemeResource Grip}">
                         <TextBlock x:Name="ScreenTitle" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13"
@@ -124,31 +160,71 @@
                 </Grid>
                 <ProgressRing x:Name="LoadingRing" Width="30" Height="30" IsActive="False" Visibility="Collapsed" IsHitTestVisible="False"
                     AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/MusicVideosLoading', Localization.Revision), Mode=OneWay}"/>
-                <Border x:Name="FailureTag" Margin="12,0,12,56" Padding="8,4" CornerRadius="5" HorizontalAlignment="Left"
+                <Border x:Name="FailureTag" Margin="12,0,12,76" Padding="8,4" CornerRadius="5" HorizontalAlignment="Left"
                         VerticalAlignment="Bottom" Background="{ThemeResource Grip}" Visibility="Collapsed">
                     <TextBlock x:Name="StatusText" Foreground="{ThemeResource StageLetter}" TextWrapping="Wrap" FontSize="12"
                         FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" AutomationProperties.LiveSetting="Polite"/>
                 </Border>
                 <Border VerticalAlignment="Bottom" Background="{ThemeResource DeckInk}" BorderBrush="{ThemeResource DeckEdge}"
-                        BorderThickness="0,1,0,0" Padding="8,4">
-                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="4">
-                        <controls:FeatureButton x:Name="PreviousButton" Style="{StaticResource StageKey}" Click="Previous_Click"
-                            AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/MusicVideosPrevious', Localization.Revision), Mode=OneWay}">
-                            <icon:SymbolIcon Symbol="ChevronLeft" FontSize="14" AutomationProperties.AccessibilityView="Raw"/>
-                        </controls:FeatureButton>
-                        <controls:FeatureButton x:Name="PreviewPlayButton" Grid.Column="1" Style="{StaticResource StageKey}"
-                            Width="40" Background="{ThemeResource SpotInk}" Foreground="{ThemeResource PunchInk}" Click="Play_Click">
-                            <icon:SymbolIcon x:Name="PlayIcon" Symbol="Play" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
-                        </controls:FeatureButton>
-                        <controls:FeatureButton x:Name="NextButton" Grid.Column="2" Style="{StaticResource StageKey}" Click="Next_Click"
-                            AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/MusicVideosNext', Localization.Revision), Mode=OneWay}">
-                            <icon:SymbolIcon Symbol="ChevronRight" FontSize="14" AutomationProperties.AccessibilityView="Raw"/>
-                        </controls:FeatureButton>
-                        <Slider x:Name="Timeline" Grid.Column="3" Margin="2,0" MinWidth="0" SmallChange="1" LargeChange="4" StepFrequency="0.1"
-                            VerticalAlignment="Center" Minimum="0" Maximum="1" ValueChanged="Timeline_ValueChanged"
-                            AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/PresentationPosition', Localization.Revision), Mode=OneWay}"/>
-                        <TextBlock x:Name="TimeLabel" Grid.Column="4" VerticalAlignment="Center" Margin="3,0"
-                            Foreground="{ThemeResource StageLetter}" FontSize="11" FontFamily="Consolas" AutomationProperties.AccessibilityView="Raw"/>
+                        BorderThickness="0,1,0,0" Padding="8,0,8,3">
+                    <Grid RowDefinitions="30,Auto" RowSpacing="0">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
+                            <Grid>
+                                <Grid Margin="9,0" Height="15" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                                    <Path x:Name="SignalBed" Stretch="Fill" Fill="{ThemeResource StudioWaveFill}"/>
+                                </Grid>
+                                <Slider x:Name="Timeline" MinWidth="0" MinHeight="0" Height="30" VerticalAlignment="Center"
+                                    SmallChange="1" LargeChange="4" StepFrequency="0.1" Minimum="0" Maximum="1" ValueChanged="Timeline_ValueChanged"
+                                    AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/PresentationPosition', Localization.Revision), Mode=OneWay}">
+                                    <Slider.Resources>
+                                        <SolidColorBrush x:Key="SliderTrackFill" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="SliderTrackFillPressed" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="SliderTrackFillDisabled" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="SliderTrackValueFill" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="Transparent"/>
+                                        <SolidColorBrush x:Key="SliderTrackValueFillDisabled" Color="Transparent"/>
+                                    </Slider.Resources>
+                                </Slider>
+                            </Grid>
+                            <TextBlock x:Name="TimeLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource StageLetter}"
+                                FontSize="11" FontFamily="Consolas" AutomationProperties.AccessibilityView="Raw"/>
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" ColumnSpacing="3">
+                            <controls:FeatureButton x:Name="PreviousButton" Style="{StaticResource StageKey}" Click="Previous_Click"
+                                AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/MusicVideosPrevious', Localization.Revision), Mode=OneWay}">
+                                <icon:SymbolIcon Symbol="Previous" FontSize="15" AutomationProperties.AccessibilityView="Raw"/>
+                            </controls:FeatureButton>
+                            <controls:FeatureButton x:Name="PreviewPlayButton" Grid.Column="1" Style="{StaticResource StageKey}" Width="44"
+                                Background="{ThemeResource SpotInk}" Foreground="{ThemeResource PunchInk}" Click="Play_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <icon:SymbolIcon x:Name="PlayIcon" Symbol="Play" FontSize="15" AutomationProperties.AccessibilityView="Raw"/>
+                                    <TextBlock x:Name="PlayLabel" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </controls:FeatureButton>
+                            <controls:FeatureButton x:Name="NextButton" Grid.Column="2" Style="{StaticResource StageKey}" Click="Next_Click"
+                                AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/MusicVideosNext', Localization.Revision), Mode=OneWay}">
+                                <icon:SymbolIcon Symbol="Next" FontSize="15" AutomationProperties.AccessibilityView="Raw"/>
+                            </controls:FeatureButton>
+                            <controls:FeatureToggleButton x:Name="RepeatButton" Grid.Column="4" Width="36" Height="32" MinWidth="0"
+                                VerticalAlignment="Center" Padding="0" CornerRadius="10" Click="Repeat_Click"
+                                AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/MusicVideosRepeat', Localization.Revision), Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/MusicVideosRepeat', Localization.Revision), Mode=OneWay}">
+                                <icon:SymbolIcon Symbol="ArrowRepeatAll" FontSize="15" AutomationProperties.AccessibilityView="Raw"/>
+                            </controls:FeatureToggleButton>
+                            <controls:FeatureButton x:Name="SpeedButton" Grid.Column="5" Width="59" Height="32" MinWidth="0"
+                                VerticalAlignment="Center" Padding="0" CornerRadius="10" Foreground="{ThemeResource StageLetter}"
+                                ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/MusicVideosSpeed', Localization.Revision), Mode=OneWay}">
+                                <controls:FeatureButton.Flyout>
+                                    <MenuFlyout x:Name="SpeedMenu" Placement="Top"/>
+                                </controls:FeatureButton.Flyout>
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock x:Name="SpeedValue" FontFamily="Consolas" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <icon:SymbolIcon Symbol="ChevronDown" FontSize="9" AutomationProperties.AccessibilityView="Raw"/>
+                                </StackPanel>
+                            </controls:FeatureButton>
+                        </Grid>
                     </Grid>
                 </Border>
             </Grid>
@@ -157,5 +233,6 @@
                 <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="0"/><RowDefinition Height="0"/></Grid.RowDefinitions>
             </Grid>
         </Grid>
+        <local:MusicVideoSceneStrip x:Name="SceneStrip"/>
     </StackPanel>
 </UserControl>

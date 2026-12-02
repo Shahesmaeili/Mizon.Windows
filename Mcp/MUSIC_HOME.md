@@ -61,7 +61,7 @@ tokens, cache paths or stack traces.
 | Section | Current source | Supported behavior |
 | --- | --- | --- |
 | `featured` | API | Open/play its associated music; select/previous/next featured item; pause/resume its image timer or video; seek; ready-video volume/mute/fullscreen; like; copy link; retry; request download. |
-| `music_videos` | Bundled demos | `select` chooses a zero-based index. `resume`, `pause`, `seek`, `mute`, `previous` and `next` control the inline player below Top Artists. `play` opens the dedicated player for the selected video or a returned demo ID. |
+| `music_videos` | Bundled demos | `select` chooses a zero-based index. `resume`, `pause`, `seek`, `mute`, `previous` and `next` control the inline player below Top Artists. `play_scene` starts at a displayed frame, `speed` sets playback rate and `repeat` sets clip looping. `play` opens the dedicated player for the selected video or a returned demo ID. |
 | `spotlight` | Demo | Previous/next/select artist, open/profile preview, set demo follow state, reset the interactive model view. `play` is rejected while no real track is attached. |
 | `stories` | API | Open a home story; pause/resume, previous/next/select, retry, like, open creator profile or a visible story tag, dismiss. `add_story` opens the existing explanatory preview, not an upload operation. |
 | `genres` | API | Read the genre names/counts and refresh. Genre navigation is intentionally not implemented. |
@@ -117,6 +117,10 @@ the overlay as part of the music page's normal lifecycle.
   The limit is 100 characters, with blank/control-character values rejected.
 - `select` requires zero-based `index` in 0–255 and an existing item. A music
   card's `profile` may supply contributor `index` 0 or 1; omission means 0.
+- For `music_videos`, `play_scene` accepts an `index` from 0 to 3. Read the selected item's
+  `sceneStartSeconds` to see their actual cue times. `speed` accepts 0.75, 1, 1.25, 1.5 or 2
+  as `value`. `repeat` accepts a boolean `enabled`. The selected item reports
+  `playbackSpeed` and `isRepeating` under the existing read permission.
 - `seek` requires finite `value` in seconds, 0–86400, within the actual ready
   media's duration. `volume` requires finite `value` in 0–1, not a percentage.
 - `mute`, `fullscreen`, `like` and `follow` require `enabled: true/false`.
@@ -150,6 +154,9 @@ Examples using already-approved music home control:
 {"section":"suggestion","action":"open"}
 {"section":"suggestion","action":"dismiss"}
 {"section":"music_videos","action":"select","index":1}
+{"section":"music_videos","action":"speed","value":1.25}
+{"section":"music_videos","action":"repeat","enabled":true}
+{"section":"music_videos","action":"play_scene","index":2}
 {"section":"music_videos","action":"resume"}
 {"section":"music_videos","action":"seek","value":7.5}
 {"section":"music_videos","action":"play"}

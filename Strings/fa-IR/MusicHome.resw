@@ -211,4 +211,14 @@
   <data name="MusicVideosMute" xml:space="preserve"><value>بی‌صدا کردن ویدیو</value></data>
   <data name="MusicVideosUnmute" xml:space="preserve"><value>وصل کردن صدای ویدیو</value></data>
   <data name="MusicVideosPreviewFailed" xml:space="preserve"><value>پیش‌نمایش باز نشد. برای تلاش دوباره پخش را بزن.</value></data>
+  <data name="MusicVideosSceneTitle" xml:space="preserve"><value>صحنه‌های ویدیو</value></data>
+  <data name="MusicVideosSceneAt" xml:space="preserve"><value>پیش‌نمایش صحنه در {0}</value></data>
+  <data name="MusicVideosPlayScene" xml:space="preserve"><value>پخش از {0}</value></data>
+  <data name="MusicVideosCurrentScene" xml:space="preserve"><value>صحنهٔ فعلی</value></data>
+  <data name="MusicVideosSpeed" xml:space="preserve"><value>سرعت پخش</value></data>
+  <data name="MusicVideosRepeat" xml:space="preserve"><value>تکرار همین ویدیو</value></data>
+  <data name="MusicVideosReelLength" xml:space="preserve"><value>{0} ویدیو · {1}</value></data>
+  <data name="MusicVideosPlayLabel" xml:space="preserve"><value>پخش</value></data>
+  <data name="MusicVideosPauseLabel" xml:space="preserve"><value>مکث</value></data>
+  <data name="MusicVideosJogHint" xml:space="preserve"><value>برای پخش کلیک کن، یا برای انتخاب صحنه بکش و رها کن تا از همان‌جا پخش شود.</value></data>
 </root>

@@ -20,6 +20,7 @@
     <Compile Include="..\..\Services\McpPersonProfileService.cs" Link="Production\McpPersonProfileService.cs" />
     <Compile Include="..\..\Services\MusicWaveformTimeline.cs" Link="Production\MusicWaveformTimeline.cs" />
     <Compile Include="..\..\Services\MusicVideoDemoCatalog.cs" Link="Production\MusicVideoDemoCatalog.cs" />
+    <Compile Include="..\..\Services\MusicVideoScenes.cs" Link="Production\MusicVideoScenes.cs" />
     <Compile Include="..\..\Common\MusicVideoStageLayout.cs" Link="Production\MusicVideoStageLayout.cs" />
     <Compile Include="..\..\Services\McpMusicDetailsService.cs" Link="Production\McpMusicDetailsService.cs" />
     <Compile Include="..\..\Services\McpVpnService.cs" Link="Production\McpVpnService.cs" />

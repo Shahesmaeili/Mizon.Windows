@@ -95,14 +95,19 @@ public sealed partial class MusicPage : IMcpMusicHomePage
                 IsSelected = selected, IsPlaying = selected && MusicVideos.IsPreviewPlaying,
                 PositionSeconds = selected ? MusicVideos.PreviewPosition : null,
                 IsMuted = selected ? MusicVideos.IsPreviewMuted : null,
+                PlaybackSpeed = selected ? MusicVideos.PreviewSpeed : null,
+                IsRepeating = selected ? MusicVideos.IsPreviewRepeating : null,
+                SceneStartSeconds = selected ? Enumerable.Range(0, MusicVideoScenes.Count)
+                    .Select(i => MusicVideoScenes.StartSeconds(clip.Seconds, i)).ToArray() : null,
                 Actions = selected
-                    ? MusicVideos.CanSeekPreview ? ["select", "play", "resume", "pause", "mute", "seek"] : ["select", "play", "resume", "mute"]
+                    ? MusicVideos.CanSeekPreview ? ["select", "play", "resume", "pause", "mute", "seek", "speed", "repeat", "play_scene"]
+                        : ["select", "play", "resume", "mute", "speed", "repeat", "play_scene"]
                     : ["select", "play"]
             };
         }
         string[] videoActions = MusicVideos.CanSeekPreview
-            ? ["select", "play", "resume", "pause", "previous", "next", "mute", "seek"]
-            : ["select", "play", "resume", "pause", "previous", "next", "mute"];
+            ? ["select", "play", "resume", "pause", "previous", "next", "mute", "seek", "speed", "repeat", "play_scene"]
+            : ["select", "play", "resume", "pause", "previous", "next", "mute", "speed", "repeat", "play_scene"];
         Add("music_videos", MusicVideos.IsPreviewLoading, MusicVideos.HasPreviewError, null, videoItems, "demo", actions: videoActions,
             localizedTitle: Localization.GetString("MusicHome/MusicVideosTitle"));
         var suggestion = SongSuggestion.ActiveSuggestion;
@@ -243,6 +248,12 @@ public sealed partial class MusicPage : IMcpMusicHomePage
                 return MusicVideos.PausePreview() ? Done("paused") : Unavailable("No inline video is open.");
             if (input.Action == "seek")
                 return MusicVideos.SeekPreview(input.Value!.Value) ? Done("seeked") : Unavailable("That position is unavailable.");
+            if (input.Action == "play_scene")
+                return await MusicVideos.PlaySceneAsync(input.Index!.Value, token) ? Done("playing_scene") : Unavailable("The scene is unavailable.");
+            if (input.Action == "speed")
+                return MusicVideos.SetPreviewSpeed(input.Value!.Value) ? Done("speed_updated") : Unavailable("The speed is unavailable.");
+            if (input.Action == "repeat")
+                return MusicVideos.SetPreviewRepeat(input.Enabled!.Value) ? Done("repeat_updated") : Unavailable("Loop playback is unavailable.");
             if (input.Action == "mute")
             {
                 MusicVideos.SetPreviewMuted(input.Enabled!.Value);
