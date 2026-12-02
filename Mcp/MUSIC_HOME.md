@@ -69,7 +69,7 @@ tokens, cache paths or stack traces.
 | `library` | API | Open an available playlist, play a nonempty playlist, copy its link, `open_all` playlists, or `show_recent` on the home page. |
 | `weekly` | Demo | Select an existing day, preserving the chart and selected-day state. |
 | `news` | Demo editorial samples | Previous/next/select, pause/resume automatic rotation and open an article preview. These are not live news reports. |
-| `suggestion` | Authenticated API | `suggest` opens a random song using the same card as the drag or keyboard/controller action. `next` requests another song. `play`, `pause`, `resume`, `open` and `dismiss` act on the displayed card. |
+| `suggestion` | Authenticated API | `suggest` opens a random song using the same card as the drag or keyboard/controller action. `next` requests another song. `play`, `pause`, `resume`, `seek`, `open` and `dismiss` act on the displayed card. |
 | `following` | API, music feed | Open an activity's supported destination or actor profile; `open_all` navigates to the shared all-domain activity page. |
 | `all` | Page control | `set_language` or `dismiss` the current home overlays/previews. |
 
@@ -95,6 +95,13 @@ Only an explicit playback action starts playback through the shared player.
 current song ID, cover and waveform availability, playback position and
 duration. A control-only caller receives the outcome without that snapshot.
 The firework sound, haptics and OpenRGB are local feedback.
+
+`seek` uses the displayed song's waveform. It applies the position to the
+shared player if the song is playing or paused. Before playback, it cues the
+next explicit Play. The card keeps showing the selected song while a new
+one loads. The section's `dismiss` shares the card's explicit Close action.
+The generic `all/dismiss` action leaves this card open. Navigating away releases
+the overlay as part of the music page's normal lifecycle.
 
 ## Arguments and bounded state
 
@@ -136,6 +143,7 @@ Examples using already-approved music home control:
 {"section":"suggestion","action":"suggest"}
 {"section":"suggestion","action":"next"}
 {"section":"suggestion","action":"play"}
+{"section":"suggestion","action":"seek","value":35.5}
 {"section":"suggestion","action":"pause"}
 {"section":"suggestion","action":"open"}
 {"section":"suggestion","action":"dismiss"}

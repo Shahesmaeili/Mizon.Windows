@@ -192,4 +192,6 @@ Story publishing will be available when this preview is connected.</value></data
   <data name="ShellSuggestionEmpty" xml:space="preserve"><value>There are no playable songs to suggest yet.</value></data>
   <data name="ShellSuggestionUnavailable" xml:space="preserve"><value>Couldn’t load a suggestion. Try another draw.</value></data>
   <data name="ShellSuggestionPlaybackFailed" xml:space="preserve"><value>Couldn’t change playback. Try again.</value></data>
+  <data name="ShellSuggestionSeek" xml:space="preserve"><value>Song position</value></data>
+  <data name="ShellSuggestionSeekHint" xml:space="preserve"><value>Click or drag on the waveform. Use arrow keys or the Xbox bumpers to move by five seconds.</value></data>
 </root>

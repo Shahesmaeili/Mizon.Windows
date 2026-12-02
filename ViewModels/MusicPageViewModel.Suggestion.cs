@@ -2,6 +2,7 @@ using Mizon.API.Client.Operations.Media;
 using Mizon.API.Client.Responses.Musics;
 using Mizon.Windows.Services;
 using System;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,8 +16,25 @@ public partial class MusicPageViewModel
     internal TimeSpan SuggestionPlaybackPosition(Guid id) =>
         SuggestionPlaybackState(id) != AudioPlayerState.Idle ? _audioPlayerService.Position : TimeSpan.Zero;
 
+    internal bool SeekSuggestionPlayback(Guid id, TimeSpan position)
+    {
+        if (_isPlaybackTransitioning || _isStemMixerSwitching || SuggestionPlaybackState(id) == AudioPlayerState.Idle)
+            return false;
+
+        try
+        {
+            ApplyMusicSeek(position);
+            return true;
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException)
+        {
+            AppLog.Error("Unable to seek the suggested song.", error);
+            return false;
+        }
+    }
+
     internal async Task<bool> SetSuggestionPlaybackAsync(MusicSuggestionResponse suggestion, bool play,
-        string title, string? coverPath, Action? leavePlaylist, CancellationToken token)
+        string title, string? coverPath, TimeSpan startPosition, Action? leavePlaylist, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (_isPlaybackTransitioning || _isStemMixerSwitching) return false;
@@ -46,7 +64,7 @@ public partial class MusicPageViewModel
 
             token.ThrowIfCancellationRequested();
             leavePlaylist?.Invoke();
-            await _audioPlayerService.PlayAsync(GetMainSourcePath(media), TimeSpan.Zero);
+            await _audioPlayerService.PlayAsync(GetMainSourcePath(media), startPosition);
             if (token.IsCancellationRequested)
             {
                 await _audioPlayerService.StopAsync();

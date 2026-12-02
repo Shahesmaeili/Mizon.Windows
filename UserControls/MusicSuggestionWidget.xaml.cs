@@ -60,6 +60,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private double _burstStart = -1, _arrivalStart = -1;
     private int _grabbed = -1;
     private bool _loaded, _inViewport, _windowActive = true;
+    private bool _viewportRefreshQueued;
     private bool _reduced;
 
     public MusicSuggestionWidget()
@@ -81,6 +82,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     public LocalizationService Localization => LocalizationService.Current;
     internal Grid? OverlayHost { get; set; }
+    internal ScrollViewer? PresentationViewport { get; set; }
     internal RgbMusicLightingService? Lighting { get; set; }
 
     private bool CanInteract => _loaded && _windowActive && _root?.IsHostVisible == true;
@@ -96,16 +98,18 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         if (_loaded || !IsLoaded) return;
         _loaded = true;
-        _windowActive = true;
         _reduced = !_settings.AnimationsEnabled;
         _root = XamlRoot;
         _window = App.MainMizonWindow;
+        _windowActive = AuthGamepadNavigation.IsForeground(_window);
         if (_root is not null) _root.Changed += Root_Changed;
         if (_window is not null) _window.Activated += Window_Activated;
         if (OverlayHost is { } host) host.SizeChanged += Overlay_SizeChanged;
         _settings.AnimationsEnabledChanged += Animations_Changed;
         Localization.PropertyChanged += Localization_Changed;
         UpdateClock();
+        QueueViewportRefresh();
+        UpdatePlaybackTimer();
     }
 
     private void Widget_Unloaded(object sender, RoutedEventArgs args)
@@ -119,42 +123,80 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _window = null;
         _settings.AnimationsEnabledChanged -= Animations_Changed;
         Localization.PropertyChanged -= Localization_Changed;
-        Dismiss();
+        PauseInteraction();
         UpdateClock();
     }
 
     private void Widget_ViewportChanged(FrameworkElement sender, EffectiveViewportChangedEventArgs args)
     {
+        if (!_loaded) return;
         var view = args.EffectiveViewport;
-        var x = ActualWidth / 2;
-        var y = ActualHeight / 2;
-        var visible = view.Width > 0 && view.Height > 0 && view.Left <= x && view.Right >= x
-            && view.Top <= y && view.Bottom >= y;
+        SetViewportVisibility(view.Width > 0 && view.Height > 0 &&
+            view.Contains(new Point(ActualWidth / 2, ActualHeight / 2)));
+    }
+
+    internal void QueueViewportRefresh()
+    {
+        if (!_loaded || _viewportRefreshQueued) return;
+        _viewportRefreshQueued = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            _viewportRefreshQueued = false;
+            RefreshViewport();
+        });
+    }
+
+    private void RefreshViewport()
+    {
+        // A retained page can reattach with an identical effective viewport.
+        // Recompute from the current scroll host even if XAML sends no change.
+        if (!_loaded || PresentationViewport is not { IsLoaded: true } viewport ||
+            _root is null || !ReferenceEquals(_root, viewport.XamlRoot) ||
+            ActualWidth <= 0 || ActualHeight <= 0 || viewport.ViewportWidth <= 0 || viewport.ViewportHeight <= 0) return;
+        var center = TransformToVisual(viewport).TransformPoint(new Point(ActualWidth / 2, ActualHeight / 2));
+        SetViewportVisibility(center.X >= 0 && center.X <= viewport.ViewportWidth &&
+            center.Y >= 0 && center.Y <= viewport.ViewportHeight);
+    }
+
+    private void SetViewportVisibility(bool visible)
+    {
         if (_inViewport == visible) return;
         _inViewport = visible;
-        if (!visible) Dismiss();
+        if (!visible) FinishCloudGesture();
         UpdateClock();
     }
 
     private void Window_Activated(object sender, WindowActivatedEventArgs args)
     {
         _windowActive = args.WindowActivationState != WindowActivationState.Deactivated;
-        if (!_windowActive)
-        {
-            Dismiss();
-            _sound?.Suspend();
-        }
+        if (!_windowActive) PauseInteraction();
+        else QueueViewportRefresh();
         UpdateClock();
+        UpdatePlaybackTimer();
     }
 
     private void Root_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
     {
-        if (!sender.IsHostVisible)
-        {
-            Dismiss();
-            _sound?.Suspend();
-        }
+        if (!sender.IsHostVisible) PauseInteraction();
+        else QueueViewportRefresh();
         UpdateClock();
+        UpdatePlaybackTimer();
+    }
+
+    private void PauseInteraction()
+    {
+        CancelWaveformPreview();
+        StopSongTransitions();
+        FinishCloudGesture();
+        _sound?.Suspend();
+        UpdatePlaybackTimer();
+    }
+
+    private void FinishCloudGesture()
+    {
+        StopPull();
+        StopArrival();
+        FinishText();
+        FinishScrim();
     }
 
     private void Theme_Changed(FrameworkElement sender, object args)
@@ -176,6 +218,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         StopArrival();
         FinishText();
         FinishScrim();
+        StopSongTransitions();
         UpdateClock();
         if (open && _reduced) TryOpen(offset.GetValueOrDefault(), fromPull: true);
     });
@@ -640,6 +683,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         token.ThrowIfCancellationRequested();
         if (!CanInteract) return false;
+        if (!_inViewport) RefreshViewport();
         if (!_inViewport)
         {
             var visible = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -696,7 +740,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (playSound)
             PlaySuggestionSound(MusicSuggestionSoundCue.Arrive, fromPull ? 1 : 0.65f, center: !fromPull);
         _ = NextSuggestionAsync(token);
-        _playbackTimer?.Start();
+        UpdatePlaybackTimer();
         if (!CloseButton.Focus(FocusState.Programmatic))
             DispatcherQueue.TryEnqueue(() =>
             {
@@ -705,7 +749,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
         return true;
     }
 
-    internal void Dismiss(bool playSound = false)
+    internal bool CloseSuggestion(bool playSound = false) => CloseResult(playSound, leavingPage: false);
+
+    internal void LeavePage() => CloseResult(playSound: false, leavingPage: true);
+
+    private bool CloseResult(bool playSound, bool leavingPage)
     {
         var lifetime = _resultLifetime;
         _resultLifetime = null;
@@ -720,18 +768,19 @@ public sealed partial class MusicSuggestionWidget : UserControl
         StopArrival();
         FinishText();
         CloseOverflow();
-        if (!CanInteract || !_inViewport)
+        if (leavingPage || !CanInteract || !_inViewport)
         {
             FinishScrim();
-            return;
+            return lifetime is not null;
         }
 
-        if (lifetime is null) return;
+        if (lifetime is null) return false;
         ResultLayer.IsHitTestVisible = false;
         ResultCard.Visibility = Visibility.Collapsed;
         HideScrim();
         if (playSound) PlaySuggestionSound(MusicSuggestionSoundCue.Dismiss, 0.58f, center: true);
         OpenButton.Focus(FocusState.Programmatic);
+        return true;
     }
 
     private void StopArrival()
@@ -748,14 +797,15 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void Result_KeyDown(object sender, KeyRoutedEventArgs args)
     {
+        if (TryHandleWaveformController(args))
+        {
+            args.Handled = true;
+            return;
+        }
         if (args.Key is not (VirtualKey.GamepadB or VirtualKey.Escape) && args.OriginalKey != VirtualKey.GamepadB) return;
-        Dismiss(playSound: true);
-        args.Handled = true;
-    }
-
-    private void Scrim_Pressed(object sender, PointerRoutedEventArgs args)
-    {
-        Dismiss(playSound: true);
+        CancelWaveformPreview();
+        UpdatePlaybackPresentation();
+        CloseButton.Focus(FocusState.Keyboard);
         args.Handled = true;
     }
 
@@ -791,6 +841,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void Overlay_SizeChanged(object sender, SizeChangedEventArgs args)
     {
+        QueueViewportRefresh();
         if (!IsSuggestionOpen) return;
         UpdateCardSize();
         ResizeArrival();

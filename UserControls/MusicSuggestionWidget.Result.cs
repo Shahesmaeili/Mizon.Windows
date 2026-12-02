@@ -3,6 +3,7 @@ using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Media.Animation;
 using Mizon.API;
 using Mizon.API.Client.Operations.Media;
 using Mizon.API.Client.Operations.Musics;
@@ -29,6 +30,7 @@ public sealed partial class MusicSuggestionWidget
     private Task<bool>? _suggestionRequest;
     private DispatcherQueueTimer? _playbackTimer;
     private CanvasControl? _compactWaveform;
+    private Storyboard? _songTransition, _coverTransition;
     private Guid? _lastSuggestion;
     private string? _coverPath, _suggestionMessage;
     private bool _changingPlayback;
@@ -43,9 +45,12 @@ public sealed partial class MusicSuggestionWidget
         _suggestionPlayer?.SuggestionPlaybackState(song.MusicPublicId) == AudioPlayerState.Playing;
     internal bool HasSuggestionCover => TrackCover.Source is not null;
     internal bool HasSuggestionWaveform => ActiveSuggestion?.Waveform is { Length: > 0 and <= 48 };
-    internal double SuggestionPosition => ActiveSuggestion is { } song ?
-        (_suggestionPlayer?.SuggestionPlaybackPosition(song.MusicPublicId).TotalSeconds ?? 0) : 0;
-    internal string? SuggestionMessage => _suggestionMessage is { } key ? Localization.GetString(key) : null;
+    internal double SuggestionPosition => ActiveSuggestion is { } song && _suggestionPlayer is { } player
+        ? player.SuggestionPlaybackState(song.MusicPublicId) == AudioPlayerState.Idle
+            ? _cuedPosition ?? 0 : player.SuggestionPlaybackPosition(song.MusicPublicId).TotalSeconds
+        : 0;
+    internal string? SuggestionMessage => _suggestionMessage is { } key ? Localization.GetString(key) :
+        IsSuggestionLoading && ActiveSuggestion is not null ? Localization.GetString("MusicHome/ShellSuggestionLoading") : null;
     internal string SuggestionDisplayTitle => ActiveSuggestion is { } song
         ? Localized(song.Title, song.PersianTitle) ?? string.Empty : string.Empty;
 
@@ -78,7 +83,6 @@ public sealed partial class MusicSuggestionWidget
         IsSuggestionLoading = true;
         HasSuggestionError = false;
         _suggestionMessage = null;
-        ClearSuggestion();
         UpdateResultText();
         try
         {
@@ -97,25 +101,11 @@ public sealed partial class MusicSuggestionWidget
                 return false;
             }
 
-            ActiveSuggestion = track;
-            _lastSuggestion = track.MusicPublicId;
-            if (track.Waveform is { Length: > 0 and <= 48 })
-            {
-                _compactWaveform = new() { IsHitTestVisible = false };
-                _compactWaveform.Draw += DrawCompactWaveform;
-                WaveformHost.Children.Add(_compactWaveform);
-            }
-            if (track.CoverMediaPublicId is Guid cover && cover != Guid.Empty)
-            {
-                var load = _coverLoad = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                _ = LoadCoverAsync(track, cover, load);
-            }
-            AccessibilityAnnouncements.Announce(TrackTitle, SuggestionDisplayTitle, "music.home.suggestion");
+            PresentSuggestion(track, lifetime.Token);
             return true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            if (caller.IsCancellationRequested && ReferenceEquals(lifetime, _resultLifetime)) Dismiss();
             caller.ThrowIfCancellationRequested();
             return false;
         }
@@ -139,6 +129,58 @@ public sealed partial class MusicSuggestionWidget
         }
     }
 
+    private void PresentSuggestion(MusicSuggestionResponse track, CancellationToken token)
+    {
+        CancelWaveformPreview();
+        _cuedPosition = null;
+        ClearArtwork();
+        ActiveSuggestion = track;
+        _lastSuggestion = track.MusicPublicId;
+        _playedBars = _shownPosition = -1;
+        if (HasSuggestionWaveform && _compactWaveform is null)
+        {
+            _compactWaveform = new() { IsHitTestVisible = false };
+            _compactWaveform.Draw += DrawCompactWaveform;
+            WaveformHost.Children.Add(_compactWaveform);
+        }
+        _compactWaveform?.Invalidate();
+        if (track.CoverMediaPublicId is Guid cover && cover != Guid.Empty)
+        {
+            var load = _coverLoad = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _ = LoadCoverAsync(track, cover, load);
+        }
+        FadeIn(ref _songTransition, SongContent, 0.35);
+        AccessibilityAnnouncements.Announce(TrackTitle, SuggestionDisplayTitle, "music.home.suggestion");
+    }
+
+    private void FadeIn(ref Storyboard? running, UIElement target, double from)
+    {
+        running?.Stop();
+        running = null;
+        if (_reduced || !CanInteract) return;
+        var animation = new DoubleAnimation
+        {
+            From = from,
+            To = 1,
+            Duration = TimeSpan.FromMilliseconds(190),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+        running = new Storyboard();
+        running.Children.Add(animation);
+        running.Begin();
+    }
+
+    private void StopSongTransitions()
+    {
+        _songTransition?.Stop();
+        _songTransition = null;
+        _coverTransition?.Stop();
+        _coverTransition = null;
+    }
+
     private async Task LoadCoverAsync(MusicSuggestionResponse track, Guid cover, CancellationTokenSource request)
     {
         var token = request.Token;
@@ -154,6 +196,7 @@ public sealed partial class MusicSuggestionWidget
             {
                 _coverPath = path;
                 TrackCover.Source = image;
+                FadeIn(ref _coverTransition, TrackCover, 0);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -167,18 +210,28 @@ public sealed partial class MusicSuggestionWidget
 
     private void ClearSuggestion()
     {
-        _coverLoad?.Cancel();
-        _coverLoad = null;
+        CancelWaveformPreview();
+        _cuedPosition = null;
+        StopSongTransitions();
+        ClearArtwork();
         ActiveSuggestion = null;
-        TrackCover.Source = null;
-        _coverPath = null;
-        _playedBars = -1;
-        _shownPosition = -1;
+        UpdateSeekControl(0, 0);
+        _playedBars = _shownPosition = -1;
         if (_compactWaveform is not { } canvas) return;
         _compactWaveform = null;
         canvas.Draw -= DrawCompactWaveform;
         WaveformHost.Children.Remove(canvas);
         canvas.RemoveFromVisualTree();
+    }
+
+    private void ClearArtwork()
+    {
+        _coverTransition?.Stop();
+        _coverTransition = null;
+        _coverLoad?.Cancel();
+        _coverLoad = null;
+        TrackCover.Source = null;
+        _coverPath = null;
     }
 
     private void DrawCompactWaveform(CanvasControl sender, CanvasDrawEventArgs args)
@@ -204,8 +257,8 @@ public sealed partial class MusicSuggestionWidget
     {
         if (!IsSuggestionOpen) return;
         var song = ActiveSuggestion;
-        TrackTitle.Text = IsSuggestionLoading ? Localization.GetString("MusicHome/ShellSuggestionLoading")
-            : song is null ? Localization.GetString("MusicHome/ShellSuggestionTitle") : SuggestionDisplayTitle;
+        TrackTitle.Text = song is not null ? SuggestionDisplayTitle : Localization.GetString(IsSuggestionLoading
+            ? "MusicHome/ShellSuggestionLoading" : "MusicHome/ShellSuggestionTitle");
         var genre = song is null ? null : Localized(song.GenreTitle, song.PersianGenreTitle);
         TrackDetails.Text = song?.Artist is { Length: > 0 } artist
             ? string.IsNullOrWhiteSpace(genre) ? artist : artist + " · " + genre : genre ?? string.Empty;
@@ -220,7 +273,19 @@ public sealed partial class MusicSuggestionWidget
     private void ShowSuggestionStatus()
     {
         SuggestionStatus.Text = SuggestionMessage ?? string.Empty;
-        SuggestionStatus.Visibility = string.IsNullOrEmpty(SuggestionStatus.Text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void UpdatePlaybackTimer()
+    {
+        if (_playbackTimer is not { } timer) return;
+        if (!IsSuggestionOpen || !CanInteract)
+        {
+            timer.Stop();
+            return;
+        }
+
+        UpdatePlaybackPresentation();
+        if (!timer.IsRunning) timer.Start();
     }
 
     private void UpdatePlaybackPresentation()
@@ -234,17 +299,14 @@ public sealed partial class MusicSuggestionWidget
             SuggestionPlayLabel.Text = label;
             AutomationProperties.SetName(PlayButton, label);
         }
-        PlayButton.IsEnabled = ActiveSuggestion is not null && !_changingPlayback;
-        DetailsButton.IsEnabled = ActiveSuggestion is not null && !_changingPlayback;
-        NextButton.IsEnabled = !IsSuggestionLoading && !_changingPlayback;
+        PlayButton.IsEnabled = DetailsButton.IsEnabled = ActiveSuggestion is not null;
         if (ActiveSuggestion is not { } song) return;
-        var position = Math.Clamp(SuggestionPosition, 0, song.Duration.TotalSeconds);
+        var position = Math.Clamp(_seekPreview ?? SuggestionPosition, 0, song.Duration.TotalSeconds);
+        UpdateSeekControl(position, song.Duration.TotalSeconds);
         if (_shownPosition != (int)position)
         {
             _shownPosition = (int)position;
-            TrackDuration.Text = _shownPosition > 0
-                ? FormatDuration(position) + " / " + FormatDuration(song.Duration.TotalSeconds)
-                : FormatDuration(song.Duration.TotalSeconds);
+            TrackDuration.Text = FormatDuration(position) + " / " + FormatDuration(song.Duration.TotalSeconds);
         }
         var played = song.Duration > TimeSpan.Zero ? (int)(position / song.Duration.TotalSeconds * (song.Waveform?.Length ?? 0)) : 0;
         if (_playedBars == played) return;
@@ -264,7 +326,9 @@ public sealed partial class MusicSuggestionWidget
         try
         {
             var success = await _suggestionPlayer.SetSuggestionPlaybackAsync(track, play, SuggestionDisplayTitle,
-                _coverPath, _suggestionPlaylist is { } playlist ? playlist.Cancel : null, request.Token);
+                _coverPath, TimeSpan.FromSeconds(_cuedPosition ?? 0),
+                _suggestionPlaylist is { } playlist ? playlist.Cancel : null, request.Token);
+            if (success && play && ReferenceEquals(track, ActiveSuggestion)) _cuedPosition = null;
             if (!success && ReferenceEquals(lifetime, _resultLifetime))
                 _suggestionMessage = "MusicHome/ShellSuggestionPlaybackFailed";
             return success;
@@ -295,25 +359,20 @@ public sealed partial class MusicSuggestionWidget
     internal bool OpenSuggestionDetails()
     {
         if (ActiveSuggestion is not { } song || _suggestionPlayer is not { } player || _changingPlayback) return false;
-        Dismiss();
         player.NavigationService.InternalNavigate(typeof(MusicsPage), new() { [PageConstants.MUSIC_ID] = song.MusicPublicId });
         return true;
     }
 
-    private async void Play_Click(object sender, RoutedEventArgs args)
-    {
-        await PlaySuggestionAsync(!IsSuggestionPlaying);
-        if (IsSuggestionOpen && PlayButton.IsEnabled) PlayButton.Focus(FocusState.Programmatic);
-    }
+    private async void Play_Click(object sender, RoutedEventArgs args) => await PlaySuggestionAsync(!IsSuggestionPlaying);
 
     private void Details_Click(object sender, RoutedEventArgs args) => OpenSuggestionDetails();
 
-    private void Close_Click(object sender, RoutedEventArgs args) => Dismiss(playSound: true);
+    private void Close_Click(object sender, RoutedEventArgs args) => CloseSuggestion(playSound: true);
 
     private async void Next_Click(object sender, RoutedEventArgs args)
     {
+        if (IsSuggestionLoading || _changingPlayback) return;
         PlaySuggestionSound(MusicSuggestionSoundCue.Next, 0.72f, center: true);
         await NextSuggestionAsync();
-        if (IsSuggestionOpen && NextButton.IsEnabled) NextButton.Focus(FocusState.Programmatic);
     }
 }

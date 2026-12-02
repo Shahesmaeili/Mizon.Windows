@@ -192,4 +192,6 @@
   <data name="ShellSuggestionEmpty" xml:space="preserve"><value>هنوز آهنگ قابل پخشی برای پیشنهاد وجود ندارد.</value></data>
   <data name="ShellSuggestionUnavailable" xml:space="preserve"><value>پیشنهاد آهنگ بارگیری نشد. دوباره امتحان کن.</value></data>
   <data name="ShellSuggestionPlaybackFailed" xml:space="preserve"><value>وضعیت پخش تغییر نکرد. دوباره امتحان کن.</value></data>
+  <data name="ShellSuggestionSeek" xml:space="preserve"><value>موقعیت پخش آهنگ</value></data>
+  <data name="ShellSuggestionSeekHint" xml:space="preserve"><value>روی شکل موج کلیک کن یا بکش. کلیدهای جهت یا دکمه‌های بالایی دستهٔ ایکس‌باکس زمان پخش را پنج ثانیه جابه‌جا می‌کنند.</value></data>
 </root>

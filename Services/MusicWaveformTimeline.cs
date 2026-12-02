@@ -35,12 +35,12 @@ internal static class MusicWaveformTimeline
     internal static bool IsOwnComment(Guid authorId, Guid? currentClientId) =>
         authorId != Guid.Empty && authorId == currentClientId;
 
-    internal static TimeSpan? GetTimestamp(double contentX, TimeSpan duration)
+    internal static TimeSpan? GetTimestamp(double contentX, TimeSpan duration, double width = Width)
     {
-        if (duration <= TimeSpan.Zero || !double.IsFinite(contentX))
+        if (duration <= TimeSpan.Zero || !double.IsFinite(contentX) || !double.IsFinite(width) || width <= 0)
             return null;
 
-        var ratio = Math.Clamp(contentX / Width, 0d, 1d);
+        var ratio = Math.Clamp(contentX / width, 0d, 1d);
         return TimeSpan.FromTicks((long)Math.Round(duration.Ticks * ratio));
     }
 

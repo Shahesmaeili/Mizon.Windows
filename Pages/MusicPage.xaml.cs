@@ -56,6 +56,7 @@ public sealed partial class MusicPage : Page
         FeaturedArtists = new(api, downloader);
         InitializeComponent();
         SongSuggestion.OverlayHost = SuggestionOverlayHost;
+        SongSuggestion.PresentationViewport = MainFeedScroll;
         SongSuggestion.Lighting = services.GetRequiredService<RgbMusicLightingService>();
         SongSuggestion.Configure(api, downloader, ViewModel, services.GetRequiredService<MusicPlaylistPlaybackService>());
         FeatureHero.SpectrumPointerRoot = LayoutRoot;
@@ -127,6 +128,7 @@ public sealed partial class MusicPage : Page
     {
         _scrollPositions.Restore();
         FeatureHero.QueuePresentationViewportRefresh();
+        SongSuggestion.QueueViewportRefresh();
     }
 
     private void MusicPage_Unloaded(object sender, RoutedEventArgs e)
@@ -138,6 +140,7 @@ public sealed partial class MusicPage : Page
     protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs args)
     {
         _scrollPositions.Capture();
+        SongSuggestion.LeavePage();
         base.OnNavigatedFrom(args);
     }
 
@@ -149,7 +152,7 @@ public sealed partial class MusicPage : Page
         _sideWidgetGlow?.Dispose();
         _sideWidgetGlow = null;
         DeactivateMcpHome();
-        SongSuggestion.Dismiss();
+        SongSuggestion.LeavePage();
         Localization.PropertyChanged -= MusicHomeLocalizationChanged;
         CloseStory();
         _followingStoryPresenter?.Dispose();
@@ -204,6 +207,8 @@ public sealed partial class MusicPage : Page
     private void SideWidgets_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
     {
         _sideWidgetGlow?.ViewportChanged();
+        if (SongSuggestion is { } suggestion && ReferenceEquals(sender, suggestion.PresentationViewport))
+            suggestion.QueueViewportRefresh();
         if (ReferenceEquals(sender, MainFeedScroll))
         {
             FeatureHero.RefreshSpectrumProximity();
@@ -255,6 +260,8 @@ public sealed partial class MusicPage : Page
         MoveRail(EditorialRail, EditorialScroll, InlineEditorialHost, state == "WideLayout");
         MoveRail(CommunityRail, CommunityScroll, InlineCommunityHost, state != "NarrowLayout");
         _layoutState = state;
+        SongSuggestion.PresentationViewport = state == "WideLayout" ? EditorialScroll : MainFeedScroll;
+        SongSuggestion.QueueViewportRefresh();
     }
 
     private static void MoveRail(StackPanel rail, ScrollViewer column, Border inlineHost, bool separateColumn)

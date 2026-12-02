@@ -2,6 +2,15 @@
 
 Updated: 2026-12-02. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Music suggestion close, refresh and waveform controls
+
+The explicit Close action owns dismissal. Navigation back to music home
+resamples the current scroll viewport to recreate the particle cloud.
+Shuffle retains the current card's data until the new song is ready, then
+animates the content independently of the buttons. The waveform supports
+pointer scrubbing, accessible range input and scoped MCP seek. See the
+[interaction and lifecycle check](tasks/2026-12-02-suggestion-popup-interactions.md).
+
 ## Interactive music suggestion card
 
 Each reveal or shuffle loads a catalog song. The glass card shows its cover,

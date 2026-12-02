@@ -30,7 +30,7 @@
             <Grid x:Name="ResultLayer" Visibility="Collapsed" PreviewKeyDown="Result_KeyDown"
                   TabFocusNavigation="Cycle" XYFocusKeyboardNavigation="Enabled"
                   AutomationProperties.AutomationId="music.home.suggestion.result">
-                <Border x:Name="ResultScrim" Background="#53000000" Opacity="0" PointerPressed="Scrim_Pressed"
+                <Border x:Name="ResultScrim" Background="#53000000" Opacity="0"
                         AutomationProperties.AccessibilityView="Raw"/>
                 <Grid x:Name="ResultCard" MaxWidth="372" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                       FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
@@ -72,26 +72,45 @@
                                 <icon:SymbolIcon Symbol="Dismiss" FontSize="13" AutomationProperties.AccessibilityView="Raw"/>
                             </controls:FeatureButton>
                         </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                            <Grid Width="55" Height="55" CornerRadius="10" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                  AutomationProperties.AccessibilityView="Raw">
-                                <icon:SymbolIcon Symbol="MusicNote1" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                <Image x:Name="TrackCover" Stretch="UniformToFill"/>
+                        <StackPanel x:Name="SongContent" Spacing="8">
+                            <Grid Height="55" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <Grid Width="55" Height="55" CornerRadius="10" Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                      AutomationProperties.AccessibilityView="Raw">
+                                    <icon:SymbolIcon Symbol="MusicNote1" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    <Image x:Name="TrackCover" Stretch="UniformToFill"/>
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock x:Name="TrackTitle" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="16" FontWeight="SemiBold"
+                                               MaxLines="1" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+                                    <TextBlock x:Name="TrackDetails" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="12"
+                                               MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                </StackPanel>
                             </Grid>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                                <TextBlock x:Name="TrackTitle" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="16" FontWeight="SemiBold"
-                                           MaxLines="1" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
-                                <TextBlock x:Name="TrackDetails" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="12"
-                                           MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                            </StackPanel>
-                        </Grid>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Height="30" FlowDirection="LeftToRight">
-                            <Grid x:Name="WaveformHost" Height="28" MaxWidth="240" HorizontalAlignment="Stretch"
-                                  AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False"/>
-                            <TextBlock x:Name="TrackDuration" Grid.Column="1" VerticalAlignment="Center" FontSize="11"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                        </Grid>
+                            <Grid ColumnDefinitions="*,96" ColumnSpacing="8" Height="30" FlowDirection="LeftToRight">
+                                <Grid MaxWidth="240">
+                                    <Grid x:Name="WaveformHost" Height="28" VerticalAlignment="Center"
+                                          AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False"/>
+                                    <Slider x:Name="WaveformSeek" Opacity="0" IsEnabled="False"
+                                            Minimum="0" Maximum="1" SmallChange="5" LargeChange="15" StepFrequency="0.1"
+                                            Margin="0" ValueChanged="WaveformSeek_ValueChanged"
+                                            GotFocus="WaveformSeek_GotFocus" LostFocus="WaveformSeek_LostFocus"
+                                            AutomationProperties.AutomationId="music.home.suggestion.seek"
+                                            AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/ShellSuggestionSeek', Localization.Revision), Mode=OneWay}"
+                                            AutomationProperties.HelpText="{x:Bind Localization.GetString('MusicHome/ShellSuggestionSeekHint', Localization.Revision), Mode=OneWay}"/>
+                                    <Border x:Name="WaveformFocus" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" BorderThickness="1"
+                                            CornerRadius="5" IsHitTestVisible="False" Visibility="Collapsed"
+                                            AutomationProperties.AccessibilityView="Raw"/>
+                                    <Border x:Name="WaveformInput" Background="Transparent" IsHitTestVisible="False"
+                                            PointerPressed="Waveform_Pressed" PointerMoved="Waveform_Moved" PointerReleased="Waveform_Released"
+                                            PointerCanceled="Waveform_Canceled" PointerCaptureLost="Waveform_Canceled"
+                                            ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/ShellSuggestionSeek', Localization.Revision), Mode=OneWay}"
+                                            AutomationProperties.AccessibilityView="Raw"/>
+                                </Grid>
+                                <TextBlock x:Name="TrackDuration" Grid.Column="1" VerticalAlignment="Center" TextAlignment="Right" FontSize="11"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            </Grid>
+                        </StackPanel>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                             <controls:FeatureButton x:Name="PlayButton" MinHeight="34" HorizontalAlignment="Stretch" CornerRadius="8"
                                                     Click="Play_Click" IsEnabled="False" Style="{StaticResource AccentButtonStyle}"
@@ -110,7 +129,7 @@
                                 </StackPanel>
                             </controls:FeatureButton>
                         </Grid>
-                        <TextBlock x:Name="SuggestionStatus" Visibility="Collapsed" TextWrapping="Wrap" FontSize="11" MaxLines="2"
+                        <TextBlock x:Name="SuggestionStatus" Height="28" TextWrapping="Wrap" FontSize="11" MaxLines="2"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"
                                    FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
                     </StackPanel>

@@ -3,10 +3,10 @@ using Mizon.Windows.Services;
 
 internal static partial class Program
 {
-    private static McpRequest HomeAction(string action, string section = "featured", bool? enabled = null) => new()
+    private static McpRequest HomeAction(string action, string section = "featured", bool? enabled = null, double? value = null) => new()
     {
         Operation = action is "like" or "follow" ? "music_home_submit" : "music_home_action",
-        MusicHome = new() { Section = section, Action = action, Enabled = enabled }
+        MusicHome = new() { Section = section, Action = action, Enabled = enabled, Value = value }
     };
 
     private static async Task MusicHomeScopesAndBehavior()
@@ -34,6 +34,9 @@ internal static partial class Program
             "Read-only consent cannot advance the song suggestion");
         Assert(!(await peer.Call(HomeAction("play", "suggestion"))).Success && !host.MusicPage.SuggestionPlaying,
             "Read-only consent cannot play a suggested song");
+        var seekSuggestion = HomeAction("seek", "suggestion", value: 31.5);
+        Assert(!(await peer.Call(seekSuggestion)).Success && host.MusicPage.SuggestionPosition == 0,
+            "Read-only consent cannot move the suggestion waveform");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicControl: true);
         var suggested = await peer.Call(HomeAction("suggest", "suggestion"));
@@ -42,6 +45,9 @@ internal static partial class Program
         var advanced = await peer.Call(HomeAction("next", "suggestion"));
         Assert(advanced is { Success: true, MusicHome: null } && host.MusicPage.SuggestionIndex == 1,
             "Control-only consent advances the current card without returning its song");
+        Assert(await peer.Call(seekSuggestion) is { Success: true, MusicHome: null } &&
+            host.MusicPage.SuggestionPosition == 31.5 && !host.MusicPage.SuggestionPlaying,
+            "Control-only waveform seek cues the current suggestion without starting playback or returning its state");
         var playedSuggestion = await peer.Call(HomeAction("play", "suggestion"));
         Assert(playedSuggestion is { Success: true, MusicHome: null } && host.MusicPage.SuggestionPlaying,
             "Control-only playback starts the current result while still withholding the snapshot");
@@ -57,12 +63,19 @@ internal static partial class Program
         await host.Approve(id, false, false, false, musicRead: true, musicControl: true, musicSubmit: true);
         var suggestionState = await peer.Call("get_music_home");
         Assert(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion") is { Source: "api", Items: [
-                { IsDemo: false, IsPlaying: true, WaveformAvailable: true, PositionSeconds: 6 }] }
+                { IsDemo: false, IsPlaying: true, WaveformAvailable: true, PositionSeconds: 31.5 }] }
             && suggestionState.MusicHome.ActiveDialog == "suggestion", "Read consent returns the bounded playing song and waveform availability");
         Assert(Guid.TryParse(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion").Items.Single().Id, out _),
             "Read consent sees the public ID selected by the shared next action");
         Assert((await peer.Call(HomeAction("pause", "suggestion"))).Success && !host.MusicPage.SuggestionPlaying,
             "Suggestion pause addresses only its current song");
+        Assert(await peer.Call(HomeAction("seek", "suggestion", value: 90)) is { Success: true, MusicHome: { } stateAfterSeek }
+            && stateAfterSeek.Sections.Single(x => x.Id == "suggestion").Items.Single().PositionSeconds == 90
+            && !host.MusicPage.SuggestionPlaying, "Seeking a paused suggestion updates its position and preserves pause");
+        Assert(!(await peer.Call(HomeAction("seek", "suggestion", value: 181))).Success && host.MusicPage.SuggestionPosition == 90,
+            "A position beyond the selected song's duration does not seek");
+        Assert(!(await peer.Call(HomeAction("dismiss", "all"))).Success && host.MusicPage.SuggestionOpen,
+            "Generic dismissal leaves the suggestion open for its explicit close action");
         Assert((await peer.Call(HomeAction("open", "suggestion"))).Success && !host.MusicPage.SuggestionOpen,
             "Opening the suggested details closes the card");
         await peer.Call(HomeAction("suggest", "suggestion"));
@@ -72,6 +85,8 @@ internal static partial class Program
         Assert(!(await peer.Call(HomeAction("next", "suggestion"))).Success &&
             !host.MusicPage.SuggestionOpen && host.MusicPage.SuggestionIndex == 1,
             "Next is unavailable after dismissing the card and cannot quietly reopen it");
+        Assert(!(await peer.Call(seekSuggestion)).Success && host.MusicPage.SuggestionPosition == 0,
+            "Closing the card clears its seek position and disallows later seeks");
         var followed = await peer.Call(follow);
         Assert(followed.Success && host.MusicPage.ArtistFollowed
             && followed.MusicHome?.Sections.Single(x => x.Id == "spotlight").Items.Single().Artist?.IsFollowing == true,
@@ -191,6 +206,7 @@ internal static partial class Program
         public bool ArtistFollowed { get; private set; }
         public bool SuggestionOpen { get; private set; }
         public bool SuggestionPlaying { get; private set; }
+        public double SuggestionPosition { get; private set; }
         private readonly Guid[] _suggestionIds = [Guid.NewGuid(), Guid.NewGuid()];
         public int SuggestionIndex { get; private set; }
         public string Language { get; set; } = "fa-IR";
@@ -210,7 +226,8 @@ internal static partial class Program
                     new() { Id = "featured", Source = "api", Items = [new() { Id = "synthetic-track", Kind = "music", Title = "Synthetic track" }] },
                     new() { Id = "suggestion", Source = "api", Items = SuggestionOpen
                         ? [new() { Id = _suggestionIds[SuggestionIndex].ToString("D"), Title = "Synthetic suggestion",
-                            IsPlaying = SuggestionPlaying, WaveformAvailable = true, PositionSeconds = SuggestionPlaying ? 6 : 0 }] : [] },
+                            IsPlaying = SuggestionPlaying, WaveformAvailable = true, PositionSeconds = SuggestionPosition,
+                            DurationSeconds = 180, Actions = ["seek"] }] : [] },
                     new()
                     {
                         Id = "spotlight",
@@ -236,16 +253,29 @@ internal static partial class Program
             if (request.Action == "like") Liked = request.Enabled!.Value;
             if (request.Action == "follow") ArtistFollowed = request.Enabled!.Value;
             if (request.Action == "set_language") Language = request.Language!;
+            if (request is { Section: "all", Action: "dismiss" } && SuggestionOpen)
+                return Task.FromResult(new McpResponse { Code = "action_unavailable" });
             if (request.Section == "suggestion")
             {
                 if (request.Action == "suggest") SuggestionOpen = true;
-                if (request.Action is "open" or "dismiss") SuggestionOpen = false;
+                if (request.Action is "open" or "dismiss")
+                {
+                    SuggestionOpen = false;
+                    SuggestionPosition = 0;
+                }
                 if (request.Action is "play" or "resume") SuggestionPlaying = SuggestionOpen;
                 if (request.Action == "pause") SuggestionPlaying = false;
                 if (request.Action == "next")
                 {
                     if (!SuggestionOpen) return Task.FromResult(new McpResponse { Code = "action_unavailable" });
                     SuggestionIndex = (SuggestionIndex + 1) % 2;
+                    SuggestionPosition = 0;
+                }
+                if (request.Action == "seek")
+                {
+                    if (!SuggestionOpen || request.Value is not (>= 0 and <= 180))
+                        return Task.FromResult(new McpResponse { Code = "action_unavailable" });
+                    SuggestionPosition = request.Value.Value;
                 }
             }
             return Task.FromResult(new McpResponse { Success = true, Code = "updated" });

@@ -57,6 +57,12 @@ internal static class MusicHomeContractTests
                     MusicHome = suggestion.MusicHome! with { Action = action, Id = Guid.NewGuid().ToString("D") }
                 }), "Suggestion playback and navigation target only the visible song.");
         }
+        var seek = suggestion with { MusicHome = new() { Section = "suggestion", Action = "seek", Value = 14.5 } };
+        Check.That(McpMusicHomeContract.IsValid(seek)
+            && !McpMusicHomeContract.IsValid(seek with { MusicHome = seek.MusicHome! with { Id = "other" } })
+            && !McpMusicHomeContract.IsValid(seek with { MusicHome = seek.MusicHome! with { Value = null } })
+            && !McpMusicHomeContract.IsValid(seek with { MusicHome = seek.MusicHome! with { Value = double.PositiveInfinity } }),
+            "Suggestion seek requires finite seconds and cannot target a different track.");
         return Task.CompletedTask;
     }
 

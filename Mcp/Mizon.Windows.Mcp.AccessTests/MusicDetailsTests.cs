@@ -152,6 +152,15 @@ internal static partial class Program
         }
         Assert(MusicWaveformTimeline.GetTimestamp(100d, TimeSpan.Zero) is null,
             "Posting is unavailable until the selected track's duration is known");
+        foreach (var width in new[] { 117d, 240d })
+        {
+            Assert(MusicWaveformTimeline.GetTimestamp(width / 2, duration, width) == TimeSpan.FromTicks(duration.Ticks / 2)
+                && MusicWaveformTimeline.GetTimestamp(-8, duration, width) == TimeSpan.Zero
+                && MusicWaveformTimeline.GetTimestamp(width + 8, duration, width) == duration,
+                "The compact waveform maps its measured midpoint and clamps captured dragging beyond either edge");
+        }
+        Assert(MusicWaveformTimeline.GetTimestamp(5, duration, 0) is null,
+            "An unmeasured waveform cannot accept a pointer seek");
         Assert(new[] { 0d, 5.99d, 6d, 35.99d, 36d, 5.99d, 0d, 1500d, -0.01d }
                 .Select(x => MusicWaveformTimeline.GetBarIndex(x, 250))
                 .SequenceEqual(new[] { 0, 0, 1, 5, 6, 0, 0, 249, -1 }),
