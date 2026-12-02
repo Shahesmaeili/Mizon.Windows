@@ -52,11 +52,7 @@ public sealed partial class MusicSuggestionWidget
         if (!SeekSuggestion(args.NewValue)) UpdatePlaybackPresentation();
     }
 
-    private void WaveformSeek_GotFocus(object sender, RoutedEventArgs args) =>
-        WaveformFocus.Visibility = Visibility.Visible;
-
-    private void WaveformSeek_LostFocus(object sender, RoutedEventArgs args) =>
-        WaveformFocus.Visibility = Visibility.Collapsed;
+    private void WaveformSeek_FocusChanged(object sender, RoutedEventArgs args) => _compactWaveform?.Invalidate();
 
     private bool TryHandleWaveformController(KeyRoutedEventArgs args)
     {
@@ -80,6 +76,7 @@ public sealed partial class MusicSuggestionWidget
         if (WaveformInput.ActualWidth <= 0 || !WaveformInput.CapturePointer(args.Pointer)) return;
         _seekPointer = args.Pointer;
         WaveformSeek.Focus(FocusState.Pointer);
+        _compactWaveform?.Invalidate();
         PreviewWaveformPosition(point.Position.X);
         args.Handled = true;
     }

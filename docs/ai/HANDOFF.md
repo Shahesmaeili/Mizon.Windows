@@ -2,6 +2,13 @@
 
 Updated: 2026-12-02. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Search and suggestion polish
+
+The header centers Search in its available slot with a 112-DIP compact minimum
+and 560-DIP maximum. The suggestion popup uses a centered progress ring, removes
+the idle status row and draws a neutral caret for keyboard/controller waveform
+focus. See the [interaction check](tasks/2026-12-02-suggestion-popup-interactions.md).
+
 ## Music suggestion close, refresh and waveform controls
 
 The explicit Close action owns dismissal. Navigation back to music home

@@ -49,8 +49,7 @@ public sealed partial class MusicSuggestionWidget
         ? player.SuggestionPlaybackState(song.MusicPublicId) == AudioPlayerState.Idle
             ? _cuedPosition ?? 0 : player.SuggestionPlaybackPosition(song.MusicPublicId).TotalSeconds
         : 0;
-    internal string? SuggestionMessage => _suggestionMessage is { } key ? Localization.GetString(key) :
-        IsSuggestionLoading && ActiveSuggestion is not null ? Localization.GetString("MusicHome/ShellSuggestionLoading") : null;
+    internal string? SuggestionMessage => _suggestionMessage is { } key ? Localization.GetString(key) : null;
     internal string SuggestionDisplayTitle => ActiveSuggestion is { } song
         ? Localized(song.Title, song.PersianTitle) ?? string.Empty : string.Empty;
 
@@ -215,6 +214,7 @@ public sealed partial class MusicSuggestionWidget
         StopSongTransitions();
         ClearArtwork();
         ActiveSuggestion = null;
+        UpdateLoadingIndicator();
         UpdateSeekControl(0, 0);
         _playedBars = _shownPosition = -1;
         if (_compactWaveform is not { } canvas) return;
@@ -251,18 +251,28 @@ public sealed partial class MusicSuggestionWidget
                 (height - barHeight) / 2, width, barHeight, width / 2, width / 2,
                 index < _playedBars ? playedColor : baseColor);
         }
+
+        if (WaveformSeek.FocusState == FocusState.Keyboard && _seekPointer is null)
+        {
+            // Keyboard and gamepad focus follows the current time without outlining the waveform.
+            var x = Math.Clamp(_playedBars * step, 2, Math.Max(2, (float)sender.ActualWidth - 2));
+            var focusColor = IsDark ? Color.FromArgb(255, 246, 248, 255) : Color.FromArgb(255, 30, 40, 54);
+            args.DrawingSession.DrawLine(x, 0, x, height, focusColor, 1.5f);
+        }
     }
 
     private void UpdateResultText()
     {
         if (!IsSuggestionOpen) return;
         var song = ActiveSuggestion;
-        TrackTitle.Text = song is not null ? SuggestionDisplayTitle : Localization.GetString(IsSuggestionLoading
-            ? "MusicHome/ShellSuggestionLoading" : "MusicHome/ShellSuggestionTitle");
+        TrackTitle.Text = song is not null ? SuggestionDisplayTitle : IsSuggestionLoading
+            ? string.Empty : Localization.GetString("MusicHome/ShellSuggestionTitle");
         var genre = song is null ? null : Localized(song.GenreTitle, song.PersianGenreTitle);
         TrackDetails.Text = song?.Artist is { Length: > 0 } artist
             ? string.IsNullOrWhiteSpace(genre) ? artist : artist + " · " + genre : genre ?? string.Empty;
         if (song is null) TrackDuration.Text = string.Empty;
+        SongContent.Opacity = IsSuggestionLoading && song is null ? 0 : 1;
+        UpdateLoadingIndicator();
         ShowSuggestionStatus();
         UpdatePlaybackPresentation();
     }
@@ -273,10 +283,19 @@ public sealed partial class MusicSuggestionWidget
     private void ShowSuggestionStatus()
     {
         SuggestionStatus.Text = SuggestionMessage ?? string.Empty;
+        SuggestionStatus.Visibility = SuggestionStatus.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void UpdateLoadingIndicator()
+    {
+        var visible = IsSuggestionOpen && IsSuggestionLoading;
+        SuggestionLoadingRing.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        SuggestionLoadingRing.IsActive = visible && CanInteract;
     }
 
     private void UpdatePlaybackTimer()
     {
+        UpdateLoadingIndicator();
         if (_playbackTimer is not { } timer) return;
         if (!IsSuggestionOpen || !CanInteract)
         {

@@ -43,4 +43,13 @@ endpoint. This task updates Windows only.
 
 ## Publication
 
+### Search and suggestion follow-up
+
+The status row collapses when empty and the progress ring is centered over the
+popup while fetching a song. Only keyboard/controller focus paints a neutral
+waveform caret. The search slot caps the input at 560 DIPs and centers it in
+all three responsive layouts. The arithmetic check passed 6,603 width and
+caption-inset combinations using the production layout source and headless
+layout shims. WinUI Debug x64 and MCP access diagnostics passed.
+
 Target branch: `main`.

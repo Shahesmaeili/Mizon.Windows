@@ -15,6 +15,7 @@ public sealed partial class HomeHeaderPanel : Panel
     private const double MinimumInlineSearchWidth = 176;
     private const double MinimumCompactNavigationWidth = 200;
     private const double MinimumCompactSearchWidth = 112;
+    private const double MaximumSearchWidth = 560;
 
     private double _leftInset, _rightInset;
 
@@ -83,7 +84,7 @@ public sealed partial class HomeHeaderPanel : Panel
         {
             var navigationWidth = Math.Min(desiredNavigationWidth, inlineNavigation);
             var navigation = new Rect(left, 0, navigationWidth, CaptionHeight);
-            var search = new Rect(left + navigationWidth + Gap, 0,
+            var search = CenterSearch(left + navigationWidth + Gap, 0,
                 available - navigationWidth - accountWidth - 2 * Gap, CaptionHeight);
             return new(navigation, search, accounts, CaptionHeight);
         }
@@ -94,7 +95,7 @@ public sealed partial class HomeHeaderPanel : Panel
             // Move only navigation while search still fits inside the caption insets.
             var navigation = new Rect(Edge, CaptionHeight,
                 Math.Min(desiredNavigationWidth, Math.Max(0, width - 2 * Edge)), CompactRowHeight);
-            var search = new Rect(left, 0, titleSearchWidth, CaptionHeight);
+            var search = CenterSearch(left, 0, titleSearchWidth, CaptionHeight);
             return new(navigation, search, accounts, CaptionHeight + CompactRowHeight);
         }
 
@@ -104,9 +105,15 @@ public sealed partial class HomeHeaderPanel : Panel
             Math.Max(0, lowerWidth - MinimumCompactSearchWidth));
         var lowerNavigationWidth = Math.Min(desiredNavigationWidth, lowerNavigationLimit);
         var lowerNavigation = new Rect(Edge, CaptionHeight, lowerNavigationWidth, CompactRowHeight);
-        var lowerSearch = new Rect(Edge + lowerNavigationWidth + Gap, CaptionHeight,
+        var lowerSearch = CenterSearch(Edge + lowerNavigationWidth + Gap, CaptionHeight,
             lowerWidth - lowerNavigationWidth, CompactRowHeight);
         return new(lowerNavigation, lowerSearch, accounts, CaptionHeight + CompactRowHeight);
+    }
+
+    private static Rect CenterSearch(double left, double top, double slotWidth, double height)
+    {
+        var width = Math.Min(slotWidth, MaximumSearchWidth);
+        return new Rect(left + (slotWidth - width) / 2, top, width, height);
     }
 
     private readonly record struct HeaderLayout(Rect Navigation, Rect Search, Rect Accounts, double Height);
