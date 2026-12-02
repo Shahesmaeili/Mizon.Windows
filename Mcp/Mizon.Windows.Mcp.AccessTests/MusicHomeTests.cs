@@ -28,6 +28,16 @@ internal static partial class Program
         Assert(state is { Success: true, State: null, MusicHome: { HasSession: true, IsAvailable: true } }
             && state.MusicHome.Sections[0] is { Source: "api", Items.Length: 1 }, "Actual pipe reads typed home card/source state through production adapter");
         Assert(!(await peer.Call(HomeAction("pause"))).Success, "Music read cannot control playback");
+        var selectVideo = HomeAction("select", "music_videos") with
+        {
+            MusicHome = new() { Section = "music_videos", Action = "select", Index = 1 }
+        };
+        var playVideo = HomeAction("play", "music_videos");
+        Assert(state.MusicHome?.Sections.Single(x => x.Id == "music_videos") is
+            { Source: "demo", Items: [{ Id: "video:neon-run", IsSelected: true }, { Id: "video:afterglow" }, { Id: "video:blue-hour" }] },
+            "Music home read returns only the bounded local music-video cards");
+        Assert(!(await peer.Call(selectVideo)).Success && !(await peer.Call(playVideo)).Success && host.MusicPage.VideoIndex == 0,
+            "Music home readers cannot select or play a music video");
         Assert(!(await peer.Call(HomeAction("suggest", "suggestion"))).Success && !host.MusicPage.SuggestionOpen,
             "Read-only consent cannot open the song suggestion widget");
         Assert(!(await peer.Call(HomeAction("next", "suggestion"))).Success && host.MusicPage.SuggestionIndex == 0,
@@ -39,6 +49,13 @@ internal static partial class Program
             "Read-only consent cannot move the suggestion waveform");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicControl: true);
+        Assert(await peer.Call(selectVideo) is { Success: true, MusicHome: null } && host.MusicPage.VideoIndex == 1,
+            "Music home control selects a video without exposing the snapshot");
+        var unknownVideo = playVideo with { MusicHome = playVideo.MusicHome! with { Id = "https://example.test/unlisted.mp4" } };
+        Assert(!(await peer.Call(unknownVideo)).Success && host.MusicPage.PlayedVideo is null,
+            "The video action cannot play an arbitrary URL");
+        Assert(await peer.Call(playVideo) is { Success: true, MusicHome: null } && host.MusicPage.PlayedVideo == "video:afterglow",
+            "An explicit playback action uses the selected local video");
         var suggested = await peer.Call(HomeAction("suggest", "suggestion"));
         Assert(suggested is { Success: true, MusicHome: null } && host.MusicPage.SuggestionOpen,
             "Control opens a suggestion without disclosing the state under control-only consent");
@@ -175,8 +192,8 @@ internal static partial class Program
             token.ThrowIfCancellationRequested();
             return Task.FromResult(new McpResponse { Success = true, Code = "playing" });
         };
-        Assert((await playbackAdapter.ExecuteAsync(HomeAction("play"), default)) is { Success: true, MusicHome: null },
-            "Explicit playback hand-off survives its source page unloading and drops obsolete state");
+        Assert((await playbackAdapter.ExecuteAsync(HomeAction("play", "music_videos"), default)) is { Success: true, MusicHome: null },
+            "The explicit music-video playback hand-off survives source-page unload and drops obsolete state");
         var departedPage = new SyntheticMusicHomePage();
         using var departedAdapter = new McpMusicHomeService(() => departedPage, () => true);
         departedPage.ActionHandler = (_, token) =>
@@ -209,6 +226,8 @@ internal static partial class Program
         public double SuggestionPosition { get; private set; }
         private readonly Guid[] _suggestionIds = [Guid.NewGuid(), Guid.NewGuid()];
         public int SuggestionIndex { get; private set; }
+        public int VideoIndex { get; private set; }
+        public string? PlayedVideo { get; private set; }
         public string Language { get; set; } = "fa-IR";
         public int Reads { get; private set; }
         public int Actions { get; private set; }
@@ -216,6 +235,10 @@ internal static partial class Program
         public McpMusicHomeState GetState()
         {
             Reads++;
+            var clips = MusicVideoDemoCatalog.Items;
+            var videoItems = new McpMusicHomeItemState[clips.Length];
+            for (var index = 0; index < clips.Length; index++)
+                videoItems[index] = new() { Id = clips[index].McpId, Kind = "music_video", IsDemo = true, IsSelected = VideoIndex == index };
             return new()
             {
                 IsAvailable = true, HasSession = true, Language = Language,
@@ -224,6 +247,7 @@ internal static partial class Program
                 Sections =
                 [
                     new() { Id = "featured", Source = "api", Items = [new() { Id = "synthetic-track", Kind = "music", Title = "Synthetic track" }] },
+                    new() { Id = "music_videos", Source = "demo", Items = videoItems },
                     new() { Id = "suggestion", Source = "api", Items = SuggestionOpen
                         ? [new() { Id = _suggestionIds[SuggestionIndex].ToString("D"), Title = "Synthetic suggestion",
                             IsPlaying = SuggestionPlaying, WaveformAvailable = true, PositionSeconds = SuggestionPosition,
@@ -253,6 +277,15 @@ internal static partial class Program
             if (request.Action == "like") Liked = request.Enabled!.Value;
             if (request.Action == "follow") ArtistFollowed = request.Enabled!.Value;
             if (request.Action == "set_language") Language = request.Language!;
+            if (request.Section == "music_videos")
+            {
+                var index = request.Action == "select" ? request.Index!.Value
+                    : request.Id is { } id ? MusicVideoDemoCatalog.FindMcpIndex(id) : VideoIndex;
+                if ((uint)index >= (uint)MusicVideoDemoCatalog.Items.Length)
+                    return Task.FromResult(new McpResponse { Code = "item_not_found" });
+                VideoIndex = index;
+                if (request.Action == "play") PlayedVideo = MusicVideoDemoCatalog.Items[index].McpId;
+            }
             if (request is { Section: "all", Action: "dismiss" } && SuggestionOpen)
                 return Task.FromResult(new McpResponse { Code = "action_unavailable" });
             if (request.Section == "suggestion")

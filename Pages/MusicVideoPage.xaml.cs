@@ -16,6 +16,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Windows.Storage;
 using Windows.System;
 
 namespace Mizon.Windows.Pages;
@@ -32,6 +33,7 @@ public sealed partial class MusicVideoPage : Page
     private MediaSource? _source;
     private string? _title;
     private string? _persianTitle;
+    private string? _demoTitleKey;
     private string? _messageKey;
 
     internal Guid MusicPublicId { get; private set; }
@@ -65,9 +67,11 @@ public sealed partial class MusicVideoPage : Page
         UpdateLanguage();
         var request = new CancellationTokenSource();
         _loadCancellation = request;
-        var video = args.Parameter is Dictionary<string, object> payload &&
-            payload.TryGetValue(PageConstants.MUSIC_VIDEO, out var suppliedVideo) ? suppliedVideo as MusicVideoNavigationData : null;
-        _load = LoadAsync(MusicPublicId, video, request.Token);
+        var navigation = args.Parameter is Dictionary<string, object> payload &&
+            payload.TryGetValue(PageConstants.MUSIC_VIDEO, out var suppliedVideo) ? suppliedVideo : null;
+        _load = navigation is MusicVideoDemoNavigationData demo
+            ? LoadDemoAsync(demo.Id, request.Token)
+            : LoadAsync(MusicPublicId, navigation as MusicVideoNavigationData, request.Token);
     }
 
     internal Task<bool> WaitForContentAsync(CancellationToken token) => _load.WaitAsync(token);
@@ -107,16 +111,7 @@ public sealed partial class MusicVideoPage : Page
                 (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp && !uri.IsFile))
                 return ShowError("MusicVideoUnavailable");
 
-            var source = MediaSource.CreateFromUri(uri);
-            var player = new MediaPlayer { AutoPlay = false, Source = source };
-            _source = source;
-            _player = player;
-            player.MediaFailed += Player_MediaFailed;
-            player.PlaybackSession.PlaybackStateChanged += PlaybackSession_PlaybackStateChanged;
-            VideoPlayer.SetMediaPlayer(player);
-            VideoPlayer.Visibility = Visibility.Visible;
-            VideoLoading.IsActive = false;
-            VideoLoading.Visibility = Visibility.Collapsed;
+            AttachPlayer(MediaSource.CreateFromUri(uri), autoPlay: false);
             if (video.CoverMediaPublicId is Guid coverId && coverId != Guid.Empty)
                 _ = LoadPosterAsync(coverId, token);
             return true;
@@ -127,6 +122,41 @@ public sealed partial class MusicVideoPage : Page
             AppLog.Error("The music video could not be loaded.", error);
             return !token.IsCancellationRequested && ShowError("MusicVideoUnavailable");
         }
+    }
+
+    private async Task<bool> LoadDemoAsync(string id, CancellationToken token)
+    {
+        try
+        {
+            if (MusicVideoDemoCatalog.Find(id) is not { } clip) return ShowError("MusicVideoUnavailable");
+            _demoTitleKey = clip.TitleKey;
+            UpdateLanguage();
+            var file = await StorageFile.GetFileFromApplicationUriAsync(clip.VideoUri);
+            token.ThrowIfCancellationRequested();
+            VideoPlayer.PosterSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(clip.PosterUri);
+            AttachPlayer(MediaSource.CreateFromStorageFile(file), autoPlay: true);
+            VideoPlayer.Focus(FocusState.Programmatic);
+            return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        catch (Exception error)
+        {
+            AppLog.Error("Unable to load a bundled music video preview.", error);
+            return !token.IsCancellationRequested && ShowError("MusicVideoUnavailable");
+        }
+    }
+
+    private void AttachPlayer(MediaSource source, bool autoPlay)
+    {
+        _source = source;
+        var player = _player = new MediaPlayer { AutoPlay = autoPlay };
+        player.MediaFailed += Player_MediaFailed;
+        player.PlaybackSession.PlaybackStateChanged += PlaybackSession_PlaybackStateChanged;
+        VideoPlayer.SetMediaPlayer(player);
+        VideoPlayer.Visibility = Visibility.Visible;
+        player.Source = source;
+        VideoLoading.IsActive = false;
+        VideoLoading.Visibility = Visibility.Collapsed;
     }
 
     private async Task LoadPosterAsync(Guid coverId, CancellationToken token)
@@ -177,7 +207,8 @@ public sealed partial class MusicVideoPage : Page
 
     private void UpdateLanguage()
     {
-        TrackTitle.Text = Localization.IsPersian && !string.IsNullOrWhiteSpace(_persianTitle)
+        TrackTitle.Text = _demoTitleKey is { } demoKey ? Localization.GetString("MusicHome/" + demoKey)
+            : Localization.IsPersian && !string.IsNullOrWhiteSpace(_persianTitle)
             ? _persianTitle : _title ?? Text("MusicVideo", Localization.Revision);
         if (_messageKey is not null)
             VideoMessage.Text = Text(_messageKey, Localization.Revision);
@@ -200,6 +231,7 @@ public sealed partial class MusicVideoPage : Page
     private void RetirePlayback()
     {
         Localization.PropertyChanged -= OnLanguageChanged;
+        _demoTitleKey = null;
         var request = _loadCancellation;
         _loadCancellation = null;
         request?.Cancel();
@@ -222,3 +254,4 @@ public sealed partial class MusicVideoPage : Page
 }
 
 internal sealed record MusicVideoNavigationData(MusicVideoResponse Video, string Title, string? PersianTitle);
+internal sealed record MusicVideoDemoNavigationData(string Id);

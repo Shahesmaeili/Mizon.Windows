@@ -2,6 +2,13 @@
 
 Updated: 2026-12-02. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Music home video showcase
+
+The music page contains a responsive showcase for three offline preview
+clips with original instrumentals. The gallery and Music Home MCP actions
+share the catalog and the existing native player page. See the [media and
+playback handoff](tasks/2026-12-02-music-video-showcase.md).
+
 ## Search and suggestion polish
 
 The header centers Search in its available slot with a 112-DIP compact minimum

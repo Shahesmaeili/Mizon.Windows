@@ -82,6 +82,20 @@ public sealed partial class MusicPage : IMcpMusicHomePage
         AddMusics("recommended", Discovery.RecommendedMusics);
         AddMusics("recent", Discovery.RecentMusics);
         AddMusics("trending", Discovery.TrendingMusics);
+        var videoClips = MusicVideoDemoCatalog.Items;
+        var videoItems = new McpMusicHomeItemState[videoClips.Length];
+        for (var index = 0; index < videoClips.Length; index++)
+        {
+            var clip = videoClips[index];
+            videoItems[index] = new()
+            {
+                Id = clip.McpId, Title = MusicVideos.GetTitle(clip), Subtitle = MusicVideos.GetGenre(clip), Kind = "music_video",
+                DurationSeconds = clip.Seconds, IsDemo = true, ImageAvailable = true, IsAvailable = true,
+                IsSelected = MusicVideos.SelectedIndex == index, Actions = ["select", "play"]
+            };
+        }
+        Add("music_videos", false, false, null, videoItems, "demo", actions: ["select", "play"],
+            localizedTitle: Localization.GetString("MusicHome/MusicVideosTitle"));
         var suggestion = SongSuggestion.ActiveSuggestion;
         var suggestionTransport = SongSuggestion.IsSuggestionPlaying ? "pause" : "play";
         string[] suggestionActions = SongSuggestion.CanSeekSuggestion
@@ -207,6 +221,20 @@ public sealed partial class MusicPage : IMcpMusicHomePage
         {
             LocalizationService.Current.SetLanguage(input.Language!);
             return Done("language_updated");
+        }
+        if (input.Section == "music_videos")
+        {
+            if (_dialogOpen || LatestNews.McpDialogOpen || ActiveMcpStory is not null || SongSuggestion.IsSuggestionOpen)
+                return new() { Code = "busy", Message = "Close the current preview before using music videos." };
+            if (input.Action == "select")
+                return MusicVideos.Select(input.Index!.Value) ? Done("selected") : Missing();
+
+            var index = input.Id is { } id ? MusicVideoDemoCatalog.FindMcpIndex(id) : MusicVideos.SelectedIndex;
+            if (!MusicVideos.Select(index, animate: false)) return Missing();
+            _mcpPlaybackHandoff = true;
+            var page = OpenMusicVideoDemo(MusicVideoDemoCatalog.Items[index]);
+            return page is not null && await page.WaitForContentAsync(token)
+                ? Done("playing") : Unavailable("The music video could not start.");
         }
         if (input.Section == "suggestion")
         {

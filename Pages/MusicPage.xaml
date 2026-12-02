@@ -154,6 +154,7 @@
                 ViewModel="{x:Bind Features, Mode=OneWay}"
                 OpenMusicRequested="MainFeature_OpenMusicRequested" PlayMusicRequested="MainFeature_PlayMusicRequested" />
             </controls:WidgetLoadHost>
+            <uc:MusicVideoShowcase x:Name="MusicVideos"/>
             <controls:WidgetLoadHost IsLoading="{x:Bind FeaturedArtists.IsLoading, Mode=OneWay}"
                   SkeletonHeight="212" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingArtists', Localization.Revision), Mode=OneWay}">
                 <StackPanel Spacing="8">

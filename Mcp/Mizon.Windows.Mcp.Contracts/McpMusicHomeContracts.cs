@@ -129,7 +129,7 @@ public static class McpMusicHomeContract
 
     public static bool IsSection(string? section) => section is "featured" or "spotlight" or "stories"
         or "genres" or "artists" or "recommended" or "recent" or "library" or "weekly"
-        or "news" or "trending" or "following" or "suggestion";
+        or "news" or "trending" or "following" or "suggestion" or "music_videos";
 
     public static bool IsValid(McpRequest request)
     {
@@ -144,7 +144,7 @@ public static class McpMusicHomeContract
         if (!IsActionForSection(input.Section, input.Action)) return false;
 
         var usesId = input.Action is "open" or "play" or "profile" or "copy_link" or "follow" or "open_widget";
-        var needsId = usesId && input.Section is not ("featured" or "spotlight" or "news" or "suggestion");
+        var needsId = usesId && input.Section is not ("featured" or "spotlight" or "news" or "suggestion" or "music_videos");
         if (input.Section == "suggestion" && input.Id is not null) return false;
         if (!usesId && input.Id is not null || needsId && input.Id is null) return false;
         if (input.Id is { } id && (string.IsNullOrWhiteSpace(id) || id.Length > 100
@@ -167,13 +167,13 @@ public static class McpMusicHomeContract
     {
         "open" => section is "featured" or "spotlight" or "stories" or "artists" or "recommended"
             or "recent" or "library" or "news" or "trending" or "following" or "suggestion",
-        "play" => section is "featured" or "spotlight" or "recommended" or "recent" or "library" or "trending" or "suggestion",
+        "play" => section is "featured" or "spotlight" or "recommended" or "recent" or "library" or "trending" or "suggestion" or "music_videos",
         "pause" or "resume" => section is "featured" or "stories" or "news" or "suggestion",
         "retry" or "like" => section is "featured" or "stories",
         "follow" => section is "spotlight" or "artists",
         "previous" => section is "featured" or "spotlight" or "news" or "artists" or "stories",
         "next" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "suggestion",
-        "select" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "weekly",
+        "select" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "weekly" or "music_videos",
         "seek" => section is "featured" or "suggestion",
         "mute" or "fullscreen" or "volume" or "request_download" => section == "featured",
         "copy_link" => section is "featured" or "library",

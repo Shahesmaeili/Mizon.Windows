@@ -33,6 +33,9 @@ internal static partial class ConnectionLifecycleTests
             ("mizon_music_home_action", """{"section":"suggestion","action":"suggest"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"suggestion","action":"next"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"suggestion","action":"dismiss"}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"music_videos","action":"select","index":1}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"music_videos","action":"play","id":"video:afterglow"}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"music_videos","action":"play"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"all","action":"set_language","language":"en-US"}""", "music_home_action")
         };
         foreach (var item in cases)
@@ -55,6 +58,8 @@ internal static partial class ConnectionLifecycleTests
         {
             "{}", """{"section":"genres","action":"open","id":"pop"}""",
             """{"section":"suggestion","action":"suggest","id":"injected"}""",
+            """{"section":"music_videos","action":"play","uri":"https://example.test/unlisted.mp4"}""",
+            """{"section":"music_videos","action":"open","id":"video:afterglow"}""",
             """{"section":"featured","action":"seek","value":-1}""",
             """{"section":"featured","action":"seek","value":1e300}""",
             """{"section":"featured","action":"volume","value":1.1}""",

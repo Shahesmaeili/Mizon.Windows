@@ -194,4 +194,13 @@ Story publishing will be available when this preview is connected.</value></data
   <data name="ShellSuggestionPlaybackFailed" xml:space="preserve"><value>Couldn’t change playback. Try again.</value></data>
   <data name="ShellSuggestionSeek" xml:space="preserve"><value>Song position</value></data>
   <data name="ShellSuggestionSeekHint" xml:space="preserve"><value>Click or drag on the waveform. Use arrow keys or the Xbox bumpers to move by five seconds.</value></data>
+  <data name="MusicVideosTitle" xml:space="preserve"><value>Music videos</value></data>
+  <data name="MusicVideosWatch" xml:space="preserve"><value>Play video</value></data>
+  <data name="MusicVideosSelected" xml:space="preserve"><value>Selected video</value></data>
+  <data name="MusicVideosNeonRun" xml:space="preserve"><value>Neon Run</value></data>
+  <data name="MusicVideosAfterglow" xml:space="preserve"><value>Afterglow</value></data>
+  <data name="MusicVideosBlueHour" xml:space="preserve"><value>Blue Hour</value></data>
+  <data name="MusicVideosElectronic" xml:space="preserve"><value>Electronic</value></data>
+  <data name="MusicVideosDowntempo" xml:space="preserve"><value>Downtempo</value></data>
+  <data name="MusicVideosAmbient" xml:space="preserve"><value>Ambient</value></data>
 </root>

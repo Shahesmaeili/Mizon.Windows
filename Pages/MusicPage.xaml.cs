@@ -55,6 +55,7 @@ public sealed partial class MusicPage : Page
         Features = new(api, downloader);
         FeaturedArtists = new(api, downloader);
         InitializeComponent();
+        MusicVideos.PlayRequested += (_, clip) => OpenMusicVideoDemo(clip);
         SongSuggestion.OverlayHost = SuggestionOverlayHost;
         SongSuggestion.PresentationViewport = MainFeedScroll;
         SongSuggestion.Lighting = services.GetRequiredService<RgbMusicLightingService>();
@@ -66,6 +67,12 @@ public sealed partial class MusicPage : Page
         // Let the hero shadow cross column boundaries, while keeping scrolled content inside the page.
         LayoutRoot.Clip = _pageViewportClip;
         DataContext = ViewModel;
+    }
+
+    private MusicVideoPage? OpenMusicVideoDemo(MusicVideoDemo clip)
+    {
+        ViewModel.NavigationService.InternalNavigate(typeof(MusicVideoPage), new() { [PageConstants.MUSIC_VIDEO] = new MusicVideoDemoNavigationData(clip.Id) });
+        return ViewModel.NavigationService.CurrentInternalPage as MusicVideoPage;
     }
 
     private async void MusicPage_Loaded(object sender, RoutedEventArgs e)

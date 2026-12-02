@@ -194,4 +194,13 @@
   <data name="ShellSuggestionPlaybackFailed" xml:space="preserve"><value>وضعیت پخش تغییر نکرد. دوباره امتحان کن.</value></data>
   <data name="ShellSuggestionSeek" xml:space="preserve"><value>موقعیت پخش آهنگ</value></data>
   <data name="ShellSuggestionSeekHint" xml:space="preserve"><value>روی شکل موج کلیک کن یا بکش. کلیدهای جهت یا دکمه‌های بالایی دستهٔ ایکس‌باکس زمان پخش را پنج ثانیه جابه‌جا می‌کنند.</value></data>
+  <data name="MusicVideosTitle" xml:space="preserve"><value>موزیک‌ویدیوها</value></data>
+  <data name="MusicVideosWatch" xml:space="preserve"><value>پخش ویدیو</value></data>
+  <data name="MusicVideosSelected" xml:space="preserve"><value>ویدیوی انتخاب‌شده</value></data>
+  <data name="MusicVideosNeonRun" xml:space="preserve"><value>گریز نئونی</value></data>
+  <data name="MusicVideosAfterglow" xml:space="preserve"><value>پس از غروب</value></data>
+  <data name="MusicVideosBlueHour" xml:space="preserve"><value>ساعت آبی</value></data>
+  <data name="MusicVideosElectronic" xml:space="preserve"><value>الکترونیک</value></data>
+  <data name="MusicVideosDowntempo" xml:space="preserve"><value>داون‌تمپو</value></data>
+  <data name="MusicVideosAmbient" xml:space="preserve"><value>امبینت</value></data>
 </root>

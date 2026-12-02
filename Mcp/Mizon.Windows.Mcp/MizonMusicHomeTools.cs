@@ -6,12 +6,12 @@ namespace Mizon.Windows.Mcp;
 internal sealed partial class MizonAuthTools
 {
     private const string MusicHomeRefreshSchema = """
-        {"type":"object","properties":{"section":{"type":"string","enum":["all","featured","spotlight","stories","genres","artists","recommended","recent","library","weekly","news","trending","following","suggestion"]}},"required":["section"],"additionalProperties":false}
+        {"type":"object","properties":{"section":{"type":"string","enum":["all","featured","spotlight","stories","genres","artists","recommended","recent","library","weekly","news","trending","following","suggestion","music_videos"]}},"required":["section"],"additionalProperties":false}
         """;
 
     private const string MusicHomeActionSchema = """
         {"type":"object","properties":{
-          "section":{"type":"string","enum":["all","featured","spotlight","stories","artists","recommended","recent","library","weekly","news","trending","following","suggestion"]},
+          "section":{"type":"string","enum":["all","featured","spotlight","stories","artists","recommended","recent","library","weekly","news","trending","following","suggestion","music_videos"]},
           "action":{"type":"string","enum":["open","play","pause","resume","previous","next","select","mute","seek","volume","fullscreen","like","follow","copy_link","open_all","show_recent","add_story","dismiss","set_language","request_download","retry","reset_model","profile","open_widget","suggest"]},
           "id":{"type":"string","minLength":1,"maxLength":100},
           "index":{"type":"integer","minimum":0,"maximum":255},

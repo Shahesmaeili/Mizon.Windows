@@ -61,6 +61,7 @@ tokens, cache paths or stack traces.
 | Section | Current source | Supported behavior |
 | --- | --- | --- |
 | `featured` | API | Open/play its associated music; select/previous/next featured item; pause/resume its image timer or video; seek; ready-video volume/mute/fullscreen; like; copy link; retry; request download. |
+| `music_videos` | Bundled demos | `select` chooses an available zero-based index. `play` opens the native player for the selected video or a returned demo ID. |
 | `spotlight` | Demo | Previous/next/select artist, open/profile preview, set demo follow state, reset the interactive model view. `play` is rejected while no real track is attached. |
 | `stories` | API | Open a home story; pause/resume, previous/next/select, retry, like, open creator profile or a visible story tag, dismiss. `add_story` opens the existing explanatory preview, not an upload operation. |
 | `genres` | API | Read the genre names/counts and refresh. Genre navigation is intentionally not implemented. |
@@ -110,8 +111,9 @@ the overlay as part of the music page's normal lifecycle.
   Arbitrary backend IDs are not a way to fetch another record through this tool.
 - `id` is accepted only for `open`, `play`, `profile`, `copy_link`, `follow`
   and `open_widget`. It is required for those actions outside `featured`,
-  `spotlight`, `news` and `suggestion`. The first three use the current item
-  when the ID is omitted. Suggestion actions forbid IDs and use the visible card.
+  `spotlight`, `news`, `music_videos` and `suggestion`. For music videos,
+  `play` accepts a bundled demo ID or uses the current selection.
+  Suggestion actions forbid IDs and use the visible card.
   The limit is 100 characters, with blank/control-character values rejected.
 - `select` requires zero-based `index` in 0–255 and an existing item. A music
   card's `profile` may supply contributor `index` 0 or 1; omission means 0.
@@ -147,6 +149,8 @@ Examples using already-approved music home control:
 {"section":"suggestion","action":"pause"}
 {"section":"suggestion","action":"open"}
 {"section":"suggestion","action":"dismiss"}
+{"section":"music_videos","action":"select","index":1}
+{"section":"music_videos","action":"play"}
 {"section":"news","action":"open","id":"news:0"}
 {"section":"all","action":"dismiss"}
 {"section":"featured","action":"volume","value":0.5}
