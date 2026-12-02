@@ -154,7 +154,6 @@
                 ViewModel="{x:Bind Features, Mode=OneWay}"
                 OpenMusicRequested="MainFeature_OpenMusicRequested" PlayMusicRequested="MainFeature_PlayMusicRequested" />
             </controls:WidgetLoadHost>
-            <uc:MusicVideoShowcase x:Name="MusicVideos"/>
             <controls:WidgetLoadHost IsLoading="{x:Bind FeaturedArtists.IsLoading, Mode=OneWay}"
                   SkeletonHeight="212" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingArtists', Localization.Revision), Mode=OneWay}">
                 <StackPanel Spacing="8">
@@ -233,6 +232,7 @@
                 </ScrollViewer>
               </StackPanel>
             </controls:WidgetLoadHost>
+            <uc:MusicVideoShowcase x:Name="MusicVideos"/>
             <controls:WidgetLoadHost IsLoading="{x:Bind Discovery.IsLoading, Mode=OneWay}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingMusic', Localization.Revision), Mode=OneWay}"
                 WidgetName="{x:Bind Localization.GetString('MusicHome/DiscoverNext', Localization.Revision), Mode=OneWay}" SkeletonHeight="385">
               <StackPanel

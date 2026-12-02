@@ -36,6 +36,9 @@ internal static partial class ConnectionLifecycleTests
             ("mizon_music_home_action", """{"section":"music_videos","action":"select","index":1}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"music_videos","action":"play","id":"video:afterglow"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"music_videos","action":"play"}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"music_videos","action":"resume"}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"music_videos","action":"seek","value":7.5}""", "music_home_action"),
+            ("mizon_music_home_action", """{"section":"music_videos","action":"mute","enabled":true}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"all","action":"set_language","language":"en-US"}""", "music_home_action")
         };
         foreach (var item in cases)

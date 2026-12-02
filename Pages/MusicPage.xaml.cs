@@ -55,7 +55,8 @@ public sealed partial class MusicPage : Page
         Features = new(api, downloader);
         FeaturedArtists = new(api, downloader);
         InitializeComponent();
-        MusicVideos.PlayRequested += (_, clip) => OpenMusicVideoDemo(clip);
+        MusicVideos.OpenPlayerRequested += (_, clip) => OpenMusicVideoDemo(clip);
+        MusicVideos.Configure(downloader, services.GetRequiredService<IAudioPlayerService>(), MainFeedScroll);
         SongSuggestion.OverlayHost = SuggestionOverlayHost;
         SongSuggestion.PresentationViewport = MainFeedScroll;
         SongSuggestion.Lighting = services.GetRequiredService<RgbMusicLightingService>();
@@ -135,6 +136,7 @@ public sealed partial class MusicPage : Page
     {
         _scrollPositions.Restore();
         FeatureHero.QueuePresentationViewportRefresh();
+        MusicVideos.QueueViewportRefresh();
         SongSuggestion.QueueViewportRefresh();
     }
 
@@ -218,6 +220,7 @@ public sealed partial class MusicPage : Page
             suggestion.QueueViewportRefresh();
         if (ReferenceEquals(sender, MainFeedScroll))
         {
+            MusicVideos?.QueueViewportRefresh();
             FeatureHero.RefreshSpectrumProximity();
             if (!args.IsIntermediate) FeatureHero.QueuePresentationViewportRefresh();
         }

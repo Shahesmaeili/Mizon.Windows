@@ -1,4 +1,5 @@
 using Mizon.Windows.Mcp.Contracts;
+using Mizon.Windows.Common;
 using Mizon.Windows.Services;
 
 internal static partial class Program
@@ -11,6 +12,13 @@ internal static partial class Program
 
     private static async Task MusicHomeScopesAndBehavior()
     {
+        var compactStage = MusicVideoStageLayout.ForWidth(280, 3);
+        var wideStage = MusicVideoStageLayout.ForWidth(1120, 3);
+        Assert(!compactStage.HasSideRail && compactStage.RailWidth == 0 && !compactStage.ShowTime &&
+            compactStage.StageHeight >= 225 && compactStage.TileHeight >= 62, "The compact player keeps the thumbnails below and reserves room for seeking");
+        Assert(wideStage.HasSideRail && wideStage.RailWidth is >= 200 and <= 272 && wideStage.ShowTime &&
+            Math.Abs(wideStage.TileHeight * 3 + 16 - wideStage.StageHeight) < 0.001,
+            "The wide thumbnail rail matches the player's height without extending the layout");
         await using var host = await Host.StartAsync(Path.Combine(StorageRoot, "music-home-scopes", "grants.dat"));
         await using var peer = await host.ConnectAsync(Proof());
         var id = peer.Hello.Connection!.Id;
@@ -33,11 +41,14 @@ internal static partial class Program
             MusicHome = new() { Section = "music_videos", Action = "select", Index = 1 }
         };
         var playVideo = HomeAction("play", "music_videos");
+        var resumeVideo = HomeAction("resume", "music_videos");
         Assert(state.MusicHome?.Sections.Single(x => x.Id == "music_videos") is
             { Source: "demo", Items: [{ Id: "video:neon-run", IsSelected: true }, { Id: "video:afterglow" }, { Id: "video:blue-hour" }] },
             "Music home read returns only the bounded local music-video cards");
         Assert(!(await peer.Call(selectVideo)).Success && !(await peer.Call(playVideo)).Success && host.MusicPage.VideoIndex == 0,
             "Music home readers cannot select or play a music video");
+        Assert(!(await peer.Call(resumeVideo)).Success && !host.MusicPage.PreviewPlaying,
+            "Read-only access cannot start inline playback");
         Assert(!(await peer.Call(HomeAction("suggest", "suggestion"))).Success && !host.MusicPage.SuggestionOpen,
             "Read-only consent cannot open the song suggestion widget");
         Assert(!(await peer.Call(HomeAction("next", "suggestion"))).Success && host.MusicPage.SuggestionIndex == 0,
@@ -56,6 +67,10 @@ internal static partial class Program
             "The video action cannot play an arbitrary URL");
         Assert(await peer.Call(playVideo) is { Success: true, MusicHome: null } && host.MusicPage.PlayedVideo == "video:afterglow",
             "An explicit playback action uses the selected local video");
+        Assert(await peer.Call(resumeVideo) is { Success: true, MusicHome: null } && host.MusicPage.PreviewPlaying,
+            "Control opens the inline preview without revealing its snapshot");
+        Assert((await peer.Call(HomeAction("mute", "music_videos", enabled: true))).Success &&
+            host.MusicPage.PreviewMuted, "Explicit mute addresses the current inline video");
         var suggested = await peer.Call(HomeAction("suggest", "suggestion"));
         Assert(suggested is { Success: true, MusicHome: null } && host.MusicPage.SuggestionOpen,
             "Control opens a suggestion without disclosing the state under control-only consent");
@@ -78,6 +93,15 @@ internal static partial class Program
             "Music home control does not authorize an artist follow");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicRead: true, musicControl: true, musicSubmit: true);
+        var videoSeek = HomeAction("seek", "music_videos", value: 9);
+        var previewSeek = await peer.Call(videoSeek);
+        Assert(previewSeek.Success && previewSeek.MusicHome?.Sections.Single(section => section.Id == "music_videos")
+            .Items.Single(item => item.IsSelected == true) is { IsPlaying: true, IsMuted: true, PositionSeconds: 9 },
+            "The current video snapshot reports position and mute through the authorized pipe");
+        Assert(!(await peer.Call(HomeAction("seek", "music_videos", value: 35))).Success && host.MusicPage.PreviewPosition == 9,
+            "Seek respects the active bundled clip's length");
+        Assert((await peer.Call(HomeAction("pause", "music_videos"))).Success && !host.MusicPage.PreviewPlaying &&
+            host.MusicPage.PreviewPosition == 9, "Pause preserves the current inline frame");
         var suggestionState = await peer.Call("get_music_home");
         Assert(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion") is { Source: "api", Items: [
                 { IsDemo: false, IsPlaying: true, WaveformAvailable: true, PositionSeconds: 31.5 }] }
@@ -228,6 +252,9 @@ internal static partial class Program
         public int SuggestionIndex { get; private set; }
         public int VideoIndex { get; private set; }
         public string? PlayedVideo { get; private set; }
+        public bool PreviewPlaying { get; private set; }
+        public bool PreviewMuted { get; private set; }
+        public double PreviewPosition { get; private set; }
         public string Language { get; set; } = "fa-IR";
         public int Reads { get; private set; }
         public int Actions { get; private set; }
@@ -238,7 +265,12 @@ internal static partial class Program
             var clips = MusicVideoDemoCatalog.Items;
             var videoItems = new McpMusicHomeItemState[clips.Length];
             for (var index = 0; index < clips.Length; index++)
-                videoItems[index] = new() { Id = clips[index].McpId, Kind = "music_video", IsDemo = true, IsSelected = VideoIndex == index };
+                videoItems[index] = new()
+                {
+                    Id = clips[index].McpId, Kind = "music_video", IsDemo = true, IsSelected = VideoIndex == index,
+                    IsPlaying = VideoIndex == index && PreviewPlaying, IsMuted = VideoIndex == index ? PreviewMuted : null,
+                    PositionSeconds = VideoIndex == index ? PreviewPosition : null
+                };
             return new()
             {
                 IsAvailable = true, HasSession = true, Language = Language,
@@ -273,7 +305,7 @@ internal static partial class Program
         {
             token.ThrowIfCancellationRequested(); Actions++;
             if (ActionHandler is { } handler) return handler(request, token);
-            if (request.Action == "pause" && request.Section != "suggestion") Playing = false;
+            if (request.Action == "pause" && request.Section == "featured") Playing = false;
             if (request.Action == "like") Liked = request.Enabled!.Value;
             if (request.Action == "follow") ArtistFollowed = request.Enabled!.Value;
             if (request.Action == "set_language") Language = request.Language!;
@@ -285,6 +317,15 @@ internal static partial class Program
                     return Task.FromResult(new McpResponse { Code = "item_not_found" });
                 VideoIndex = index;
                 if (request.Action == "play") PlayedVideo = MusicVideoDemoCatalog.Items[index].McpId;
+                if (request.Action == "resume") PreviewPlaying = true;
+                if (request.Action == "pause") PreviewPlaying = false;
+                if (request.Action == "mute") PreviewMuted = request.Enabled!.Value;
+                if (request.Action == "seek")
+                {
+                    if (request.Value is not { } target || target > MusicVideoDemoCatalog.Items[index].Seconds)
+                        return Task.FromResult(new McpResponse { Code = "action_unavailable" });
+                    PreviewPosition = target;
+                }
             }
             if (request is { Section: "all", Action: "dismiss" } && SuggestionOpen)
                 return Task.FromResult(new McpResponse { Code = "action_unavailable" });

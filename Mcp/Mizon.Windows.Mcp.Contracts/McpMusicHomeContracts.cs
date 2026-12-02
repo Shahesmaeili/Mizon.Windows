@@ -65,6 +65,7 @@ public sealed record McpMusicHomeItemState
     public bool? IsSeen { get; init; }
     public bool? IsSelected { get; init; }
     public bool? IsPlaying { get; init; }
+    public bool? IsMuted { get; init; }
     public bool? WaveformAvailable { get; init; }
     public double? PositionSeconds { get; init; }
     public McpMusicHomeArtistState? Artist { get; init; }
@@ -168,14 +169,15 @@ public static class McpMusicHomeContract
         "open" => section is "featured" or "spotlight" or "stories" or "artists" or "recommended"
             or "recent" or "library" or "news" or "trending" or "following" or "suggestion",
         "play" => section is "featured" or "spotlight" or "recommended" or "recent" or "library" or "trending" or "suggestion" or "music_videos",
-        "pause" or "resume" => section is "featured" or "stories" or "news" or "suggestion",
+        "pause" or "resume" => section is "featured" or "stories" or "news" or "suggestion" or "music_videos",
         "retry" or "like" => section is "featured" or "stories",
         "follow" => section is "spotlight" or "artists",
-        "previous" => section is "featured" or "spotlight" or "news" or "artists" or "stories",
-        "next" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "suggestion",
+        "previous" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "music_videos",
+        "next" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "suggestion" or "music_videos",
         "select" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "weekly" or "music_videos",
-        "seek" => section is "featured" or "suggestion",
-        "mute" or "fullscreen" or "volume" or "request_download" => section == "featured",
+        "seek" => section is "featured" or "suggestion" or "music_videos",
+        "mute" => section is "featured" or "music_videos",
+        "fullscreen" or "volume" or "request_download" => section == "featured",
         "copy_link" => section is "featured" or "library",
         "open_all" => section is "library" or "following",
         "show_recent" => section == "library",

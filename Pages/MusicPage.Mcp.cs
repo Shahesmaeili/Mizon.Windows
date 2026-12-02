@@ -87,14 +87,23 @@ public sealed partial class MusicPage : IMcpMusicHomePage
         for (var index = 0; index < videoClips.Length; index++)
         {
             var clip = videoClips[index];
+            var selected = MusicVideos.SelectedIndex == index;
             videoItems[index] = new()
             {
                 Id = clip.McpId, Title = MusicVideos.GetTitle(clip), Subtitle = MusicVideos.GetGenre(clip), Kind = "music_video",
                 DurationSeconds = clip.Seconds, IsDemo = true, ImageAvailable = true, IsAvailable = true,
-                IsSelected = MusicVideos.SelectedIndex == index, Actions = ["select", "play"]
+                IsSelected = selected, IsPlaying = selected && MusicVideos.IsPreviewPlaying,
+                PositionSeconds = selected ? MusicVideos.PreviewPosition : null,
+                IsMuted = selected ? MusicVideos.IsPreviewMuted : null,
+                Actions = selected
+                    ? MusicVideos.CanSeekPreview ? ["select", "play", "resume", "pause", "mute", "seek"] : ["select", "play", "resume", "mute"]
+                    : ["select", "play"]
             };
         }
-        Add("music_videos", false, false, null, videoItems, "demo", actions: ["select", "play"],
+        string[] videoActions = MusicVideos.CanSeekPreview
+            ? ["select", "play", "resume", "pause", "previous", "next", "mute", "seek"]
+            : ["select", "play", "resume", "pause", "previous", "next", "mute"];
+        Add("music_videos", MusicVideos.IsPreviewLoading, MusicVideos.HasPreviewError, null, videoItems, "demo", actions: videoActions,
             localizedTitle: Localization.GetString("MusicHome/MusicVideosTitle"));
         var suggestion = SongSuggestion.ActiveSuggestion;
         var suggestionTransport = SongSuggestion.IsSuggestionPlaying ? "pause" : "play";
@@ -228,6 +237,20 @@ public sealed partial class MusicPage : IMcpMusicHomePage
                 return new() { Code = "busy", Message = "Close the current preview before using music videos." };
             if (input.Action == "select")
                 return MusicVideos.Select(input.Index!.Value) ? Done("selected") : Missing();
+            if (input.Action == "resume")
+                return await MusicVideos.PlayPreviewAsync(token) ? Done("preview_opened") : Unavailable("The inline video is unavailable.");
+            if (input.Action == "pause")
+                return MusicVideos.PausePreview() ? Done("paused") : Unavailable("No inline video is open.");
+            if (input.Action == "seek")
+                return MusicVideos.SeekPreview(input.Value!.Value) ? Done("seeked") : Unavailable("That position is unavailable.");
+            if (input.Action == "mute")
+            {
+                MusicVideos.SetPreviewMuted(input.Enabled!.Value);
+                return Done("audio_updated");
+            }
+            if (input.Action is "previous" or "next")
+                return await MusicVideos.MoveAsync(input.Action == "previous" ? -1 : 1, token)
+                    ? Done("selected") : Unavailable("The next preview could not be opened.");
 
             var index = input.Id is { } id ? MusicVideoDemoCatalog.FindMcpIndex(id) : MusicVideos.SelectedIndex;
             if (!MusicVideos.Select(index, animate: false)) return Missing();

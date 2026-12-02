@@ -203,4 +203,12 @@
   <data name="MusicVideosElectronic" xml:space="preserve"><value>الکترونیک</value></data>
   <data name="MusicVideosDowntempo" xml:space="preserve"><value>داون‌تمپو</value></data>
   <data name="MusicVideosAmbient" xml:space="preserve"><value>امبینت</value></data>
+  <data name="MusicVideosOpenPlayer" xml:space="preserve"><value>باز کردن پلیر کامل ویدیو</value></data>
+  <data name="MusicVideosLoading" xml:space="preserve"><value>در حال باز کردن پیش‌نمایش</value></data>
+  <data name="MusicVideosPrevious" xml:space="preserve"><value>ویدیوی قبلی</value></data>
+  <data name="MusicVideosNext" xml:space="preserve"><value>ویدیوی بعدی</value></data>
+  <data name="MusicVideosPausePreview" xml:space="preserve"><value>مکث پیش‌نمایش</value></data>
+  <data name="MusicVideosMute" xml:space="preserve"><value>بی‌صدا کردن ویدیو</value></data>
+  <data name="MusicVideosUnmute" xml:space="preserve"><value>وصل کردن صدای ویدیو</value></data>
+  <data name="MusicVideosPreviewFailed" xml:space="preserve"><value>پیش‌نمایش باز نشد. برای تلاش دوباره پخش را بزن.</value></data>
 </root>

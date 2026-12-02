@@ -2,6 +2,12 @@
 
 Updated: 2026-12-02. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Inline music video stage
+
+The music video player follows Top Artists. Its cover combines playback,
+audio, timeline and full-player controls in a single adaptive surface.
+See the [stage and navigation handoff](tasks/2026-12-02-cinematic-video-stage.md).
+
 ## Music home video showcase
 
 The music page contains a responsive showcase for three offline preview

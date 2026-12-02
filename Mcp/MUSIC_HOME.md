@@ -61,7 +61,7 @@ tokens, cache paths or stack traces.
 | Section | Current source | Supported behavior |
 | --- | --- | --- |
 | `featured` | API | Open/play its associated music; select/previous/next featured item; pause/resume its image timer or video; seek; ready-video volume/mute/fullscreen; like; copy link; retry; request download. |
-| `music_videos` | Bundled demos | `select` chooses an available zero-based index. `play` opens the native player for the selected video or a returned demo ID. |
+| `music_videos` | Bundled demos | `select` chooses a zero-based index. `resume`, `pause`, `seek`, `mute`, `previous` and `next` control the inline player below Top Artists. `play` opens the dedicated player for the selected video or a returned demo ID. |
 | `spotlight` | Demo | Previous/next/select artist, open/profile preview, set demo follow state, reset the interactive model view. `play` is rejected while no real track is attached. |
 | `stories` | API | Open a home story; pause/resume, previous/next/select, retry, like, open creator profile or a visible story tag, dismiss. `add_story` opens the existing explanatory preview, not an upload operation. |
 | `genres` | API | Read the genre names/counts and refresh. Genre navigation is intentionally not implemented. |
@@ -150,6 +150,8 @@ Examples using already-approved music home control:
 {"section":"suggestion","action":"open"}
 {"section":"suggestion","action":"dismiss"}
 {"section":"music_videos","action":"select","index":1}
+{"section":"music_videos","action":"resume"}
+{"section":"music_videos","action":"seek","value":7.5}
 {"section":"music_videos","action":"play"}
 {"section":"news","action":"open","id":"news:0"}
 {"section":"all","action":"dismiss"}

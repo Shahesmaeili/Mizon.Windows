@@ -203,4 +203,12 @@ Story publishing will be available when this preview is connected.</value></data
   <data name="MusicVideosElectronic" xml:space="preserve"><value>Electronic</value></data>
   <data name="MusicVideosDowntempo" xml:space="preserve"><value>Downtempo</value></data>
   <data name="MusicVideosAmbient" xml:space="preserve"><value>Ambient</value></data>
+  <data name="MusicVideosOpenPlayer" xml:space="preserve"><value>Open full video player</value></data>
+  <data name="MusicVideosLoading" xml:space="preserve"><value>Opening preview</value></data>
+  <data name="MusicVideosPrevious" xml:space="preserve"><value>Previous video</value></data>
+  <data name="MusicVideosNext" xml:space="preserve"><value>Next video</value></data>
+  <data name="MusicVideosPausePreview" xml:space="preserve"><value>Pause preview</value></data>
+  <data name="MusicVideosMute" xml:space="preserve"><value>Mute video</value></data>
+  <data name="MusicVideosUnmute" xml:space="preserve"><value>Unmute video</value></data>
+  <data name="MusicVideosPreviewFailed" xml:space="preserve"><value>Couldn’t open the preview. Press play to try again.</value></data>
 </root>

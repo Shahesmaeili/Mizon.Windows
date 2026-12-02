@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Windows.Storage;
 
 namespace Mizon.Windows.Services;
 
@@ -120,28 +121,7 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
 
             CachedPath = path;
             DownloadProgress = 100;
-            var player = new MediaPlayer
-            {
-                AutoPlay = false,
-                IsLoopingEnabled = false,
-                IsMuted = _muted,
-                Volume = _volume
-            };
-            _player = player;
-            // This is an inline video, not a second Windows music session. The
-            // application's AudioGraph player keeps all existing SMTC ownership.
-            player.CommandManager.IsEnabled = false;
-            player.SystemMediaTransportControls.IsEnabled = false;
-            player.MediaOpened += Player_Opened;
-            player.MediaFailed += Player_Failed;
-            player.MediaEnded += Player_Ended;
-            player.IsMutedChanged += Player_AudioChanged;
-            player.VolumeChanged += Player_AudioChanged;
-            player.PlaybackSession.PlaybackStateChanged += Playback_StateChanged;
-            player.PlaybackSession.NaturalDurationChanged += Playback_InfoChanged;
-            _source = MediaSource.CreateFromUri(new Uri(path, UriKind.Absolute));
-            _surface.SetMediaPlayer(player);
-            player.Source = _source;
+            AttachPlayer(MediaSource.CreateFromUri(new Uri(path, UriKind.Absolute)));
             OnChanged();
             return true;
         }
@@ -166,6 +146,65 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
             if (ReferenceEquals(_load, cancellation)) _load = null;
             cancellation.Dispose();
         }
+    }
+
+    internal async Task<bool> OpenPackagedVideoAsync(MusicVideoDemo clip, CancellationToken cancellationToken)
+    {
+        VerifyThread();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        StopCore();
+        var version = _version;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _load = cancellation;
+        var token = cancellation.Token;
+        _playRequested = true;
+        IsLoading = true;
+        OnChanged();
+        try
+        {
+            var file = await StorageFile.GetFileFromApplicationUriAsync(clip.VideoUri);
+            if (!IsCurrent(version, token)) return false;
+            AttachPlayer(MediaSource.CreateFromStorageFile(file));
+            return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        catch (Exception exception)
+        {
+            if (IsCurrent(version, token)) ShowFailure("این ویدیو قابل پخش نیست؛ دوباره تلاش کن.", exception);
+            return false;
+        }
+        finally
+        {
+            if (ReferenceEquals(_load, cancellation))
+            {
+                _load = null;
+                if (token.IsCancellationRequested) Stop();
+            }
+        }
+    }
+
+    private void AttachPlayer(MediaSource source)
+    {
+        _source = source;
+        var player = _player = new MediaPlayer
+        {
+            AutoPlay = false,
+            IsLoopingEnabled = false,
+            IsMuted = _muted,
+            Volume = _volume
+        };
+        // The AudioGraph player owns the app's Windows transport session.
+        player.CommandManager.IsEnabled = false;
+        player.SystemMediaTransportControls.IsEnabled = false;
+        player.MediaOpened += Player_Opened;
+        player.MediaFailed += Player_Failed;
+        player.MediaEnded += Player_Ended;
+        player.IsMutedChanged += Player_AudioChanged;
+        player.VolumeChanged += Player_AudioChanged;
+        player.PlaybackSession.PlaybackStateChanged += Playback_StateChanged;
+        player.PlaybackSession.NaturalDurationChanged += Playback_InfoChanged;
+        _surface.SetMediaPlayer(player);
+        player.Source = source;
     }
 
     public void Play()
