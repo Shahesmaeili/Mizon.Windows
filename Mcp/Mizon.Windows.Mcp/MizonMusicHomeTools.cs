@@ -12,7 +12,7 @@ internal sealed partial class MizonAuthTools
     private const string MusicHomeActionSchema = """
         {"type":"object","properties":{
           "section":{"type":"string","enum":["all","featured","spotlight","stories","artists","recommended","recent","library","weekly","news","trending","following","suggestion","music_videos"]},
-          "action":{"type":"string","enum":["open","play","pause","resume","previous","next","select","mute","seek","volume","fullscreen","like","follow","copy_link","open_all","show_recent","add_story","dismiss","set_language","request_download","retry","reset_model","profile","open_widget","suggest","play_scene","repeat","speed"]},
+          "action":{"type":"string","enum":["open","play","pause","resume","previous","next","select","mute","seek","volume","fullscreen","like","follow","copy_link","open_all","show_recent","add_story","dismiss","set_language","request_download","retry","reset_model","profile","open_widget","suggest"]},
           "id":{"type":"string","minLength":1,"maxLength":100},
           "index":{"type":"integer","minimum":0,"maximum":255},
           "value":{"type":"number","minimum":0,"maximum":86400},

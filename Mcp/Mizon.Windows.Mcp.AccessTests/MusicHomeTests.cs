@@ -42,12 +42,6 @@ internal static partial class Program
         };
         var playVideo = HomeAction("play", "music_videos");
         var resumeVideo = HomeAction("resume", "music_videos");
-        var scene = HomeAction("play_scene", "music_videos") with
-        {
-            MusicHome = new() { Section = "music_videos", Action = "play_scene", Index = 2 }
-        };
-        var speed = HomeAction("speed", "music_videos", value: 1.25);
-        var repeat = HomeAction("repeat", "music_videos", enabled: true);
         Assert(state.MusicHome?.Sections.Single(x => x.Id == "music_videos") is
             { Source: "demo", Items: [{ Id: "video:neon-run", IsSelected: true }, { Id: "video:afterglow" }, { Id: "video:blue-hour" }] },
             "Music home read returns only the bounded local music-video cards");
@@ -55,9 +49,6 @@ internal static partial class Program
             "Music home readers cannot select or play a music video");
         Assert(!(await peer.Call(resumeVideo)).Success && !host.MusicPage.PreviewPlaying,
             "Read-only access cannot start inline playback");
-        Assert(!(await peer.Call(scene)).Success && !(await peer.Call(speed)).Success && !(await peer.Call(repeat)).Success &&
-            !host.MusicPage.PreviewPlaying && !host.MusicPage.Repeating && host.MusicPage.Speed == 1,
-            "Read-only consent cannot start a scene or change video transport options");
         Assert(!(await peer.Call(HomeAction("suggest", "suggestion"))).Success && !host.MusicPage.SuggestionOpen,
             "Read-only consent cannot open the song suggestion widget");
         Assert(!(await peer.Call(HomeAction("next", "suggestion"))).Success && host.MusicPage.SuggestionIndex == 0,
@@ -76,10 +67,6 @@ internal static partial class Program
             "The video action cannot play an arbitrary URL");
         Assert(await peer.Call(playVideo) is { Success: true, MusicHome: null } && host.MusicPage.PlayedVideo == "video:afterglow",
             "An explicit playback action uses the selected local video");
-        Assert(await peer.Call(scene) is { Success: true, MusicHome: null } && host.MusicPage.PreviewPlaying && host.MusicPage.PreviewPosition == 7,
-            "Control can start a stopped inline clip at its third scene without returning private state");
-        Assert(await peer.Call(speed) is { Success: true, MusicHome: null } && await peer.Call(repeat) is { Success: true, MusicHome: null },
-            "Explicit speed and repeat operations redact their snapshots under control-only access");
         Assert(await peer.Call(resumeVideo) is { Success: true, MusicHome: null } && host.MusicPage.PreviewPlaying,
             "Control opens the inline preview without revealing its snapshot");
         Assert((await peer.Call(HomeAction("mute", "music_videos", enabled: true))).Success &&
@@ -106,10 +93,6 @@ internal static partial class Program
             "Music home control does not authorize an artist follow");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicRead: true, musicControl: true, musicSubmit: true);
-        var studioState = await peer.Call(new McpRequest { Operation = "get_music_home" });
-        Assert(studioState.MusicHome?.Sections.Single(s => s.Id == "music_videos").Items[1] is
-            { PlaybackSpeed: 1.25, IsRepeating: true, SceneStartSeconds: [0, 3, 7, 10] },
-            "Generated pipe state reports the selected clip's cue points, speed and loop setting");
         var videoSeek = HomeAction("seek", "music_videos", value: 9);
         var previewSeek = await peer.Call(videoSeek);
         Assert(previewSeek.Success && previewSeek.MusicHome?.Sections.Single(section => section.Id == "music_videos")
@@ -235,20 +218,6 @@ internal static partial class Program
         };
         Assert((await playbackAdapter.ExecuteAsync(HomeAction("play", "music_videos"), default)) is { Success: true, MusicHome: null },
             "The explicit music-video playback hand-off survives source-page unload and drops obsolete state");
-        var scenePage = new SyntheticMusicHomePage();
-        using var sceneAdapter = new McpMusicHomeService(() => scenePage, () => true);
-        var cueStarted = Signal();
-        scenePage.ActionHandler = async (_, token) =>
-        {
-            cueStarted.TrySetResult();
-            await Task.Delay(Timeout.Infinite, token);
-            return new McpResponse { Success = true };
-        };
-        var cue = sceneAdapter.ExecuteAsync(new McpRequest { Operation = "music_home_action",
-            MusicHome = new() { Section = "music_videos", Action = "play_scene", Index = 1 } }, default);
-        await cueStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
-        scenePage.Close();
-        Assert((await cue) is { Code: "page_changed", MusicHome: null }, "Leaving during a scene cue cancels inline playback without an external player handoff");
         var departedPage = new SyntheticMusicHomePage();
         using var departedAdapter = new McpMusicHomeService(() => departedPage, () => true);
         departedPage.ActionHandler = (_, token) =>
@@ -285,8 +254,6 @@ internal static partial class Program
         public string? PlayedVideo { get; private set; }
         public bool PreviewPlaying { get; private set; }
         public bool PreviewMuted { get; private set; }
-        public double Speed { get; private set; } = 1;
-        public bool Repeating { get; private set; }
         public double PreviewPosition { get; private set; }
         public string Language { get; set; } = "fa-IR";
         public int Reads { get; private set; }
@@ -298,18 +265,12 @@ internal static partial class Program
             var clips = MusicVideoDemoCatalog.Items;
             var videoItems = new McpMusicHomeItemState[clips.Length];
             for (var index = 0; index < clips.Length; index++)
-            {
-                var duration = clips[index].Seconds;
                 videoItems[index] = new()
                 {
                     Id = clips[index].McpId, Kind = "music_video", IsDemo = true, IsSelected = VideoIndex == index,
                     IsPlaying = VideoIndex == index && PreviewPlaying, IsMuted = VideoIndex == index ? PreviewMuted : null,
-                    PlaybackSpeed = VideoIndex == index ? Speed : null, IsRepeating = VideoIndex == index ? Repeating : null,
-                    SceneStartSeconds = VideoIndex == index ? Enumerable.Range(0, MusicVideoScenes.Count)
-                        .Select(i => MusicVideoScenes.StartSeconds(duration, i)).ToArray() : null,
                     PositionSeconds = VideoIndex == index ? PreviewPosition : null
                 };
-            }
             return new()
             {
                 IsAvailable = true, HasSession = true, Language = Language,
@@ -359,13 +320,6 @@ internal static partial class Program
                 if (request.Action == "resume") PreviewPlaying = true;
                 if (request.Action == "pause") PreviewPlaying = false;
                 if (request.Action == "mute") PreviewMuted = request.Enabled!.Value;
-                if (request.Action == "repeat") Repeating = request.Enabled!.Value;
-                if (request.Action == "speed") Speed = request.Value!.Value;
-                if (request.Action == "play_scene")
-                {
-                    PreviewPosition = MusicVideoScenes.StartSeconds(MusicVideoDemoCatalog.Items[index].Seconds, request.Index!.Value);
-                    PreviewPlaying = true;
-                }
                 if (request.Action == "seek")
                 {
                     if (request.Value is not { } target || target > MusicVideoDemoCatalog.Items[index].Seconds)

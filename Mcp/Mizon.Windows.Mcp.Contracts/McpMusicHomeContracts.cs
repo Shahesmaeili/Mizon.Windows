@@ -66,9 +66,6 @@ public sealed record McpMusicHomeItemState
     public bool? IsSelected { get; init; }
     public bool? IsPlaying { get; init; }
     public bool? IsMuted { get; init; }
-    public double? PlaybackSpeed { get; init; }
-    public bool? IsRepeating { get; init; }
-    public int[]? SceneStartSeconds { get; init; }
     public bool? WaveformAvailable { get; init; }
     public double? PositionSeconds { get; init; }
     public McpMusicHomeArtistState? Artist { get; init; }
@@ -154,16 +151,15 @@ public static class McpMusicHomeContract
         if (input.Id is { } id && (string.IsNullOrWhiteSpace(id) || id.Length > 100
             || id.Any(char.IsControl))) return false;
 
-        var needsIndex = input.Action is "select" or "play_scene";
+        var needsIndex = input.Action == "select";
         var contributorIndex = input.Action == "profile" && input.Section is "recommended" or "recent" or "trending";
         if (needsIndex && !input.Index.HasValue || !needsIndex && !contributorIndex && input.Index.HasValue) return false;
-        if (input.Index is < 0 or > 255 || contributorIndex && input.Index > 1 || input.Action == "play_scene" && input.Index > 3) return false;
-        var needsValue = input.Action is "seek" or "volume" or "speed";
+        if (input.Index is < 0 or > 255 || contributorIndex && input.Index > 1) return false;
+        var needsValue = input.Action is "seek" or "volume";
         if (input.Value.HasValue != needsValue) return false;
         if (input.Value is { } value && (!double.IsFinite(value) || value < 0
             || value > (input.Action == "volume" ? 1 : 86400))) return false;
-        if (input.Action == "speed" && input.Value is not (.75 or 1 or 1.25 or 1.5 or 2)) return false;
-        if (input.Enabled.HasValue != (input.Action is "mute" or "fullscreen" or "like" or "follow" or "repeat")) return false;
+        if (input.Enabled.HasValue != (input.Action is "mute" or "fullscreen" or "like" or "follow")) return false;
         if (input.Action == "set_language") return input.Language is "fa-IR" or "en-US";
         return input.Language is null;
     }
@@ -181,7 +177,6 @@ public static class McpMusicHomeContract
         "select" => section is "featured" or "spotlight" or "news" or "artists" or "stories" or "weekly" or "music_videos",
         "seek" => section is "featured" or "suggestion" or "music_videos",
         "mute" => section is "featured" or "music_videos",
-        "speed" or "repeat" or "play_scene" => section == "music_videos",
         "fullscreen" or "volume" or "request_download" => section == "featured",
         "copy_link" => section is "featured" or "library",
         "open_all" => section is "library" or "following",

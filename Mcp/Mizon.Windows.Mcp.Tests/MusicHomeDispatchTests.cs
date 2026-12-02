@@ -13,7 +13,7 @@ internal static partial class ConnectionLifecycleTests
         await using var client = await CreateFixtureClientAsync(timeout.Token);
         var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
         var schema = tools.Single(item => item.Name == "mizon_music_home_action").ProtocolTool.InputSchema;
-        Check.That(schema.GetProperty("properties").GetProperty("action").GetProperty("enum").GetArrayLength() == 28,
+        Check.That(schema.GetProperty("properties").GetProperty("action").GetProperty("enum").GetArrayLength() == 25,
             "Music home discovery omitted supported actions.");
         var cases = new (string Tool, string Arguments, string Operation)[]
         {
@@ -39,9 +39,6 @@ internal static partial class ConnectionLifecycleTests
             ("mizon_music_home_action", """{"section":"music_videos","action":"resume"}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"music_videos","action":"seek","value":7.5}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"music_videos","action":"mute","enabled":true}""", "music_home_action"),
-            ("mizon_music_home_action", """{"section":"music_videos","action":"repeat","enabled":true}""", "music_home_action"),
-            ("mizon_music_home_action", """{"section":"music_videos","action":"speed","value":1.25}""", "music_home_action"),
-            ("mizon_music_home_action", """{"section":"music_videos","action":"play_scene","index":3}""", "music_home_action"),
             ("mizon_music_home_action", """{"section":"all","action":"set_language","language":"en-US"}""", "music_home_action")
         };
         foreach (var item in cases)
@@ -66,11 +63,6 @@ internal static partial class ConnectionLifecycleTests
             """{"section":"suggestion","action":"suggest","id":"injected"}""",
             """{"section":"music_videos","action":"play","uri":"https://example.test/unlisted.mp4"}""",
             """{"section":"music_videos","action":"open","id":"video:afterglow"}""",
-            """{"section":"music_videos","action":"repeat","value":1}""",
-            """{"section":"music_videos","action":"speed","value":1.13}""",
-            """{"section":"featured","action":"speed","value":1.5}""",
-            """{"section":"music_videos","action":"play_scene","index":4}""",
-            """{"section":"music_videos","action":"play_scene","index":0,"id":"video:neon-run"}""",
             """{"section":"featured","action":"seek","value":-1}""",
             """{"section":"featured","action":"seek","value":1e300}""",
             """{"section":"featured","action":"volume","value":1.1}""",

@@ -31,7 +31,6 @@ public sealed partial class MusicVideoShowcase : UserControl
     public MusicVideoShowcase()
     {
         InitializeComponent();
-        InitializeStudio();
         for (var index = 0; index < _buttons.Length; index++)
         {
             var tile = _sleeves[index] = new();
@@ -73,8 +72,6 @@ public sealed partial class MusicVideoShowcase : UserControl
         if ((uint)index >= (uint)_buttons.Length) return false;
         if (SelectedIndex == index) return true;
         SelectedIndex = index;
-        CancelJog();
-        SceneStrip.ClearPreview();
         _playback?.Stop();
         RenderSelection(animate);
         return true;
@@ -111,15 +108,12 @@ public sealed partial class MusicVideoShowcase : UserControl
     {
         if (!_loaded || IsLoaded) return;
         _loaded = _viewportVisible = false;
-        CancelJog();
-        ReleaseRailPreview();
         if (_window is not null) _window.Activated -= Window_Activated;
         _window = null;
         Localization.PropertyChanged -= LanguageChanged;
         RetirePlayback();
         StopTransition();
         BackArt.ImageSource = HeroArt.ImageSource = null;
-        OpticalLens.SetExposure(null);
         foreach (var sleeve in _sleeves) sleeve.SetPoster(null);
         Array.Clear(_posters);
     }
@@ -141,12 +135,7 @@ public sealed partial class MusicVideoShowcase : UserControl
         var ink = InkFor(Selected.Id);
         var palette = (ResourceDictionary)Resources.ThemeDictionaries["Default"];
         ((SolidColorBrush)palette["SpotInk"]).Color = ink;
-        OpticalLens.SetClip(Selected.Id);
-        OpticalLens.SetExposure(HeroArt.ImageSource);
-        SceneStrip.SetClip(Selected);
-        var wave = (LinearGradientBrush)palette["StudioWaveFill"];
-        wave.GradientStops[0].Color = wave.GradientStops[1].Color = ink;
-        SignalBed.Data = MusicVideoEnvelope.Create(Selected.Id);
+        PosterPrint.SetClip(Selected.Id);
         UpdateLabels();
         UpdateTransport();
         for (var index = 0; index < _buttons.Length; index++)
@@ -155,7 +144,6 @@ public sealed partial class MusicVideoShowcase : UserControl
         }
 
         if (!animate || !CanPresent || !_motion.AnimationsEnabled || previousArt is null || HeroArt.ImageSource is null) return;
-        OpticalLens.Pulse();
         BackArt.ImageSource = previousArt;
         var transition = _transition = new();
         AddMotion(transition, FreshPrint, "Opacity", 0, 1, 330);
@@ -203,10 +191,6 @@ public sealed partial class MusicVideoShowcase : UserControl
         ClipTitle.FontWeight = Selected.Id == "neon-run" ? Microsoft.UI.Text.FontWeights.Black : Microsoft.UI.Text.FontWeights.SemiBold;
         ClipTitle.FontStyle = serif && !Localization.IsPersian ? global::Windows.UI.Text.FontStyle.Italic : global::Windows.UI.Text.FontStyle.Normal;
         ClipGenre.Text = GetGenre(Selected);
-        var totalSeconds = 0;
-        foreach (var clip in MusicVideoDemoCatalog.Items) totalSeconds += clip.Seconds;
-        ReelLength.Text = Localization.Format("MusicHome/MusicVideosReelLength", _buttons.Length, FormatTime(totalSeconds));
-        ToolTipService.SetToolTip(JogSurface, Text("JogHint"));
         for (var index = 0; index < _buttons.Length; index++)
         {
             var title = GetTitle(MusicVideoDemoCatalog.Items[index]);
@@ -230,14 +214,8 @@ public sealed partial class MusicVideoShowcase : UserControl
         ClipTitle.FontSize = layout.TitleSize;
         var stageWidth = width - layout.RailWidth;
         var inset = Math.Clamp(stageWidth * .045, 13, 36);
-        PosterCaption.Margin = new Thickness(inset, 0, 0, Math.Clamp(stageWidth * .12, 76, 90));
+        PosterCaption.Margin = new Thickness(inset, 0, 0, Math.Clamp(stageWidth * .12, 59, 96));
         PosterCaption.MaxWidth = Math.Max(0, stageWidth * .78 - inset);
-        var showPlayLabel = stageWidth >= 390;
-        PlayLabel.Visibility = showPlayLabel ? Visibility.Visible : Visibility.Collapsed;
-        PreviewPlayButton.Width = showPlayLabel ? 102 : 44;
-        ReelLength.Visibility = width >= 285 ? Visibility.Visible : Visibility.Collapsed;
-        MonitorViewport.Width = Math.Clamp(stageWidth * .32, 84, 180);
-        MonitorViewport.Height = MonitorViewport.Width * 9 / 16;
         ShelfColumn.Width = new GridLength(layout.RailWidth);
         TimeLabel.Visibility = layout.ShowTime ? Visibility.Visible : Visibility.Collapsed;
         if (_wide != wide)
@@ -302,7 +280,6 @@ public sealed partial class MusicVideoShowcase : UserControl
     private void SleeveInteractionChanged(object sender, RoutedEventArgs args)
     {
         if (sender is FeatureButton button) UpdateSleeveEmphasis(button);
-        UpdateRailPreview(sender as FeatureButton);
     }
 
     private void UpdateSleeveEmphasis(FeatureButton button)

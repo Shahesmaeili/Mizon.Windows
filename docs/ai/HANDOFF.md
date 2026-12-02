@@ -7,8 +7,8 @@ Updated: 2026-12-02. This records the latest source and verification checkpoint.
 The music video player follows Top Artists. Its cover combines playback,
 audio, timeline and full-player controls in a single adaptive surface.
 See the [stage and navigation handoff](tasks/2026-12-02-cinematic-video-stage.md).
-For the current interactive lens, frame strip, soundtrack seek control and
-scoped scene, repeat and speed actions, see the [projection studio handoff](tasks/2026-12-02-video-studio.md).
+The three clips now have individual poster prints and a matching contact-sheet
+rail. See the [art direction and render checks](tasks/2026-12-02-video-sleeves.md).
 
 ## Music home video showcase
 

@@ -31,9 +31,6 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
     private bool _playRequested;
     private bool _muted = true;
     private double _volume = .7;
-    private double _playbackRate = 1;
-    private bool _looping;
-    private TaskCompletionSource<bool>? _opened;
     private MediaPlaybackState _lastPlaybackState;
     private MediaPlaybackState? _requestedNativeState;
 
@@ -151,7 +148,7 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
         }
     }
 
-    internal async Task<bool> OpenPackagedVideoAsync(MusicVideoDemo clip, CancellationToken cancellationToken, bool autoPlay = true)
+    internal async Task<bool> OpenPackagedVideoAsync(MusicVideoDemo clip, CancellationToken cancellationToken)
     {
         VerifyThread();
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -160,7 +157,7 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _load = cancellation;
         var token = cancellation.Token;
-        _playRequested = autoPlay;
+        _playRequested = true;
         IsLoading = true;
         OnChanged();
         try
@@ -192,7 +189,7 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
         var player = _player = new MediaPlayer
         {
             AutoPlay = false,
-            IsLoopingEnabled = _looping,
+            IsLoopingEnabled = false,
             IsMuted = _muted,
             Volume = _volume
         };
@@ -208,42 +205,6 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
         player.PlaybackSession.NaturalDurationChanged += Playback_InfoChanged;
         _surface.SetMediaPlayer(player);
         player.Source = source;
-    }
-
-    internal async Task<bool> WaitUntilOpenedAsync(CancellationToken token)
-    {
-        VerifyThread();
-        token.ThrowIfCancellationRequested();
-        if (_disposed || !IsLoading) return IsReady;
-        _opened ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
-        try { return await _opened.Task.WaitAsync(TimeSpan.FromSeconds(10), token); }
-        catch (TimeoutException) { return false; }
-    }
-
-    internal bool SetPlaybackRate(double value)
-    {
-        VerifyThread();
-        if (_disposed || value is not (.75 or 1 or 1.25 or 1.5 or 2)) return false;
-        if (IsReady)
-        {
-            TryControl(player => player.PlaybackSession.PlaybackRate = value);
-            if (!IsReady) return false;
-        }
-        _playbackRate = value;
-        return true;
-    }
-
-    internal bool SetLooping(bool enabled)
-    {
-        VerifyThread();
-        if (_disposed) return false;
-        if (_player is not null)
-        {
-            TryControl(player => player.IsLoopingEnabled = enabled);
-            if (_player is null) return false;
-        }
-        _looping = enabled;
-        return true;
     }
 
     public void Play()
@@ -313,7 +274,6 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
 
     private void StopCore()
     {
-        CompleteOpenWait(false);
         _version++;
         _load?.Cancel();
         // OpenVideoAsync owns this cancellation source until its finally block.
@@ -362,22 +322,13 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
         IsLoading = false;
         IsReady = true;
         _lastPlaybackState = MediaPlaybackState.Paused;
-        if (_playbackRate != 1 && !SetPlaybackRate(_playbackRate)) return;
         if (_playRequested && _active) TryControl(player => RequestNativePlayback(player, true));
-        CompleteOpenWait(IsReady);
         OnChanged();
     });
-
-    private void CompleteOpenWait(bool result)
-    {
-        _opened?.TrySetResult(result);
-        _opened = null;
-    }
 
     private void Player_Ended(MediaPlayer sender, object args) => _dispatcher.TryEnqueue(() =>
     {
         if (_disposed || !ReferenceEquals(sender, _player)) return;
-        if (_looping && _playRequested) return;
         _playRequested = false;
         OnChanged();
         Ended?.Invoke(this, EventArgs.Empty);
@@ -476,7 +427,6 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
     private void ShowFailure(string message, Exception exception)
     {
         if (_disposed) return;
-        CompleteOpenWait(false);
         IsLoading = IsReady = false;
         _playRequested = false;
         _requestedNativeState = null;

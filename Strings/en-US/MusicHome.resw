@@ -211,14 +211,4 @@ Story publishing will be available when this preview is connected.</value></data
   <data name="MusicVideosMute" xml:space="preserve"><value>Mute video</value></data>
   <data name="MusicVideosUnmute" xml:space="preserve"><value>Unmute video</value></data>
   <data name="MusicVideosPreviewFailed" xml:space="preserve"><value>Couldn’t open the preview. Press play to try again.</value></data>
-  <data name="MusicVideosSceneTitle" xml:space="preserve"><value>Scene index</value></data>
-  <data name="MusicVideosSceneAt" xml:space="preserve"><value>Preview scene at {0}</value></data>
-  <data name="MusicVideosPlayScene" xml:space="preserve"><value>Play from {0}</value></data>
-  <data name="MusicVideosCurrentScene" xml:space="preserve"><value>Current scene</value></data>
-  <data name="MusicVideosSpeed" xml:space="preserve"><value>Playback speed</value></data>
-  <data name="MusicVideosRepeat" xml:space="preserve"><value>Repeat this video</value></data>
-  <data name="MusicVideosReelLength" xml:space="preserve"><value>{0} videos · {1}</value></data>
-  <data name="MusicVideosPlayLabel" xml:space="preserve"><value>Play</value></data>
-  <data name="MusicVideosPauseLabel" xml:space="preserve"><value>Pause</value></data>
-  <data name="MusicVideosJogHint" xml:space="preserve"><value>Click to play, or drag to choose a scene and release to play from it.</value></data>
 </root>

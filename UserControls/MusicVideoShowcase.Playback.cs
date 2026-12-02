@@ -22,12 +22,6 @@ public sealed partial class MusicVideoShowcase
     private FeaturedMediaPlaybackSession? _playback;
     private DispatcherQueueTimer? _progressTimer;
     private bool _syncingSlider, _muted, _wasPlaying;
-    private int _sceneRequest;
-    internal double PreviewSpeed { get; private set; } = 1;
-    internal bool IsPreviewRepeating { get; private set; }
-
-    partial void StudioTransportChanged(bool showingVideo);
-    partial void StudioTimelineChanged(double position);
 
     internal bool IsPreviewPlaying => _playback?.IsPlaying == true;
     internal bool IsPreviewLoading => _playback is { IsLoading: true } or { IsBuffering: true };
@@ -51,19 +45,7 @@ public sealed partial class MusicVideoShowcase
     internal async Task<bool> PlayPreviewAsync(CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        _sceneRequest++;
-        var playback = PreparePreview();
-        if (playback is null) return false;
-        if (!playback.IsReady && !playback.IsLoading)
-            return await playback.OpenPackagedVideoAsync(Selected, token);
-        playback.Play();
-        UpdateTransport();
-        return !HasPreviewError;
-    }
-
-    private FeaturedMediaPlaybackSession? PreparePreview()
-    {
-        if (!_loaded || !_windowActive || _downloader is null) return null;
+        if (!_loaded || !_windowActive || _downloader is null) return false;
         if (!_viewportVisible)
         {
             Stage.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
@@ -73,70 +55,23 @@ public sealed partial class MusicVideoShowcase
         if (_playback is null)
         {
             _playback = new(PreviewVideo, _downloader) { IsMuted = _muted };
-            _playback.SetPlaybackRate(PreviewSpeed);
-            _playback.SetLooping(IsPreviewRepeating);
             _playback.Changed += Playback_Changed;
             _playback.SetActive(CanPresent);
         }
 
-        return _playback;
-    }
-
-    internal async Task<bool> PlaySceneAsync(int index, CancellationToken token = default)
-    {
-        token.ThrowIfCancellationRequested();
-        if ((uint)index >= MusicVideoScenes.Count || PreparePreview() is not { } playback) return false;
-        var request = ++_sceneRequest;
-        var clip = Selected;
-        var opening = !playback.IsReady && !playback.IsLoading;
-        try
+        if (_playback.IsReady || _playback.IsLoading)
         {
-            // The open is shared by rapid scene choices. Keep it paused until
-            // the latest uncancelled choice has a seekable native source.
-            if (opening)
-            {
-                if (!await playback.OpenPackagedVideoAsync(clip, CancellationToken.None, autoPlay: false).WaitAsync(token))
-                    return false;
-            }
-            else if (playback.IsLoading) playback.Pause();
-
-            if (request != _sceneRequest || !await playback.WaitUntilOpenedAsync(token)) return false;
-            token.ThrowIfCancellationRequested();
-            if (request != _sceneRequest || !ReferenceEquals(_playback, playback) || !ReferenceEquals(Selected, clip) ||
-                !_loaded || !_windowActive || !playback.CanSeek) return false;
-            playback.Seek(TimeSpan.FromSeconds(MusicVideoScenes.StartSeconds(clip.Seconds, index)));
-            if (HasPreviewError) return false;
-            playback.Play();
+            _playback.Play();
             UpdateTransport();
-            return !HasPreviewError;
+            return true;
         }
-        finally
-        {
-            if ((opening || playback.IsLoading) && request == _sceneRequest && ReferenceEquals(_playback, playback) && ReferenceEquals(Selected, clip)
-                && !playback.WantsToPlay && !HasPreviewError) playback.Stop();
-        }
-    }
 
-    internal bool SetPreviewSpeed(double value)
-    {
-        if (value is not (.75 or 1 or 1.25 or 1.5 or 2) || _playback?.SetPlaybackRate(value) == false) return false;
-        PreviewSpeed = value;
-        UpdateTransport();
-        return true;
-    }
-
-    internal bool SetPreviewRepeat(bool enabled)
-    {
-        if (_playback?.SetLooping(enabled) == false) return false;
-        IsPreviewRepeating = enabled;
-        UpdateTransport();
-        return true;
+        return await _playback.OpenPackagedVideoAsync(Selected, token);
     }
 
     internal bool PausePreview()
     {
         if (_playback is not { } playback || !playback.IsReady && !playback.IsLoading) return false;
-        _sceneRequest++;
         playback.Pause();
         UpdateTransport();
         return true;
@@ -146,7 +81,6 @@ public sealed partial class MusicVideoShowcase
     {
         if (_playback is not { CanSeek: true } playback || !double.IsFinite(seconds) ||
             seconds < 0 || seconds > playback.Duration.TotalSeconds) return false;
-        _sceneRequest++;
         playback.Seek(TimeSpan.FromSeconds(seconds));
         return !HasPreviewError;
     }
@@ -169,11 +103,7 @@ public sealed partial class MusicVideoShowcase
 
     private void UpdatePlaybackSurface()
     {
-        if (!CanPresent)
-        {
-            _sceneRequest++;
-            StopTransition();
-        }
+        if (!CanPresent) StopTransition();
         foreach (var button in _buttons) UpdateSleeveEmphasis(button);
         _playback?.SetActive(CanPresent);
         UpdateTransport();
@@ -210,7 +140,6 @@ public sealed partial class MusicVideoShowcase
         ToolTipService.SetToolTip(MuteButton, AutomationProperties.GetName(MuteButton));
         StatusText.Text = HasPreviewError ? Text("PreviewFailed") : string.Empty;
         FailureTag.Visibility = HasPreviewError ? Visibility.Visible : Visibility.Collapsed;
-        StudioTransportChanged(showingVideo);
         Timeline.IsEnabled = CanSeekPreview;
         if (_progressTimer is { } timer)
         {
@@ -239,12 +168,10 @@ public sealed partial class MusicVideoShowcase
         var label = TimeSpan.FromSeconds(position).ToString(@"m\:ss", CultureInfo.InvariantCulture) + " / " +
             TimeSpan.FromSeconds(duration).ToString(@"m\:ss", CultureInfo.InvariantCulture);
         if (TimeLabel.Text != label) TimeLabel.Text = label;
-        StudioTimelineChanged(position);
     }
 
     private void RetirePlayback()
     {
-        _sceneRequest++;
         _progressTimer?.Stop();
         if (_playback is { } playback)
         {
