@@ -4,8 +4,6 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
@@ -13,8 +11,6 @@ using Microsoft.UI.Xaml.Media;
 using Mizon.Windows.Common;
 using Mizon.Windows.Controls;
 using Mizon.Windows.Services;
-using Mizon.Windows.ViewModels;
-using Mizon.Windows.ViewModels.Items;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -32,7 +28,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private readonly UISettings _settings = new();
     private readonly DispatcherQueueTimer _clock;
     private readonly DispatcherQueueTimer _reveal;
-    private readonly DispatcherQueueTimer _autoClose;
     private readonly DispatcherQueueTimer _holdFeedback;
     private readonly MusicSuggestionHaptics _haptics = new();
     private readonly MusicCloudProjection.Dot[] _dots = new MusicCloudProjection.Dot[MusicCloudProjection.Count];
@@ -65,8 +60,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private double _burstStart = -1, _arrivalStart = -1;
     private int _grabbed = -1;
     private bool _loaded, _inViewport, _windowActive = true;
-    private bool _reduced, _pointerResult;
-    private DiscoveryMusicItemViewModel? _previous;
+    private bool _reduced;
 
     public MusicSuggestionWidget()
     {
@@ -80,22 +74,14 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _reveal = DispatcherQueue.CreateTimer();
         _reveal.IsRepeating = false;
         _reveal.Tick += (_, _) => OpenAfterTear();
-        _autoClose = DispatcherQueue.CreateTimer();
-        _autoClose.IsRepeating = false;
-        _autoClose.Tick += AutoClose_Tick;
         _holdFeedback = DispatcherQueue.CreateTimer();
         _holdFeedback.Interval = TimeSpan.FromMilliseconds(40);
         _holdFeedback.Tick += HoldFeedback_Tick;
     }
 
     public LocalizationService Localization => LocalizationService.Current;
-    public MusicDiscoveryViewModel? Discovery { get; set; }
     internal Grid? OverlayHost { get; set; }
     internal RgbMusicLightingService? Lighting { get; set; }
-    internal DiscoveryMusicItemViewModel? ActiveSuggestion { get; private set; }
-    internal bool MatchesGenre { get; private set; }
-    internal int Position { get; private set; }
-    internal int Count { get; private set; }
 
     private bool CanInteract => _loaded && _windowActive && _root?.IsHostVisible == true;
     private bool IsDark => ActualTheme != ElementTheme.Light;
@@ -177,6 +163,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _stretchSurface?.Invalidate();
         _arrivalSurface?.Invalidate();
         _overflowSurface?.Invalidate();
+        _compactWaveform?.Invalidate();
     }
 
     private void Animations_Changed(UISettings sender, object args) => DispatcherQueue.TryEnqueue(() =>
@@ -190,7 +177,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         FinishText();
         FinishScrim();
         UpdateClock();
-        if (open && _reduced) TryOpen(offset.GetValueOrDefault(), autoClose: true);
+        if (open && _reduced) TryOpen(offset.GetValueOrDefault(), fromPull: true);
     });
 
     private void UpdateClock()
@@ -294,7 +281,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void DrawArrival(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        if (ActiveSuggestion is null || _arrivalStart < 0 || ResultCard.ActualWidth <= 0) return;
+        if (!IsSuggestionOpen || _arrivalStart < 0 || ResultCard.ActualWidth <= 0) return;
         var card = ResultCard.TransformToVisual(ArrivalHost).TransformBounds(new(0, 0, ResultCard.ActualWidth, ResultCard.ActualHeight));
         var center = CenterIn(ArrivalHost);
         _renderer?.DrawArrival(args.DrawingSession, center, center + _arrivalOffset, card, Time - _arrivalStart, IsDark);
@@ -437,7 +424,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void Pull_Pressed(object sender, PointerRoutedEventArgs args)
     {
         var point = args.GetCurrentPoint(OpenButton);
-        if (!CanInteract || !_inViewport || ActiveSuggestion is not null || _pointer is not null ||
+        if (!CanInteract || !_inViewport || IsSuggestionOpen || _pointer is not null ||
             !point.Properties.IsLeftButtonPressed) return;
 
         var centered = AsVector(point.Position) - new Vector2((float)MusicSuggestionPull.Side / 2);
@@ -521,7 +508,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void SamplePull(double time)
     {
-        if (!CanInteract || !_tracking || ActiveSuggestion is not null || _burstStart >= 0 || !_tearGate.TrySample(time))
+        if (!CanInteract || !_tracking || IsSuggestionOpen || _burstStart >= 0 || !_tearGate.TrySample(time))
             return;
 
         var spring = _spring.At(time);
@@ -589,7 +576,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         }
     }
 
-    private void OpenAfterTear() => TryOpen(_pointerSpot.GetValueOrDefault(), autoClose: true,
+    private void OpenAfterTear() => TryOpen(_pointerSpot.GetValueOrDefault(), fromPull: true,
         _burstStart + MusicSuggestionPull.CollapseSeconds, playSound: true);
 
     private void Pull_Canceled(object sender, PointerRoutedEventArgs args)
@@ -647,7 +634,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         args.Handled = true;
     }
 
-    private void Open_Click(object sender, RoutedEventArgs args) => TryOpen(default, autoClose: false, playSound: true);
+    private void Open_Click(object sender, RoutedEventArgs args) => TryOpen(default, fromPull: false, playSound: true);
 
     internal async Task<bool> RevealAndOpenAsync(CancellationToken token)
     {
@@ -671,18 +658,19 @@ public sealed partial class MusicSuggestionWidget : UserControl
             }
         }
         token.ThrowIfCancellationRequested();
-        return TryOpen(default, autoClose: false);
+        if (!TryOpen(default, fromPull: false, token: token)) return false;
+        return _suggestionRequest is { } pending ? await pending.WaitAsync(token) : ActiveSuggestion is not null;
     }
 
-    private bool TryOpen(Vector2 offset, bool autoClose, double arrivalTime = -1, bool playSound = false)
+    private bool TryOpen(Vector2 offset, bool fromPull, double arrivalTime = -1, bool playSound = false,
+        CancellationToken token = default)
     {
-        if (!CanInteract || !_inViewport || Discovery is null || OverlayHost is not { IsLoaded: true } host) return false;
-        if (ActiveSuggestion is not null) return true;
+        if (!CanInteract || !_inViewport || _suggestionApi is null || OverlayHost is not { IsLoaded: true } host) return false;
+        if (IsSuggestionOpen) return true;
         if (_tracking) StopPull();
         _reveal.Stop();
-        _pointerResult = autoClose;
-        if (!autoClose) _overflowUnavailable = false;
-        AdvanceSuggestion();
+        _resultLifetime = new CancellationTokenSource();
+        if (!fromPull) _overflowUnavailable = false;
         if (ReferenceEquals(ResultParking.Content, ResultLayer)) ResultParking.Content = null;
         if (!host.Children.Contains(ResultLayer)) host.Children.Add(ResultLayer);
         ResultLayer.IsHitTestVisible = true;
@@ -705,50 +693,29 @@ public sealed partial class MusicSuggestionWidget : UserControl
             RevealText(0);
         }
         ResultLayer.Visibility = Visibility.Visible;
-        if (playSound && ActiveSuggestion is not null)
-            PlaySuggestionSound(MusicSuggestionSoundCue.Arrive, autoClose ? 1 : 0.65f, center: !autoClose);
-        if (!NextButton.Focus(FocusState.Programmatic))
+        if (playSound)
+            PlaySuggestionSound(MusicSuggestionSoundCue.Arrive, fromPull ? 1 : 0.65f, center: !fromPull);
+        _ = NextSuggestionAsync(token);
+        _playbackTimer?.Start();
+        if (!CloseButton.Focus(FocusState.Programmatic))
             DispatcherQueue.TryEnqueue(() =>
             {
-                if (ActiveSuggestion is not null) NextButton.Focus(FocusState.Programmatic);
+                if (IsSuggestionOpen) CloseButton.Focus(FocusState.Programmatic);
             });
         return true;
     }
 
-    internal bool NextSuggestion() => ActiveSuggestion is not null && AdvanceSuggestion();
-
-    private bool AdvanceSuggestion()
-    {
-        if (Discovery is not { } discovery) return false;
-        var next = discovery.NextSuggestion(_previous);
-        _previous = ActiveSuggestion = next.Item;
-        MatchesGenre = next.MatchesGenre;
-        Position = next.Position;
-        Count = next.Count;
-        UpdateResultText();
-        _autoClose.Stop();
-        if (_pointerResult && !HasAccessibilityClient())
-        {
-            _autoClose.Interval = TimeSpan.FromSeconds(Math.Min(22, 7 + (TrackTitle.Text.Length + TrackDetails.Text.Length) / 13d));
-            _autoClose.Start();
-        }
-        return true;
-    }
-
-    private static bool HasAccessibilityClient() =>
-        AutomationPeer.ListenerExists(AutomationEvents.AutomationFocusChanged) ||
-        AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged);
-
-    private void AutoClose_Tick(DispatcherQueueTimer sender, object args)
-    {
-        if (_pointerResult && !HasAccessibilityClient()) Dismiss(playSound: true);
-    }
-
     internal void Dismiss(bool playSound = false)
     {
-        var wasOpen = ActiveSuggestion is not null;
-        ActiveSuggestion = null;
-        _autoClose.Stop();
+        var lifetime = _resultLifetime;
+        _resultLifetime = null;
+        _suggestionRequest = null;
+        IsSuggestionLoading = HasSuggestionError = false;
+        _suggestionMessage = null;
+        _playbackTimer?.Stop();
+        lifetime?.Cancel();
+        ClearSuggestion();
+        lifetime?.Dispose();
         StopPull();
         StopArrival();
         FinishText();
@@ -759,7 +726,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
             return;
         }
 
-        if (!wasOpen) return;
+        if (lifetime is null) return;
         ResultLayer.IsHitTestVisible = false;
         ResultCard.Visibility = Visibility.Collapsed;
         HideScrim();
@@ -781,16 +748,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void Result_KeyDown(object sender, KeyRoutedEventArgs args)
     {
-        _pointerResult = false;
-        _autoClose.Stop();
         if (args.Key is not (VirtualKey.GamepadB or VirtualKey.Escape) && args.OriginalKey != VirtualKey.GamepadB) return;
         Dismiss(playSound: true);
         args.Handled = true;
-    }
-
-    private void Next_Click(object sender, RoutedEventArgs args)
-    {
-        if (NextSuggestion()) PlaySuggestionSound(MusicSuggestionSoundCue.Next, 0.72f, center: true);
     }
 
     private void Scrim_Pressed(object sender, PointerRoutedEventArgs args)
@@ -831,7 +791,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void Overlay_SizeChanged(object sender, SizeChangedEventArgs args)
     {
-        if (ActiveSuggestion is null) return;
+        if (!IsSuggestionOpen) return;
         UpdateCardSize();
         ResizeArrival();
     }
@@ -866,14 +826,4 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (args.PropertyName == nameof(LocalizationService.Revision)) UpdateResultText();
     }
 
-    private void UpdateResultText()
-    {
-        if (ActiveSuggestion is not { } item) return;
-        TrackTitle.Text = item.DisplayTitle;
-        var reason = Localization.GetString(MatchesGenre ? "MusicHome/ShellSuggestionGenreReason" : "MusicHome/ShellSuggestionSampleReason");
-        TrackDetails.Text = item.Artist + " · " + item.DisplayGenre + "\n" + reason;
-        ResultPosition.Text = Localization.Format("MusicHome/ShellSuggestionPosition", Position, Count);
-        AutomationProperties.SetHelpText(NextButton, ResultPosition.Text);
-        AccessibilityAnnouncements.Announce(TrackTitle, TrackTitle.Text + ". " + ResultPosition.Text, "music.home.suggestion");
-    }
 }

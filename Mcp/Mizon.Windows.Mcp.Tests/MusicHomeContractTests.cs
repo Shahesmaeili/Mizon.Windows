@@ -49,6 +49,14 @@ internal static class MusicHomeContractTests
             && !McpMusicHomeContract.IsValid(suggestion with { MusicHome = suggestion.MusicHome! with { Id = "injected" } })
             && !McpMusicHomeContract.IsValid(suggestion with { Operation = "music_home_submit" }),
             "Suggestion access must be a bounded control action without an arbitrary track.");
+        foreach (var action in new[] { "play", "pause", "resume", "open" })
+        {
+            Check.That(McpMusicHomeContract.IsValid(suggestion with { MusicHome = suggestion.MusicHome! with { Action = action } })
+                && !McpMusicHomeContract.IsValid(suggestion with
+                {
+                    MusicHome = suggestion.MusicHome! with { Action = action, Id = Guid.NewGuid().ToString("D") }
+                }), "Suggestion playback and navigation target only the visible song.");
+        }
         return Task.CompletedTask;
     }
 

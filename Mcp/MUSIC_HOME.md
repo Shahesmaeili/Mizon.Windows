@@ -69,7 +69,7 @@ tokens, cache paths or stack traces.
 | `library` | API | Open an available playlist, play a nonempty playlist, copy its link, `open_all` playlists, or `show_recent` on the home page. |
 | `weekly` | Demo | Select an existing day, preserving the chart and selected-day state. |
 | `news` | Demo editorial samples | Previous/next/select, pause/resume automatic rotation and open an article preview. These are not live news reports. |
-| `suggestion` | Local demo tracks | `suggest` opens the same result as the drag or keyboard/controller action. `next` advances an open card and `dismiss` closes it. Read state shows one current result and its position while open. |
+| `suggestion` | Authenticated API | `suggest` opens a random song using the same card as the drag or keyboard/controller action. `next` requests another song. `play`, `pause`, `resume`, `open` and `dismiss` act on the displayed card. |
 | `following` | API, music feed | Open an activity's supported destination or actor profile; `open_all` navigates to the shared all-domain activity page. |
 | `all` | Page control | `set_language` or `dismiss` the current home overlays/previews. |
 
@@ -88,14 +88,13 @@ destination. The tool cannot supply an arbitrary filesystem path, and
 `save_request_completed` does not assert that the user saved a file.
 
 The song suggestion widget uses the existing music home read and control
-permissions. Suggestion actions take only section and action. Opening
-it brings the visible home page's widget into view and uses the same local
-picker as keyboard and controller input. It never starts playback or makes
-an API request. A control-only caller receives the usual outcome without
-the suggested track snapshot. Haptics and OpenRGB are local signals
-from the captured pointer gesture. MCP and controller activation use
-the direct suggestion action and share its card and dismissal state.
-The firework effect plays on local gestures and local activation.
+permissions. Opening it brings the visible widget into view and makes the
+same authenticated, uncached request as the gesture, keyboard or controller.
+Only an explicit playback action starts playback through the shared player.
+`open` navigates to the displayed song's details. Read state includes the
+current song ID, cover and waveform availability, playback position and
+duration. A control-only caller receives the outcome without that snapshot.
+The firework sound, haptics and OpenRGB are local feedback.
 
 ## Arguments and bounded state
 
@@ -104,7 +103,8 @@ The firework effect plays on local gestures and local activation.
   Arbitrary backend IDs are not a way to fetch another record through this tool.
 - `id` is accepted only for `open`, `play`, `profile`, `copy_link`, `follow`
   and `open_widget`. It is required for those actions outside `featured`,
-  `spotlight` and `news`. On those three sections omission means the current item.
+  `spotlight`, `news` and `suggestion`. The first three use the current item
+  when the ID is omitted. Suggestion actions forbid IDs and use the visible card.
   The limit is 100 characters, with blank/control-character values rejected.
 - `select` requires zero-based `index` in 0–255 and an existing item. A music
   card's `profile` may supply contributor `index` 0 or 1; omission means 0.
@@ -135,6 +135,9 @@ Examples using already-approved music home control:
 {"section":"weekly","action":"select","index":2}
 {"section":"suggestion","action":"suggest"}
 {"section":"suggestion","action":"next"}
+{"section":"suggestion","action":"play"}
+{"section":"suggestion","action":"pause"}
+{"section":"suggestion","action":"open"}
 {"section":"suggestion","action":"dismiss"}
 {"section":"news","action":"open","id":"news:0"}
 {"section":"all","action":"dismiss"}

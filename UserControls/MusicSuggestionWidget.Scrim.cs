@@ -51,7 +51,7 @@ public sealed partial class MusicSuggestionWidget
     private void FinishScrim()
     {
         _scrimStart = -1;
-        if (ActiveSuggestion is not null)
+        if (IsSuggestionOpen)
         {
             ResultScrim.Opacity = 1;
             return;

@@ -64,6 +64,9 @@ public sealed record McpMusicHomeItemState
     public string? ActivityKind { get; init; }
     public bool? IsSeen { get; init; }
     public bool? IsSelected { get; init; }
+    public bool? IsPlaying { get; init; }
+    public bool? WaveformAvailable { get; init; }
+    public double? PositionSeconds { get; init; }
     public McpMusicHomeArtistState? Artist { get; init; }
     public string[] Actions { get; init; } = [];
 }
@@ -141,7 +144,8 @@ public static class McpMusicHomeContract
         if (!IsActionForSection(input.Section, input.Action)) return false;
 
         var usesId = input.Action is "open" or "play" or "profile" or "copy_link" or "follow" or "open_widget";
-        var needsId = usesId && input.Section is not ("featured" or "spotlight" or "news");
+        var needsId = usesId && input.Section is not ("featured" or "spotlight" or "news" or "suggestion");
+        if (input.Section == "suggestion" && input.Id is not null) return false;
         if (!usesId && input.Id is not null || needsId && input.Id is null) return false;
         if (input.Id is { } id && (string.IsNullOrWhiteSpace(id) || id.Length > 100
             || id.Any(char.IsControl))) return false;
@@ -162,9 +166,9 @@ public static class McpMusicHomeContract
     private static bool IsActionForSection(string? section, string? action) => action switch
     {
         "open" => section is "featured" or "spotlight" or "stories" or "artists" or "recommended"
-            or "recent" or "library" or "news" or "trending" or "following",
-        "play" => section is "featured" or "spotlight" or "recommended" or "recent" or "library" or "trending",
-        "pause" or "resume" => section is "featured" or "stories" or "news",
+            or "recent" or "library" or "news" or "trending" or "following" or "suggestion",
+        "play" => section is "featured" or "spotlight" or "recommended" or "recent" or "library" or "trending" or "suggestion",
+        "pause" or "resume" => section is "featured" or "stories" or "news" or "suggestion",
         "retry" or "like" => section is "featured" or "stories",
         "follow" => section is "spotlight" or "artists",
         "previous" => section is "featured" or "spotlight" or "news" or "artists" or "stories",

@@ -319,7 +319,7 @@
             x:Name="EditorialRail"
             Spacing="18"
             Padding="0,0,0,48">
-            <uc:MusicSuggestionWidget x:Name="SongSuggestion" Discovery="{x:Bind Discovery}"/>
+            <uc:MusicSuggestionWidget x:Name="SongSuggestion"/>
             <controls:WidgetLoadHost x:Name="LibraryWidget" WidgetName="{x:Bind Localization.GetString('MusicHome/Library', Localization.Revision), Mode=OneWay}"
                                      IsLoading="{x:Bind Library.IsLoading, Mode=OneWay}"
                                      HasError="{x:Bind Library.HasError, Mode=OneWay}"

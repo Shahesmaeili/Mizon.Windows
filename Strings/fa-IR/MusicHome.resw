@@ -184,7 +184,12 @@
   <data name="ShellSuggestionTitle" xml:space="preserve"><value>یه آهنگ برای تو</value></data>
   <data name="ShellSuggestionHint" xml:space="preserve"><value>برای دیدن پیشنهاد آهنگ، بکش و رها کن.</value></data>
   <data name="ShellSuggestionNext" xml:space="preserve"><value>پیشنهاد آهنگ بعدی</value></data>
-  <data name="ShellSuggestionPosition" xml:space="preserve"><value>{0} از {1}</value></data>
-  <data name="ShellSuggestionGenreReason" xml:space="preserve"><value>از سبک انتخابی تو · پیشنهاد آزمایشی</value></data>
-  <data name="ShellSuggestionSampleReason" xml:space="preserve"><value>از مجموعهٔ آزمایشی میزون</value></data>
+  <data name="ShellSuggestionClose" xml:space="preserve"><value>بستن پیشنهاد</value></data>
+  <data name="ShellSuggestionLoading" xml:space="preserve"><value>در حال پیدا کردن آهنگ…</value></data>
+  <data name="ShellSuggestionDetails" xml:space="preserve"><value>جزئیات</value></data>
+  <data name="ShellSuggestionPlay" xml:space="preserve"><value>پخش</value></data>
+  <data name="ShellSuggestionPause" xml:space="preserve"><value>مکث</value></data>
+  <data name="ShellSuggestionEmpty" xml:space="preserve"><value>هنوز آهنگ قابل پخشی برای پیشنهاد وجود ندارد.</value></data>
+  <data name="ShellSuggestionUnavailable" xml:space="preserve"><value>پیشنهاد آهنگ بارگیری نشد. دوباره امتحان کن.</value></data>
+  <data name="ShellSuggestionPlaybackFailed" xml:space="preserve"><value>وضعیت پخش تغییر نکرد. دوباره امتحان کن.</value></data>
 </root>

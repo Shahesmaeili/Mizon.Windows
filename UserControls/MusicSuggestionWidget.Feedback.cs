@@ -46,7 +46,7 @@ public sealed partial class MusicSuggestionWidget
 
     private void HoldFeedback_Tick(DispatcherQueueTimer sender, object args)
     {
-        if (!CanInteract || !_tracking || ActiveSuggestion is not null || _burstStart >= 0) return;
+        if (!CanInteract || !_tracking || IsSuggestionOpen || _burstStart >= 0) return;
         var now = Time;
         ApplyFeedback(_feedback.Hold(now), now);
     }

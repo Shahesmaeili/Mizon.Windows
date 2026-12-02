@@ -32,6 +32,8 @@ internal static partial class Program
             "Read-only consent cannot open the song suggestion widget");
         Assert(!(await peer.Call(HomeAction("next", "suggestion"))).Success && host.MusicPage.SuggestionIndex == 0,
             "Read-only consent cannot advance the song suggestion");
+        Assert(!(await peer.Call(HomeAction("play", "suggestion"))).Success && !host.MusicPage.SuggestionPlaying,
+            "Read-only consent cannot play a suggested song");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicControl: true);
         var suggested = await peer.Call(HomeAction("suggest", "suggestion"));
@@ -40,6 +42,9 @@ internal static partial class Program
         var advanced = await peer.Call(HomeAction("next", "suggestion"));
         Assert(advanced is { Success: true, MusicHome: null } && host.MusicPage.SuggestionIndex == 1,
             "Control-only consent advances the current card without returning its song");
+        var playedSuggestion = await peer.Call(HomeAction("play", "suggestion"));
+        Assert(playedSuggestion is { Success: true, MusicHome: null } && host.MusicPage.SuggestionPlaying,
+            "Control-only playback starts the current result while still withholding the snapshot");
         var pause = await peer.Call(HomeAction("pause"));
         Assert(pause is { Success: true, MusicHome: null } && !host.MusicPage.Playing,
             "Control uses the live page and returns no snapshot without read consent");
@@ -51,10 +56,16 @@ internal static partial class Program
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, musicRead: true, musicControl: true, musicSubmit: true);
         var suggestionState = await peer.Call("get_music_home");
-        Assert(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion").Items.Single() is { IsDemo: true }
-            && suggestionState.MusicHome.ActiveDialog == "suggestion", "Read consent returns the bounded sample result");
-        Assert(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion").Items.Single().Id == "suggestion:1",
-            "Read consent sees the sample selected by the shared next action");
+        Assert(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion") is { Source: "api", Items: [
+                { IsDemo: false, IsPlaying: true, WaveformAvailable: true, PositionSeconds: 6 }] }
+            && suggestionState.MusicHome.ActiveDialog == "suggestion", "Read consent returns the bounded playing song and waveform availability");
+        Assert(Guid.TryParse(suggestionState.MusicHome?.Sections.Single(x => x.Id == "suggestion").Items.Single().Id, out _),
+            "Read consent sees the public ID selected by the shared next action");
+        Assert((await peer.Call(HomeAction("pause", "suggestion"))).Success && !host.MusicPage.SuggestionPlaying,
+            "Suggestion pause addresses only its current song");
+        Assert((await peer.Call(HomeAction("open", "suggestion"))).Success && !host.MusicPage.SuggestionOpen,
+            "Opening the suggested details closes the card");
+        await peer.Call(HomeAction("suggest", "suggestion"));
         var dismissed = await peer.Call(HomeAction("dismiss", "suggestion"));
         Assert(dismissed.Success && dismissed.MusicHome?.ActiveDialog is null && !host.MusicPage.SuggestionOpen,
             "Suggestion dismissal releases the shared active result");
@@ -179,6 +190,8 @@ internal static partial class Program
         public bool Liked { get; set; }
         public bool ArtistFollowed { get; private set; }
         public bool SuggestionOpen { get; private set; }
+        public bool SuggestionPlaying { get; private set; }
+        private readonly Guid[] _suggestionIds = [Guid.NewGuid(), Guid.NewGuid()];
         public int SuggestionIndex { get; private set; }
         public string Language { get; set; } = "fa-IR";
         public int Reads { get; private set; }
@@ -195,8 +208,9 @@ internal static partial class Program
                 Sections =
                 [
                     new() { Id = "featured", Source = "api", Items = [new() { Id = "synthetic-track", Kind = "music", Title = "Synthetic track" }] },
-                    new() { Id = "suggestion", Source = "demo", Items = SuggestionOpen
-                        ? [new() { Id = $"suggestion:{SuggestionIndex}", Title = "Synthetic suggestion", IsDemo = true }] : [] },
+                    new() { Id = "suggestion", Source = "api", Items = SuggestionOpen
+                        ? [new() { Id = _suggestionIds[SuggestionIndex].ToString("D"), Title = "Synthetic suggestion",
+                            IsPlaying = SuggestionPlaying, WaveformAvailable = true, PositionSeconds = SuggestionPlaying ? 6 : 0 }] : [] },
                     new()
                     {
                         Id = "spotlight",
@@ -218,14 +232,16 @@ internal static partial class Program
         {
             token.ThrowIfCancellationRequested(); Actions++;
             if (ActionHandler is { } handler) return handler(request, token);
-            if (request.Action == "pause") Playing = false;
+            if (request.Action == "pause" && request.Section != "suggestion") Playing = false;
             if (request.Action == "like") Liked = request.Enabled!.Value;
             if (request.Action == "follow") ArtistFollowed = request.Enabled!.Value;
             if (request.Action == "set_language") Language = request.Language!;
             if (request.Section == "suggestion")
             {
                 if (request.Action == "suggest") SuggestionOpen = true;
-                if (request.Action == "dismiss") SuggestionOpen = false;
+                if (request.Action is "open" or "dismiss") SuggestionOpen = false;
+                if (request.Action is "play" or "resume") SuggestionPlaying = SuggestionOpen;
+                if (request.Action == "pause") SuggestionPlaying = false;
                 if (request.Action == "next")
                 {
                     if (!SuggestionOpen) return Task.FromResult(new McpResponse { Code = "action_unavailable" });

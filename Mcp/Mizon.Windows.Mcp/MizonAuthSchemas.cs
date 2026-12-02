@@ -176,6 +176,7 @@ internal static class MizonAuthSchemas
             "isDemo" => "True for sample data whose actions do not represent a real backend entity.",
             "canOpen" => "Whether this current card has a supported open action. Display-only and demo cards may be unavailable.",
             "imageAvailable" => "Whether the current card has an image, without returning image bytes or cache paths.",
+            "waveformAvailable" => "Whether the current suggested track has an analyzed waveform preview.",
             "hasMore" => "Whether more items exist beyond this bounded section snapshot.",
             "hero" => "Current featured media player snapshot, separate from the music-detail audio player.",
             "story" => "Current open music-home story viewer snapshot, when present.",

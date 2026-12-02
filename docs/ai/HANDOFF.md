@@ -1,6 +1,12 @@
 # Windows handoff
 
-Updated: 2026-12-01. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+Updated: 2026-12-02. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+
+## Interactive music suggestion card
+
+Each reveal or shuffle loads a catalog song. The glass card shows its cover,
+metadata and compact waveform, and provides shared-player controls and a
+track-details action. See the [behavior and verification](tasks/2026-12-02-random-music-suggestion.md).
 
 ## Music cloud settling, result backdrop and window edge
 

@@ -184,7 +184,12 @@ Story publishing will be available when this preview is connected.</value></data
   <data name="ShellSuggestionTitle" xml:space="preserve"><value>A song for you</value></data>
   <data name="ShellSuggestionHint" xml:space="preserve"><value>Pull and release for a song suggestion.</value></data>
   <data name="ShellSuggestionNext" xml:space="preserve"><value>Next song suggestion</value></data>
-  <data name="ShellSuggestionPosition" xml:space="preserve"><value>{0} of {1}</value></data>
-  <data name="ShellSuggestionGenreReason" xml:space="preserve"><value>From your selected genre · Sample suggestion</value></data>
-  <data name="ShellSuggestionSampleReason" xml:space="preserve"><value>From Mizon’s sample collection</value></data>
+  <data name="ShellSuggestionClose" xml:space="preserve"><value>Close suggestion</value></data>
+  <data name="ShellSuggestionLoading" xml:space="preserve"><value>Finding a song…</value></data>
+  <data name="ShellSuggestionDetails" xml:space="preserve"><value>Details</value></data>
+  <data name="ShellSuggestionPlay" xml:space="preserve"><value>Play</value></data>
+  <data name="ShellSuggestionPause" xml:space="preserve"><value>Pause</value></data>
+  <data name="ShellSuggestionEmpty" xml:space="preserve"><value>There are no playable songs to suggest yet.</value></data>
+  <data name="ShellSuggestionUnavailable" xml:space="preserve"><value>Couldn’t load a suggestion. Try another draw.</value></data>
+  <data name="ShellSuggestionPlaybackFailed" xml:space="preserve"><value>Couldn’t change playback. Try again.</value></data>
 </root>
