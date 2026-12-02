@@ -1,7 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -20,63 +19,45 @@ public sealed partial class MusicVideoShowcase : UserControl
 {
     private readonly UISettings _motion = new();
     private readonly BitmapImage?[] _posters = new BitmapImage?[MusicVideoDemoCatalog.Items.Length];
-    private readonly Image[] _thumbnails = new Image[MusicVideoDemoCatalog.Items.Length];
+    private readonly MusicVideoSleeve[] _sleeves = new MusicVideoSleeve[MusicVideoDemoCatalog.Items.Length];
     private readonly FeatureButton[] _buttons = new FeatureButton[MusicVideoDemoCatalog.Items.Length];
-    private readonly Border[] _marks = new Border[MusicVideoDemoCatalog.Items.Length];
-    private readonly TextBlock[] _tileTitles = new TextBlock[MusicVideoDemoCatalog.Items.Length];
+    private readonly FontFamily _display = new("Segoe UI Variable Display");
+    private readonly FontFamily _serif = new("ms-appx:///Assets/Fonts/BodoniModa.ttf#Bodoni Moda");
     private Storyboard? _transition;
     private Window? _window;
     private bool _windowActive, _viewportVisible, _viewportQueued, _loaded;
     private bool? _wide;
-    private Color _accent;
 
     public MusicVideoShowcase()
     {
         InitializeComponent();
         for (var index = 0; index < _buttons.Length; index++)
         {
-            var preview = _thumbnails[index] = new() { Stretch = Stretch.UniformToFill };
-            AutomationProperties.SetAccessibilityView(preview, AccessibilityView.Raw);
-            var title = _tileTitles[index] = new()
-            {
-                FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new(8, 0, 8, 8), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
-            };
-            AutomationProperties.SetAccessibilityView(title, AccessibilityView.Raw);
-            var mask = new Border { Background = MakeTileGradient(), IsHitTestVisible = false };
-            var mark = _marks[index] = new()
-            {
-                Height = 2, CornerRadius = new(1), VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new(8, 0, 8, 3), IsHitTestVisible = false
-            };
-            var tile = new Grid { CornerRadius = new(11), Background = new SolidColorBrush(Microsoft.UI.Colors.Black) };
-            tile.Children.Add(preview);
-            tile.Children.Add(mask);
-            tile.Children.Add(title);
-            tile.Children.Add(mark);
+            var tile = _sleeves[index] = new();
             var button = _buttons[index] = new()
             {
-                Content = tile, Padding = new(2), CornerRadius = new(13), Tag = index,
+                Content = tile, Padding = new(1), CornerRadius = new(12), Tag = index,
+                MinWidth = 0,
                 HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
                 Height = 82
             };
             AutomationProperties.SetAutomationId(button, $"music.home.music-videos.{MusicVideoDemoCatalog.Items[index].Id}");
             button.Click += Choice_Click;
+            button.PointerEntered += SleeveInteractionChanged;
+            button.PointerExited += SleeveInteractionChanged;
+            button.GotFocus += SleeveInteractionChanged;
+            button.LostFocus += SleeveInteractionChanged;
             Grid.SetColumn(button, index);
             Choices.Children.Add(button);
         }
     }
 
-    private static LinearGradientBrush MakeTileGradient() => new()
+    private static Color InkFor(string id) => id switch
     {
-        StartPoint = new(0, 0), EndPoint = new(0, 1),
-        GradientStops =
-        {
-            new GradientStop { Color = Color.FromArgb(0, 8, 10, 17), Offset = .3 },
-            new GradientStop { Color = Color.FromArgb(220, 8, 10, 17), Offset = 1 }
-        }
+        "neon-run" => Color.FromArgb(255, 139, 243, 233),
+        "afterglow" => Color.FromArgb(255, 255, 179, 125),
+        _ => Color.FromArgb(255, 182, 209, 250)
     };
 
     public LocalizationService Localization => LocalizationService.Current;
@@ -111,10 +92,12 @@ public sealed partial class MusicVideoShowcase : UserControl
         Localization.PropertyChanged += LanguageChanged;
         for (var index = 0; index < _buttons.Length; index++)
         {
-            _thumbnails[index].Source = _posters[index] ??= new BitmapImage
+            var clip = MusicVideoDemoCatalog.Items[index];
+            var poster = _posters[index] ??= new BitmapImage
             {
-                DecodePixelWidth = 1280, UriSource = MusicVideoDemoCatalog.Items[index].PosterUri
+                DecodePixelWidth = 1280, UriSource = clip.PosterUri
             };
+            _sleeves[index].Configure(poster, InkFor(clip.Id), clip.Seconds);
         }
         RenderSelection(animate: false);
         ApplyLayout(StageLayout.ActualWidth);
@@ -130,8 +113,8 @@ public sealed partial class MusicVideoShowcase : UserControl
         Localization.PropertyChanged -= LanguageChanged;
         RetirePlayback();
         StopTransition();
-        BackArt.Source = HeroArt.Source = null;
-        foreach (var thumbnail in _thumbnails) thumbnail.Source = null;
+        BackArt.ImageSource = HeroArt.ImageSource = null;
+        foreach (var sleeve in _sleeves) sleeve.SetPoster(null);
         Array.Clear(_posters);
     }
 
@@ -146,40 +129,42 @@ public sealed partial class MusicVideoShowcase : UserControl
 
     private void RenderSelection(bool animate)
     {
-        var previousArt = HeroArt.Source;
+        var previousArt = HeroArt.ImageSource;
         StopTransition();
-        HeroArt.Source = _posters[SelectedIndex];
-        _accent = SelectedIndex switch
-        {
-            0 => Color.FromArgb(255, 91, 222, 236),
-            1 => Color.FromArgb(255, 255, 170, 140),
-            _ => Color.FromArgb(255, 151, 185, 255)
-        };
-        GenreDot.Fill = new SolidColorBrush(_accent);
-        StageOutline.BorderBrush = new SolidColorBrush(Color.FromArgb(125, _accent.R, _accent.G, _accent.B));
+        HeroArt.ImageSource = _posters[SelectedIndex];
+        var ink = InkFor(Selected.Id);
+        var palette = (ResourceDictionary)Resources.ThemeDictionaries["Default"];
+        ((SolidColorBrush)palette["SpotInk"]).Color = ink;
+        PosterPrint.SetClip(Selected.Id);
         UpdateLabels();
         UpdateTransport();
         for (var index = 0; index < _buttons.Length; index++)
         {
-            var selected = index == SelectedIndex;
-            _marks[index].Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
-            _marks[index].Background = new SolidColorBrush(_accent);
-            _thumbnails[index].Opacity = selected ? 1 : .72;
+            _sleeves[index].SetSelected(index == SelectedIndex);
         }
 
-        if (!animate || !_motion.AnimationsEnabled || previousArt is null || HeroArt.Source is null) return;
-        BackArt.Source = previousArt;
-        var fade = new DoubleAnimation
-        {
-            From = 0, To = 1, Duration = TimeSpan.FromMilliseconds(280),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
-        };
-        Storyboard.SetTarget(fade, HeroArt);
-        Storyboard.SetTargetProperty(fade, "Opacity");
+        if (!animate || !CanPresent || !_motion.AnimationsEnabled || previousArt is null || HeroArt.ImageSource is null) return;
+        BackArt.ImageSource = previousArt;
         var transition = _transition = new();
-        transition.Children.Add(fade);
+        AddMotion(transition, FreshPrint, "Opacity", 0, 1, 330);
+        AddMotion(transition, ArtScale, "ScaleX", 1.035, 1, 480);
+        AddMotion(transition, ArtScale, "ScaleY", 1.035, 1, 480);
+        AddMotion(transition, PosterCaption, "Opacity", 0, 1, 240);
+        AddMotion(transition, CaptionOffset, "Y", 9, 0, 380);
         transition.Completed += Transition_Completed;
         transition.Begin();
+    }
+
+    private static void AddMotion(Storyboard board, DependencyObject target, string property, double from, double to, int milliseconds)
+    {
+        var motion = new DoubleAnimation
+        {
+            From = from, To = to, Duration = TimeSpan.FromMilliseconds(milliseconds),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
+        };
+        Storyboard.SetTarget(motion, target);
+        Storyboard.SetTargetProperty(motion, property);
+        board.Children.Add(motion);
     }
 
     private void Transition_Completed(object? sender, object args)
@@ -195,17 +180,21 @@ public sealed partial class MusicVideoShowcase : UserControl
             transition.Completed -= Transition_Completed;
             transition.Stop();
         }
-        BackArt.Source = null;
+        BackArt.ImageSource = null;
     }
 
     private void UpdateLabels()
     {
-        ClipTitle.Text = GetTitle(Selected);
+        ScreenTitle.Text = ClipTitle.Text = GetTitle(Selected);
+        var serif = Selected.Id == "afterglow";
+        ClipTitle.FontFamily = Localization.IsPersian ? Localization.TextFontFamily : serif ? _serif : _display;
+        ClipTitle.FontWeight = Selected.Id == "neon-run" ? Microsoft.UI.Text.FontWeights.Black : Microsoft.UI.Text.FontWeights.SemiBold;
+        ClipTitle.FontStyle = serif && !Localization.IsPersian ? global::Windows.UI.Text.FontStyle.Italic : global::Windows.UI.Text.FontStyle.Normal;
         ClipGenre.Text = GetGenre(Selected);
         for (var index = 0; index < _buttons.Length; index++)
         {
             var title = GetTitle(MusicVideoDemoCatalog.Items[index]);
-            _tileTitles[index].Text = title;
+            _sleeves[index].SetTitle(title);
             AutomationProperties.SetName(_buttons[index], title);
             AutomationProperties.SetItemStatus(_buttons[index], index == SelectedIndex ? Text("Selected") : string.Empty);
         }
@@ -223,6 +212,10 @@ public sealed partial class MusicVideoShowcase : UserControl
         var wide = layout.HasSideRail;
         Stage.Height = layout.StageHeight;
         ClipTitle.FontSize = layout.TitleSize;
+        var stageWidth = width - layout.RailWidth;
+        var inset = Math.Clamp(stageWidth * .045, 13, 36);
+        PosterCaption.Margin = new Thickness(inset, 0, 0, Math.Clamp(stageWidth * .12, 59, 96));
+        PosterCaption.MaxWidth = Math.Max(0, stageWidth * .78 - inset);
         ShelfColumn.Width = new GridLength(layout.RailWidth);
         TimeLabel.Visibility = layout.ShowTime ? Visibility.Visible : Visibility.Collapsed;
         if (_wide != wide)
@@ -237,6 +230,7 @@ public sealed partial class MusicVideoShowcase : UserControl
                 Choices.ColumnDefinitions[index].Width = index == 0 || !wide ? new(1, GridUnitType.Star) : new(0);
                 Grid.SetRow(_buttons[index], wide ? index : 0);
                 Grid.SetColumn(_buttons[index], wide ? 0 : index);
+                _sleeves[index].SetWide(wide);
             }
         }
         foreach (var button in _buttons) button.Height = layout.TileHeight;
@@ -281,6 +275,18 @@ public sealed partial class MusicVideoShowcase : UserControl
     private void Choice_Click(object sender, RoutedEventArgs args)
     {
         if (sender is FeatureButton { Tag: int index }) Select(index);
+    }
+
+    private void SleeveInteractionChanged(object sender, RoutedEventArgs args)
+    {
+        if (sender is FeatureButton button) UpdateSleeveEmphasis(button);
+    }
+
+    private void UpdateSleeveEmphasis(FeatureButton button)
+    {
+        var active = CanPresent;
+        var emphasize = active && (button.IsPointerOver || button.FocusState == FocusState.Keyboard);
+        ((MusicVideoSleeve)button.Content).SetEmphasized(emphasize, animate: active);
     }
 
     private void OpenPlayer_Click(object sender, RoutedEventArgs args)

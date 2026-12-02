@@ -14,6 +14,6 @@ internal readonly record struct MusicVideoStageLayout(bool HasSideRail, double R
         var stageWidth = width - rail;
         var height = Math.Clamp(stageWidth * .53, 225, 412);
         var tileHeight = wide ? (height - (tileCount - 1) * 8) / tileCount : Math.Clamp(width * .24, 62, 92);
-        return new(wide, rail, height, Math.Clamp(stageWidth * .052, 24, 44), tileHeight, stageWidth >= 285);
+        return new(wide, rail, height, Math.Clamp(stageWidth * .085, 29, 76), tileHeight, stageWidth >= 285);
     }
 }

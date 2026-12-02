@@ -1,0 +1,64 @@
+<UserControl x:Class="Mizon.Windows.UserControls.MusicVideoSleeve"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Unloaded="Sleeve_Unloaded"
+    AutomationProperties.AccessibilityView="Raw" IsHitTestVisible="False" IsTabStop="False">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="SleeveInk" Color="#FFF6F4EF"/>
+                    <SolidColorBrush x:Key="SleevePaper" Color="#D917161B"/>
+                    <SolidColorBrush x:Key="SleeveFrame" Color="#55F6F4EF"/>
+                    <SolidColorBrush x:Key="SleeveSelectionInk" Color="#FF10131A"/>
+                    <SolidColorBrush x:Key="SleeveSelectionOverride" Color="Transparent"/>
+                    <LinearGradientBrush x:Key="SleeveScrim" StartPoint="0,0" EndPoint="0.22,1">
+                        <GradientStop Offset="0" Color="#080B0A0E"/>
+                        <GradientStop Offset="0.42" Color="#000B0A0E"/>
+                        <GradientStop Offset="0.70" Color="#7F0B0A0E"/>
+                        <GradientStop Offset="1" Color="#F70B0A0E"/>
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="SleeveInk" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="SleevePaper" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="SleeveFrame" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="SleeveSelectionInk" Color="{ThemeResource SystemColorHighlightTextColor}"/>
+                    <SolidColorBrush x:Key="SleeveSelectionOverride" Color="{ThemeResource SystemColorHighlightColor}"/>
+                    <SolidColorBrush x:Key="SleeveScrim" Color="{ThemeResource SystemColorWindowColor}"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <SolidColorBrush x:Key="PrintAccent" Color="#FFAFD9F0"/>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid CornerRadius="10" Background="{ThemeResource SleevePaper}">
+        <Image x:Name="Poster" Stretch="UniformToFill" FlowDirection="LeftToRight" AutomationProperties.AccessibilityView="Raw"/>
+        <Border Background="{ThemeResource SleeveScrim}"/>
+        <!-- The edge of the contact print doubles as a selection tab. -->
+        <Grid x:Name="PaperEdge" Width="11" HorizontalAlignment="Left" Background="{ThemeResource SleevePaper}">
+            <Path VerticalAlignment="Center" HorizontalAlignment="Center" Fill="{ThemeResource SleeveFrame}"
+                  Data="M0,0 H4 V3 H0 Z M0,9 H4 V12 H0 Z M0,18 H4 V21 H0 Z"/>
+        </Grid>
+        <Border x:Name="TimeTab" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                Padding="5,1" CornerRadius="3" Background="{ThemeResource SleevePaper}">
+            <TextBlock x:Name="DurationText" FlowDirection="LeftToRight" FontFamily="Consolas"
+                       FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource SleeveInk}"
+                       AutomationProperties.AccessibilityView="Raw"/>
+        </Border>
+        <TextBlock x:Name="TitleText" Margin="15,0,6,5" VerticalAlignment="Bottom"
+                   FontSize="12" FontWeight="Bold" Foreground="{ThemeResource SleeveInk}"
+                   TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis" MaxLines="1"
+                   AutomationProperties.AccessibilityView="Raw"/>
+        <Grid x:Name="SelectedFrame" Visibility="Collapsed">
+            <Border BorderBrush="{StaticResource PrintAccent}" CornerRadius="10" BorderThickness="1.5"/>
+            <Border BorderBrush="{ThemeResource SleeveSelectionOverride}" CornerRadius="10" BorderThickness="1.5"/>
+            <Grid Width="21" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top"
+                  Background="{StaticResource PrintAccent}" CornerRadius="0,0,7,0">
+                <Border Background="{ThemeResource SleeveSelectionOverride}"/>
+                <Path HorizontalAlignment="Center" VerticalAlignment="Center" StrokeThickness="1.6" FlowDirection="LeftToRight"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      Stroke="{ThemeResource SleeveSelectionInk}" Data="M0,3 L2.7,5.7 L8.3,0"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

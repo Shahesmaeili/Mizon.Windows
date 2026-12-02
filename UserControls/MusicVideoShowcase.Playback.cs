@@ -103,6 +103,8 @@ public sealed partial class MusicVideoShowcase
 
     private void UpdatePlaybackSurface()
     {
+        if (!CanPresent) StopTransition();
+        foreach (var button in _buttons) UpdateSleeveEmphasis(button);
         _playback?.SetActive(CanPresent);
         UpdateTransport();
     }
@@ -123,6 +125,10 @@ public sealed partial class MusicVideoShowcase
         var ready = _playback?.IsReady == true;
         var showingVideo = ready && CanPresent;
         PreviewVideo.Visibility = showingVideo ? Visibility.Visible : Visibility.Collapsed;
+        ScreenTitleTag.Visibility = showingVideo ? Visibility.Visible : Visibility.Collapsed;
+        PosterCaption.Visibility = showingVideo || HasPreviewError ? Visibility.Collapsed : Visibility.Visible;
+        if (showingVideo && _transition is not null) StopTransition();
+        FreshPrint.Visibility = showingVideo ? Visibility.Collapsed : Visibility.Visible;
         LoadingRing.IsActive = CanPresent && IsPreviewLoading;
         LoadingRing.Visibility = LoadingRing.IsActive ? Visibility.Visible : Visibility.Collapsed;
         PlayIcon.Symbol = WantsPreviewPlayback ? Symbol.Pause : Symbol.Play;
@@ -133,7 +139,7 @@ public sealed partial class MusicVideoShowcase
         AutomationProperties.SetName(MuteButton, _muted ? Text("Unmute") : Text("Mute"));
         ToolTipService.SetToolTip(MuteButton, AutomationProperties.GetName(MuteButton));
         StatusText.Text = HasPreviewError ? Text("PreviewFailed") : string.Empty;
-        StatusText.Visibility = HasPreviewError ? Visibility.Visible : Visibility.Collapsed;
+        FailureTag.Visibility = HasPreviewError ? Visibility.Visible : Visibility.Collapsed;
         Timeline.IsEnabled = CanSeekPreview;
         if (_progressTimer is { } timer)
         {
