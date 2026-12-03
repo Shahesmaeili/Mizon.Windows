@@ -25,6 +25,12 @@ public sealed record McpMusicDetailsState
     public bool MusicVideoAvailable { get; init; }
     public int? PlaybackDeviceVolume { get; init; }
     public bool? PlaybackDeviceSilent { get; init; }
+    public bool PlaybackDeviceVolumeUnavailable { get; init; }
+    public byte? PlaybackDeviceBatteryPercent { get; init; }
+    public byte? PlaybackDeviceLeftBatteryPercent { get; init; }
+    public byte? PlaybackDeviceRightBatteryPercent { get; init; }
+    public int? PlaybackDeviceSignalDbm { get; init; }
+    public bool PlaybackDeviceListReady { get; init; }
     public int PlaybackDeviceCount { get; init; }
     public bool PlaybackDeviceSelected { get; init; }
     public bool IsPlaying { get; init; }

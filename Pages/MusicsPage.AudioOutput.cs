@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Mizon.Windows.Controls.TrackDetails;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels;
 using Mizon.Windows.ViewModels.Items;
@@ -20,6 +21,7 @@ public sealed partial class MusicsPage
     private AudioDeviceItemViewModel? _observedAudioOutput;
     private bool _syncingOutputSlider;
     private bool _audioOutputMenuOpen;
+    private bool _audioOutputFocusPending;
 
     private void AudioRenderMenuFlyout_Opening(object sender, object args)
     {
@@ -28,6 +30,7 @@ public sealed partial class MusicsPage
         _audioOutputMenuOpen = true;
         ViewModel.AudioDevices.CollectionChanged += AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed += AudioOutputVolumeChangeFailed;
+        ViewModel.SetAudioOutputMenuOpen(true);
         SyncAudioOutputMenu();
         SyncSelectedOutputVolume();
     }
@@ -37,11 +40,25 @@ public sealed partial class MusicsPage
     private void AudioRenderMenuFlyout_Opened(object sender, object args)
     {
         if (!_audioOutputMenuOpen) return;
+        _audioOutputFocusPending = true;
+        FocusAvailableAudioOutput();
+    }
+
+    private void FocusAvailableAudioOutput()
+    {
+        if (!_audioOutputFocusPending) return;
 
         var firstChoice = _audioOutputItems.Values.FirstOrDefault(item => item.IsEnabled && item.IsChecked == true)
             ?? _audioOutputItems.Values.FirstOrDefault(item => item.IsEnabled);
-        if (firstChoice?.Focus(FocusState.Programmatic) != true && AudioOutputSlider.IsEnabled)
-            AudioOutputSlider.Focus(FocusState.Programmatic);
+        if (firstChoice?.Focus(FocusState.Programmatic) == true ||
+            (AudioOutputSlider.IsEnabled && AudioOutputSlider.Focus(FocusState.Programmatic)))
+            _audioOutputFocusPending = false;
+    }
+
+    private void AudioOutputItem_Loaded(object sender, RoutedEventArgs args)
+    {
+        ((RadioButton)sender).Loaded -= AudioOutputItem_Loaded;
+        FocusAvailableAudioOutput();
     }
 
     private void CloseAudioOutputMenu()
@@ -49,12 +66,17 @@ public sealed partial class MusicsPage
         if (!_audioOutputMenuOpen) return;
 
         _audioOutputMenuOpen = false;
+        _audioOutputFocusPending = false;
+        ViewModel.SetAudioOutputMenuOpen(false);
+        AudioOutputDiscoveryProgress.IsActive = false;
+        AudioOutputVolumeProgress.IsActive = false;
         ViewModel.AudioDevices.CollectionChanged -= AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed -= AudioOutputVolumeChangeFailed;
         foreach (var pair in _audioOutputItems)
         {
             pair.Key.PropertyChanged -= AudioDevice_PropertyChanged;
             pair.Value.Click -= AudioOutputItem_Click;
+            pair.Value.Loaded -= AudioOutputItem_Loaded;
         }
         _audioOutputItems.Clear();
         AudioOutputItemsPanel.Children.Clear();
@@ -65,7 +87,7 @@ public sealed partial class MusicsPage
     private void AudioDevice_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName is not (nameof(AudioDeviceItemViewModel.Title) or
-            nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.BatteryLevel)))
+            nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.Telemetry)))
             return;
 
         if (sender is AudioDeviceItemViewModel device && _audioOutputItems.TryGetValue(device, out var item))
@@ -82,10 +104,15 @@ public sealed partial class MusicsPage
             device.PropertyChanged -= AudioDevice_PropertyChanged;
             _audioOutputItems.Remove(device, out var item);
             item!.Click -= AudioOutputItem_Click;
+            item.Loaded -= AudioOutputItem_Loaded;
             menu.Remove(item);
         }
 
-        NoAudioOutputsText.Visibility = ViewModel.AudioDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var empty = ViewModel.AudioDevices.Count == 0;
+        var discovering = empty && !ViewModel.IsAudioDeviceListReady;
+        AudioOutputDiscoveryProgress.IsActive = discovering;
+        AudioOutputDiscoveryProgress.Visibility = discovering ? Visibility.Visible : Visibility.Collapsed;
+        NoAudioOutputsText.Visibility = empty && !discovering ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var device in ViewModel.AudioDevices)
         {
@@ -94,8 +121,7 @@ public sealed partial class MusicsPage
                 item = new RadioButton
                 {
                     Tag = device,
-                    Content = device,
-                    ContentTemplate = (DataTemplate)Resources["AudioOutputMenuItemTemplate"],
+                    Content = new AudioOutputRow(),
                     GroupName = "MizonTrackAudioOutputs",
                     UseSystemFocusVisuals = true,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -104,12 +130,14 @@ public sealed partial class MusicsPage
                     MinHeight = 36
                 };
                 item.Click += AudioOutputItem_Click;
+                item.Loaded += AudioOutputItem_Loaded;
                 device.PropertyChanged += AudioDevice_PropertyChanged;
                 _audioOutputItems.Add(device, item);
                 menu.Add(item);
             }
             UpdateAudioOutputItem(device, item);
         }
+        FocusAvailableAudioOutput();
     }
 
     private void ApplyAudioMenuLanguage(Control item)
@@ -120,15 +148,11 @@ public sealed partial class MusicsPage
 
     private void UpdateAudioOutputItem(AudioDeviceItemViewModel device, RadioButton item)
     {
-        var volume = device.OutputVolume is { } state ? OutputStateLabel(state) : null;
-        var battery = device.HasBatteryLevel ? Localization.Format("MusicDetails/AudioOutputBattery", device.BatteryLevel!) : null;
-        var details = volume is null ? battery : battery is null ? volume : $"{volume}  ·  {battery}";
-        var label = details is null ? device.Title : $"{device.Title}  ·  {details}";
-        device.MenuDetails = details ?? string.Empty;
         item.IsChecked = ViewModel.SelectedAudioDevice?.Id == device.Id;
         item.IsEnabled = !ViewModel.IsAudioDeviceSwitchPending;
         ApplyAudioMenuLanguage(item);
-        AutomationProperties.SetName(item, label);
+        var row = (AudioOutputRow)item.Content;
+        AutomationProperties.SetName(item, row.UpdateLabels(device, Localization));
     }
 
     private string OutputStateLabel(AudioEndpointVolumeState state) =>
@@ -153,7 +177,7 @@ public sealed partial class MusicsPage
 
     private void SelectedAudioOutput_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(AudioDeviceItemViewModel.OutputVolume))
+        if (args.PropertyName is nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.IsVolumeUnavailable))
             SyncSelectedOutputVolume();
     }
 
@@ -171,11 +195,20 @@ public sealed partial class MusicsPage
         _syncingOutputSlider = true;
         try
         {
+            var pending = _observedAudioOutput is { IsVolumeUnavailable: false } && !state.HasValue;
+            AudioOutputVolumeSection.Visibility = _observedAudioOutput is null ? Visibility.Collapsed : Visibility.Visible;
+            AudioOutputVolumeProgress.IsActive = pending;
+            AudioOutputVolumeProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
             AudioOutputSlider.IsEnabled = state.HasValue && !ViewModel.IsAudioDeviceSwitchPending;
-            var percentage = state is { IsMuted: false } current ? current.Percentage : 0;
-            AudioOutputSlider.Value = percentage;
-            AudioOutputVolumeValue.Text = state.HasValue ? Localization.Format("MusicDetails/AudioOutputPercent", percentage) : string.Empty;
-            AudioOutputVolumeHint.Text = !state.HasValue ? Text("AudioOutputVolumeUnavailable") : alert;
+            AudioOutputSliderSlot.Visibility = state.HasValue || pending ? Visibility.Visible : Visibility.Collapsed;
+            AudioOutputSlider.Visibility = state.HasValue ? Visibility.Visible : Visibility.Collapsed;
+            AudioOutputVolumeTag.Visibility = state.HasValue ? Visibility.Visible : Visibility.Collapsed;
+            if (state is { } current)
+            {
+                AudioOutputSlider.Value = current.Percentage;
+                AudioOutputVolumeValue.Text = Localization.Format("MusicDetails/AudioOutputPercent", current.Percentage);
+            }
+            AudioOutputVolumeHint.Text = _observedAudioOutput?.IsVolumeUnavailable == true ? Text("AudioOutputVolumeUnavailable") : alert;
             AudioOutputVolumeHint.Visibility = string.IsNullOrEmpty(AudioOutputVolumeHint.Text) ? Visibility.Collapsed : Visibility.Visible;
         }
         finally { _syncingOutputSlider = false; }

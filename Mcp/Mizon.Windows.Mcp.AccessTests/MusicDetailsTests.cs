@@ -38,9 +38,19 @@ internal static partial class Program
                 "A failed metadata read settles the loading stages with a bounded status");
             await host.Ui(() => host.MusicDetailsPage.Language = "en-US");
             Assert((await peer.Call("get_music_details")).MusicDetails is
-                { Language: "en-US", PlaybackDeviceCount: 2, PlaybackDeviceSelected: true,
+                { Language: "en-US", PlaybackDeviceListReady: true, PlaybackDeviceCount: 2, PlaybackDeviceSelected: true,
                     PlaybackDeviceVolume: 0, PlaybackDeviceSilent: true, MusicVideoAvailable: true },
                 "Track readback reflects app language and bounded render-device availability without endpoint identifiers");
+            await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = true);
+            Assert((await peer.Call("get_music_details")).MusicDetails is
+                { PlaybackDeviceLeftBatteryPercent: 0, PlaybackDeviceRightBatteryPercent: 78,
+                  PlaybackDeviceBatteryPercent: null, PlaybackDeviceSignalDbm: -68 },
+                "Left, right and measured signal survive the authorized pipe, including a real zero percent");
+            await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = false);
+            Assert((await peer.Call("get_music_details")).MusicDetails is
+                { PlaybackDeviceLeftBatteryPercent: null, PlaybackDeviceRightBatteryPercent: null,
+                  PlaybackDeviceBatteryPercent: null, PlaybackDeviceSignalDbm: null },
+                "Switching back to speakers exposes no previous headset measurements");
             Assert(!(await peer.Call(repeat)).Success && !host.MusicDetailsPage.RepeatEnabled, "Read cannot set repeat");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
             Assert((await peer.Call("get_music_details")).MusicDetails is { WaveformCommentPublicIds: [var loadedId], WaveformCommentPreviewPublicId: null } &&
@@ -195,6 +205,7 @@ internal static partial class Program
         public bool RepeatEnabled { get; private set; }
         public bool Loading { get; set; }
         public bool LoadFailed { get; set; }
+        public bool HeadphonesAttached { get; set; }
         public string? Audience { get; private set; }
         public Guid? Preview { get; private set; }
         private int _discussionVote;
@@ -217,8 +228,11 @@ internal static partial class Program
             MetadataLoading = Loading, WaveformLoading = Loading,
             WaveformCommentsLoading = Loading, MetadataLoadFailed = LoadFailed,
             AudiencePopup = Audience, ViewsCount = 15, OnlineViewersCount = 4, LiveListenerCount = 2,
-            Language = Language, PlaybackDeviceCount = 2, PlaybackDeviceSelected = true,
+            Language = Language, PlaybackDeviceListReady = true, PlaybackDeviceCount = 2, PlaybackDeviceSelected = true,
             PlaybackDeviceVolume = 0, PlaybackDeviceSilent = true, MusicVideoAvailable = true,
+            PlaybackDeviceLeftBatteryPercent = HeadphonesAttached ? (byte)0 : null,
+            PlaybackDeviceRightBatteryPercent = HeadphonesAttached ? (byte)78 : null,
+            PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
             ContributorCount = 2, ContributorsWithPortrait = 1,
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,

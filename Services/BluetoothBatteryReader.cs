@@ -1,247 +1,235 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
 using Windows.Devices.Enumeration;
+using Windows.Media.Devices;
 using Windows.Storage.Streams;
 
 namespace Mizon.Windows.Services;
 
-internal sealed record BluetoothBatteryDevice(
-    string Name,
-    byte? BatteryLevel,
-    IReadOnlyCollection<string> ContainerIds,
-    string? BluetoothAddress);
-internal sealed record GattBatteryDevice(
-    string Name,
-    byte BatteryLevel,
-    IReadOnlyCollection<string> ContainerIds,
-    string? BluetoothAddress);
-
-/// <summary>
-/// Resolves Bluetooth battery information separately from render endpoints.
-/// Windows exposes them as different DeviceInformation instances.
-/// </summary>
 internal static class BluetoothBatteryReader
 {
-    private const string BatteryLifeProperty = "System.Devices.BatteryLife";
-    private const string ContainerIdProperty = "System.Devices.ContainerId";
-    private const string DeviceInstanceIdProperty = "System.Devices.DeviceInstanceId";
-    private static readonly string[] RequestedProperties =
-    [
-        BatteryLifeProperty,
-        ContainerIdProperty,
-        DeviceInstanceIdProperty
-    ];
+    private const string Container = "System.Devices.ContainerId";
+    private const string Battery = "System.Devices.BatteryLife";
+    private const string AepContainer = "System.Devices.Aep.ContainerId";
+    private const string AepConnected = "System.Devices.Aep.IsConnected";
+    private const string AepAddress = "System.Devices.Aep.DeviceAddress";
+    private const string AepAddressType = "System.Devices.Aep.Bluetooth.Le.AddressType";
+    private const string HfpBattery = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+    // The app registers List<string> as an AOT-safe WinRT IIterable<string>.
+    private static readonly List<string> RenderProperties = [Container, Battery];
+    private static readonly List<string> ClassicProperties = [AepContainer];
+    private static readonly List<string> LowEnergyProperties = [AepContainer, AepConnected, AepAddress, AepAddressType];
+    private static readonly List<string> ServiceProperties = [Container];
+    private static readonly List<string> HandsFreeProperties = [HfpBattery];
+    // Internal render devices often share the whole computer's container.
+    private static readonly Guid ComputerContainer = new("00000000-0000-0000-ffff-ffffffffffff");
+    private static readonly ConcurrentDictionary<string, byte> ActiveBatteryReads = new(StringComparer.OrdinalIgnoreCase);
 
-    public static async Task<IReadOnlyList<BluetoothBatteryDevice>> GetPairedDevicesAsync()
+    public static async Task<IReadOnlyDictionary<string, BluetoothAudioTelemetry>> ReadAsync(
+        IReadOnlyList<string> endpointIds, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var output = new Dictionary<string, BluetoothAudioTelemetry>(StringComparer.OrdinalIgnoreCase);
+        if (endpointIds.Count == 0)
+            return output;
+
+        var renders = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), RenderProperties)
+            .AsTask(token).ConfigureAwait(false);
+        var requested = new HashSet<string>(endpointIds, StringComparer.OrdinalIgnoreCase);
+        var groups = renders.Where(d => requested.Contains(d.Id) && ContainerId(d, Container).HasValue)
+            .ToLookup(d => ContainerId(d, Container)!.Value);
+        if (groups.Count == 0)
+            return output;
+
+        var classicTask = EnumerateAsync(BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected),
+            ClassicProperties, DeviceInformationKind.AssociationEndpoint, token);
+        var leTask = EnumerateAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
+            LowEnergyProperties, DeviceInformationKind.AssociationEndpoint, token);
+        var servicesTask = EnumerateAsync(GattDeviceService.GetDeviceSelectorFromUuid(GattServiceUuids.Battery),
+            ServiceProperties, DeviceInformationKind.DeviceInterface, token);
+        await Task.WhenAll(classicTask, leTask, servicesTask).ConfigureAwait(false);
+
+        var connected = classicTask.Result.Select(d => ContainerId(d, AepContainer)).ToHashSet();
+        foreach (var device in leTask.Result.Where(d => d.Properties.TryGetValue(AepConnected, out var value) && value is true))
+            connected.Add(ContainerId(device, AepContainer));
+        var leAddresses = new Dictionary<BluetoothRadioAddress, Guid>();
+        foreach (var device in leTask.Result)
+        {
+            if (ContainerId(device, AepContainer) is { } id && groups.Contains(id) && connected.Contains(id)
+                && device.Properties.TryGetValue(AepAddress, out var address)
+                && device.Properties.TryGetValue(AepAddressType, out var type)
+                && BluetoothRadioAddress.TryCreate(address, type, out var key))
+            {
+                if (!leAddresses.TryAdd(key, id) && leAddresses[key] != id)
+                    leAddresses[key] = Guid.Empty; // Ambiguous OS identity cannot identify a headset.
+            }
+        }
+
+        var signalTask = BluetoothAudioSignalReader.SampleAsync(leAddresses, token);
+        var batteriesTask = Task.WhenAll(groups.Select(async group =>
+        {
+            var id = group.Key;
+            var physical = connected.Contains(id);
+            var direct = UniquePercentage(group.Select(d => d.Properties.TryGetValue(Battery, out var value) ? Percent(value) : null));
+            if (!physical)
+                return (id, value: new BluetoothAudioTelemetry(direct, null, null, null));
+
+            var services = servicesTask.Result.Where(d => ContainerId(d, Container) == id).ToArray();
+            var readings = await Task.WhenAll(services.Select(d => ReadBatteryAsync(d.Id, token))).ConfigureAwait(false);
+            var telemetry = Combine(readings, direct);
+            if (telemetry == default)
+            {
+                // Windows HFP exposes a single device reading on the Hands-Free devnode.
+                var filter = $"System.Devices.ContainerId:=\"{id:B}\" AND System.Devices.Present:=System.StructuredQueryType.Boolean#True";
+                var nodes = await EnumerateAsync(filter, HandsFreeProperties, DeviceInformationKind.Device, token).ConfigureAwait(false);
+                var hfp = UniquePercentage(nodes.Where(d => d.Id.StartsWith(@"BTHENUM\{0000111e-", StringComparison.OrdinalIgnoreCase))
+                    .Select(d => d.Properties.TryGetValue(HfpBattery, out var value) ? Percent(value) : null));
+                telemetry = telemetry with { BatteryPercent = hfp };
+            }
+            return (id, value: telemetry);
+        }));
+        await Task.WhenAll(batteriesTask, signalTask).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        foreach (var (id, battery) in batteriesTask.Result)
+        {
+            var value = signalTask.Result.TryGetValue(id, out var strength) ? battery with { SignalDbm = strength } : battery;
+            if (value != default)
+                foreach (var device in groups[id])
+                    output[device.Id] = value;
+        }
+        return output;
+    }
+
+    private static async Task<IReadOnlyList<DeviceInformation>> EnumerateAsync(
+        string selector, List<string> properties, DeviceInformationKind kind, CancellationToken token)
     {
         try
         {
-            var devices = await DeviceInformation.FindAllAsync(
-                BluetoothDevice.GetDeviceSelectorFromPairingState(true),
-                RequestedProperties);
-            var gattBatteryDevices = await GetGattBatteryDevicesAsync();
-
-            var results = new List<BluetoothBatteryDevice>();
-            foreach (var device in devices)
-            {
-                var bluetoothDevice = await BluetoothDevice.FromIdAsync(device.Id);
-                var bluetoothAddress = bluetoothDevice is null
-                    ? null
-                    : bluetoothDevice.BluetoothAddress.ToString("X12");
-
-                results.Add(new BluetoothBatteryDevice(
-                    device.Name,
-                    ReadBatteryLevel(device) ?? ResolveGattBatteryLevel(device.Name, GetContainerIds(device), bluetoothAddress, gattBatteryDevices),
-                    GetContainerIds(device),
-                    bluetoothAddress));
-            }
-
-            AppLog.Information($"Paired Bluetooth battery devices. Count={results.Count}. Devices=[{string.Join(" | ", results.Select(device => $"{device.Name}: {device.BatteryLevel?.ToString() ?? "unavailable"}, Address={device.BluetoothAddress ?? "unavailable"}, Correlations=[{string.Join(',', device.ContainerIds)}]"))}].");
-            return results;
+            return await DeviceInformation.FindAllAsync(selector, properties, kind).AsTask(token).ConfigureAwait(false);
         }
-        catch (Exception exception)
+        catch (Exception ex) when (IsDeviceError(ex))
         {
-            AppLog.Error("Paired Bluetooth battery enumeration failed.", exception);
+            token.ThrowIfCancellationRequested();
             return [];
         }
     }
 
-    private static async Task<IReadOnlyList<GattBatteryDevice>> GetGattBatteryDevicesAsync()
+    private static async Task<BatteryReading> ReadBatteryAsync(string serviceId, CancellationToken token)
     {
-        var batteryServiceSelector = GattDeviceService.GetDeviceSelectorFromUuid(GattServiceUuids.Battery);
-        var services = await DeviceInformation.FindAllAsync(
-            batteryServiceSelector,
-            new[] { ContainerIdProperty, DeviceInstanceIdProperty });
-        var results = new List<GattBatteryDevice>();
-
-        foreach (var serviceInformation in services)
+        // WinRT may only acknowledge cancellation after the driver's own timeout.
+        // Return within the menu budget without reopening a still-pending service.
+        if (!ActiveBatteryReads.TryAdd(serviceId, 0))
+            return default;
+        var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var deadline = budget.Token;
+        budget.CancelAfter(TimeSpan.FromSeconds(3));
+        try
         {
-            var service = await GattDeviceService.FromIdAsync(serviceInformation.Id);
-            if (service is null)
-                continue;
-
-            var characteristicsResult = await service.GetCharacteristicsAsync();
-            if (characteristicsResult.Status != GattCommunicationStatus.Success)
-                continue;
-
-            var batteryCharacteristic = characteristicsResult.Characteristics
-                .FirstOrDefault(characteristic => characteristic.Uuid == GattCharacteristicUuids.BatteryLevel);
-            if (batteryCharacteristic is null)
-                continue;
-
-            var batteryResult = await batteryCharacteristic.ReadValueAsync();
-            if (batteryResult.Status != GattCommunicationStatus.Success)
-                continue;
-
-            var reader = DataReader.FromBuffer(batteryResult.Value);
-            var bluetoothLeDevice = await BluetoothLEDevice.FromIdAsync(service.DeviceId);
-            results.Add(new GattBatteryDevice(
-                string.IsNullOrWhiteSpace(bluetoothLeDevice?.Name)
-                    ? serviceInformation.Name
-                    : bluetoothLeDevice.Name,
-                reader.ReadByte(),
-                GetContainerIds(serviceInformation).Append(service.DeviceId).ToArray(),
-                TryGetGattBluetoothAddress(service.DeviceId)));
+            return await ReadBatteryCoreAsync(serviceId, budget).WaitAsync(deadline).ConfigureAwait(false);
         }
-
-        AppLog.Information($"GATT battery services. Count={results.Count}. Services=[{string.Join(" | ", results.Select(result => $"{result.Name}: {result.BatteryLevel}, Containers=[{string.Join(',', result.ContainerIds)}]"))}].");
-        return results;
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            return default;
+        }
     }
 
-    private static byte? ResolveGattBatteryLevel(
-        string bluetoothDeviceName,
-        IReadOnlyCollection<string> bluetoothContainerIds,
-        string? bluetoothAddress,
-        IReadOnlyList<GattBatteryDevice> gattBatteryDevices)
-    {
-        var matchingServices = gattBatteryDevices.Where(service =>
-            service.ContainerIds.Intersect(bluetoothContainerIds, StringComparer.OrdinalIgnoreCase).Any() ||
-            service.ContainerIds.Any(serviceId => bluetoothContainerIds.Any(bluetoothId => HaveSameBluetoothAddress(serviceId, bluetoothId))) ||
-            (!string.IsNullOrWhiteSpace(bluetoothAddress) &&
-             string.Equals(service.BluetoothAddress, bluetoothAddress, StringComparison.OrdinalIgnoreCase)) ||
-            HaveSameDeviceName(service.Name, bluetoothDeviceName));
-
-        return matchingServices.Select(service => (byte?)service.BatteryLevel).DefaultIfEmpty().Min();
-    }
-
-    public static async Task<DeviceInformation?> GetAudioDeviceDetailsAsync(string deviceId)
+    private static async Task<BatteryReading> ReadBatteryCoreAsync(string serviceId, CancellationTokenSource timeout)
     {
         try
         {
-            return await DeviceInformation.CreateFromIdAsync(deviceId, RequestedProperties);
+            using var service = await GattDeviceService.FromIdAsync(serviceId).AsTask(timeout.Token).ConfigureAwait(false);
+            if (service is null)
+                return default;
+            var result = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.BatteryLevel)
+                .AsTask(timeout.Token).ConfigureAwait(false);
+            if (result.Status != GattCommunicationStatus.Success || result.Characteristics.Count != 1)
+                return default;
+            var characteristic = result.Characteristics[0];
+            var formats = characteristic.PresentationFormats;
+            var role = formats.Count switch
+            {
+                0 => BatteryRole.Unlabeled,
+                1 => GetRole(formats[0].Namespace, formats[0].Description),
+                _ => BatteryRole.Other
+            };
+            if (role == BatteryRole.Other)
+                return default;
+            var read = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask(timeout.Token).ConfigureAwait(false);
+            if (read.Status != GattCommunicationStatus.Success || read.Value.Length != 1)
+                return default;
+            using var reader = DataReader.FromBuffer(read.Value);
+            return new(role, Percent(reader.ReadByte()));
         }
-        catch (ArgumentException exception)
+        catch (Exception ex) when (IsDeviceError(ex) || ex is OperationCanceledException)
         {
-            AppLog.Error($"Audio endpoint details could not be read for '{deviceId}'.", exception);
-            return null;
+            return default;
         }
-        catch (System.Runtime.InteropServices.COMException exception)
+        finally
         {
-            AppLog.Error($"Audio endpoint details could not be read for '{deviceId}'.", exception);
-            return null;
+            timeout.Dispose();
+            ActiveBatteryReads.TryRemove(serviceId, out _);
         }
     }
 
-    public static byte? ResolveBatteryLevel(
-        DeviceInformation? audioDevice,
-        string audioDeviceName,
-        IReadOnlyList<BluetoothBatteryDevice> bluetoothDevices)
+    internal static BluetoothAudioTelemetry Combine(IReadOnlyList<BatteryReading> readings, byte? endpoint)
     {
-        if (audioDevice is not null)
+        var left = UniquePercentage(readings.Where(r => r.Role == BatteryRole.Left).Select(r => r.Percent));
+        var right = UniquePercentage(readings.Where(r => r.Role == BatteryRole.Right).Select(r => r.Percent));
+        if (left.HasValue || right.HasValue)
+            return new(null, left, right, null);
+
+        var main = UniquePercentage(readings.Where(r => r.Role == BatteryRole.Main).Select(r => r.Percent));
+        if (!main.HasValue && readings.Count == 1 && readings[0].Role == BatteryRole.Unlabeled)
+            main = readings[0].Percent;
+        return new(main ?? endpoint, null, null, null);
+    }
+
+    private static byte? UniquePercentage(IEnumerable<byte?> readings)
+    {
+        byte? result = null;
+        foreach (var reading in readings)
         {
-            var directBatteryLevel = ReadBatteryLevel(audioDevice);
-            if (directBatteryLevel.HasValue)
-                return directBatteryLevel;
-
-            var audioContainerIds = GetContainerIds(audioDevice);
-            var containerMatch = bluetoothDevices.FirstOrDefault(bluetoothDevice =>
-                bluetoothDevice.BatteryLevel.HasValue &&
-                bluetoothDevice.ContainerIds.Intersect(audioContainerIds, StringComparer.OrdinalIgnoreCase).Any());
-
-            if (containerMatch is not null)
-                return containerMatch.BatteryLevel;
+            if (!reading.HasValue)
+                continue;
+            if (result.HasValue && result != reading)
+                return null;
+            result = reading;
         }
-
-        var normalizedAudioName = NormalizeName(audioDeviceName);
-        var nameMatch = bluetoothDevices.FirstOrDefault(bluetoothDevice =>
-        {
-            if (!bluetoothDevice.BatteryLevel.HasValue)
-                return false;
-
-            var normalizedBluetoothName = NormalizeName(bluetoothDevice.Name);
-            return normalizedAudioName.Contains(normalizedBluetoothName, StringComparison.OrdinalIgnoreCase) ||
-                   normalizedBluetoothName.Contains(normalizedAudioName, StringComparison.OrdinalIgnoreCase);
-        });
-
-        return nameMatch?.BatteryLevel;
+        return result;
     }
 
-    private static byte? ReadBatteryLevel(DeviceInformation device)
+    // Bluetooth SIG GATT Namespace Descriptors (BAS 1.1 §3.1.2.1 / CAP §7.5.1).
+    internal static BatteryRole GetRole(byte formatNamespace, ushort description) => (formatNamespace, description) switch
     {
-        if (!device.Properties.TryGetValue(BatteryLifeProperty, out var value) || value is null)
-            return null;
+        (1, 0x0106) => BatteryRole.Main,
+        (1, 0x010D) => BatteryRole.Left,
+        (1, 0x010E) => BatteryRole.Right,
+        _ => BatteryRole.Other
+    };
 
-        return value switch
-        {
-            byte byteValue => byteValue,
-            ushort ushortValue when ushortValue <= 100 => (byte)ushortValue,
-            uint uintValue when uintValue <= 100 => (byte)uintValue,
-            int intValue when intValue is >= 0 and <= 100 => (byte)intValue,
-            _ => null
-        };
-    }
-
-    private static IReadOnlyCollection<string> GetContainerIds(DeviceInformation device) =>
-        new[] { ContainerIdProperty, DeviceInstanceIdProperty }
-            .Where(propertyName => device.Properties.TryGetValue(propertyName, out var value) && value is not null)
-            .Select(propertyName => device.Properties[propertyName]?.ToString())
-            .OfType<string>()
-            .ToArray();
-
-    private static bool HaveSameBluetoothAddress(string left, string right)
+    internal static byte? Percent(object? value) => value switch
     {
-        var leftAddress = TryGetBluetoothAddress(left);
-        var rightAddress = TryGetBluetoothAddress(right);
-        return leftAddress is not null && string.Equals(leftAddress, rightAddress, StringComparison.OrdinalIgnoreCase);
-    }
+        byte b when b <= 100 => b,
+        ushort n when n <= 100 => (byte)n,
+        uint n when n <= 100 => (byte)n,
+        int n when n is >= 0 and <= 100 => (byte)n,
+        _ => null
+    };
 
-    private static string? TryGetBluetoothAddress(string value)
-    {
-        var match = Regex.Match(value, "DEV_([0-9A-F]{12})", RegexOptions.IgnoreCase);
-        return match.Success ? match.Groups[1].Value : null;
-    }
+    private static Guid? ContainerId(DeviceInformation device, string key) =>
+        device.Properties.TryGetValue(key, out var value) && value is Guid id && id != Guid.Empty && id != ComputerContainer ? id : null;
 
-    private static string? TryGetGattBluetoothAddress(string deviceId)
-    {
-        var match = Regex.Match(
-            deviceId,
-            "-(?<address>(?:[0-9a-f]{2}:){5}[0-9a-f]{2})#GATT",
-            RegexOptions.IgnoreCase);
-        return match.Success ? match.Groups["address"].Value.Replace(":", string.Empty) : null;
-    }
+    internal static bool IsDeviceError(Exception ex) =>
+        ex is UnauthorizedAccessException or COMException or InvalidOperationException or ArgumentException or IOException;
 
-    private static bool HaveSameDeviceName(string left, string right)
-    {
-        var normalizedLeft = NormalizeName(left);
-        var normalizedRight = NormalizeName(right);
-        return !string.IsNullOrEmpty(normalizedLeft) &&
-               !string.IsNullOrEmpty(normalizedRight) &&
-               (normalizedLeft.Contains(normalizedRight, StringComparison.OrdinalIgnoreCase) ||
-                normalizedRight.Contains(normalizedLeft, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static string NormalizeName(string value)
-    {
-        var openParenthesis = value.IndexOf('(');
-        var closeParenthesis = value.LastIndexOf(')');
-        if (openParenthesis >= 0 && closeParenthesis > openParenthesis)
-            value = value[(openParenthesis + 1)..closeParenthesis];
-
-        return value.Trim();
-    }
+    internal readonly record struct BatteryReading(BatteryRole Role, byte? Percent);
+    internal enum BatteryRole { Other, Unlabeled, Main, Left, Right }
 }

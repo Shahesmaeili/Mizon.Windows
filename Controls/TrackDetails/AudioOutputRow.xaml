@@ -1,0 +1,42 @@
+<UserControl x:Class="Mizon.Windows.Controls.TrackDetails.AudioOutputRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False" AutomationProperties.AccessibilityView="Raw">
+    <UserControl.Resources>
+        <Style x:Key="MetricTag" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+        <Style x:Key="MetricText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextReadingOrder" Value="DetectFromContent"/>
+            <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel VerticalAlignment="Center" Spacing="4">
+        <TextBlock x:Name="DeviceTitle" FontSize="13" FontWeight="SemiBold" AutomationProperties.AccessibilityView="Raw"
+                   TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
+        <WrapPanel x:Name="Metrics" ItemSpacing="4" LineSpacing="3" Visibility="Collapsed">
+            <Border x:Name="VolumeTag" Style="{StaticResource MetricTag}">
+                <TextBlock x:Name="VolumeText" Style="{StaticResource MetricText}"
+                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+            </Border>
+            <Border x:Name="BatteryTag" Style="{StaticResource MetricTag}">
+                <TextBlock x:Name="BatteryText" Style="{StaticResource MetricText}"/>
+            </Border>
+            <Border x:Name="RightBatteryTag" Style="{StaticResource MetricTag}">
+                <TextBlock x:Name="RightBatteryText" Style="{StaticResource MetricText}"/>
+            </Border>
+            <Border x:Name="SignalTag" Style="{StaticResource MetricTag}">
+                <TextBlock x:Name="SignalText" Style="{StaticResource MetricText}"/>
+            </Border>
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

@@ -1,6 +1,7 @@
 using System;
-using System.Collections.Concurrent;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace Mizon.Windows.Services;
 
@@ -12,7 +13,8 @@ internal readonly record struct AudioEndpointVolumeState(int Percentage, bool Is
 /// <summary>Reads and adjusts the Windows master volume of an individual render endpoint.</summary>
 internal static partial class AudioEndpointVolumeReader
 {
-    private static readonly ConcurrentDictionary<string, byte> LoggedFailures = new(StringComparer.Ordinal);
+    private static int _loggedReadFailure;
+    private static int _loggedWriteFailure;
 
     private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
     private static readonly Guid EnumeratorInterface = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
@@ -77,9 +79,11 @@ internal static partial class AudioEndpointVolumeReader
             var percentage = (int)Math.Round(Math.Clamp(level, 0f, 1f) * 100f, MidpointRounding.AwayFromZero);
             return new(percentage, muted != 0);
         }
-        catch (Exception error) when (error is COMException or ArgumentException or UnauthorizedAccessException or InvalidCastException)
+        catch (Exception error) when (error is COMException or IOException or ArgumentException or UnauthorizedAccessException or InvalidCastException)
         {
-            LogFailureOnce(deviceId, requestedPercentage.HasValue ? "Unable to set endpoint volume" : "Unable to read endpoint volume", error);
+            ref int logged = ref (requestedPercentage.HasValue ? ref _loggedWriteFailure : ref _loggedReadFailure);
+            if (Interlocked.Exchange(ref logged, 1) == 0)
+                AppLog.Error(requestedPercentage.HasValue ? "Unable to set endpoint volume." : "Unable to read endpoint volume.", error);
             return null;
         }
         finally
@@ -102,18 +106,17 @@ internal static partial class AudioEndpointVolumeReader
     [LibraryImport("ole32.dll")]
     private static partial int CoCreateInstance(in Guid clsid, nint outer, uint context, in Guid iid, out nint instance);
 
-    private static void LogFailureOnce(string deviceId, string message, Exception exception)
-    {
-        if (LoggedFailures.TryAdd(deviceId, 0))
-            AppLog.Error($"{message} for '{deviceId}'.", exception);
-    }
-
     private static string GetEndpointId(string deviceInterfaceId)
     {
-        var parts = deviceInterfaceId.Split('#');
-        return parts.Length >= 3 && string.Equals(parts[1], "MMDEVAPI", StringComparison.OrdinalIgnoreCase)
-            ? parts[2]
-            : deviceInterfaceId;
+        var first = deviceInterfaceId.IndexOf('#');
+        const string prefix = "#MMDEVAPI#";
+        if (first < 0 || !deviceInterfaceId.AsSpan(first).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return deviceInterfaceId;
+
+        var endpoint = deviceInterfaceId.AsSpan(first + prefix.Length);
+        var end = endpoint.IndexOf('#');
+        // IMMDeviceEnumerator.GetDevice takes a null-terminated LPCWSTR.
+        return (end < 0 ? endpoint : endpoint[..end]).ToString();
     }
 
 }

@@ -17,8 +17,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Devices.Enumeration;
-using Windows.Media.Devices;
 using Color = Windows.UI.Color;
 using SolidColorBrush = Microsoft.UI.Xaml.Media.SolidColorBrush;
 using Mizon.API.Client.Operations.Media;
@@ -45,15 +43,7 @@ public partial class MusicPageViewModel : MainViewModel
     private readonly Mizon.API.Client.Operations.Media.MediaDownloader _mediaDownloader;
     private readonly RgbMusicLightingService _rgbMusicLightingService;
 
-    private DeviceWatcher? _audioRenderDeviceWatcher;
-    private readonly DispatcherQueueTimer _audioDeviceDetailsTimer;
     private readonly DispatcherQueueTimer _musicListenerPositionTimer;
-    private (AudioDeviceItemViewModel Device, int Percentage)? _pendingEndpointVolume;
-    private AudioDeviceItemViewModel? _writingEndpointVolumeDevice;
-    private bool _isAudioRenderWatcherRunning;
-    private bool _isAudioDeviceDetailsRefreshing;
-    private bool _audioDeviceDetailsRefreshPending;
-    private readonly HashSet<string> _batteryCheckedDeviceIds = [];
     private readonly HashSet<Guid> _musicListenerAvatarMediaIds = [];
     private readonly Dictionary<Guid, string> _musicListenerAvatarPaths = [];
     private long _lastMusicPresencePublishTick;
@@ -507,21 +497,6 @@ public partial class MusicPageViewModel : MainViewModel
             position,
             _audioPlayerService.AudioPlayerState == AudioPlayerState.Playing);
     }
-    public AudioDeviceItemViewModel? SelectedAudioDevice
-    {
-        get => field;
-        private set => SetField(ref field, value);
-    }
-
-
-
-    internal bool IsAudioDeviceSwitchPending
-    {
-        get => field;
-        private set => SetField(ref field, value);
-    }
-
-    public ObservableCollection<AudioDeviceItemViewModel> AudioDevices { get; } = [];
     public ObservableCollection<EqualizerBarItemViewModel> Bars { get; } = [];
     public ObservableCollection<EqualizerCommentItemViewModel> EqualizerComments { get; } = [];
     private readonly Dictionary<TimeSpan, int> _commentStacks = [];
@@ -853,7 +828,6 @@ public partial class MusicPageViewModel : MainViewModel
         {
             // Library/list navigation must not cancel a background queue's song load.
             _musicLoadCancellationTokenSource?.Cancel();
-            StopAudioRenderWatching();
             _musicListenerPositionTimer.Stop();
             MusicListeners.Clear();
             _musicListenerAvatarMediaIds.Clear();
@@ -890,11 +864,6 @@ public partial class MusicPageViewModel : MainViewModel
             if (HasCurrentTrackSource)
                 UpdatePlaybackPosition(_audioPlayerService.Position);
 
-            if (NavigationService.CurrentInternalPage is MusicsPage)
-            {
-                StartAudioRenderWatching();
-                _ = LoadAudioRenders();
-            }
             LoadHardCodedVocalSegments();
             await GetMusicCommentsAsync(musicPublicId, cancellationToken);
             if (IsCurrentMusicLoad(musicPublicId, cancellationToken) && NavigationService.CurrentInternalPage is MusicsPage)
@@ -1811,323 +1780,6 @@ public partial class MusicPageViewModel : MainViewModel
             AppLog.Error($"Music playlist cover could not be downloaded. MediaPublicId='{coverMediaPublicId}'.", exception);
         }
     }
-
-    private async Task LoadAudioRenders()
-    {
-        var watcher = _audioRenderDeviceWatcher;
-        if (!IsCurrentAudioRenderWatcher(watcher))
-            return;
-
-        try
-        {
-            var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector());
-            AppLog.Information($"Audio render enumeration completed. Count={devices.Count}. Devices=[{string.Join(" | ", devices.Select(device => $"{device.Name} ({device.Id})"))}].");
-            _dispatcherQueue.TryEnqueue(() =>
-            {
-                if (!IsCurrentAudioRenderWatcher(watcher))
-                    return;
-
-                SynchronizeAudioDevices(devices);
-                _ = RefreshAudioDeviceDetailsAsync();
-            });
-        }
-        catch (Exception exception)
-        {
-            Debug.WriteLine($"Unable to enumerate audio render devices: {exception}");
-            AppLog.Error("Unable to enumerate audio render devices.", exception);
-        }
-    }
-
-    private void StartAudioRenderWatching()
-    {
-        if (_isAudioRenderWatcherRunning)
-            return;
-
-        _audioRenderDeviceWatcher = DeviceInformation.CreateWatcher(MediaDevice.GetAudioRenderSelector());
-        _audioRenderDeviceWatcher.Added += AudioRenderDeviceWatcherAdded;
-        _audioRenderDeviceWatcher.Removed += AudioRenderDeviceWatcherRemoved;
-        _audioRenderDeviceWatcher.Updated += AudioRenderDeviceWatcherUpdated;
-        _audioRenderDeviceWatcher.Start();
-        _audioDeviceDetailsTimer.Start();
-        _isAudioRenderWatcherRunning = true;
-        AppLog.Information("Audio render device watcher started.");
-    }
-
-    private void StopAudioRenderWatching()
-    {
-        _isAudioRenderWatcherRunning = false;
-        _audioDeviceDetailsRefreshPending = false;
-        _batteryCheckedDeviceIds.Clear();
-
-        if (_audioRenderDeviceWatcher is not null)
-        {
-            _audioRenderDeviceWatcher.Added -= AudioRenderDeviceWatcherAdded;
-            _audioRenderDeviceWatcher.Removed -= AudioRenderDeviceWatcherRemoved;
-            _audioRenderDeviceWatcher.Updated -= AudioRenderDeviceWatcherUpdated;
-            _audioRenderDeviceWatcher.Stop();
-        }
-
-        _audioRenderDeviceWatcher = null;
-        _audioDeviceDetailsTimer.Stop();
-        AppLog.Information("Audio render device watcher stopped.");
-    }
-
-    private bool IsCurrentAudioRenderWatcher(DeviceWatcher? watcher) =>
-        _isAudioRenderWatcherRunning && watcher is not null && ReferenceEquals(watcher, _audioRenderDeviceWatcher);
-
-    private void AudioRenderDeviceWatcherRemoved(DeviceWatcher sender, DeviceInformationUpdate args)
-    {
-        AppLog.Information($"Audio render device removed. Id='{args.Id}'.");
-        _dispatcherQueue.TryEnqueue(() =>
-        {
-            if (!IsCurrentAudioRenderWatcher(sender))
-                return;
-
-            _batteryCheckedDeviceIds.Remove(args.Id);
-            var audioDevice = AudioDevices.FirstOrDefault(device => device.Id == args.Id);
-            if (audioDevice is null)
-                return;
-
-            var wasSelected = SelectedAudioDevice?.Id == args.Id;
-            AudioDevices.Remove(audioDevice);
-
-            if (wasSelected)
-                SelectDefaultAudioDevice();
-        });
-    }
-
-    private void AudioRenderDeviceWatcherAdded(DeviceWatcher sender, DeviceInformation args)
-    {
-        AppLog.Information($"Audio render device added. Name='{args.Name}', Id='{args.Id}'.");
-        _dispatcherQueue.TryEnqueue(() =>
-        {
-            if (IsCurrentAudioRenderWatcher(sender))
-                UpsertAudioDevice(args);
-        });
-    }
-
-    private void AudioRenderDeviceWatcherUpdated(DeviceWatcher sender, DeviceInformationUpdate args) =>
-        _dispatcherQueue.TryEnqueue(() =>
-        {
-            if (IsCurrentAudioRenderWatcher(sender))
-                _ = RefreshAudioRenderAfterUpdateAsync(args.Id);
-        });
-
-    private async Task RefreshAudioRenderAfterUpdateAsync(string deviceId)
-    {
-        AppLog.Information($"Audio render device updated. Id='{deviceId}'.");
-        _batteryCheckedDeviceIds.Remove(deviceId);
-        await LoadAudioRenders();
-    }
-
-    private void SynchronizeAudioDevices(IEnumerable<DeviceInformation> devices)
-    {
-        var currentDevices = devices.ToDictionary(device => device.Id, StringComparer.Ordinal);
-
-        for (var index = AudioDevices.Count - 1; index >= 0; index--)
-        {
-            if (!currentDevices.ContainsKey(AudioDevices[index].Id))
-            {
-                _batteryCheckedDeviceIds.Remove(AudioDevices[index].Id);
-                AudioDevices.RemoveAt(index);
-            }
-        }
-
-        foreach (var device in currentDevices.Values)
-            UpsertAudioDevice(device);
-
-        if (SelectedAudioDevice is null || !AudioDevices.Any(device => device.Id == SelectedAudioDevice.Id))
-            SelectDefaultAudioDevice();
-    }
-
-    private void UpsertAudioDevice(DeviceInformation device)
-    {
-        var existing = AudioDevices.FirstOrDefault(audioDevice => audioDevice.Id == device.Id);
-        if (existing is not null)
-        {
-            existing.Title = device.Name;
-            existing.DeviceInformation = device;
-            return;
-        }
-
-        AudioDevices.Add(new AudioDeviceItemViewModel
-        {
-            Id = device.Id,
-            Title = device.Name,
-            DeviceInformation = device
-        });
-    }
-
-    private async void AudioDeviceDetailsTimer_Tick(DispatcherQueueTimer sender, object args) =>
-        await RefreshAudioDeviceDetailsAsync();
-
-    private async Task RefreshAudioDeviceDetailsAsync()
-    {
-        if (!_isAudioRenderWatcherRunning)
-            return;
-
-        // Timer ticks and watcher bursts share one refresh. A request arriving during
-        // an await asks for one fresh pass instead of starting overlapping device I/O.
-        _audioDeviceDetailsRefreshPending = true;
-        if (_isAudioDeviceDetailsRefreshing)
-            return;
-
-        _isAudioDeviceDetailsRefreshing = true;
-        try
-        {
-            while (_audioDeviceDetailsRefreshPending && _isAudioRenderWatcherRunning)
-            {
-                _audioDeviceDetailsRefreshPending = false;
-                var watcher = _audioRenderDeviceWatcher;
-                try
-                {
-                    var devices = AudioDevices.ToArray();
-                    var hasUncheckedBatteryDevices = devices.Any(device => !_batteryCheckedDeviceIds.Contains(device.Id));
-                    var bluetoothBatteryDevices = hasUncheckedBatteryDevices
-                        ? await BluetoothBatteryReader.GetPairedDevicesAsync()
-                        : [];
-
-                    if (!IsCurrentAudioRenderWatcher(watcher))
-                        continue;
-
-                    var volumeTasks = devices.Select(async device => new
-                    {
-                        Device = device,
-                        VolumeRevision = device.VolumeRevision,
-                        Volume = await Task.Run(() => AudioEndpointVolumeReader.TryGetState(device.Id)),
-                        BatteryLevel = await TryReadBatteryLevelAsync(device, bluetoothBatteryDevices, watcher)
-                    });
-
-                    var results = await Task.WhenAll(volumeTasks);
-                    if (!IsCurrentAudioRenderWatcher(watcher))
-                        continue;
-
-                    foreach (var result in results)
-                    {
-                        if (!AudioDevices.Contains(result.Device))
-                            continue;
-
-                        var canApplyVolume = result.VolumeRevision == result.Device.VolumeRevision &&
-                            !ReferenceEquals(_writingEndpointVolumeDevice, result.Device);
-                        var volumeChanged = canApplyVolume && result.Device.OutputVolume != result.Volume;
-                        var batteryChanged = result.BatteryLevel.HasValue && result.Device.BatteryLevel != result.BatteryLevel;
-                        if (canApplyVolume && result.Volume is not null)
-                            result.Device.OutputVolume = result.Volume;
-                        if (result.BatteryLevel.HasValue)
-                            result.Device.BatteryLevel = result.BatteryLevel;
-
-                        if (volumeChanged || batteryChanged)
-                            AppLog.Information($"Audio device details. Name='{result.Device.Title}', Volume={result.Device.OutputVolume?.Percentage.ToString() ?? "unavailable"}, Battery={result.BatteryLevel?.ToString() ?? "unavailable"}.");
-                    }
-                }
-                catch (Exception exception)
-                {
-                    AppLog.Error("Audio device details refresh failed.", exception);
-                }
-            }
-        }
-        finally
-        {
-            _isAudioDeviceDetailsRefreshing = false;
-        }
-    }
-
-    private async Task<byte?> TryReadBatteryLevelAsync(
-        AudioDeviceItemViewModel device,
-        IReadOnlyList<BluetoothBatteryDevice> bluetoothBatteryDevices,
-        DeviceWatcher? watcher)
-    {
-        if (!IsCurrentAudioRenderWatcher(watcher) || !AudioDevices.Contains(device)
-            || _batteryCheckedDeviceIds.Contains(device.Id))
-            return null;
-
-        _batteryCheckedDeviceIds.Add(device.Id);
-        var audioDeviceDetails = await BluetoothBatteryReader.GetAudioDeviceDetailsAsync(device.Id);
-        var batteryLevel = BluetoothBatteryReader.ResolveBatteryLevel(audioDeviceDetails, device.Title, bluetoothBatteryDevices);
-        AppLog.Information($"Battery resolution. AudioDevice='{device.Title}', Value={batteryLevel?.ToString() ?? "unavailable"}.");
-        return batteryLevel;
-    }
-
-    private void SelectDefaultAudioDevice()
-    {
-        var systemDefaultId = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default);
-        var device = AudioDevices.FirstOrDefault(item => item.Id == systemDefaultId) ?? AudioDevices.FirstOrDefault();
-        if (device is null)
-            SelectedAudioDevice = null;
-        else
-            _ = SelectAudioDeviceAsync(device);
-    }
-
-    internal async Task<bool> SelectAudioDeviceAsync(AudioDeviceItemViewModel device)
-    {
-        if (IsAudioDeviceSwitchPending || !AudioDevices.Contains(device))
-            return false;
-        if (SelectedAudioDevice?.Id == device.Id)
-            return true;
-
-        IsAudioDeviceSwitchPending = true;
-        try
-        {
-            await _audioPlayerService.ChangeOutputDeviceAsync(device.DeviceInformation);
-            var stillConnected = AudioDevices.Contains(device);
-            SelectedAudioDevice = stillConnected ? device : null;
-            return stillConnected;
-        }
-        catch (Exception exception)
-        {
-            AppLog.Error("Unable to switch audio output from the music page.", exception);
-            return false;
-        }
-        finally
-        {
-            IsAudioDeviceSwitchPending = false;
-        }
-    }
-
-    internal void QueueSelectedOutputVolume(int percentage)
-    {
-        if (!IsAudioDeviceSwitchPending && SelectedAudioDevice is { OutputVolume: not null } device)
-        {
-            device.VolumeRevision++;
-            _pendingEndpointVolume = (device, Math.Clamp(percentage, 0, 100));
-            if (_writingEndpointVolumeDevice is null)
-                _ = ApplyOutputVolumeChangesAsync();
-        }
-    }
-
-    private async Task ApplyOutputVolumeChangesAsync()
-    {
-        while (_pendingEndpointVolume is { } request)
-        {
-            _pendingEndpointVolume = null;
-            if (!ReferenceEquals(SelectedAudioDevice, request.Device) || !AudioDevices.Contains(request.Device))
-                continue;
-
-            _writingEndpointVolumeDevice = request.Device;
-            try
-            {
-                var state = await Task.Run(() =>
-                    AudioEndpointVolumeReader.TrySetVolumePercentage(request.Device.Id, request.Percentage));
-                request.Device.VolumeRevision++;
-                if (_pendingEndpointVolume is null && ReferenceEquals(SelectedAudioDevice, request.Device))
-                {
-                    if (state is { } value)
-                        request.Device.OutputVolume = value;
-                    else
-                        OutputVolumeChangeFailed?.Invoke(this, EventArgs.Empty);
-                }
-
-                // Coalesce fast dragging or a held gamepad direction without losing the final value.
-                await Task.Delay(35);
-            }
-            finally
-            {
-                _writingEndpointVolumeDevice = null;
-            }
-        }
-    }
-
-    internal event EventHandler? OutputVolumeChangeFailed;
 
     private async Task<bool> GetMusicAsync(Guid musicPublicId, CancellationToken cancellationToken)
     {

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <WindowsSdkPackageVersion>10.0.26100.75</WindowsSdkPackageVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Services/BluetoothAudioTelemetry.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/BluetoothBatteryReader.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/BluetoothAudioSignalReader.cs" Link="Production/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,124 @@
+using System.Diagnostics;
+using Mizon.Windows.Services;
+using Mizon.Windows.ViewModels;
+using Mizon.Windows.ViewModels.Items;
+using Windows.Media.Devices;
+using Windows.System;
+
+await CheckVolumeRacesAsync();
+
+var controller = DispatcherQueueController.CreateOnDedicatedThread();
+var queue = controller.DispatcherQueue;
+var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+try
+{
+    if (!queue.TryEnqueue(async () =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new QueueContext(queue));
+        var page = new MusicPageViewModel(queue);
+        try
+        {
+            var elapsed = Stopwatch.StartNew();
+            page.StartAudioRenderWatching();
+            Check(!page.IsAudioDeviceListReady, "initial discovery is pending");
+            page.SetAudioOutputMenuOpen(true);
+            await BluetoothBatteryReader.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            while (page.SelectedAudioDevice?.OutputVolume is null && elapsed.Elapsed < TimeSpan.FromSeconds(5))
+                await Task.Delay(10);
+            Check(page.SelectedAudioDevice?.OutputVolume is { Percentage: >= 0 and <= 100 }, "real volume available while Bluetooth is pending");
+            Check(page.IsAudioDeviceListReady, "device list ready when the watcher completed");
+            Check(!BluetoothBatteryReader.Cancelled.Task.IsCompleted, "Bluetooth was still pending");
+            var selected = page.SelectedAudioDevice!;
+            Console.WriteLine($"Real render endpoint was selected and read in {elapsed.ElapsedMilliseconds} ms; volume={selected.OutputVolume!.Value.Percentage}%.");
+            Check(string.Equals(selected.Id, MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default), StringComparison.OrdinalIgnoreCase),
+                "default endpoint selected");
+
+            page.SetAudioOutputMenuOpen(false);
+            await BluetoothBatteryReader.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(1));
+            Check(page.SelectedAudioDevice == selected && selected.OutputVolume.HasValue, "closing picker preserves selected volume");
+            page.SetAudioOutputMenuOpen(true);
+            Check(BluetoothBatteryReader.Calls == 1, "rapid reopen coalesces old and new work");
+            BluetoothBatteryReader.FinishFirst.SetResult();
+            var retry = Stopwatch.StartNew();
+            while (selected.Telemetry.LeftBatteryPercent is null && retry.Elapsed < TimeSpan.FromSeconds(1))
+                await Task.Delay(5);
+            Check(selected.Telemetry.LeftBatteryPercent == 43 && selected.Telemetry.RightBatteryPercent == 74,
+                "reopen refreshes immediately after previous read unwinds");
+            page.SetAudioOutputMenuOpen(false);
+            page.SetAudioOutputMenuOpen(true);
+            Check(BluetoothBatteryReader.Calls == 2 && selected.Telemetry.LeftBatteryPercent == 43,
+                "quick reopen reuses fresh sample");
+            page.SetAudioOutputMenuOpen(false);
+            page.ExpireBluetoothSample();
+            page.SetAudioOutputMenuOpen(true);
+            Check(selected.Telemetry == default && selected.OutputVolume.HasValue, "expired samples hidden during refresh");
+            page.StopAudioRenderWatching();
+            Check(!page.IsAudioDeviceListReady && page.SelectedAudioDevice is null && page.AudioDevices.Count == 0, "inactive page cleared");
+            page.StartAudioRenderWatching();
+            var deadline = Stopwatch.StartNew();
+            while (page.SelectedAudioDevice?.OutputVolume is null && deadline.Elapsed < TimeSpan.FromSeconds(5))
+                await Task.Delay(10);
+            Check(page.SelectedAudioDevice?.Id == selected.Id && page.SelectedAudioDevice != selected &&
+                page.SelectedAudioDevice.OutputVolume.HasValue, "fresh volume and restored selection on page re-entry");
+            page.StopAudioRenderWatching();
+            completed.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            page.StopAudioRenderWatching();
+            completed.TrySetException(error);
+        }
+    })) throw new Exception("Could not start dispatcher test.");
+    await completed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+}
+finally { await controller.ShutdownQueueAsync(); }
+Console.WriteLine("Output volume, lifecycle, stale reads and Bluetooth isolation passed.");
+
+static async Task CheckVolumeRacesAsync()
+{
+    var device = new AudioDeviceItemViewModel { Id = "synthetic", Title = "synthetic", DeviceInformation = null! };
+    Check(device.OutputVolume is null && !device.IsVolumeUnavailable, "initial volume is pending");
+    await device.RefreshVolumeAsync(default, _ => null);
+    Check(!device.IsVolumeUnavailable, "initial transient failure does not display unavailability");
+    await device.RefreshVolumeAsync(default, _ => null);
+    Check(device.IsVolumeUnavailable && device.OutputVolume is null, "repeated failure is unavailable");
+    var known = new AudioEndpointVolumeState(42, true);
+    await device.RefreshVolumeAsync(default, _ => known);
+    Check(device.OutputVolume == known && known.IsSilent && !device.IsVolumeUnavailable, "read restores muted endpoint");
+    await device.RefreshVolumeAsync(default, _ => null);
+    Check(device.OutputVolume == known && !device.IsVolumeUnavailable, "transient failure retains last read");
+    await CheckLateRead(cancel: false);
+    await CheckLateRead(cancel: true);
+
+    async Task CheckLateRead(bool cancel)
+    {
+        using var release = new ManualResetEventSlim();
+        using var lifetime = new CancellationTokenSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reading = device.RefreshVolumeAsync(lifetime.Token, _ =>
+        {
+            entered.SetResult();
+            return release.Wait(TimeSpan.FromSeconds(2)) ? new(80, false) : throw new TimeoutException();
+        });
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        try
+        {
+            await device.RefreshVolumeAsync(default, _ => throw new Exception("Overlapping read was allowed."));
+            if (cancel) lifetime.Cancel();
+            else device.VolumeRevision++; // A slider write supersedes this read.
+        }
+        finally { release.Set(); }
+        await reading;
+        Check(device.OutputVolume == known && !device.IsVolumeUnavailable, "superseded read was ignored");
+    }
+}
+
+static void Check(bool success, string message)
+{
+    if (!success) throw new Exception(message);
+}
+
+file sealed class QueueContext(DispatcherQueue queue) : SynchronizationContext
+{
+    public override void Post(SendOrPostCallback d, object? state) => queue.TryEnqueue(() => d(state));
+}

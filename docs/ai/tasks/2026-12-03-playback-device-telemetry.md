@@ -1,0 +1,27 @@
+# Track playback device readings
+
+The Windows track detail page owns this change. The integration base was
+`3087deb512d682f1f174031e5219d0992ad9547e`. Server and SDK contracts are unaffected.
+
+## What changed
+
+The old page waited for track loading and a paired-device Bluetooth scan before displaying Core Audio volume. It treated missing data as a failed read. It also matched batteries by display name and sometimes used the minimum of several cells, which could substitute an external battery for the earbuds.
+
+The page now starts its render watcher on entry and reads each endpoint independently. Opening the picker refreshes volume immediately. A pending read and a confirmed failure have distinct UI states. A transient failure preserves the latest known volume and reads predating a slider write cannot overwrite the user's change.
+
+Battery services are correlated to a render endpoint's physical device container. Bluetooth SIG presentation descriptors identify the sides. Devices with one verified device-wide reading get one tag. A missing side has no tag. Opening the picker can briefly sample passive BLE advertisements whose address and address type match a paired radio on the same physical device. Only fresh RSSI is used. The visible signal percentage is an estimate on a −90 to −50 dBm scale. Its accessible description and tooltip include the raw measurement.
+
+The picker samples Bluetooth at most once per 15-second interval while displayed in the normal steady state. Page exit and closing the picker cancel pending radio work. The previous application-start battery diagnostic was removed.
+
+## Verification
+
+On the connected Galaxy Buds3, the two Battery Services identified left (`0x010D`) and right (`0x010E`) and reported 93% and 94% in an uncached read. An external cell (`0x0110`) was excluded. The same headset supplied a fresh BLE signal and the built-in speakers had no Bluetooth tags. Measurements are snapshots and vary over time.
+
+A combined run opened the production picker view model with both real readers on a Windows dispatcher. The playback switch was a test double to preserve the audio route. Selected volume reached 55% at 65 ms. The two buds then reported 92% and 94% and a fresh −57 dBm signal at 1,508 ms. The second reading did not gate the first.
+
+- `Mcp/Mizon.Windows.OutputVolume.Tests` exercises the production watcher, volume state and native endpoint reader. With a deliberately stalled Bluetooth reader and a playback test double, initial selected volume arrived in 40 ms on .NET 11 Release and 39 ms with x64 NativeAOT. These timings end at the view model.
+- `Mcp/Mizon.Windows.BluetoothAudio.Tests` checks the SIG battery roles, missing or conflicting data, zero values, address types, RSSI freshness and cancellation. Its optional `--live` flag reads connected outputs without changing them.
+- MCP reuses the active track detail grant. Its isolated access tests cover different earbud values, a real zero and missing data after an output change. Radio addresses, endpoint IDs and device names are excluded from this contract.
+- Headless bilingual row checks cover missing metrics, mute, real zero, independent sides and RSSI formatting. Visual layout, spoken output and physical controller navigation have not been verified on hardware.
+
+Reference specifications are the [Bluetooth Battery Service](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/BAS_v1.1/out/en/index-en.html) and [Windows Bluetooth LE advertisement RSSI](https://learn.microsoft.com/en-us/windows/uwp/devices-sensors/ble-beacon).

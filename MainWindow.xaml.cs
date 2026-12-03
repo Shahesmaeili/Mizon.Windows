@@ -8,12 +8,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using WinRT.Interop;
 using Mizon.Windows.ViewModels;
-using System.Diagnostics;
-using System.Linq;
 using System.ComponentModel;
-using Windows.Devices.Bluetooth.GenericAttributeProfile;
-using Windows.Devices.Enumeration;
-using Windows.Storage.Streams;
 using Windows.UI.WindowManagement;
 
 namespace Mizon.Windows;
@@ -241,65 +236,7 @@ public sealed partial class MainWindow : Window
          originalY));
     }
 
-    public static async Task GetBluetoothBatteryAsync()
-    {
-        // Battery Service UUID
-        var batteryServiceSelector =
-            GattDeviceService.GetDeviceSelectorFromUuid(
-                GattServiceUuids.Battery);
-
-        var devices = await DeviceInformation.FindAllAsync(batteryServiceSelector);
-
-        if (devices.Count == 0)
-        {
-            Console.WriteLine("❌ No Bluetooth device with Battery Service found.");
-            return;
-        }
-
-        foreach (var device in devices)
-        {
-            Debug.WriteLine($"🔍 Device: {device.Name}");
-
-            var service =
-                await GattDeviceService.FromIdAsync(device.Id);
-
-            if (service == null)
-                continue;
-
-            var characteristicsResult =
-                await service.GetCharacteristicsAsync();
-
-            if (characteristicsResult.Status != GattCommunicationStatus.Success)
-                continue;
-
-            var batteryCharacteristic =
-                characteristicsResult.Characteristics
-                    .FirstOrDefault(c =>
-                        c.Uuid == GattCharacteristicUuids.BatteryLevel);
-
-            if (batteryCharacteristic == null)
-                continue;
-
-            var readResult =
-                await batteryCharacteristic.ReadValueAsync();
-
-            if (readResult.Status != GattCommunicationStatus.Success)
-                continue;
-
-            var reader = DataReader.FromBuffer(readResult.Value);
-            byte batteryLevel = reader.ReadByte();
-
-            Debug.WriteLine($"🔋 Battery Level: {batteryLevel}%");
-        }
-
-
-    }
-
-
-
-
-
-    private async void CenterWindow()
+    private void CenterWindow()
     {
         var appWindowPlacementDetails = AppWindow.GetCurrentPlacement();
 
@@ -309,10 +246,6 @@ public sealed partial class MainWindow : Window
         AppWindow.Move(new(
             appWindowPlacementDetails.WorkArea.X + centerX,
             appWindowPlacementDetails.WorkArea.Y + centerY));
-
-        await GetBluetoothBatteryAsync();
-
-
     }
 
     private async void Button_Click(object sender, RoutedEventArgs e)

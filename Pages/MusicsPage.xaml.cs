@@ -444,6 +444,7 @@ namespace Mizon.Windows.Pages
         {
             if (_pageActive) return;
             _pageActive = true;
+            ViewModel.StartAudioRenderWatching();
             AttachInsightsPresentation();
             ApplyDetailLayout(ActualWidth);
             RefreshTrackTitle();
@@ -476,6 +477,7 @@ namespace Mizon.Windows.Pages
             if (_audioOutputMenuOpen) AudioRenderMenuFlyout.Hide();
             CloseAudioOutputMenu();
             UnobserveSelectedAudioOutput();
+            ViewModel.StopAudioRenderWatching();
             Localization.PropertyChanged -= TrackDetailsLanguageChanged;
             DetachInsightsPresentation();
             CancelCommentNavigation();
@@ -507,6 +509,8 @@ namespace Mizon.Windows.Pages
             else if (e.PropertyName is nameof(ViewModel.IsTrackMetadataLoading) or nameof(ViewModel.TrackMetadataLoadFailed)
                 or nameof(ViewModel.IsTrackWaveformLoading) or nameof(ViewModel.IsTrackCommentsLoading))
                 RefreshTrackLoadingPresentation();
+            else if (e.PropertyName == nameof(ViewModel.IsAudioDeviceListReady))
+                SyncAudioOutputMenu();
             else if (e.PropertyName is nameof(ViewModel.SelectedAudioDevice) or nameof(ViewModel.IsAudioDeviceSwitchPending))
             {
                 if (e.PropertyName == nameof(ViewModel.SelectedAudioDevice))

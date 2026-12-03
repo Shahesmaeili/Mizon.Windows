@@ -72,6 +72,15 @@
   <data name="NoAudioOutputs" xml:space="preserve"><value>دستگاه پخشی پیدا نشد</value></data>
   <data name="AudioOutputVolume" xml:space="preserve"><value>صدا {0}٪</value></data>
   <data name="AudioOutputBattery" xml:space="preserve"><value>باتری {0}٪</value></data>
+  <data name="AudioOutputLeftBattery" xml:space="preserve"><value>باتری چپ {0}٪</value></data>
+  <data name="AudioOutputRightBattery" xml:space="preserve"><value>باتری راست {0}٪</value></data>
+  <data name="AudioOutputMutedVolume" xml:space="preserve"><value>بی‌صدا · {0}٪</value></data>
+  <data name="AudioOutputSignalWeak" xml:space="preserve"><value>سیگنال ضعیف ≈{0}٪</value></data>
+  <data name="AudioOutputSignalFair" xml:space="preserve"><value>سیگنال متوسط ≈{0}٪</value></data>
+  <data name="AudioOutputSignalStrong" xml:space="preserve"><value>سیگنال قوی ≈{0}٪</value></data>
+  <data name="AudioOutputSignalMeasurement" xml:space="preserve"><value>قدرت سیگنال بلوتوث &#x2066;{0} dBm&#x2069; است. درصد سیگنال در بازهٔ منفی ۹۰ تا منفی ۵۰ دسی‌بل‌میلی‌وات تخمین زده می‌شود.</value></data>
+  <data name="AudioOutputVolumeLoading" xml:space="preserve"><value>در حال خواندن صدای دستگاه</value></data>
+  <data name="AudioOutputDiscovering" xml:space="preserve"><value>در حال یافتن دستگاه‌های پخش</value></data>
   <data name="AudioOutputFailed" xml:space="preserve"><value>تغییر دستگاه پخش انجام نشد.</value></data>
   <data name="Doughnut" xml:space="preserve"><value>دونات</value></data>
   <data name="Reverb" xml:space="preserve"><value>طنین</value></data>

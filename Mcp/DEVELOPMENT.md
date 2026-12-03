@@ -13,6 +13,11 @@ listeners and views panels on the active track. Individual listener identities
 and sample history are not included in MCP responses. Track details read also
 returns up to 64 loaded waveform comment IDs and the current preview ID.
 Track details control can open a loaded marker by ID or close the bubble.
+The existing track read grant also returns the selected output's volume,
+mute and volume-unavailable flag. Optional battery percentages distinguish
+the whole device, left bud and right bud. Signal is a measured BLE RSSI in
+dBm. Reads use the page's latest snapshot and expire with it. Requesting
+track state does not start Bluetooth discovery or expose radio addresses.
 The declared `music-comment` navigation goes directly to its list entry.
 Track discussion has its own read and control grants. `mizon_get_music_discussion`
 returns up to 25 rows from the active track. `mizon_manage_music_discussion`

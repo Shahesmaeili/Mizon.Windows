@@ -72,6 +72,15 @@
   <data name="NoAudioOutputs" xml:space="preserve"><value>No playback devices found</value></data>
   <data name="AudioOutputVolume" xml:space="preserve"><value>Volume {0}%</value></data>
   <data name="AudioOutputBattery" xml:space="preserve"><value>Battery {0}%</value></data>
+  <data name="AudioOutputLeftBattery" xml:space="preserve"><value>Left bud {0}%</value></data>
+  <data name="AudioOutputRightBattery" xml:space="preserve"><value>Right bud {0}%</value></data>
+  <data name="AudioOutputMutedVolume" xml:space="preserve"><value>Muted · {0}%</value></data>
+  <data name="AudioOutputSignalWeak" xml:space="preserve"><value>Weak signal ≈{0}%</value></data>
+  <data name="AudioOutputSignalFair" xml:space="preserve"><value>Fair signal ≈{0}%</value></data>
+  <data name="AudioOutputSignalStrong" xml:space="preserve"><value>Strong signal ≈{0}%</value></data>
+  <data name="AudioOutputSignalMeasurement" xml:space="preserve"><value>Measured Bluetooth signal {0} dBm. The percentage is estimated on a scale from −90 to −50 dBm.</value></data>
+  <data name="AudioOutputVolumeLoading" xml:space="preserve"><value>Reading device volume</value></data>
+  <data name="AudioOutputDiscovering" xml:space="preserve"><value>Finding playback devices</value></data>
   <data name="AudioOutputFailed" xml:space="preserve"><value>Could not switch the playback device.</value></data>
   <data name="Doughnut" xml:space="preserve"><value>Doughnut</value></data>
   <data name="Reverb" xml:space="preserve"><value>Reverb</value></data>

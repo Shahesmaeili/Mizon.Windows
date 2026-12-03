@@ -76,14 +76,6 @@
                     </Grid>
                 </CheckBox>
             </ControlTemplate>
-            <DataTemplate x:Key="AudioOutputMenuItemTemplate" x:DataType="viewmodelsItems:AudioDeviceItemViewModel">
-                <StackPanel VerticalAlignment="Center" Spacing="2">
-                    <TextBlock FontSize="12" Opacity="0.9" Text="{x:Bind Title, Mode=OneWay}"
-                               TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock FontSize="10" Opacity="0.7" FontStyle="Italic"
-                               Text="{x:Bind MenuDetails, Mode=OneWay}" TextWrapping="Wrap"/>
-                </StackPanel>
-            </DataTemplate>
             <DataTemplate x:Key="MusicDetailsCardTemplate" x:DataType="viewmodelsItems:MusicDetailsMusicItemViewModel">
                 <trackControls:OffsetBox ShowShadowOnHover="False">
                     <Button Tag="{x:Bind}" Click="MusicDetailsMusicCard_Click" Padding="0" Width="260" Height="300" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}" common:CursorExtensions.Cursor="Hand">
@@ -549,21 +541,33 @@
                                                             <StackPanel MinWidth="252" MaxWidth="292" Padding="16,8" Spacing="8" XYFocusKeyboardNavigation="Enabled"
                                                                         FlowDirection="LeftToRight"
                                                                         Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
-                                                                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="200">
+                                                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="200">
                                                                     <StackPanel x:Name="AudioOutputItemsPanel"/>
                                                                 </ScrollViewer>
                                                                 <TextBlock x:Name="NoAudioOutputsText" Visibility="Collapsed" Margin="6"
                                                                            Text="{x:Bind Text('NoAudioOutputs', Localization.Revision), Mode=OneWay}"/>
-                                                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Padding="8,6"
+                                                                <ProgressRing x:Name="AudioOutputDiscoveryProgress" Width="18" Height="18" Margin="6"
+                                                                              IsActive="False" Visibility="Collapsed"
+                                                                              AutomationProperties.Name="{x:Bind Text('AudioOutputDiscovering', Localization.Revision), Mode=OneWay}"/>
+                                                                <Grid x:Name="AudioOutputVolumeSection" Visibility="Collapsed" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Padding="8,6"
                                                                       BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
-                                                                    <TextBlock Text="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}" FontSize="12"/>
-                                                                    <TextBlock x:Name="AudioOutputVolumeValue" Grid.Column="1" FontSize="12"/>
-                                                                    <Slider x:Name="AudioOutputSlider" Grid.Row="1" Grid.ColumnSpan="2"
-                                                                            FlowDirection="LeftToRight" Minimum="0" Maximum="100"
-                                                                            StepFrequency="1" SmallChange="1" LargeChange="5"
-                                                                            IsFocusEngagementEnabled="True" UseSystemFocusVisuals="True"
-                                                                            AutomationProperties.Name="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}"
-                                                                            ValueChanged="AudioOutputSlider_ValueChanged"/>
+                                                                    <TextBlock Text="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}" FontSize="12" VerticalAlignment="Center"/>
+                                                                    <Border x:Name="AudioOutputVolumeTag" Grid.Column="1" Visibility="Collapsed"
+                                                                            Padding="7,2" CornerRadius="10" Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                                            BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                                                        <TextBlock x:Name="AudioOutputVolumeValue" FontSize="11" FontWeight="SemiBold"
+                                                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
+                                                                    </Border>
+                                                                    <ProgressRing x:Name="AudioOutputVolumeProgress" Grid.Column="1" Width="16" Height="16"
+                                                                                  IsActive="False" Visibility="Collapsed"
+                                                                                  AutomationProperties.Name="{x:Bind Text('AudioOutputVolumeLoading', Localization.Revision), Mode=OneWay}"/>
+                                                                    <Grid x:Name="AudioOutputSliderSlot" Grid.Row="1" Grid.ColumnSpan="2" MinHeight="32" Visibility="Collapsed">
+                                                                        <Slider x:Name="AudioOutputSlider" Visibility="Collapsed" FlowDirection="LeftToRight" Minimum="0" Maximum="100"
+                                                                                StepFrequency="1" SmallChange="1" LargeChange="5"
+                                                                                IsFocusEngagementEnabled="True" UseSystemFocusVisuals="True"
+                                                                                AutomationProperties.Name="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}"
+                                                                                ValueChanged="AudioOutputSlider_ValueChanged"/>
+                                                                    </Grid>
                                                                     <TextBlock x:Name="AudioOutputVolumeHint" Grid.Row="2" Grid.ColumnSpan="2" FontSize="11"
                                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
                                                                                AutomationProperties.LiveSetting="Polite"/>
