@@ -34,7 +34,7 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
             """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired active noise cancellation state."}},"required":["enabled"],"additionalProperties":false}""",
             openWorld: true),
         Define("mizon_set_headset_spatial_audio", "Set 360 Audio with head tracking",
-            "Change head-tracked playback for the supported headset selected in the open playback device picker. When enabling, ask the wearer to face forward and hold still until calibration finishes. Requires separate Spatial audio control consent. State readback requires Track details read consent. Motion samples stay on the device.",
+            "Change head-tracked playback for the supported headset selected in the open playback device picker. Tracking starts from the wearer's current direction. Holding a direction for over seven seconds gradually centers the sound there. Requires separate Spatial audio control consent. State readback requires Track details read consent. Motion samples stay on the device.",
             """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired head-tracked playback state."}},"required":["enabled"],"additionalProperties":false}""",
             openWorld: true),
         Define("mizon_get_person_profile", "Artist profile state", "Read the active artist profile, counts and up to the most recently displayed 48 tracks. Requires Artist profile read consent.", EmptySchema, readOnly: true),

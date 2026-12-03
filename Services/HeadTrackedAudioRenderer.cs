@@ -256,13 +256,14 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             var rightQueued = (int)Math.Min(_right.QueuedSampleCount, (uint)target);
             var programQueued = (int)Math.Min(_program.QueuedSampleCount, (uint)target);
             var queued = Math.Min(programQueued, Math.Min(leftQueued, rightQueued));
-            if (_primed && queued == 0 && Stopwatch.GetTimestamp() >= Volatile.Read(ref _queuedUntil))
+            var previousDeadline = Volatile.Read(ref _queuedUntil);
+            if (queued == 0 && previousDeadline != 0 && Stopwatch.GetTimestamp() >= previousDeadline)
             {
                 // The fallback has played this part of the track. Resume at
                 // the decoder's current timeline, never replay the stale tap.
                 if (_stereo.Count > target)
                     _stereo.Advance(_stereo.Count - target);
-                ReportStarvation();
+                if (_primed) ReportStarvation();
             }
             var count = Math.Min(target - Math.Max(programQueued, Math.Max(leftQueued, rightQueued)), _stereo.Count);
             if (count == 0 || !_leftFrames.TryRent(out left) || !_rightFrames.TryRent(out right) || !_programFrames.TryRent(out program))

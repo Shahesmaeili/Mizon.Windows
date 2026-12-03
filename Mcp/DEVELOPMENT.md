@@ -38,8 +38,9 @@ Track read consent also exposes availability, pending state and enabled
 state for 360 Audio. `mizon_set_headset_spatial_audio` uses the native
 picker action and requires independent Spatial audio control consent.
 An earlier ANC grant cannot start the sensor. The operation has an explicit
-desired state, waits for valid headset data and the bounded forward calibration when enabling, and never
-exports Bluetooth identifiers or head-motion samples.
+desired state and starts tracking on the first valid orientation. Holding a direction for
+over seven seconds gradually moves the soundstage center there. Motion samples and
+Bluetooth identifiers stay local to the player.
 Leaving track details removes the MCP page controls while the selected
 output's spatial playback continues. Reopening the track reads that same state.
 The same scope reports whether the active track is downloading or has a

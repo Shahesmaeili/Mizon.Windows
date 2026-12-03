@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Mizon.Windows.Services;
@@ -14,8 +13,7 @@ internal static class SpatialStallChecks
 
     internal static async Task Run(AudioPlayerService player, string track, bool useBuds)
     {
-        var path = Path.ChangeExtension(track, ".clock.wav");
-        WriteClockSignal(path);
+        WriteClockSignal(track);
         DeviceInformation selected;
         if (useBuds)
         {
@@ -37,7 +35,7 @@ internal static class SpatialStallChecks
         {
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
             player.Volume = .04;
-            await player.PlayAsync(path);
+            await player.PlayAsync(track);
             pose.Update(Quaternion.Identity);
             if (!playback.SetHeadTracking(selected.Id, pose))
                 throw new InvalidOperationException("The selected endpoint could not render spatial audio.");

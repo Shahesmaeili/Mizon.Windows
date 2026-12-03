@@ -67,12 +67,18 @@ try
     var vocal = Path.Combine(root.FullName, "vocal.wav");
     var backing = Path.Combine(root.FullName, "backing.wav");
     var spatialOutput = args.Contains("--spatial-output-pcm");
+    var spatialRecenter = args.Contains("--spatial-recenter");
     var spatialSoak = spatialOutput && args.Contains("--soak");
-    Signal.Write(main, true, true, repetitions: spatialSoak ? 4 : 1, steadyProbe: spatialOutput);
+    Signal.Write(main, true, true, repetitions: spatialSoak ? 4 : 1, steadyProbe: spatialOutput || spatialRecenter);
     Signal.Write(vocal, true, false);
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (spatialRecenter)
+    {
+        await SpatialRecenteringChecks.Run(player, main);
+        return;
+    }
     if (args.Contains("--spatial-stall"))
     {
         await SpatialStallChecks.Run(player, main, args.Contains("--buds-output"));

@@ -64,21 +64,7 @@ internal static class SpatialRecenteringChecks
         if (early < 0 || late - early < 3 || maxBinStep > .35)
             throw new InvalidDataException("The audible center changed abruptly.");
 
-        var signal = packets.Where(p => p.StartMs >= started + 450 && p.StartMs < ended - 30).ToArray();
-        double normalPower = signal.Select(p => p.Left + p.Right).Order().ElementAt(signal.Length / 2);
-        if (normalPower < 9) throw new InvalidDataException("Missing process-loopback signal.");
-        double previous = started + 450, quiet = 0, longest = 0;
-        foreach (var packet in signal)
-        {
-            quiet += Math.Max(0, packet.StartMs - previous);
-            longest = Math.Max(longest, quiet);
-            quiet = packet.Left + packet.Right < normalPower * .001 ? quiet + packet.DurationMs : 0;
-            longest = Math.Max(longest, quiet);
-            previous = packet.StartMs + packet.DurationMs;
-        }
-        longest = Math.Max(longest, quiet + Math.Max(0, ended - 30 - previous));
-        Console.WriteLine($"Longest quiet or missing stereo output during recenter test: {longest:F1} ms.");
-        if (longest >= 35) throw new InvalidDataException("Audio dropped out during the recenter test.");
+        SpatialEarChecks.CheckContinuity(packets, started + 450, ended - 30);
     }
 
     private static double Balance(List<EarPower> packets, double start, double end)

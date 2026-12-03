@@ -199,7 +199,7 @@ internal static class SpatialEarChecks
         pose.Update(decoded);
     }
 
-    private static void CheckContinuity(List<EarPower> packets, double start, double end)
+    internal static void CheckContinuity(List<EarPower> packets, double start, double end)
     {
         var measured = packets.Where(p => p.StartMs + p.DurationMs > start && p.StartMs < end).ToArray();
         if (measured.Length < 8) throw new InvalidDataException("Too few WASAPI packets to measure playback.");
