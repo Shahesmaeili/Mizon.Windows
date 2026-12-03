@@ -10,24 +10,32 @@ internal readonly record struct EarbudStatus(byte? Charge, EarbudPlacement? Plac
     double? Voltage = null, double? Temperature = null);
 
 internal readonly record struct PlaybackAccessorySnapshot(
-    EarbudStatus Left, EarbudStatus Right, byte? CaseCharge, bool? NoiseCancellation, byte? DeviceCharge = null);
+    EarbudStatus Left, EarbudStatus Right, byte? CaseCharge, bool? NoiseCancellation,
+    byte? DeviceCharge = null, GalaxyBudsModel? Model = null, GalaxyBudsFinish? Finish = null);
+
+internal readonly record struct EarbudProductImages(string? Left, string? Right, string? Pair = null);
 
 internal interface IPlaybackAccessoryDriver
 {
     bool Matches(string? productHardwareId);
     bool HasSeparateEarbudBatteries { get; }
-    ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token);
+    EarbudProductImages? GetProductImages(GalaxyBudsFinish? finish) => null;
+    ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
+        IProgress<PlaybackAccessorySnapshot>? progress = null);
     ValueTask<PlaybackAccessorySnapshot?> SetNoiseCancellationAsync(Guid container, bool enabled, CancellationToken token) =>
         ValueTask.FromResult<PlaybackAccessorySnapshot?>(null);
 }
 
 internal static class PlaybackAccessoryDrivers
 {
-    private static readonly IPlaybackAccessoryDriver[] Drivers = [new SamsungBuds3Driver(), new XboxHeadsetDriver()];
+    private static readonly SamsungBudsDriver Samsung = new();
+    private static readonly IPlaybackAccessoryDriver[] Drivers = [Samsung, new XboxHeadsetDriver()];
 
-    internal static IPlaybackAccessoryDriver? Find(string? productHardwareId)
+    internal static IPlaybackAccessoryDriver? Find(string? productHardwareId, bool identifiedGalaxyBuds = false)
     {
         if (productHardwareId is null) return null;
+        if (identifiedGalaxyBuds && productHardwareId.StartsWith("00010075:", StringComparison.OrdinalIgnoreCase))
+            return Samsung;
         foreach (var driver in Drivers)
         {
             if (driver.Matches(productHardwareId)) return driver;
@@ -35,12 +43,17 @@ internal static class PlaybackAccessoryDrivers
         return null;
     }
 
-    private sealed class SamsungBuds3Driver : IPlaybackAccessoryDriver
+    private sealed class SamsungBudsDriver : IPlaybackAccessoryDriver
     {
-        public bool Matches(string? productHardwareId) => string.Equals(productHardwareId, "00010075:A013", StringComparison.OrdinalIgnoreCase);
+        public bool Matches(string? productHardwareId) => productHardwareId is not null &&
+            (productHardwareId.Equals("00010075:A011", StringComparison.OrdinalIgnoreCase) ||
+             productHardwareId.Equals("00010075:A012", StringComparison.OrdinalIgnoreCase) ||
+             productHardwareId.Equals("00010075:A013", StringComparison.OrdinalIgnoreCase));
         public bool HasSeparateEarbudBatteries => true;
-        public ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token) =>
-            new(SamsungBudsReader.ReadAsync(container, null, token));
+        public EarbudProductImages? GetProductImages(GalaxyBudsFinish? finish) => GalaxyBudsModels.GetImages(finish);
+        public ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
+            IProgress<PlaybackAccessorySnapshot>? progress = null) =>
+            new(SamsungBudsReader.ReadAsync(container, null, token, progress));
         public ValueTask<PlaybackAccessorySnapshot?> SetNoiseCancellationAsync(Guid container, bool enabled, CancellationToken token) =>
             new(SamsungBudsReader.ReadAsync(container, enabled, token));
     }
@@ -49,7 +62,8 @@ internal static class PlaybackAccessoryDrivers
     {
         public bool Matches(string? productHardwareId) => string.Equals(productHardwareId, "0001045E:0B16", StringComparison.OrdinalIgnoreCase);
         public bool HasSeparateEarbudBatteries => false;
-        public ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token)
+        public ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
+            IProgress<PlaybackAccessorySnapshot>? progress = null)
         {
             token.ThrowIfCancellationRequested();
             return ValueTask.FromResult<PlaybackAccessorySnapshot?>(new(default, default, null, null, standard.BatteryPercent));

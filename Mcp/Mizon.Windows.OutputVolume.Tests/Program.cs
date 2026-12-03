@@ -44,6 +44,8 @@ try
                     "the connected Buds3 is identified before battery I/O completes");
             Console.WriteLine($"Real render endpoint was selected and read in {elapsed.ElapsedMilliseconds} ms; volume={selected.OutputVolume!.Value.Percentage}%.");
 
+            await CheckAccessoryCommandLifecycleAsync(page, selected);
+
             page.SetAudioOutputMenuOpen(false);
             await BluetoothBatteryReader.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(1));
             Check(page.SelectedAudioDevice == selected && selected.OutputVolume.HasValue, "closing picker preserves selected volume");
@@ -86,6 +88,83 @@ try
 finally { await controller.ShutdownQueueAsync(); }
 Console.WriteLine("Output volume, lifecycle, stale reads and Bluetooth isolation passed.");
 
+static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, AudioDeviceItemViewModel selected)
+{
+    var device = new AudioDeviceItemViewModel
+    {
+        Id = "synthetic-buds3",
+        Title = "Synthetic Buds3",
+        DeviceInformation = selected.DeviceInformation,
+        Endpoint = AudioRenderEndpoint.FromParent(Guid.NewGuid(), @"BTHENUM\test_VID&00010075_PID&A013")
+    };
+    page.AudioDevices.Add(device);
+    page.SetAudioOutputMenuOpen(true);
+    await WaitForAsync(() => device.AccessoryDetails?.Left.Charge == 81);
+    Check(!BluetoothBatteryReader.Cancelled.Task.IsCompleted && device.AccessoryDetails?.Left.Temperature is null,
+        "headphone basic status arrives while the general scan and temperatures are still pending");
+    SamsungBudsReader.Diagnostics.SetResult();
+    await WaitForAsync(() => device.AccessoryDetails?.Left.Temperature == 35);
+
+    var completeSwitch = page.DelayNextDeviceSwitch();
+    var switching = page.SelectAudioDeviceAsync(device);
+    Check(page.PendingAudioDevice == device && page.SelectedAudioDevice == selected &&
+          !await page.SelectAudioDeviceAsync(device), "only the requested row is pending and repeated selection is blocked");
+    completeSwitch.SetResult();
+    Check(await switching && page.PendingAudioDevice is null && page.SelectedAudioDevice == device,
+        "the selected row updates after the switch");
+
+    var confirmed = new AudioEndpointVolumeState(58, false);
+    device.AcceptVolume(confirmed);
+    var volumeFailed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    void OnFailed(object? sender, EventArgs args) => volumeFailed.TrySetResult();
+    page.OutputVolumeChangeFailed += OnFailed;
+    try
+    {
+        page.QueueSelectedOutputVolume(60);
+        page.QueueSelectedOutputVolume(61);
+        Check(page.PendingAudioOutputVolume == 61, "the slider remains responsive to the latest held input during a write");
+        await volumeFailed.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Check(page.PendingAudioOutputVolume is null && device.OutputVolume == confirmed,
+            "a rejected write to a synthetic endpoint restores the confirmed slider value and stops pending state");
+    }
+    finally { page.OutputVolumeChangeFailed -= OnFailed; }
+
+    SamsungBudsReader.Confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    var enabling = page.SetSelectedEarbudNoiseCancellationAsync(true, CancellationToken.None);
+    Check(page.PendingHeadsetDevice == device && device.AccessoryDetails?.NoiseCancellation == false &&
+          !await page.SetSelectedEarbudNoiseCancellationAsync(true, CancellationToken.None),
+        "headset command retains the confirmed state and rejects a duplicate");
+    SamsungBudsReader.Confirmation.SetResult(true);
+    Check(await enabling && page.PendingHeadsetDevice is null && device.AccessoryDetails?.NoiseCancellation == true,
+        "confirmation clears pending state and updates the actual value");
+
+    SamsungBudsReader.Confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    var rejected = page.SetSelectedEarbudNoiseCancellationAsync(false, CancellationToken.None);
+    SamsungBudsReader.Confirmation.SetResult(false);
+    Check(!await rejected && page.PendingHeadsetDevice is null && device.AccessoryDetails?.NoiseCancellation == true,
+        "a rejected command clears the ring and keeps the last confirmed state");
+
+    SamsungBudsReader.Confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    using var cancellation = new CancellationTokenSource();
+    var cancelled = page.SetSelectedEarbudNoiseCancellationAsync(false, cancellation.Token);
+    cancellation.Cancel();
+    try { await cancelled; throw new InvalidOperationException("The accessory command ignored cancellation."); }
+    catch (OperationCanceledException) { }
+    Check(page.PendingHeadsetDevice is null && device.AccessoryDetails?.NoiseCancellation == true,
+        "cancellation releases the command and cannot change the confirmed value");
+    Check(await page.SelectAudioDeviceAsync(selected), "the starting endpoint can be reselected");
+    page.AudioDevices.Remove(device);
+    Console.WriteLine("Basic status is independent of diagnostics and the standard scan. Device selection and ANC pending lifecycles passed.");
+
+    static async Task WaitForAsync(Func<bool> ready)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (!ready() && elapsed.Elapsed < TimeSpan.FromSeconds(2))
+            await Task.Delay(5);
+        Check(ready(), "timely accessory update");
+    }
+}
+
 static void CheckEarbudBatteryFreshness()
 {
     var container = Guid.NewGuid();
@@ -118,7 +197,7 @@ static void CheckAccessoryPackets()
     status[6] = 0x31;
     status[7] = 98;
     status[12] = 1;
-    var snapshot = SamsungBudsProtocol.ReadStatus(status) ?? throw new Exception("Missing state.");
+    var snapshot = SamsungBudsProtocol.ReadStatus(status, GalaxyBudsModel.Buds3) ?? throw new Exception("Missing state.");
     Check(snapshot is { Left: { Charge: 93, Placement: EarbudPlacement.InCase }, Right: { Charge: 83, Placement: EarbudPlacement.Wearing },
             CaseCharge: 98, NoiseCancellation: true }, "Bluetooth status separates batteries, position, case and ANC");
     var data = new byte[69];
@@ -134,6 +213,44 @@ static void CheckAccessoryPackets()
     Check(SamsungBudsProtocol.IsValidBody(command.AsSpan(3)), "command framing writes the expected checksum");
     command[4] ^= 1;
     Check(!SamsungBudsProtocol.IsValidBody(command.AsSpan(3)), "a corrupted frame cannot change accessory state");
+
+    Check(SamsungBudsProtocol.Request(38, legacy: true) is [0xFE, 0, 3, 38, _, _, 0xEE],
+        "first generation Buds use their own frame markers and header");
+    Check(SamsungBudsProtocol.ReadStatus([0, 0, 85, 82, 1, 0, 16], legacy: true) is
+        { Model: GalaxyBudsModel.Buds, Left.Placement: EarbudPlacement.Wearing, Right.Placement: EarbudPlacement.Idle,
+          CaseCharge: null, NoiseCancellation: null }, "original Buds report basic status without ANC or case charge");
+
+    (ushort Color, GalaxyBudsModel Model, string Asset)[] variants =
+    [
+        (261, GalaxyBudsModel.BudsPlus, "BudsPlusWhite"), (280, GalaxyBudsModel.BudsLive, "BudsLiveBronze"),
+        (300, GalaxyBudsModel.BudsPro, "BudsProViolet"), (316, GalaxyBudsModel.Buds2, "Buds2Green"),
+        (326, GalaxyBudsModel.Buds2Pro, "Buds2ProGrey"), (331, GalaxyBudsModel.BudsFe, "BudsFeWhite"),
+        (322, GalaxyBudsModel.BudsCore, "BudsCoreOnyx"), (333, GalaxyBudsModel.Buds3, "Buds3Silver"),
+        (334, GalaxyBudsModel.Buds3, "Buds3White"), (341, GalaxyBudsModel.Buds3Pro, "Buds3ProWhite"),
+        (347, GalaxyBudsModel.Buds3Fe, "Buds3FeSilver"), (355, GalaxyBudsModel.Buds4, "Buds4Black"),
+        (361, GalaxyBudsModel.Buds4Pro, "Buds4ProApricot")
+    ];
+    foreach (var (color, model, asset) in variants)
+    {
+        var packet = new byte[20];
+        packet[4] = 1;
+        packet[12] = 1;
+        BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(model == GalaxyBudsModel.BudsPlus ? 17 : 16), color);
+        var decoded = SamsungBudsProtocol.ReadStatus(packet);
+        Check(decoded?.Model == model &&
+              GalaxyBudsModels.GetImages(decoded?.Finish) is { } photos &&
+              photos.Left?.EndsWith(asset + "-0.png", StringComparison.Ordinal) == true &&
+              photos.Right?.EndsWith(asset + "-1.png", StringComparison.Ordinal) == true,
+            $"reported finish selects the {model} asset pair");
+        Check(decoded?.NoiseCancellation == (model == GalaxyBudsModel.BudsPlus ? (bool?)null : true),
+            "ANC is reported only by models that support it");
+    }
+
+    Check(XboxHeadsetModels.Identify("0001045E:0B16", null, null) == XboxHeadsetModel.Wireless1944 &&
+          XboxHeadsetModels.Identify("0001045E:0B16", "Xbox Wireless Headset", "2065") == XboxHeadsetModel.Wireless2065 &&
+          XboxHeadsetModels.Identify(null, "Headset (Xbox Stereo Headset)", null) == XboxHeadsetModel.Stereo1984 &&
+          XboxHeadsetModels.Identify(null, "Headset Earphone (Xbox Controller)", null) is null,
+        "Xbox photos use the identified hardware model, never a generic controller jack");
 }
 
 static async Task CheckVolumeRacesAsync()

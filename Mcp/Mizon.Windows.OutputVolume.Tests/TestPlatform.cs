@@ -25,6 +25,9 @@ namespace Mizon.Windows.ViewModels
             _nextBluetoothRead = Environment.TickCount64 - 1;
             _bluetoothExpiresAt = Environment.TickCount64 - 1;
         }
+
+        internal TaskCompletionSource DelayNextDeviceSwitch() =>
+            _audioPlayerService.NextSwitch = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }
 
@@ -32,7 +35,36 @@ namespace Mizon.Windows.Services
 {
     internal sealed class TestPlayer
     {
-        public Task ChangeOutputDeviceAsync(DeviceInformation device, bool isBluetooth) => Task.CompletedTask;
+        public TaskCompletionSource? NextSwitch { get; set; }
+        public Task ChangeOutputDeviceAsync(DeviceInformation device, bool isBluetooth)
+        {
+            var pending = NextSwitch;
+            NextSwitch = null;
+            return pending?.Task ?? Task.CompletedTask;
+        }
+    }
+
+    internal static class SamsungBudsReader
+    {
+        internal static readonly TaskCompletionSource Diagnostics = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal static TaskCompletionSource<bool>? Confirmation { get; set; }
+        private static bool _enabled;
+
+        internal static async Task<PlaybackAccessorySnapshot?> ReadAsync(Guid container, bool? wanted, CancellationToken token,
+            IProgress<PlaybackAccessorySnapshot>? progress = null)
+        {
+            if (wanted is bool enabled)
+            {
+                if (Confirmation is not { } response || !await response.Task.WaitAsync(token)) return null;
+                _enabled = enabled;
+                return new(default, default, null, enabled);
+            }
+
+            var status = new PlaybackAccessorySnapshot(new(81, EarbudPlacement.Wearing), new(80, EarbudPlacement.InCase), 60, _enabled);
+            progress?.Report(status);
+            await Diagnostics.Task.WaitAsync(token);
+            return status with { Left = status.Left with { Temperature = 35 } };
+        }
     }
 
     internal static class AppLog

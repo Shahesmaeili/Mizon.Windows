@@ -1,4 +1,5 @@
 using Mizon.Windows.Services;
+using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Windows.Devices.Enumeration;
 using Windows.Media.Devices;
@@ -10,7 +11,8 @@ if (args.Contains("--read-accessories"))
     List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
     var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
-    var standard = await BluetoothBatteryReader.ReadAsync(devices.Select(device => device.Id).ToArray(), timeout.Token);
+    var started = Stopwatch.GetTimestamp();
+    var standardTask = BluetoothBatteryReader.ReadAsync(devices.Select(device => device.Id).ToArray(), timeout.Token);
     var tested = 0;
     foreach (var group in devices.Select(device => (Device: device, Endpoint: AudioRenderEndpoint.Read(device)))
                  .Where(entry => entry.Endpoint.AccessoryDriver is not null).GroupBy(entry => entry.Endpoint.BluetoothContainer))
@@ -18,12 +20,22 @@ if (args.Contains("--read-accessories"))
         var (device, endpoint) = group.FirstOrDefault(entry => !entry.Endpoint.IsHandsFree);
         if (device is null || endpoint is not { AccessoryDriver: { } driver, BluetoothContainer: Guid container }) continue;
         tested++;
-        var snapshot = await driver.ReadAsync(container, standard.GetValueOrDefault(device.Id), timeout.Token);
+        var standard = driver.HasSeparateEarbudBatteries ? default : (await standardTask).GetValueOrDefault(device.Id);
+        var partial = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var progress = new Progress<PlaybackAccessorySnapshot>(_ => partial.TrySetResult(Stopwatch.GetTimestamp()));
+        var snapshot = await driver.ReadAsync(container, standard, timeout.Token, progress);
         Console.WriteLine(driver.HasSeparateEarbudBatteries
             ? $"Buds3: {snapshot}"
             : $"Xbox: device charge {snapshot?.DeviceCharge}%, ANC available {snapshot?.NoiseCancellation.HasValue == true}");
         if (snapshot is null) throw new InvalidOperationException("Identified accessory did not respond.");
+        if (driver.HasSeparateEarbudBatteries)
+        {
+            var first = await partial.Task.WaitAsync(timeout.Token);
+            Console.WriteLine($"Buds3 basic status: {Stopwatch.GetElapsedTime(started, first).TotalMilliseconds:F0} ms; " +
+                $"diagnostics path: {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms.");
+        }
     }
+    await standardTask;
     if (tested == 0) throw new InvalidOperationException("No supported Bluetooth playback accessory is currently connected.");
     return;
 }

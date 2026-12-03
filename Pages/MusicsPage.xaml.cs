@@ -516,7 +516,11 @@ namespace Mizon.Windows.Pages
                 RefreshTrackDownloadButton();
             else if (e.PropertyName == nameof(ViewModel.IsAudioDeviceListReady))
                 SyncAudioOutputMenu();
-            else if (e.PropertyName is nameof(ViewModel.SelectedAudioDevice) or nameof(ViewModel.IsAudioDeviceSwitchPending))
+            else if (e.PropertyName == nameof(ViewModel.PendingHeadsetDevice))
+                SyncAudioAccessory();
+            else if (e.PropertyName == nameof(ViewModel.PendingAudioOutputVolume))
+                SyncSelectedOutputVolume();
+            else if (e.PropertyName is nameof(ViewModel.SelectedAudioDevice) or nameof(ViewModel.PendingAudioDevice))
             {
                 if (e.PropertyName == nameof(ViewModel.SelectedAudioDevice))
                     ObserveSelectedAudioOutput();

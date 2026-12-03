@@ -78,6 +78,8 @@ public sealed partial class MusicsPage
         ViewModel.SetAudioOutputMenuOpen(false);
         AudioOutputDiscoveryProgress.IsActive = false;
         AudioOutputVolumeProgress.IsActive = false;
+        AudioOutputVolumeWriteProgress.IsActive = false;
+        EarbudCommandProgress.IsActive = false;
         EarbudActionHint.Visibility = Visibility.Collapsed;
         ViewModel.AudioDevices.CollectionChanged -= AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed -= AudioOutputVolumeChangeFailed;
@@ -86,6 +88,7 @@ public sealed partial class MusicsPage
             pair.Key.PropertyChanged -= AudioDevice_PropertyChanged;
             pair.Value.Click -= AudioOutputItem_Click;
             pair.Value.Loaded -= AudioOutputItem_Loaded;
+            ((AudioOutputRow)pair.Value.Content).ShowSwitchProgress(false);
         }
         _audioOutputItems.Clear();
         AudioOutputItemsPanel.Children.Clear();
@@ -118,6 +121,7 @@ public sealed partial class MusicsPage
             _audioOutputItems.Remove(device, out var item);
             item!.Click -= AudioOutputItem_Click;
             item.Loaded -= AudioOutputItem_Loaded;
+            ((AudioOutputRow)item.Content).ShowSwitchProgress(false);
             if (item.XamlRoot is { } root && ReferenceEquals(FocusManager.GetFocusedElement(root), item))
                 _audioOutputFocusPending = true;
             menu.Remove(item);
@@ -161,8 +165,8 @@ public sealed partial class MusicsPage
     private void ResizeAudioOutputMenu()
     {
         const double minContentWidth = 252;
-        // Reserve room for the radio indicator, scrollbar, padding and the optional signal icon.
-        const double rowChrome = 144;
+        // Reserve room for the radio indicator, scrollbar, padding, signal and switch progress.
+        const double rowChrome = 166;
         var titleWidth = _audioOutputItems.Values.Select(item => ((AudioOutputRow)item.Content).MeasureTitleWidth())
             .DefaultIfEmpty(0).Max();
         var viewportWidth = _audioOutputRoot?.Size.Width is double width && width > 0 ? width : 680;
@@ -181,7 +185,10 @@ public sealed partial class MusicsPage
         item.IsChecked = ViewModel.SelectedAudioDevice?.Id == device.Id;
         ApplyAudioMenuLanguage(item);
         var row = (AudioOutputRow)item.Content;
+        var switching = ViewModel.PendingAudioDevice == device;
+        row.ShowSwitchProgress(switching);
         AutomationProperties.SetName(item, row.UpdateLabels(device, Localization));
+        AutomationProperties.SetItemStatus(item, switching ? Text("AudioOutputSwitching") : string.Empty);
     }
 
     private string OutputStateLabel(AudioEndpointVolumeState state) =>
@@ -210,7 +217,8 @@ public sealed partial class MusicsPage
     {
         if (args.PropertyName is nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.IsVolumeUnavailable))
             SyncSelectedOutputVolume();
-        else if (args.PropertyName is nameof(AudioDeviceItemViewModel.AccessoryDetails) or nameof(AudioDeviceItemViewModel.Telemetry))
+        if (args.PropertyName is nameof(AudioDeviceItemViewModel.AccessoryDetails) or nameof(AudioDeviceItemViewModel.Telemetry)
+            or nameof(AudioDeviceItemViewModel.OutputVolume))
             SyncAudioAccessory();
     }
 
@@ -229,6 +237,8 @@ public sealed partial class MusicsPage
         try
         {
             var pending = _observedAudioOutput is { IsVolumeUnavailable: false } && !state.HasValue;
+            var requestedVolume = ViewModel.PendingAudioOutputVolume;
+            var writing = requestedVolume.HasValue;
             AudioOutputVolumeSection.Visibility = _observedAudioOutput is null ? Visibility.Collapsed : Visibility.Visible;
             AudioOutputVolumeProgress.IsActive = pending;
             AudioOutputVolumeProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
@@ -236,12 +246,17 @@ public sealed partial class MusicsPage
             AudioOutputSliderSlot.Visibility = state.HasValue || pending ? Visibility.Visible : Visibility.Collapsed;
             AudioOutputSlider.Visibility = state.HasValue ? Visibility.Visible : Visibility.Collapsed;
             AudioOutputVolumeTag.Visibility = state.HasValue ? Visibility.Visible : Visibility.Collapsed;
+            AudioOutputVolumeWriteProgress.IsActive = writing;
+            AudioOutputVolumeWriteProgress.Visibility = writing ? Visibility.Visible : Visibility.Collapsed;
+            AudioOutputVolumeIcon.Opacity = writing ? 0 : 1;
+            AutomationProperties.SetItemStatus(AudioOutputSlider, writing ? Text("AudioOutputVolumeApplying") : string.Empty);
             if (state is { } current)
             {
-                AudioOutputSlider.Value = current.Percentage;
+                var displayedVolume = requestedVolume ?? current.Percentage;
+                AudioOutputSlider.Value = displayedVolume;
                 AudioOutputVolumeIcon.Symbol = silent ? Symbol.SpeakerMute : Symbol.Speaker2;
-                AudioOutputSelectedPercent.Text = Localization.Format("MusicDetails/AudioOutputPercent", current.Percentage);
-                ToolTipService.SetToolTip(AudioOutputVolumeTag, OutputStateLabel(current));
+                AudioOutputSelectedPercent.Text = Localization.Format("MusicDetails/AudioOutputPercent", displayedVolume);
+                ToolTipService.SetToolTip(AudioOutputVolumeTag, writing ? Text("AudioOutputVolumeApplying") : OutputStateLabel(current));
             }
             AudioOutputVolumeHint.Text = _observedAudioOutput?.IsVolumeUnavailable == true ? Text("AudioOutputVolumeUnavailable") : alert;
             AudioOutputVolumeHint.Visibility = string.IsNullOrEmpty(AudioOutputVolumeHint.Text) ? Visibility.Collapsed : Visibility.Visible;

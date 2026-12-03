@@ -1,0 +1,26 @@
+GalaxyBuds/*-0.png and GalaxyBuds/*-1.png
+Unmodified Galaxy Buds family product images from GalaxyBudsClient.
+Source: https://github.com/timschneeb/GalaxyBudsClient/tree/da9da2783f865b97c560e78c5153bc0228c72674/GalaxyBudsClient/Resources/Device/Realistic
+Upstream project license: GNU General Public License, version 3.
+See GPL-3.0.txt for the license as distributed upstream.
+Samsung and Galaxy are trademarks of their respective owner.
+
+GalaxyBuds/OriginalGalaxyBuds.png
+Official Samsung Galaxy Buds SM-R170 transparent reference image. The first
+generation headset does not encode its finish in this protocol.
+https://www.samsung.com/sec/support/model/SM-R170NZWAKOO/
+https://images.samsung.com/is/image/samsung/sec-galaxy-buds-r170-sm-r170nzwakoo-frontwhite-147218120?$320_320_PNG$
+
+Xbox/Wireless1944.png
+Transparent cutout of the rightmost device in Microsoft's original press render.
+https://xboxwire.thesourcemediaassets.com/sites/2/2021/02/XboxWire_WirelessHeadset_RendersAsset.jpg
+
+Xbox/Wireless2065.png
+Transparent cutout of Microsoft's press render for the 2024 Xbox Wireless Headset.
+https://xboxwire.thesourcemediaassets.com/sites/2/2024/10/Xbox_WirelessHdstBlk-4db7098b470a58300c77.jpg
+
+Xbox/Stereo1984.png
+Official transparent Xbox Stereo Headset product image from the Microsoft Store.
+https://cdn-dynmedia-1.microsoft.com/is/image/microsoftcorp/300350_Image-Buy-Box-0_2000x2000?wid=320&fmt=png-alpha
+
+Xbox product imagery and marks belong to Microsoft. Vendor art identifies the hardware.

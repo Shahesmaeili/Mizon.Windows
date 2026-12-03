@@ -25,6 +25,9 @@ driver supplies those values. `mizon_set_headset_noise_cancellation` requires
 separate Headset control consent and uses the same operation as the in-app
 toggle on the supported device selected in the open playback device picker.
 The operation takes the desired state and succeeds after device confirmation.
+Track details read exposes the identified accessory model and finish, with
+pending flags for output switching, volume writes and ANC. The ANC field
+remains the latest confirmed device value while a command is pending.
 The same scope reports whether the active track is downloading or has a
 complete file. Track details control can run `downloadAction: "download"`
 or `"show_in_folder"` for that track. The actions never take or return a file path.

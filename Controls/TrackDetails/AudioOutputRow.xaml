@@ -28,7 +28,7 @@
         </Style>
     </UserControl.Resources>
     <StackPanel VerticalAlignment="Center" Spacing="4">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
+        <Grid ColumnDefinitions="*,Auto,14" ColumnSpacing="8" HorizontalAlignment="Left">
             <TextBlock x:Name="DeviceTitle" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                        AutomationProperties.AccessibilityView="Raw"
                        TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
@@ -38,6 +38,9 @@
                     <TextBlock x:Name="SignalPercent" Style="{StaticResource MetricPercent}"/>
                 </StackPanel>
             </Border>
+            <ProgressRing x:Name="SwitchProgress" Grid.Column="2" Width="14" Height="14"
+                          IsActive="False" Visibility="Collapsed" IsHitTestVisible="False"
+                          AutomationProperties.AccessibilityView="Raw"/>
         </Grid>
         <StackPanel x:Name="Metrics" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
             <Border x:Name="VolumeTag" Style="{StaticResource MetricTag}">

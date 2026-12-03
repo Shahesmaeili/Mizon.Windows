@@ -18,6 +18,8 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     public required DeviceInformation DeviceInformation { get; init; }
     internal AudioRenderEndpoint Endpoint { get; init; }
     internal PlaybackAccessorySnapshot? AccessoryDetails { get => field; set => SetField(ref field, value); }
+    internal GalaxyBudsFinish? ReportedEarbudFinish { get; set; }
+    internal long AccessoryUpdatedAt { get; set; }
     internal BluetoothAudioTelemetry DisplayTelemetry
     {
         get
@@ -26,7 +28,6 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
             if (AccessoryDetails is not { } details) return sample;
             return sample with
             {
-                BatteryPercent = details.DeviceCharge ?? sample.BatteryPercent,
                 LeftBatteryPercent = details.Left.Charge ?? sample.LeftBatteryPercent,
                 RightBatteryPercent = details.Right.Charge ?? sample.RightBatteryPercent
             };

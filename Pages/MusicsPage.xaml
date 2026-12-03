@@ -567,8 +567,13 @@
                                                                             MinHeight="20" Padding="5,1" CornerRadius="4" Background="{ThemeResource ControlFillColorSecondaryBrush}"
                                                                             BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                                                                         <StackPanel Orientation="Horizontal" Spacing="4" AutomationProperties.AccessibilityView="Raw">
-                                                                            <icon:SymbolIcon x:Name="AudioOutputVolumeIcon" Symbol="Speaker2" FontSize="14"
-                                                                                             VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                                            <Grid Width="14" Height="14" VerticalAlignment="Center">
+                                                                                <icon:SymbolIcon x:Name="AudioOutputVolumeIcon" Symbol="Speaker2" FontSize="14"
+                                                                                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                                                <ProgressRing x:Name="AudioOutputVolumeWriteProgress" Width="14" Height="14"
+                                                                                              IsActive="False" Visibility="Collapsed" IsHitTestVisible="False"
+                                                                                              AutomationProperties.AccessibilityView="Raw"/>
+                                                                            </Grid>
                                                                             <TextBlock x:Name="AudioOutputSelectedPercent" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                                         </StackPanel>
                                                                     </Border>
@@ -586,24 +591,70 @@
                                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
                                                                                AutomationProperties.LiveSetting="Polite"/>
                                                                 </Grid>
+                                                                <Grid x:Name="XboxHeadsetDetails" Visibility="Collapsed" Padding="8,4"
+                                                                      ColumnDefinitions="78,*" ColumnSpacing="10">
+                                                                    <Image x:Name="XboxHeadsetImage" Width="78" Height="82" Stretch="Uniform"
+                                                                           IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                                        <TextBlock x:Name="XboxHeadsetName" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                                        <TextBlock x:Name="XboxHeadsetVolume" FontSize="11" TextWrapping="Wrap"/>
+                                                                        <TextBlock x:Name="XboxHeadsetBattery" FontSize="11" TextWrapping="Wrap"/>
+                                                                        <TextBlock x:Name="XboxHeadsetSignal" FontSize="11" TextWrapping="Wrap"/>
+                                                                    </StackPanel>
+                                                                </Grid>
                                                                 <StackPanel x:Name="AudioAccessoryPanel" Visibility="Collapsed" Spacing="8" Padding="8,4,8,7">
-                                                                    <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="8">
-                                                                        <StackPanel Spacing="2">
-                                                                            <TextBlock Text="{x:Bind Text('EarbudLeft', Localization.Revision), Mode=OneWay}" FontWeight="SemiBold"/>
-                                                                            <TextBlock x:Name="LeftEarbudReadings" FontSize="11" TextWrapping="Wrap" TextReadingOrder="DetectFromContent"/>
+                                                                    <Grid ColumnDefinitions="*,Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="4" RowSpacing="2">
+                                                                        <Image x:Name="LeftEarbudImage" Grid.Column="1" Width="48" Height="72" Stretch="Uniform"
+                                                                               HorizontalAlignment="Center"
+                                                                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                                                        <Image x:Name="RightEarbudImage" Grid.Column="2" Width="48" Height="72" Stretch="Uniform"
+                                                                               HorizontalAlignment="Center"
+                                                                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                                                        <Image x:Name="EarbudPairImage" Grid.Column="1" Grid.ColumnSpan="2" Width="96" Height="72"
+                                                                               Stretch="Uniform" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Right"
+                                                                                        AutomationProperties.AccessibilityView="Raw">
+                                                                                <TextBlock x:Name="LeftEarbudCharge" FontWeight="SemiBold"/>
+                                                                                <icon:SymbolIcon Symbol="Battery0" FontSize="13"/>
+                                                                            </StackPanel>
+                                                                            <TextBlock x:Name="LeftEarbudReadings" FontSize="11" TextWrapping="Wrap" TextAlignment="Right"
+                                                                                       TextReadingOrder="DetectFromContent"/>
                                                                         </StackPanel>
-                                                                        <StackPanel Grid.Column="1" Spacing="2">
-                                                                            <TextBlock Text="{x:Bind Text('EarbudsCase', Localization.Revision), Mode=OneWay}" FontWeight="SemiBold"/>
+                                                                        <StackPanel Grid.Column="3" Spacing="2" VerticalAlignment="Center">
+                                                                            <StackPanel Orientation="Horizontal" Spacing="3" AutomationProperties.AccessibilityView="Raw">
+                                                                                <icon:SymbolIcon Symbol="Battery0" FontSize="13"/>
+                                                                                <TextBlock x:Name="RightEarbudCharge" FontWeight="SemiBold"/>
+                                                                            </StackPanel>
+                                                                            <TextBlock x:Name="RightEarbudReadings" FontSize="11" TextWrapping="Wrap"
+                                                                                       TextReadingOrder="DetectFromContent"/>
+                                                                        </StackPanel>
+                                                                        <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="2" HorizontalAlignment="Center">
+                                                                            <TextBlock Text="{x:Bind Text('EarbudsCase', Localization.Revision), Mode=OneWay}" FontWeight="SemiBold"
+                                                                                       HorizontalAlignment="Center"/>
                                                                             <TextBlock x:Name="EarbudCaseReading" FontSize="11" HorizontalAlignment="Center"/>
                                                                         </StackPanel>
-                                                                        <StackPanel Grid.Column="2" Spacing="2">
-                                                                            <TextBlock Text="{x:Bind Text('EarbudRight', Localization.Revision), Mode=OneWay}" FontWeight="SemiBold"/>
-                                                                            <TextBlock x:Name="RightEarbudReadings" FontSize="11" TextWrapping="Wrap" TextReadingOrder="DetectFromContent"/>
-                                                                        </StackPanel>
                                                                     </Grid>
-                                                                    <ToggleButton x:Name="EarbudNoiseCancellationButton" Visibility="Collapsed" CornerRadius="4"
-                                                                                  UseSystemFocusVisuals="True" Click="EarbudNoiseCancellation_Click"
-                                                                                  Content="{x:Bind Text('EarbudNoiseCancellation', Localization.Revision), Mode=OneWay}"/>
+                                                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                                                        <ToggleButton x:Name="EarbudNoiseCancellationButton" Visibility="Collapsed" CornerRadius="4"
+                                                                                      HorizontalAlignment="Stretch"
+                                                                                      UseSystemFocusVisuals="True" Click="EarbudNoiseCancellation_Click"
+                                                                                      AutomationProperties.Name="{x:Bind Text('EarbudNoiseCancellation', Localization.Revision), Mode=OneWay}">
+                                                                            <Grid ColumnDefinitions="*,14" ColumnSpacing="8">
+                                                                                <TextBlock Text="{x:Bind Text('EarbudNoiseCancellation', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"/>
+                                                                                <ProgressRing x:Name="EarbudCommandProgress" Grid.Column="1" Width="14" Height="14"
+                                                                                              IsActive="False" Visibility="Collapsed" IsHitTestVisible="False"
+                                                                                              AutomationProperties.AccessibilityView="Raw"/>
+                                                                            </Grid>
+                                                                        </ToggleButton>
+                                                                        <Border Grid.Column="1" HorizontalAlignment="Stretch" Padding="8,4" CornerRadius="4"
+                                                                                Background="{ThemeResource ControlFillColorDisabledBrush}"
+                                                                                ToolTipService.ToolTip="{x:Bind Text('EarbudSpatialAudioUnavailable', Localization.Revision), Mode=OneWay}"
+                                                                                AutomationProperties.HelpText="{x:Bind Text('EarbudSpatialAudioUnavailable', Localization.Revision), Mode=OneWay}">
+                                                                            <TextBlock Text="{x:Bind Text('EarbudSpatialAudio', Localization.Revision), Mode=OneWay}"
+                                                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+                                                                        </Border>
+                                                                    </Grid>
                                                                     <TextBlock x:Name="EarbudActionHint" Visibility="Collapsed" TextWrapping="Wrap" FontSize="11"
                                                                                AutomationProperties.LiveSetting="Polite"/>
                                                                 </StackPanel>

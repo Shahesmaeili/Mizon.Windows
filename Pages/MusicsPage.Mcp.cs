@@ -35,6 +35,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         PlaybackDeviceVolume = ViewModel.SelectedAudioDevice?.OutputVolume?.Percentage,
         PlaybackDeviceSilent = ViewModel.SelectedAudioDevice?.OutputVolume?.IsSilent,
         PlaybackDeviceVolumeUnavailable = ViewModel.SelectedAudioDevice?.IsVolumeUnavailable == true,
+        PlaybackDeviceVolumeChangePending = ViewModel.PendingAudioOutputVolume.HasValue,
+        PlaybackDeviceSwitchPending = ViewModel.IsAudioDeviceSwitchPending,
         PlaybackDeviceBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.BatteryPercent,
         PlaybackDeviceLeftBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.LeftBatteryPercent,
         PlaybackDeviceRightBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.RightBatteryPercent,
@@ -44,6 +46,11 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         RightEarbud = DescribeMcpEarbud(ViewModel.SelectedAudioDevice?.AccessoryDetails?.Right),
         EarbudCaseCharge = ViewModel.SelectedAudioDevice?.AccessoryDetails?.CaseCharge,
         EarbudNoiseCancellation = ViewModel.SelectedAudioDevice?.AccessoryDetails?.NoiseCancellation,
+        EarbudNoiseCancellationPending = ViewModel.PendingHeadsetDevice is { } headset && headset == ViewModel.SelectedAudioDevice,
+        PlaybackAccessoryModel = ViewModel.SelectedAudioDevice is { } accessory
+            ? (accessory.ReportedEarbudFinish?.Model ?? accessory.AccessoryDetails?.Model)?.ToString() ??
+                accessory.Endpoint.XboxModel?.ToString() : null,
+        PlaybackAccessoryFinish = ViewModel.SelectedAudioDevice?.ReportedEarbudFinish?.ImageName,
         PlaybackDeviceListReady = ViewModel.IsAudioDeviceListReady,
         PlaybackDeviceCount = ViewModel.AudioDevices.Count,
         PlaybackDeviceSelected = ViewModel.SelectedAudioDevice is not null,

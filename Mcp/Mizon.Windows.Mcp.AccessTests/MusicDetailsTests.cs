@@ -56,8 +56,18 @@ internal static partial class Program
                 "A missing side preserves the known two-earbud layout through the pipe");
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { LeftEarbud: { Charge: 0, Placement: "InCase", Voltage: 4.3, TemperatureCelsius: 35.9 },
-                    RightEarbud: { Placement: "Wearing", Voltage: null }, EarbudCaseCharge: 98, EarbudNoiseCancellation: false },
+                    RightEarbud: { Placement: "Wearing", Voltage: null }, EarbudCaseCharge: 98, EarbudNoiseCancellation: false,
+                    PlaybackAccessoryModel: "Buds3", PlaybackAccessoryFinish: "Buds3White" },
                 "Accessory diagnostics and unknown measurements survive scoped readback");
+            await host.Ui(() => host.MusicDetailsPage.AudioCommandPending = true);
+            Assert((await peer.Call("get_music_details")).MusicDetails is
+                { PlaybackDeviceSwitchPending: true, PlaybackDeviceVolumeChangePending: true,
+                    EarbudNoiseCancellationPending: true, EarbudNoiseCancellation: false },
+                "Track read consent observes in-flight commands and the last confirmed headset value");
+            await host.Ui(() => host.MusicDetailsPage.AudioCommandPending = false);
+            Assert((await peer.Call("get_music_details")).MusicDetails is
+                { PlaybackDeviceSwitchPending: false, PlaybackDeviceVolumeChangePending: false,
+                    EarbudNoiseCancellationPending: false }, "Completed audio commands clear pending state");
             await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = false);
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { PlaybackDeviceHasSeparateEarbudBatteries: false, PlaybackDeviceLeftBatteryPercent: null, PlaybackDeviceRightBatteryPercent: null,
@@ -242,6 +252,7 @@ internal static partial class Program
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
         public bool NoiseCancellation { get; private set; }
+        public bool AudioCommandPending { get; set; }
         public bool RightBatteryUnavailable { get; set; }
         public bool Downloaded { get; private set; }
         public string? Audience { get; private set; }
@@ -275,6 +286,11 @@ internal static partial class Program
             RightEarbud = HeadphonesAttached ? new(RightBatteryUnavailable ? null : (byte)78, "Wearing", null, null) : null,
             EarbudCaseCharge = HeadphonesAttached ? (byte)98 : null,
             EarbudNoiseCancellation = HeadphonesAttached ? NoiseCancellation : null,
+            EarbudNoiseCancellationPending = AudioCommandPending,
+            PlaybackAccessoryModel = HeadphonesAttached ? "Buds3" : null,
+            PlaybackAccessoryFinish = HeadphonesAttached ? "Buds3White" : null,
+            PlaybackDeviceSwitchPending = AudioCommandPending,
+            PlaybackDeviceVolumeChangePending = AudioCommandPending,
             PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
             TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,

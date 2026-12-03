@@ -12,6 +12,12 @@ public sealed partial class AudioOutputRow : UserControl
 {
     public AudioOutputRow() => InitializeComponent();
 
+    internal void ShowSwitchProgress(bool pending)
+    {
+        SwitchProgress.IsActive = pending;
+        SwitchProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     internal double MeasureTitleWidth()
     {
         DeviceTitle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

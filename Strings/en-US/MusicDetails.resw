@@ -180,4 +180,10 @@
   <data name="CommentTagNone" xml:space="preserve"><value>No matches found.</value></data>
   <data name="CommentTagLimit" xml:space="preserve"><value>You can add up to 8 tags.</value></data>
   <data name="CommentLinkCopied" xml:space="preserve"><value>Comment link copied.</value></data>
+  <data name="AudioOutputSwitching" xml:space="preserve"><value>Switching playback device</value></data>
+  <data name="AudioOutputVolumeApplying" xml:space="preserve"><value>Changing device volume</value></data>
+  <data name="EarbudApplyingNoiseCancellation" xml:space="preserve"><value>Waiting for the earbuds to confirm noise cancellation</value></data>
+  <data name="EarbudSpatialAudio" xml:space="preserve"><value>360 Audio</value></data>
+  <data name="EarbudSpatialAudioUnavailable" xml:space="preserve"><value>Samsung 360 Audio requires a supported Samsung host.</value></data>
+  <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>Headset battery unavailable</value></data>
 </root>
