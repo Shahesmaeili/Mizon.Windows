@@ -2,10 +2,11 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-internal readonly record struct EarPower(double StartMs, double DurationMs, double Left, double Right, int LeftRisingCrossings);
+internal readonly record struct EarPower(double StartMs, double DurationMs, double Left, double Right,
+    int LeftRisingCrossings, int PeakLeft, int PeakRight, int PeakFrameLeft, int PeakFrameRight);
 
 // WASAPI process loopback after the player's stereo rendering. The fixed target is this
-// fixture's own process. Retain packet timing and channel energies only, never raw audio.
+// fixture's own process. Only per-packet signal measurements are retained.
 internal static partial class FixtureEarCapture
 {
     internal static double ClockMs => Stopwatch.GetElapsedTime(0).TotalMilliseconds;
@@ -48,6 +49,7 @@ internal static partial class FixtureEarCapture
                                 if ((flags & 4) != 0) throw new InvalidDataException("WASAPI could not timestamp the digital playback packet.");
                                 double left = 0, right = 0;
                                 var crossings = 0;
+                                int peakLeft = 0, peakRight = 0, atLeft = 0, atRight = 0;
                                 if ((flags & 2) == 0)
                                 {
                                     var samples = new ReadOnlySpan<short>((void*)data, checked((int)count * 2));
@@ -56,9 +58,13 @@ internal static partial class FixtureEarCapture
                                         left += (double)samples[i] * samples[i];
                                         right += (double)samples[i + 1] * samples[i + 1];
                                         if (i >= 2 && samples[i - 2] <= 0 && samples[i] > 0) crossings++;
+                                        int l = Math.Abs((int)samples[i]), r = Math.Abs((int)samples[i + 1]);
+                                        if (l > peakLeft) { peakLeft = l; atLeft = i / 2; }
+                                        if (r > peakRight) { peakRight = r; atRight = i / 2; }
                                     }
                                 }
-                                if (count != 0) result.Add(new(qpc100ns / 10_000d, count * 1000d / Signal.Rate, left / count, right / count, crossings));
+                                if (count != 0) result.Add(new(qpc100ns / 10_000d, count * 1000d / Signal.Rate, left / count, right / count,
+                                    crossings, peakLeft, peakRight, atLeft, atRight));
                             }
                             finally { reader.ReleaseBuffer(count); }
                             reader.GetNextPacketSize(out next);

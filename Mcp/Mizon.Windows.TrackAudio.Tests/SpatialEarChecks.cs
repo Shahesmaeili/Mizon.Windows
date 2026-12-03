@@ -6,6 +6,136 @@ using Windows.Media.Devices;
 
 internal static class SpatialEarChecks
 {
+    private readonly record struct FixturePose(int Yaw, int Pitch = 0, int Roll = 0);
+
+    internal static async Task CheckTurnFidelity(AudioPlayerService player, string folder, bool useBuds)
+    {
+        var playback = (IAudioPlayerService)player;
+        var device = await SelectOutput(useBuds);
+        await player.ChangeOutputDeviceAsync(device, isBluetooth: useBuds);
+        using var stop = new CancellationTokenSource();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recording = FixtureEarCapture.Start(ready, stop.Token);
+        var pose = new HeadTrackingPose();
+        List<(string Source, FixturePose Pose, double From, double To)> windows = [];
+        List<EarPower> packets;
+        try
+        {
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            player.Volume = .03;
+            foreach (var name in new[] { "impulse", "1k", "broadband" })
+            {
+                var testTrack = Path.Combine(folder, name + ".wav");
+                WriteHeadroomSignal(testTrack, name);
+                await player.PlayAsync(testTrack);
+                FixturePose[] points = name == "impulse"
+                    ? [new(0), new(12), new(25), new(23), new(65), new(15), new(0, 8), new(0, 0, 8), new(8, 8)]
+                    : [new(0), new(12), new(25), new(65)];
+                foreach (var point in points)
+                {
+                    if (point == default)
+                    {
+                        SendBudsHeading(pose, 0);
+                        if (!playback.SetHeadTracking(device.Id, pose)) throw new InvalidOperationException("Spatial rendering refused the stereo output.");
+                    }
+                    var from = FixtureEarCapture.ClockMs;
+                    var tick = 0;
+                    do
+                    {
+                        var wobble = point.Yaw is 15 or 23 ? (++tick % 2 == 0 ? 1f : -1f) : 0f;
+                        const float rad = MathF.PI / 180;
+                        var listener = Quaternion.CreateFromYawPitchRoll((point.Yaw + wobble) * rad, point.Pitch * rad, point.Roll * rad);
+                        SendBudsRotation(pose, new(listener.Z, -listener.X, -listener.Y, listener.W));
+                        await Task.Delay(20);
+                    } while (FixtureEarCapture.ClockMs - from < 850);
+                    windows.Add((name, point, from + 370, FixtureEarCapture.ClockMs - 20));
+                }
+                playback.SetHeadTracking(device.Id, null);
+            }
+            await Task.Delay(150);
+        }
+        finally
+        {
+            player.Volume = 0;
+            stop.Cancel();
+            try { packets = await recording; }
+            finally { playback.SetHeadTracking(device.Id, null); }
+        }
+        foreach (var group in windows.GroupBy(w => w.Source))
+        {
+            var baseline = Read(group.First().From, group.First().To);
+            if (baseline.PeakL < 20 || baseline.PeakR < 20) throw new InvalidDataException("No measurable stereo probe.");
+            var wideWindow = group.Single(w => w.Pose.Yaw == 25);
+            var wide = Read(wideWindow.From, wideWindow.To);
+            foreach (var window in group)
+            {
+                var data = Read(window.From, window.To);
+                var peakDb = Math.Max(20 * Math.Log10(data.PeakL / baseline.PeakL), 20 * Math.Log10(data.PeakR / baseline.PeakR));
+                var left = Level(data.PowerL) - Level(baseline.PowerL);
+                var right = Level(data.PowerR) - Level(baseline.PowerR);
+                var point = window.Pose;
+                Console.WriteLine($"{group.Key} yaw {point.Yaw}°, pitch {point.Pitch}°, roll {point.Roll}°: peak change {peakDb:F2} dB, L/R energy {left:F2}/{right:F2} dB.");
+                if (point.Yaw is 12 or 25 or 65 && (peakDb > .45 || left - right < 1))
+                    throw new InvalidDataException("The selected pose exceeded the probe's headroom or lost its directional cue.");
+                if (point.Yaw == 12 && (Math.Abs(left) > .15 || right < -3))
+                    throw new InvalidDataException("The small-turn path colored the near ear or nulled the far ear.");
+                if (group.Key == "impulse" && (point.Roll != 0 || point.Pitch != 0) &&
+                    Math.Abs(data.AtL - baseline.AtL) < 3 && Math.Abs(data.AtR - baseline.AtR) < 3 &&
+                    Math.Abs(left) < .15 && Math.Abs(right) < .15)
+                    throw new InvalidDataException("A tilted head did not engage the native spatial response.");
+                if (group.Key == "impulse" && point.Yaw is 15 or 23)
+                {
+                    // Repeated reports cross the same boundary. The near-ear
+                    // impulse must stay on the selected path throughout the hold.
+                    var reference = point.Yaw == 15 ? baseline.AtL : wide.AtL;
+                    foreach (var p in packets.Where(p => p.StartMs >= window.From && p.StartMs + p.DurationMs < window.To))
+                    {
+                        var offset = Math.Abs(p.PeakFrameLeft - reference);
+                        if (Math.Min(offset, 480 - offset) > 16)
+                            throw new InvalidDataException("Jitter near the angle threshold repeatedly switched render paths.");
+                    }
+                }
+            }
+        }
+
+        (double PowerL, double PowerR, double PeakL, double PeakR, int AtL, int AtR) Read(double from, double to)
+        {
+            var held = packets.Where(p => p.StartMs >= from && p.StartMs + p.DurationMs < to).ToArray();
+            if (held.Length < 20) throw new InvalidDataException("Too few packets for a held turn.");
+            return (held.Select(p => p.Left).Order().ElementAt(held.Length / 2), held.Select(p => p.Right).Order().ElementAt(held.Length / 2),
+                held.Max(p => p.PeakLeft), held.Max(p => p.PeakRight),
+                held.Select(p => p.PeakFrameLeft).Order().ElementAt(held.Length / 2), held.Select(p => p.PeakFrameRight).Order().ElementAt(held.Length / 2));
+        }
+    }
+
+    private static void WriteHeadroomSignal(string path, string name)
+    {
+        // Every steady 10 ms block has a -0.5 dBFS peak. The physical playback
+        // volume stays low; compare source-referred peaks at the captured bus.
+        var period = new float[480];
+        var random = new Random(7155948);
+        var low = 0f;
+        for (int i = 0; i < period.Length; i++)
+            period[i] = name switch
+            {
+                "impulse" => i == 0 ? 1f : 0f,
+                "1k" => MathF.Sin(2 * MathF.PI * i / 48),
+                _ => low = .6f * low + .4f * (float)(random.NextDouble() * 2 - 1)
+            };
+        var scale = .94406f * short.MaxValue / period.Max(MathF.Abs);
+        using var writer = new BinaryWriter(File.Create(path));
+        var frames = Signal.Rate * 11;
+        writer.Write("RIFF"u8); writer.Write(36 + 4 * frames); writer.Write("WAVEfmt "u8);
+        writer.Write(16); writer.Write((short)1); writer.Write((short)2);
+        writer.Write(Signal.Rate); writer.Write(Signal.Rate * 4); writer.Write((short)4); writer.Write((short)16);
+        writer.Write("data"u8); writer.Write(frames * 4);
+        for (int i = 0; i < frames; i++)
+        {
+            var sample = (short)(period[i % period.Length] * scale);
+            writer.Write(sample); writer.Write(sample);
+        }
+    }
+
     internal static async Task CheckForwardFidelity(AudioPlayerService player, string folder, bool useBuds)
     {
         var playback = (IAudioPlayerService)player;
@@ -184,9 +314,12 @@ internal static class SpatialEarChecks
         } while (FixtureEarCapture.ClockMs - sweep < (soak ? 65000 : 7000));
     }
 
-    private static void SendBudsHeading(HeadTrackingPose pose, float radians)
+    private static void SendBudsHeading(HeadTrackingPose pose, float radians) =>
+        SendBudsRotation(pose, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, radians));
+
+    private static void SendBudsRotation(HeadTrackingPose pose, Quaternion relative)
     {
-        var q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, radians) * BudMount;
+        var q = relative * BudMount;
         Span<byte> packet = stackalloc byte[10];
         packet[0] = 32;
         BinaryPrimitives.WriteInt16LittleEndian(packet[1..], (short)MathF.Round(q.W * 10_000));

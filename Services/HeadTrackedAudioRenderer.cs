@@ -44,6 +44,9 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private int _failed;
     private double _routeGain;
     private double _spatialMix;
+    private double _speakerGain = 1;
+    private bool _wideScene;
+    private float _stereoTurn;
 
     internal AudioFrameOutputNode Tap => _tap;
     internal bool IsFailed => Volatile.Read(ref _failed) != 0;
@@ -149,27 +152,39 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         // The native decoder is still running if the spatial frame pump falls
         // behind. Restore it as soon as the queued audio runs out.
         var routeGain = framesReady ? _routeGain + Math.Clamp(target - _routeGain, -0.5, 0.5) : 0;
-        // Keep the original gain, spectrum and channel separation at the
-        // reference pose. A turn continuously introduces the two room-fixed
-        // speakers, reaching full binaural rendering at 25 degrees.
+        // The native HRTF has its own frequency-dependent delay. Holding a
+        // parallel mix of it and unfiltered stereo can notch the music. Small
+        // turns use relative ear level and arrival time on the stereo pair.
+        // For wider turns, hand the entire scene to the native 3D emitters.
         var angle = hasPose ? 2 * Math.Acos(Math.Min(Math.Abs(orientation.W), 1f)) : 0;
-        double turn = Math.Clamp((angle * (180 / Math.PI) - 1) / 24, 0, 1);
-        var spatial = turn * turn * (3 - 2 * turn);
-        // A rapid turn through straight ahead should not briefly collapse a
-        // fully spatial mix into the stereo bed. Ease toward the target mix
-        // independently of the listener's intermediate rotation.
-        var blending = Math.Abs(spatial - _spatialMix) > .001;
+        var degrees = angle * (180 / Math.PI);
+        // A stereo arrival-time cue describes horizontal displacement. Use
+        // the full spatial model for pitch, roll, and diagonal head movement.
+        // UnitY's displacement is independent of yaw, including at the seam.
+        var upright = hasPose ? Vector3.Transform(Vector3.UnitY, orientation).Y : 1f;
+        _wideScene = _wideScene ? degrees >= 15 || upright <= .999391f   // 2 degrees of tilt
+                                : degrees >= 23 || upright <= .997564f;  // 4 degrees of tilt
+        var spatial = _wideScene ? 1d : 0d;
+        var pan = -Vector3.Transform(Vector3.UnitZ, Quaternion.Conjugate(_lastOrientation)).X;
+        Volatile.Write(ref _stereoTurn, Math.Abs(pan) < .001f ? 0f : Math.Clamp(pan, -1, 1));
+        // Reserve headroom as the virtual speakers approach the near ear.
+        // At the reference pose the stereo pair remains at unity gain.
+        var speakerGain = _wideScene || _spatialMix > 0
+            ? Math.Pow(10, -6 * Math.Sin(Math.Min(angle, Math.PI / 2)) / 20) : 1;
+        var blending = Math.Abs(spatial - _spatialMix) > .001 || Math.Abs(speakerGain - _speakerGain) > .001;
         if (blending)
         {
             var now = Stopwatch.GetTimestamp();
             var elapsed = _mixUpdatedAt == 0 ? .006 : Math.Min(.012, Stopwatch.GetElapsedTime(_mixUpdatedAt, now).TotalSeconds);
-            spatial = _spatialMix + (spatial - _spatialMix) * (1 - Math.Exp(-elapsed / .030));
+            var step = 1 - Math.Exp(-elapsed / .030);
+            spatial = _spatialMix + (spatial - _spatialMix) * step;
+            speakerGain = _speakerGain + (speakerGain - _speakerGain) * step;
             _mixUpdatedAt = now;
         }
         else _mixUpdatedAt = 0;
-        if (_routeGain != routeGain || _spatialMix != spatial)
+        if (_routeGain != routeGain || _spatialMix != spatial || _speakerGain != speakerGain)
         {
-            SetBlend(routeGain, spatial);
+            SetBlend(routeGain, spatial, speakerGain);
         }
         return moving || blending;
     }
@@ -208,17 +223,16 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         return moving;
     }
 
-    private void SetBlend(double routeGain, double spatial)
+    private void SetBlend(double routeGain, double spatial, double speakerGain = 1)
     {
         using var update = _graph.CreateBatchUpdater();
-        var bed = 1 - spatial;
-        var level = routeGain / Math.Sqrt(bed * bed + spatial * spatial);
-        _left.OutgoingGain = level * spatial;
-        _right.OutgoingGain = level * spatial;
-        _program.OutgoingGain = level * bed;
+        _left.OutgoingGain = routeGain * spatial * speakerGain;
+        _right.OutgoingGain = routeGain * spatial * speakerGain;
+        _program.OutgoingGain = routeGain * (1 - spatial);
         _dry.Gain = 1 - routeGain;
         _routeGain = routeGain;
         _spatialMix = spatial;
+        _speakerGain = speakerGain;
     }
 
     internal void Reset()
@@ -319,7 +333,9 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         using var left = FrameSamples.LockForWrite(leftFrame);
         using var right = FrameSamples.LockForWrite(rightFrame);
         using var stereo = FrameSamples.LockForWrite(stereoFrame);
-        _stereo.CopyTo(stereo.WriteSamples(count * 2), left.WriteSamples(count), right.WriteSamples(count));
+        var program = stereo.WriteSamples(count * 2);
+        _stereo.CopyTo(program, left.WriteSamples(count), right.WriteSamples(count));
+        _stereo.ApplyEarCues(program, Volatile.Read(ref _stereoTurn));
     }
 
     public void Dispose()

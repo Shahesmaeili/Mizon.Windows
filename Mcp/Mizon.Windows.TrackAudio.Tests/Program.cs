@@ -84,6 +84,11 @@ try
         await SpatialStallChecks.Run(player, main, args.Contains("--buds-output"));
         return;
     }
+    if (args.Contains("--spatial-headroom"))
+    {
+        await SpatialEarChecks.CheckTurnFidelity(player, root.FullName, args.Contains("--buds-output"));
+        return;
+    }
     if (args.Contains("--spatial-fidelity"))
     {
         await SpatialEarChecks.CheckForwardFidelity(player, root.FullName, args.Contains("--buds-output"));
