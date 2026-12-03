@@ -4,4 +4,11 @@ internal readonly record struct BluetoothAudioTelemetry(
     byte? BatteryPercent,
     byte? LeftBatteryPercent,
     byte? RightBatteryPercent,
-    int? SignalDbm);
+    int? SignalDbm,
+    bool HasSeparateEarbudBatteries = false)
+{
+    internal BluetoothAudioTelemetry WithKnownBatteryLayout(BluetoothAudioTelemetry previous) =>
+        previous.HasSeparateEarbudBatteries && !HasSeparateEarbudBatteries
+            ? this with { BatteryPercent = null, HasSeparateEarbudBatteries = true }
+            : this;
+}

@@ -1,42 +1,45 @@
 <UserControl x:Class="Mizon.Windows.Controls.TrackDetails.AudioOutputRow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icon="using:FluentIcons.WinUI"
     IsTabStop="False" AutomationProperties.AccessibilityView="Raw">
     <UserControl.Resources>
         <Style x:Key="MetricTag" TargetType="Border">
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="20"/>
             <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}"/>
             <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Visibility" Value="Collapsed"/>
         </Style>
-        <Style x:Key="MetricText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="TextReadingOrder" Value="DetectFromContent"/>
+        <Style x:Key="MetricIcon" TargetType="icon:SymbolIcon">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
         </Style>
     </UserControl.Resources>
     <StackPanel VerticalAlignment="Center" Spacing="4">
-        <TextBlock x:Name="DeviceTitle" FontSize="13" FontWeight="SemiBold" AutomationProperties.AccessibilityView="Raw"
-                   TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
-        <WrapPanel x:Name="Metrics" ItemSpacing="4" LineSpacing="3" Visibility="Collapsed">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock x:Name="DeviceTitle" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                       AutomationProperties.AccessibilityView="Raw"
+                       TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
+            <Border x:Name="SignalTag" Grid.Column="1" Style="{StaticResource MetricTag}">
+                <icon:SymbolIcon x:Name="SignalIcon" Style="{StaticResource MetricIcon}" Symbol="WiFi"/>
+            </Border>
+        </Grid>
+        <StackPanel x:Name="Metrics" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
             <Border x:Name="VolumeTag" Style="{StaticResource MetricTag}">
-                <TextBlock x:Name="VolumeText" Style="{StaticResource MetricText}"
-                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                <icon:SymbolIcon x:Name="VolumeIcon" Style="{StaticResource MetricIcon}" Symbol="Speaker2"/>
             </Border>
             <Border x:Name="BatteryTag" Style="{StaticResource MetricTag}">
-                <TextBlock x:Name="BatteryText" Style="{StaticResource MetricText}"/>
+                <icon:SymbolIcon x:Name="BatteryIcon" Style="{StaticResource MetricIcon}" Symbol="Battery0"/>
             </Border>
             <Border x:Name="RightBatteryTag" Style="{StaticResource MetricTag}">
-                <TextBlock x:Name="RightBatteryText" Style="{StaticResource MetricText}"/>
+                <icon:SymbolIcon x:Name="RightBatteryIcon" Style="{StaticResource MetricIcon}" Symbol="Battery0"/>
             </Border>
-            <Border x:Name="SignalTag" Style="{StaticResource MetricTag}">
-                <TextBlock x:Name="SignalText" Style="{StaticResource MetricText}"/>
-            </Border>
-        </WrapPanel>
+        </StackPanel>
     </StackPanel>
 </UserControl>

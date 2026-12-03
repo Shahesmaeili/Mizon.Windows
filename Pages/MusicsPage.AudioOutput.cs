@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Mizon.Windows.Controls.TrackDetails;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels;
@@ -12,6 +13,7 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using Symbol = FluentIcons.Common.Symbol;
 
 namespace Mizon.Windows.Pages;
 
@@ -22,12 +24,15 @@ public sealed partial class MusicsPage
     private bool _syncingOutputSlider;
     private bool _audioOutputMenuOpen;
     private bool _audioOutputFocusPending;
+    private XamlRoot? _audioOutputRoot;
 
     private void AudioRenderMenuFlyout_Opening(object sender, object args)
     {
         if (_audioOutputMenuOpen || !IsMusicDetailsActive) return;
 
         _audioOutputMenuOpen = true;
+        _audioOutputRoot = XamlRoot;
+        if (_audioOutputRoot is not null) _audioOutputRoot.Changed += AudioOutputRoot_Changed;
         ViewModel.AudioDevices.CollectionChanged += AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed += AudioOutputVolumeChangeFailed;
         ViewModel.SetAudioOutputMenuOpen(true);
@@ -67,6 +72,8 @@ public sealed partial class MusicsPage
 
         _audioOutputMenuOpen = false;
         _audioOutputFocusPending = false;
+        if (_audioOutputRoot is not null) _audioOutputRoot.Changed -= AudioOutputRoot_Changed;
+        _audioOutputRoot = null;
         ViewModel.SetAudioOutputMenuOpen(false);
         AudioOutputDiscoveryProgress.IsActive = false;
         AudioOutputVolumeProgress.IsActive = false;
@@ -91,7 +98,10 @@ public sealed partial class MusicsPage
             return;
 
         if (sender is AudioDeviceItemViewModel device && _audioOutputItems.TryGetValue(device, out var item))
+        {
             UpdateAudioOutputItem(device, item);
+            if (args.PropertyName == nameof(AudioDeviceItemViewModel.Title)) ResizeAudioOutputMenu();
+        }
     }
 
     private void SyncAudioOutputMenu()
@@ -105,6 +115,8 @@ public sealed partial class MusicsPage
             _audioOutputItems.Remove(device, out var item);
             item!.Click -= AudioOutputItem_Click;
             item.Loaded -= AudioOutputItem_Loaded;
+            if (item.XamlRoot is { } root && ReferenceEquals(FocusManager.GetFocusedElement(root), item))
+                _audioOutputFocusPending = true;
             menu.Remove(item);
         }
 
@@ -137,7 +149,22 @@ public sealed partial class MusicsPage
             }
             UpdateAudioOutputItem(device, item);
         }
+        ResizeAudioOutputMenu();
         FocusAvailableAudioOutput();
+    }
+
+    private void AudioOutputRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => ResizeAudioOutputMenu();
+
+    private void ResizeAudioOutputMenu()
+    {
+        const double minContentWidth = 252;
+        // Reserve room for the radio indicator, scrollbar, padding and the optional signal icon.
+        const double rowChrome = 112;
+        var titleWidth = _audioOutputItems.Values.Select(item => ((AudioOutputRow)item.Content).MeasureTitleWidth())
+            .DefaultIfEmpty(0).Max();
+        var viewportWidth = _audioOutputRoot?.Size.Width is double width && width > 0 ? width : 680;
+        var availableWidth = Math.Clamp(viewportWidth - 40, 0, 640);
+        AudioOutputMenuPanel.Width = Math.Min(availableWidth, Math.Max(minContentWidth, Math.Ceiling(titleWidth + rowChrome)));
     }
 
     private void ApplyAudioMenuLanguage(Control item)
@@ -149,7 +176,6 @@ public sealed partial class MusicsPage
     private void UpdateAudioOutputItem(AudioDeviceItemViewModel device, RadioButton item)
     {
         item.IsChecked = ViewModel.SelectedAudioDevice?.Id == device.Id;
-        item.IsEnabled = !ViewModel.IsAudioDeviceSwitchPending;
         ApplyAudioMenuLanguage(item);
         var row = (AudioOutputRow)item.Content;
         AutomationProperties.SetName(item, row.UpdateLabels(device, Localization));
@@ -206,7 +232,8 @@ public sealed partial class MusicsPage
             if (state is { } current)
             {
                 AudioOutputSlider.Value = current.Percentage;
-                AudioOutputVolumeValue.Text = Localization.Format("MusicDetails/AudioOutputPercent", current.Percentage);
+                AudioOutputVolumeIcon.Symbol = silent ? Symbol.SpeakerMute : Symbol.Speaker2;
+                ToolTipService.SetToolTip(AudioOutputVolumeTag, OutputStateLabel(current));
             }
             AudioOutputVolumeHint.Text = _observedAudioOutput?.IsVolumeUnavailable == true ? Text("AudioOutputVolumeUnavailable") : alert;
             AudioOutputVolumeHint.Visibility = string.IsNullOrEmpty(AudioOutputVolumeHint.Text) ? Visibility.Collapsed : Visibility.Visible;
@@ -219,7 +246,7 @@ public sealed partial class MusicsPage
         if (!_audioOutputMenuOpen || _syncingOutputSlider || !AudioOutputSlider.IsEnabled) return;
 
         var percentage = (int)Math.Round(args.NewValue);
-        AudioOutputVolumeValue.Text = Localization.Format("MusicDetails/AudioOutputPercent", percentage);
+        ToolTipService.SetToolTip(AudioOutputVolumeTag, Localization.Format("MusicDetails/AudioOutputVolume", percentage));
         ViewModel.QueueSelectedOutputVolume(percentage);
     }
 
@@ -235,9 +262,15 @@ public sealed partial class MusicsPage
     private async void AudioOutputItem_Click(object sender, RoutedEventArgs args)
     {
         if (!IsMusicDetailsActive || sender is not RadioButton { Tag: AudioDeviceItemViewModel device }) return;
+        if (ViewModel.IsAudioDeviceSwitchPending)
+        {
+            SyncAudioOutputMenu();
+            return;
+        }
 
         var musicId = MusicPublicId;
-        if (!await ViewModel.SelectAudioDeviceAsync(device) && IsMusicDetailsActive && MusicPublicId == musicId)
+        if (!await ViewModel.SelectAudioDeviceAsync(device) && IsMusicDetailsActive && MusicPublicId == musicId &&
+            ViewModel.AudioDevices.Contains(device))
             ((App)Application.Current).Services.GetRequiredService<TeachingTipService>()
                 .ShowMessage(Text("AudioOutput"), Text("AudioOutputFailed"), Text("Dismiss"));
     }

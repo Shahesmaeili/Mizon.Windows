@@ -129,19 +129,21 @@ internal static class BluetoothBatteryReader
         if (!ActiveBatteryReads.TryAdd(serviceId, 0))
             return default;
         var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var probe = new BatteryProbe();
         var deadline = budget.Token;
         budget.CancelAfter(TimeSpan.FromSeconds(3));
         try
         {
-            return await ReadBatteryCoreAsync(serviceId, budget).WaitAsync(deadline).ConfigureAwait(false);
+            return await ReadBatteryCoreAsync(serviceId, budget, probe).WaitAsync(deadline).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            return default;
+            return new(probe.Role, null);
         }
     }
 
-    private static async Task<BatteryReading> ReadBatteryCoreAsync(string serviceId, CancellationTokenSource timeout)
+    private static async Task<BatteryReading> ReadBatteryCoreAsync(
+        string serviceId, CancellationTokenSource timeout, BatteryProbe probe)
     {
         try
         {
@@ -162,15 +164,16 @@ internal static class BluetoothBatteryReader
             };
             if (role == BatteryRole.Other)
                 return default;
+            probe.Role = role;
             var read = await characteristic.ReadValueAsync(BluetoothCacheMode.Uncached).AsTask(timeout.Token).ConfigureAwait(false);
             if (read.Status != GattCommunicationStatus.Success || read.Value.Length != 1)
-                return default;
+                return new(role, null);
             using var reader = DataReader.FromBuffer(read.Value);
             return new(role, Percent(reader.ReadByte()));
         }
         catch (Exception ex) when (IsDeviceError(ex) || ex is OperationCanceledException)
         {
-            return default;
+            return new(probe.Role, null);
         }
         finally
         {
@@ -183,8 +186,8 @@ internal static class BluetoothBatteryReader
     {
         var left = UniquePercentage(readings.Where(r => r.Role == BatteryRole.Left).Select(r => r.Percent));
         var right = UniquePercentage(readings.Where(r => r.Role == BatteryRole.Right).Select(r => r.Percent));
-        if (left.HasValue || right.HasValue)
-            return new(null, left, right, null);
+        if (readings.Any(reading => reading.Role is BatteryRole.Left or BatteryRole.Right))
+            return new(null, left, right, null, HasSeparateEarbudBatteries: true);
 
         var main = UniquePercentage(readings.Where(r => r.Role == BatteryRole.Main).Select(r => r.Percent));
         if (!main.HasValue && readings.Count == 1 && readings[0].Role == BatteryRole.Unlabeled)
@@ -232,4 +235,9 @@ internal static class BluetoothBatteryReader
 
     internal readonly record struct BatteryReading(BatteryRole Role, byte? Percent);
     internal enum BatteryRole { Other, Unlabeled, Main, Left, Right }
+
+    private sealed class BatteryProbe
+    {
+        internal volatile BatteryRole Role;
+    }
 }

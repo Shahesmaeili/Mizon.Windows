@@ -9,7 +9,8 @@ share a staged stop, seek and start sequence over seekable PCM. See the
 [playback changes, measured output and regression checks](tasks/2026-12-03-track-playback-continuity.md).
 
 The playback device picker reads Core Audio volume independently of Bluetooth.
-Its battery tags identify individual earbuds when the device supplies the side.
+The picker groups stereo and hands-free profiles by their physical Bluetooth
+device. Its battery icons preserve both slots once the device reports a side.
 See the [device readings and hardware checks](tasks/2026-12-03-playback-device-telemetry.md).
 
 ## Inline music video stage

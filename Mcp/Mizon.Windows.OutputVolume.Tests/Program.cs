@@ -5,6 +5,8 @@ using Mizon.Windows.ViewModels.Items;
 using Windows.Media.Devices;
 using Windows.System;
 
+[assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
+
 await CheckVolumeRacesAsync();
 
 var controller = DispatcherQueueController.CreateOnDedicatedThread();
@@ -29,9 +31,12 @@ try
             Check(page.IsAudioDeviceListReady, "device list ready when the watcher completed");
             Check(!BluetoothBatteryReader.Cancelled.Task.IsCompleted, "Bluetooth was still pending");
             var selected = page.SelectedAudioDevice!;
+            var rawOutputs = await Windows.Devices.Enumeration.DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector());
+            Check(page.AudioDevices.Where(device => device.Endpoint.BluetoothContainer.HasValue)
+                .GroupBy(device => device.Endpoint.BluetoothContainer).All(group => group.Count() == 1),
+                "one row per identified Bluetooth headset");
+            Console.WriteLine($"Windows exposed {rawOutputs.Count} endpoints, picker exposed {page.AudioDevices.Count}.");
             Console.WriteLine($"Real render endpoint was selected and read in {elapsed.ElapsedMilliseconds} ms; volume={selected.OutputVolume!.Value.Percentage}%.");
-            Check(string.Equals(selected.Id, MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default), StringComparison.OrdinalIgnoreCase),
-                "default endpoint selected");
 
             page.SetAudioOutputMenuOpen(false);
             await BluetoothBatteryReader.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(1));
@@ -51,7 +56,8 @@ try
             page.SetAudioOutputMenuOpen(false);
             page.ExpireBluetoothSample();
             page.SetAudioOutputMenuOpen(true);
-            Check(selected.Telemetry == default && selected.OutputVolume.HasValue, "expired samples hidden during refresh");
+            Check(selected.Telemetry is { HasSeparateEarbudBatteries: true, LeftBatteryPercent: null, RightBatteryPercent: null, SignalDbm: null }
+                && selected.OutputVolume.HasValue, "expired samples clear values and preserve known earbud slots");
             page.StopAudioRenderWatching();
             Check(!page.IsAudioDeviceListReady && page.SelectedAudioDevice is null && page.AudioDevices.Count == 0, "inactive page cleared");
             page.StartAudioRenderWatching();

@@ -9,6 +9,6 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Services/AudioEndpointVolumeReader.cs;../../Services/BluetoothAudioTelemetry.cs;../../ViewModels/ViewModelBase.cs;../../ViewModels/Items/AudioDeviceItemViewModel.cs;../../ViewModels/MusicPageViewModel.AudioOutputs.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/AudioEndpointVolumeReader.cs;../../Services/AudioRenderEndpoint.cs;../../Services/BluetoothAudioTelemetry.cs;../../ViewModels/ViewModelBase.cs;../../ViewModels/Items/AudioDeviceItemViewModel.cs;../../ViewModels/MusicPageViewModel.AudioOutputs.cs" Link="Production/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

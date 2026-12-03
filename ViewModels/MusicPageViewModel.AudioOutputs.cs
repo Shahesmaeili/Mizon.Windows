@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels.Items;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -14,6 +15,7 @@ namespace Mizon.Windows.ViewModels;
 public partial class MusicPageViewModel
 {
     private readonly DispatcherQueueTimer _audioDeviceDetailsTimer;
+    private readonly Dictionary<string, AudioDeviceItemViewModel> _renderEndpoints = new(StringComparer.OrdinalIgnoreCase);
     private DeviceWatcher? _audioRenderDeviceWatcher;
     private CancellationTokenSource? _audioRenderLifetime;
     private CancellationTokenSource? _bluetoothRead;
@@ -22,6 +24,7 @@ public partial class MusicPageViewModel
     private long _nextBluetoothRead;
     private long _bluetoothExpiresAt;
     private string? _preferredAudioDeviceId;
+    private Guid? _preferredBluetoothContainer;
     private (AudioDeviceItemViewModel Device, int Percentage)? _pendingEndpointVolume;
     private AudioDeviceItemViewModel? _writingEndpointVolumeDevice;
 
@@ -48,7 +51,7 @@ public partial class MusicPageViewModel
 
         try
         {
-            var watcher = DeviceInformation.CreateWatcher(MediaDevice.GetAudioRenderSelector());
+            var watcher = AudioRenderEndpoint.CreateWatcher();
             _audioRenderLifetime = new();
             _audioRenderDeviceWatcher = watcher;
             watcher.Added += AudioRenderDeviceWatcherAdded;
@@ -91,50 +94,81 @@ public partial class MusicPageViewModel
         _bluetoothExpiresAt = 0;
         SelectedAudioDevice = null;
         AudioDevices.Clear();
+        _renderEndpoints.Clear();
     }
 
     private void AudioRenderDeviceWatcherAdded(DeviceWatcher sender, DeviceInformation args) =>
         _dispatcherQueue.TryEnqueue(() =>
         {
-            if (sender != _audioRenderDeviceWatcher || FindAudioDevice(args.Id) is not null) return;
-            var item = new AudioDeviceItemViewModel { Id = args.Id, Title = args.Name, DeviceInformation = args };
-            AudioDevices.Add(item);
-            RefreshOutputVolume(item);
-            _nextBluetoothRead = 0;
-            if (IsAudioDeviceListReady && SelectedAudioDevice is null) SelectDefaultAudioDevice();
+            if (sender != _audioRenderDeviceWatcher || _renderEndpoints.ContainsKey(args.Id)) return;
+            _renderEndpoints.Add(args.Id, new()
+            {
+                Id = args.Id, Title = args.Name, DeviceInformation = args, Endpoint = AudioRenderEndpoint.Read(args)
+            });
+            if (IsAudioDeviceListReady) ReconcileAudioDevices();
         });
 
     private void AudioRenderDeviceWatcherRemoved(DeviceWatcher sender, DeviceInformationUpdate args) =>
         _dispatcherQueue.TryEnqueue(() =>
         {
-            if (sender != _audioRenderDeviceWatcher || FindAudioDevice(args.Id) is not { } item) return;
-            AudioDevices.Remove(item);
-            if (SelectedAudioDevice == item)
-            {
-                SelectedAudioDevice = null;
-                if (IsAudioDeviceListReady) SelectDefaultAudioDevice();
-            }
+            if (sender == _audioRenderDeviceWatcher && _renderEndpoints.Remove(args.Id) && IsAudioDeviceListReady)
+                ReconcileAudioDevices();
         });
 
     private void AudioRenderDeviceWatcherUpdated(DeviceWatcher sender, DeviceInformationUpdate args) =>
         _dispatcherQueue.TryEnqueue(() =>
         {
-            if (sender != _audioRenderDeviceWatcher || FindAudioDevice(args.Id) is not { } item) return;
+            if (sender != _audioRenderDeviceWatcher || !_renderEndpoints.TryGetValue(args.Id, out var item)) return;
             item.DeviceInformation.Update(args);
             item.Title = item.DeviceInformation.Name;
+            if (IsAudioDeviceListReady) ReconcileAudioDevices();
         });
 
     private void AudioRenderEnumerationCompleted(DeviceWatcher sender, object args) =>
         _dispatcherQueue.TryEnqueue(() =>
         {
             if (sender != _audioRenderDeviceWatcher) return;
+            ReconcileAudioDevices();
             IsAudioDeviceListReady = true;
             SelectDefaultAudioDevice();
             RefreshBluetoothIfDue();
         });
 
-    private AudioDeviceItemViewModel? FindAudioDevice(string id) =>
-        AudioDevices.FirstOrDefault(device => string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase));
+    private void ReconcileAudioDevices()
+    {
+        var visible = _renderEndpoints.Values.Where(device => device.DeviceInformation.IsEnabled)
+            .GroupBy(device => (device.Endpoint.BluetoothContainer, StandaloneId: device.Endpoint.BluetoothContainer is null ? device.Id : null))
+            .Select(group => group.FirstOrDefault(device => !device.Endpoint.IsHandsFree) ?? group.First())
+            .ToHashSet();
+        var changed = false;
+        foreach (var device in AudioDevices.ToArray())
+            if (!visible.Contains(device))
+            {
+                AudioDevices.Remove(device);
+                if (SelectedAudioDevice == device) SelectedAudioDevice = null;
+                changed = true;
+            }
+
+        foreach (var device in visible)
+            if (!AudioDevices.Contains(device))
+            {
+                AudioDevices.Add(device);
+                RefreshOutputVolume(device);
+                changed = true;
+            }
+
+        if (!changed) return;
+        _nextBluetoothRead = 0;
+        if (IsAudioDeviceListReady && SelectedAudioDevice is null) SelectDefaultAudioDevice();
+    }
+
+    private AudioDeviceItemViewModel? FindAudioDevice(string? id, Guid? container = null)
+    {
+        if (id is not null && _renderEndpoints.TryGetValue(id, out var endpoint))
+            container ??= endpoint.Endpoint.BluetoothContainer;
+        return AudioDevices.FirstOrDefault(device => string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase) ||
+            (container.HasValue && device.Endpoint.BluetoothContainer == container));
+    }
 
     internal void SetAudioOutputMenuOpen(bool open)
     {
@@ -234,7 +268,7 @@ public partial class MusicPageViewModel
     private void SelectDefaultAudioDevice()
     {
         if (IsAudioDeviceSwitchPending || AudioDevices.Count == 0) return;
-        var device = _preferredAudioDeviceId is { } id ? FindAudioDevice(id) : null;
+        var device = FindAudioDevice(_preferredAudioDeviceId, _preferredBluetoothContainer);
         device ??= FindAudioDevice(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default)) ?? AudioDevices[0];
         _ = SelectAudioDeviceAsync(device);
     }
@@ -250,6 +284,7 @@ public partial class MusicPageViewModel
             await _audioPlayerService.ChangeOutputDeviceAsync(device.DeviceInformation);
             if (watcher != _audioRenderDeviceWatcher || !AudioDevices.Contains(device)) return false;
             _preferredAudioDeviceId = device.Id;
+            _preferredBluetoothContainer = device.Endpoint.BluetoothContainer;
             SelectedAudioDevice = device;
             RefreshOutputVolume(device);
             return true;

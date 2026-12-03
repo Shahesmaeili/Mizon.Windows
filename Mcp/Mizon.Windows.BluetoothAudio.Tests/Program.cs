@@ -12,9 +12,15 @@ Check(GetRole(2, 0x010D) == BatteryRole.Other && GetRole(1, 0x0110) == BatteryRo
 Check(Percent((byte)255) == null && Percent(-1) == null && Percent((ushort)101) == null, "unknown percentages");
 Check(Percent((byte)0) == 0 && Percent(100u) == 100, "range endpoints");
 Check(Combine([new(BatteryRole.Left, 93), new(BatteryRole.Right, 96), new(BatteryRole.Other, 40)], 40)
-      == new BluetoothAudioTelemetry(null, 93, 96, null), "case cannot mask earbud levels");
-Check(Combine([new(BatteryRole.Left, 0)], 50) == new BluetoothAudioTelemetry(null, 0, null, null), "one empty bud");
-Check(Combine([new(BatteryRole.Left, 40), new(BatteryRole.Left, 90)], null) == default, "conflicting side");
+      == new BluetoothAudioTelemetry(null, 93, 96, null, true), "case cannot mask earbud levels");
+Check(Combine([new(BatteryRole.Left, 0)], 50) == new BluetoothAudioTelemetry(null, 0, null, null, true), "one empty bud");
+Check(Combine([new(BatteryRole.Left, 40), new(BatteryRole.Left, 90)], null)
+      == new BluetoothAudioTelemetry(null, null, null, null, true), "conflicting readings retain the battery layout");
+Check(Combine([new(BatteryRole.Left, null), new(BatteryRole.Right, null)], 50)
+      == new BluetoothAudioTelemetry(null, null, null, null, true), "unreadable buds never masquerade as one battery");
+Check(new BluetoothAudioTelemetry(50, null, null, -53)
+      .WithKnownBatteryLayout(new BluetoothAudioTelemetry(null, 80, 90, null, true))
+      == new BluetoothAudioTelemetry(null, null, null, -53, true), "a transient fallback preserves the two slots");
 Check(Combine([new(BatteryRole.Unlabeled, 40), new(BatteryRole.Unlabeled, 90)], null) == default, "multiple unlabeled cells");
 Check(Combine([new(BatteryRole.Unlabeled, 40), default], null) == default, "unknown sibling");
 Check(Combine([new(BatteryRole.Unlabeled, 78)], null).BatteryPercent == 78, "single unlabeled BAS");
@@ -45,7 +51,7 @@ if (args.Contains("--live"))
     var timer = Stopwatch.StartNew();
     var values = await ReadAsync(devices.Select(d => d.Id).ToArray(), budget.Token);
     foreach (var value in values.Values)
-        Console.WriteLine($"Endpoint battery={value.BatteryPercent} left={value.LeftBatteryPercent} right={value.RightBatteryPercent} signal={value.SignalDbm}");
+        Console.WriteLine($"Endpoint battery={value.BatteryPercent} paired={value.HasSeparateEarbudBatteries} left={value.LeftBatteryPercent} right={value.RightBatteryPercent} signal={value.SignalDbm}");
     Console.WriteLine($"Live endpoints with telemetry {values.Count}/{devices.Count}, elapsed {timer.ElapsedMilliseconds} ms");
 }
 

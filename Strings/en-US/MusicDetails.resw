@@ -74,6 +74,8 @@
   <data name="AudioOutputBattery" xml:space="preserve"><value>Battery {0}%</value></data>
   <data name="AudioOutputLeftBattery" xml:space="preserve"><value>Left bud {0}%</value></data>
   <data name="AudioOutputRightBattery" xml:space="preserve"><value>Right bud {0}%</value></data>
+  <data name="AudioOutputLeftBatteryUnavailable" xml:space="preserve"><value>Left earbud battery unavailable</value></data>
+  <data name="AudioOutputRightBatteryUnavailable" xml:space="preserve"><value>Right earbud battery unavailable</value></data>
   <data name="AudioOutputMutedVolume" xml:space="preserve"><value>Muted · {0}%</value></data>
   <data name="AudioOutputSignalWeak" xml:space="preserve"><value>Weak signal ≈{0}%</value></data>
   <data name="AudioOutputSignalFair" xml:space="preserve"><value>Fair signal ≈{0}%</value></data>
@@ -124,7 +126,6 @@
   <data name="AudioOutputVolumeLabel" xml:space="preserve"><value>Device volume</value></data>
   <data name="AudioOutputVolumeUnavailable" xml:space="preserve"><value>The selected output’s volume is unavailable.</value></data>
   <data name="AudioOutputVolumeFailed" xml:space="preserve"><value>Could not change the device volume.</value></data>
-  <data name="AudioOutputPercent" xml:space="preserve"><value>{0}%</value></data>
   <data name="MusicVideo" xml:space="preserve"><value>Music video</value></data>
   <data name="OpenMusicVideo" xml:space="preserve"><value>Open the music video for this track</value></data>
   <data name="MusicVideoLoading" xml:space="preserve"><value>Loading music video</value></data>

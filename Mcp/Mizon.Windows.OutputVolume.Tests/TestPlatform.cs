@@ -52,7 +52,7 @@ namespace Mizon.Windows.Services
         {
             var call = Interlocked.Increment(ref Calls);
             if (call == 2)
-                return endpointIds.ToDictionary(id => id, _ => new BluetoothAudioTelemetry(null, 43, 74, -58));
+                return endpointIds.ToDictionary(id => id, _ => new BluetoothAudioTelemetry(null, 43, 74, -58, true));
             if (call == 1) Started.SetResult();
             try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
             finally

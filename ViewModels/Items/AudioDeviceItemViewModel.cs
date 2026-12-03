@@ -14,7 +14,12 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     public required string Id { get; init; }
     public required string Title { get => field; set => SetField(ref field, value); }
     public required DeviceInformation DeviceInformation { get; init; }
-    internal BluetoothAudioTelemetry Telemetry { get => field; set => SetField(ref field, value); }
+    internal AudioRenderEndpoint Endpoint { get; init; }
+    internal BluetoothAudioTelemetry Telemetry
+    {
+        get => field;
+        set => SetField(ref field, value.WithKnownBatteryLayout(field));
+    }
     internal AudioEndpointVolumeState? OutputVolume { get => field; set => SetField(ref field, value); }
 
     internal bool IsVolumeUnavailable { get => field; private set => SetField(ref field, value); }

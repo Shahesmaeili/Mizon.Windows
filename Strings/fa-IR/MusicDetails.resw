@@ -74,6 +74,8 @@
   <data name="AudioOutputBattery" xml:space="preserve"><value>باتری {0}٪</value></data>
   <data name="AudioOutputLeftBattery" xml:space="preserve"><value>باتری چپ {0}٪</value></data>
   <data name="AudioOutputRightBattery" xml:space="preserve"><value>باتری راست {0}٪</value></data>
+  <data name="AudioOutputLeftBatteryUnavailable" xml:space="preserve"><value>شارژ گوشی چپ در دسترس نیست</value></data>
+  <data name="AudioOutputRightBatteryUnavailable" xml:space="preserve"><value>شارژ گوشی راست در دسترس نیست</value></data>
   <data name="AudioOutputMutedVolume" xml:space="preserve"><value>بی‌صدا · {0}٪</value></data>
   <data name="AudioOutputSignalWeak" xml:space="preserve"><value>سیگنال ضعیف ≈{0}٪</value></data>
   <data name="AudioOutputSignalFair" xml:space="preserve"><value>سیگنال متوسط ≈{0}٪</value></data>
@@ -124,7 +126,6 @@
   <data name="AudioOutputVolumeLabel" xml:space="preserve"><value>صدای دستگاه</value></data>
   <data name="AudioOutputVolumeUnavailable" xml:space="preserve"><value>صدای دستگاه انتخاب‌شده در دسترس نیست.</value></data>
   <data name="AudioOutputVolumeFailed" xml:space="preserve"><value>تغییر صدای دستگاه انجام نشد.</value></data>
-  <data name="AudioOutputPercent" xml:space="preserve"><value>{0}٪</value></data>
   <data name="MusicVideo" xml:space="preserve"><value>موزیک‌ویدیو</value></data>
   <data name="OpenMusicVideo" xml:space="preserve"><value>باز کردن موزیک‌ویدیوی این آهنگ</value></data>
   <data name="MusicVideoLoading" xml:space="preserve"><value>در حال آماده‌سازی موزیک‌ویدیو</value></data>

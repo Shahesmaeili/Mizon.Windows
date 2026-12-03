@@ -36,6 +36,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         PlaybackDeviceBatteryPercent = ViewModel.SelectedAudioDevice?.Telemetry.BatteryPercent,
         PlaybackDeviceLeftBatteryPercent = ViewModel.SelectedAudioDevice?.Telemetry.LeftBatteryPercent,
         PlaybackDeviceRightBatteryPercent = ViewModel.SelectedAudioDevice?.Telemetry.RightBatteryPercent,
+        PlaybackDeviceHasSeparateEarbudBatteries = ViewModel.SelectedAudioDevice?.Telemetry.HasSeparateEarbudBatteries == true,
         PlaybackDeviceSignalDbm = ViewModel.SelectedAudioDevice?.Telemetry.SignalDbm,
         PlaybackDeviceListReady = ViewModel.IsAudioDeviceListReady,
         PlaybackDeviceCount = ViewModel.AudioDevices.Count,

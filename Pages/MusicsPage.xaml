@@ -529,6 +529,11 @@
                                                 <MenuFlyout x:Name="AudioRenderMenuFlyout" Placement="Bottom"
                                                             Opening="AudioRenderMenuFlyout_Opening" Opened="AudioRenderMenuFlyout_Opened"
                                                             Closed="AudioRenderMenuFlyout_Closed">
+                                                    <MenuFlyout.MenuFlyoutPresenterStyle>
+                                                        <Style TargetType="MenuFlyoutPresenter">
+                                                            <Setter Property="MaxWidth" Value="672"/>
+                                                        </Style>
+                                                    </MenuFlyout.MenuFlyoutPresenterStyle>
                                                     <controls:MenuContentHost IsTabStop="False" AllowFocusOnInteraction="False"
                                                                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                                                               Padding="0" MinWidth="0" AutomationProperties.AccessibilityView="Raw">
@@ -538,7 +543,7 @@
                                                             </ControlTemplate>
                                                         </controls:MenuContentHost.Template>
                                                         <controls:MenuContentHost.Tag>
-                                                            <StackPanel MinWidth="252" MaxWidth="292" Padding="16,8" Spacing="8" XYFocusKeyboardNavigation="Enabled"
+                                                            <StackPanel x:Name="AudioOutputMenuPanel" Width="252" Padding="16,8" Spacing="8" XYFocusKeyboardNavigation="Enabled"
                                                                         FlowDirection="LeftToRight"
                                                                         Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
                                                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="200">
@@ -553,10 +558,11 @@
                                                                       BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
                                                                     <TextBlock Text="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}" FontSize="12" VerticalAlignment="Center"/>
                                                                     <Border x:Name="AudioOutputVolumeTag" Grid.Column="1" Visibility="Collapsed"
-                                                                            Padding="7,2" CornerRadius="10" Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                                            Width="24" Height="20" CornerRadius="4" Background="{ThemeResource ControlFillColorSecondaryBrush}"
                                                                             BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                                                                        <TextBlock x:Name="AudioOutputVolumeValue" FontSize="11" FontWeight="SemiBold"
-                                                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
+                                                                        <icon:SymbolIcon x:Name="AudioOutputVolumeIcon" Symbol="Speaker2" FontSize="14"
+                                                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
                                                                     </Border>
                                                                     <ProgressRing x:Name="AudioOutputVolumeProgress" Grid.Column="1" Width="16" Height="16"
                                                                                   IsActive="False" Visibility="Collapsed"

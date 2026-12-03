@@ -325,7 +325,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
     }
 
-    private static async Task<(AudioGraph Graph, AudioDeviceOutputNode Output)> OpenGraphAsync(DeviceInformation? device)
+    private static async Task<(AudioGraph Graph, AudioDeviceOutputNode Output)> OpenGraphAsync(
+        DeviceInformation? device, CancellationToken token = default)
     {
         var settings = new AudioGraphSettings(AudioRenderCategory.Media)
         {
@@ -333,15 +334,21 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         };
         if (device is not null) settings.PrimaryRenderDevice = device;
         var opened = await AudioGraph.CreateAsync(settings);
+        if (device is not null && opened.Status != AudioGraphCreationStatus.Success && IsChangingEndpoint(opened.ExtendedError))
+        {
+            // The Bluetooth audio driver can recreate a profile just as the picker selects it.
+            await Task.Delay(TimeSpan.FromMilliseconds(180), token);
+            opened = await AudioGraph.CreateAsync(settings);
+        }
         if (opened.Status != AudioGraphCreationStatus.Success)
-            throw new InvalidOperationException($"Unable to create the audio graph: {opened.Status}.");
+            throw new InvalidOperationException($"Unable to create the audio graph: {opened.Status}.", opened.ExtendedError);
 
         var graph = opened.Graph;
         try
         {
             var result = await graph.CreateDeviceOutputNodeAsync();
             if (result.Status != AudioDeviceNodeCreationStatus.Success)
-                throw new InvalidOperationException($"Unable to open the audio output: {result.Status}.");
+                throw new InvalidOperationException($"Unable to open the audio output: {result.Status}.", result.ExtendedError);
             return (graph, result.DeviceOutputNode);
         }
         catch
@@ -350,6 +357,10 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             throw;
         }
     }
+
+    private static bool IsChangingEndpoint(Exception? error) => error?.HResult is
+        unchecked((int)0x88890004) or // AUDCLNT_E_DEVICE_INVALIDATED
+        unchecked((int)0x8889000F);   // AUDCLNT_E_ENDPOINT_CREATE_FAILED
 
     public async Task TogglePlayPauseAsync()
     {
@@ -745,7 +756,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             await InitializeSmtcAsync();
             await _releaseRetired;
 
-            var (candidateGraph, candidateOutput) = await OpenGraphAsync(newDevice);
+            var (candidateGraph, candidateOutput) = await OpenGraphAsync(newDevice, _lifetime.Token);
             AudioTrackSources? candidateSources = null;
             var transferred = false;
             try

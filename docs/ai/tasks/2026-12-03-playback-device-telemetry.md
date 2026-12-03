@@ -9,7 +9,7 @@ The old page waited for track loading and a paired-device Bluetooth scan before 
 
 The page now starts its render watcher on entry and reads each endpoint independently. Opening the picker refreshes volume immediately. A pending read and a confirmed failure have distinct UI states. A transient failure preserves the latest known volume and reads predating a slider write cannot overwrite the user's change.
 
-Battery services are correlated to a render endpoint's physical device container. Bluetooth SIG presentation descriptors identify the sides. Devices with one verified device-wide reading get one tag. A missing side has no tag. Opening the picker can briefly sample passive BLE advertisements whose address and address type match a paired radio on the same physical device. Only fresh RSSI is used. The visible signal percentage is an estimate on a −90 to −50 dBm scale. Its accessible description and tooltip include the raw measurement.
+Battery services are correlated to a render endpoint's physical device container. Bluetooth SIG presentation descriptors identify the sides. Devices with one verified device-wide reading get one icon. Known earbud pairs retain separate icons when a reading is missing. Opening the picker can briefly sample passive BLE advertisements whose address and address type match a paired radio on the same physical device. Only fresh RSSI is used. The signal percentage in the tooltip and accessible description is an estimate on a −90 to −50 dBm scale. Both descriptions include the raw measurement.
 
 The picker samples Bluetooth at most once per 15-second interval while displayed in the normal steady state. Page exit and closing the picker cancel pending radio work. The previous application-start battery diagnostic was removed.
 
@@ -25,3 +25,26 @@ A combined run opened the production picker view model with both real readers on
 - Headless bilingual row checks cover missing metrics, mute, real zero, independent sides and RSSI formatting. Visual layout, spoken output and physical controller navigation have not been verified on hardware.
 
 Reference specifications are the [Bluetooth Battery Service](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/BAS_v1.1/out/en/index-en.html) and [Windows Bluetooth LE advertisement RSSI](https://learn.microsoft.com/en-us/windows/uwp/devices-sensors/ble-beacon).
+
+## Device picker follow-up
+
+The picker uses compact icons for volume, charge and signal. The signal icon
+sits opposite the device title. The flyout fits the longest device title plus
+space for the icon and stays within the window budget. Tooltips and the radio
+button's accessible name carry the readings.
+
+The device watcher correlates Bluetooth render profiles by physical container
+and PnP parent. The picker prefers the non-hands-free output for media and
+reads volume from that endpoint. Windows on this system exposed four render
+endpoints for three physical outputs. The two Xbox entries were A2DP and HFP.
+An endpoint being recreated receives one bounded native retry. If audio graph
+creation still fails, the current graph keeps playing.
+
+With the real playback engine and a muted generated track, four successive
+switches to the Xbox stereo output advanced the timeline. One attempt to switch
+to Buds3 while both headsets were connected returned Windows
+`AUDCLNT_E_UNSUPPORTED_FORMAT`; playback on the prior route continued.
+Physical button controls, spoken Narrator output and rendered layout were
+outside the automated checks.
+
+[Windows Bluetooth Classic audio profiles](https://learn.microsoft.com/windows-hardware/drivers/bluetooth/bluetooth-classic-audio)

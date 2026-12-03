@@ -29,6 +29,7 @@ public sealed record McpMusicDetailsState
     public byte? PlaybackDeviceBatteryPercent { get; init; }
     public byte? PlaybackDeviceLeftBatteryPercent { get; init; }
     public byte? PlaybackDeviceRightBatteryPercent { get; init; }
+    public bool PlaybackDeviceHasSeparateEarbudBatteries { get; init; }
     public int? PlaybackDeviceSignalDbm { get; init; }
     public bool PlaybackDeviceListReady { get; init; }
     public int PlaybackDeviceCount { get; init; }

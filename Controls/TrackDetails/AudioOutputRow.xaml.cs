@@ -3,12 +3,20 @@ using Microsoft.UI.Xaml.Controls;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels.Items;
 using System.Text;
+using Windows.Foundation;
+using Symbol = FluentIcons.Common.Symbol;
 
 namespace Mizon.Windows.Controls.TrackDetails;
 
 public sealed partial class AudioOutputRow : UserControl
 {
     public AudioOutputRow() => InitializeComponent();
+
+    internal double MeasureTitleWidth()
+    {
+        DeviceTitle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return DeviceTitle.DesiredSize.Width;
+    }
 
     internal string UpdateLabels(AudioDeviceItemViewModel device, LocalizationService language)
     {
@@ -19,11 +27,22 @@ public sealed partial class AudioOutputRow : UserControl
         string? volumeLabel = volume is { } state
             ? language.Format(state.IsMuted ? "MusicDetails/AudioOutputMutedVolume" : "MusicDetails/AudioOutputVolume", state.Percentage)
             : null;
-        var hasSides = telemetry.LeftBatteryPercent.HasValue || telemetry.RightBatteryPercent.HasValue;
-        var batteryLabel = hasSides ? FormatBattery("AudioOutputLeftBattery", telemetry.LeftBatteryPercent)
-            : FormatBattery("AudioOutputBattery", telemetry.BatteryPercent);
-        var rightLabel = FormatBattery("AudioOutputRightBattery", telemetry.RightBatteryPercent);
-        string? signalLabel = null, signalDetails = null;
+        var hasSides = telemetry.HasSeparateEarbudBatteries;
+        var batteryLabel = hasSides
+            ? FormatBud("AudioOutputLeftBattery", "AudioOutputLeftBatteryUnavailable", telemetry.LeftBatteryPercent)
+            : telemetry.BatteryPercent is byte battery ? language.Format("MusicDetails/AudioOutputBattery", battery) : null;
+        var rightLabel = hasSides
+            ? FormatBud("AudioOutputRightBattery", "AudioOutputRightBatteryUnavailable", telemetry.RightBatteryPercent) : null;
+
+        VolumeIcon.Symbol = volume is { IsSilent: true } ? Symbol.SpeakerMute : Symbol.Speaker2;
+        BatteryIcon.Symbol = BatterySymbol(hasSides ? telemetry.LeftBatteryPercent : telemetry.BatteryPercent);
+        RightBatteryIcon.Symbol = BatterySymbol(telemetry.RightBatteryPercent);
+        SetTag(VolumeTag, volumeLabel);
+        SetTag(BatteryTag, batteryLabel);
+        SetTag(RightBatteryTag, rightLabel);
+        Metrics.Visibility = description.Length > device.Title.Length ? Visibility.Visible : Visibility.Collapsed;
+
+        string? signalDescription = null;
         if (telemetry.SignalDbm is int dbm)
         {
             var estimate = BluetoothSignalQuality.EstimatePercentage(dbm);
@@ -33,28 +52,37 @@ public sealed partial class AudioOutputRow : UserControl
                 < 70 => "MusicDetails/AudioOutputSignalFair",
                 _ => "MusicDetails/AudioOutputSignalStrong"
             };
-            signalLabel = language.Format(key, estimate);
-            signalDetails = language.Format("MusicDetails/AudioOutputSignalMeasurement", dbm);
+            SignalIcon.Symbol = estimate switch
+            {
+                < 30 => Symbol.WiFi1,
+                < 70 => Symbol.WiFi2,
+                _ => Symbol.WiFi4
+            };
+            signalDescription = $"{language.Format(key, estimate)}. {language.Format("MusicDetails/AudioOutputSignalMeasurement", dbm)}";
         }
-
-        SetTag(VolumeTag, VolumeText, volumeLabel);
-        SetTag(BatteryTag, BatteryText, batteryLabel);
-        SetTag(RightBatteryTag, RightBatteryText, rightLabel);
-        SetTag(SignalTag, SignalText, signalLabel);
-        Metrics.Visibility = description.Length > device.Title.Length ? Visibility.Visible : Visibility.Collapsed;
-        if (!Equals(ToolTipService.GetToolTip(SignalTag), signalDetails))
-            ToolTipService.SetToolTip(SignalTag, signalDetails);
-        if (signalDetails is not null) description.Append(" · ").Append(signalDetails);
+        SetTag(SignalTag, signalDescription);
         return description.ToString();
 
-        string? FormatBattery(string key, byte? percentage) =>
-            percentage is byte value ? language.Format($"MusicDetails/{key}", value) : null;
+        string FormatBud(string key, string unavailableKey, byte? percentage) =>
+            percentage is byte value ? language.Format($"MusicDetails/{key}", value)
+                : language.GetString($"MusicDetails/{unavailableKey}");
 
-        void SetTag(Border tag, TextBlock caption, string? text)
+        void SetTag(Border tag, string? text)
         {
-            caption.Text = text ?? string.Empty;
             tag.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+            if (!Equals(ToolTipService.GetToolTip(tag), text)) ToolTipService.SetToolTip(tag, text);
             if (text is not null) description.Append(" · ").Append(text);
         }
     }
+
+    private static Symbol BatterySymbol(byte? percentage) => percentage switch
+    {
+        null => Symbol.BatteryWarning,
+        0 => Symbol.Battery0,
+        < 25 => Symbol.Battery2,
+        < 50 => Symbol.Battery4,
+        < 75 => Symbol.Battery6,
+        < 95 => Symbol.Battery8,
+        _ => Symbol.Battery10
+    };
 }
