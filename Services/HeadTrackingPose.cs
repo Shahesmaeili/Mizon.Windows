@@ -8,6 +8,7 @@ namespace Mizon.Windows.Services;
 
 public sealed class HeadTrackingPose
 {
+    private const double MaxHoldGapSeconds = .25;
     internal HeadTrackingPose(bool calibrateHeadingBias = false) =>
         _calibration = calibrateHeadingBias ? new() : null;
 
@@ -54,12 +55,13 @@ public sealed class HeadTrackingPose
             // A stable window can arrive after playback has already started.
             // Apply the observed drift rate prospectively, without jumping to
             // the calibration pose or reinterpreting a completed turn.
-            if (_calibration is { } calibration && calibration.Observe(sensor, timestamp, out _biasRadiansPerSecond))
+            long? stableSince = null;
+            if (_calibration is { } calibration && calibration.Observe(sensor, timestamp, out _biasRadiansPerSecond, out stableSince))
                 _calibration = null;
             if (_accumulatedBias != 0)
                 relative = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -(float)_accumulatedBias) * relative;
             var listener = new Quaternion(-relative.Y, -relative.Z, relative.X, relative.W);
-            _center.Update(listener, timestamp, sampleInterval);
+            _center.Update(listener, timestamp, sampleInterval, stableSince);
             if (!_tracking || sampleInterval > .1)
             {
                 _velocityOrigin = listener;
@@ -166,9 +168,18 @@ public sealed class HeadTrackingPose
 
         internal void ResetHold() => _heldSince = null;
 
-        internal void Update(Quaternion pose, long timestamp, double interval)
+        internal void Update(Quaternion pose, long timestamp, double interval, long? stableSince)
         {
-            if (_heldSince is not { } since || interval > .25 || MathF.Abs(Quaternion.Dot(_anchor, pose)) < MinHoldDot)
+            // The first bias estimate can explain motion which reset the
+            // anchor during this very hold. Credit only the continuous samples
+            // that actually match that rate, without moving the audible center.
+            if (stableSince is long verified && _heldSince > verified)
+            {
+                _heldSince = verified;
+                _anchor = _average = pose;
+                _shifting = false;
+            }
+            if (_heldSince is not { } since || interval > MaxHoldGapSeconds || MathF.Abs(Quaternion.Dot(_anchor, pose)) < MinHoldDot)
             {
                 _heldSince = timestamp;
                 _anchor = _average = pose;
@@ -205,19 +216,29 @@ public sealed class HeadTrackingPose
     private sealed class StationaryHeadingCalibration
     {
         private const double RadiansPerDegree = Math.PI / 180;
-        private readonly (double Time, Quaternion Sensor)[] _observations = new (double, Quaternion)[64];
+        private readonly (double Time, Quaternion Sensor)[] _observations = new (double, Quaternion)[80];
+        private static readonly float MinStableDot = MathF.Cos(.35f * MathF.PI / 360);
         private long? _start;
+        private double _lastExcursion;
         private double _lastObservation = -1;
         private double _lastFit = -1;
         private int _count;
         private int _next;
         private double? _previousFit;
 
-        internal bool Observe(Quaternion sensor, long timestamp, out double rate)
+        internal bool Observe(Quaternion sensor, long timestamp, out double rate, out long? stableSince)
         {
             rate = 0;
+            stableSince = null;
             _start ??= timestamp;
             var time = Stopwatch.GetElapsedTime(_start.Value, timestamp).TotalSeconds;
+            // The regression samples at a lower rate than the radio. An
+            // excursion and return between two fit samples still breaks a hold.
+            if (_count > 0)
+            {
+                var previous = _observations[(_next + _observations.Length - 1) % _observations.Length].Sensor;
+                if (MathF.Abs(Quaternion.Dot(sensor, previous)) < MinStableDot) _lastExcursion = time;
+            }
             if (time - _lastObservation >= .035)
             {
                 _lastObservation = time;
@@ -232,11 +253,32 @@ public sealed class HeadTrackingPose
                 if (fit.HasValue && _previousFit.HasValue && Math.Abs(fit.Value - _previousFit.Value) < .45 * RadiansPerDegree)
                 {
                     rate = (fit.Value + _previousFit.Value) / 2;
+                    if (rate != 0)
+                    {
+                        var start = FindContinuousHoldStart(time, sensor, rate);
+                        stableSince = timestamp - (long)((time - start) * Stopwatch.Frequency);
+                    }
                     return true;
                 }
                 _previousFit = fit;
             }
             return false;
+        }
+
+        private double FindContinuousHoldStart(double time, Quaternion sensor, double rate)
+        {
+            var start = time;
+            for (var i = 1; i <= _count; i++)
+            {
+                var (arrival, observed) = _observations[(_next + _observations.Length - i) % _observations.Length];
+                // Reuse only the short interval needed to establish the fit.
+                // Even a long history at a low report rate cannot jump a blend.
+                if (time - arrival > 3 || arrival < _lastExcursion || start - arrival > MaxHoldGapSeconds) break;
+                var expected = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)((arrival - time) * rate)) * sensor;
+                if (MathF.Abs(Quaternion.Dot(expected, observed)) < MinStableDot) break;
+                start = arrival;
+            }
+            return start;
         }
 
         private double? FitStableWindow(double time)

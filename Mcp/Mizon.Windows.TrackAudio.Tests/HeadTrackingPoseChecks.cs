@@ -18,6 +18,7 @@ internal static class HeadTrackingPoseChecks
         VerifyAutomaticCenter();
         VerifyHeldDirectionInterruptions();
         VerifyGyroDrift();
+        VerifyInterruptedBiasWindow();
         var pose = new HeadTrackingPose();
         var changes = 0;
         pose.SampleChanged += () => changes++;
@@ -172,7 +173,21 @@ internal static class HeadTrackingPoseChecks
         // to acquire the bias and establish the new center. Slow real motion
         // must subsequently remain physical motion for the entire minute.
         for (var t = 0; t <= 6000; t += 20) Send(t, .02f * t);
-        for (var t = 6020; t <= 60000; t += 20) Send(t, 120);
+        float heldAngle = 0, atSevenSeconds = 0, atHalfTransition = 0, atEnd = 0;
+        int firstChange = 0;
+        for (var t = 6020; t <= 60000; t += 20)
+        {
+            Send(t, 120);
+            var yaw = ReadYaw(pose, t);
+            if (t == 12000) heldAngle = yaw;
+            if (t == 13000) atSevenSeconds = yaw;
+            if (t == 13760) atHalfTransition = yaw;
+            if (t == 14560) atEnd = yaw;
+            if (t > 12000 && firstChange == 0 && Math.Abs(yaw - heldAngle) > .1) firstChange = t - 6000;
+        }
+        Console.WriteLine($"First turn with 1.8°/s drift: first change >0.1° at {firstChange} ms of hold, 7.76s={atHalfTransition:F2}°, 8.56s={atEnd:F2}° from {heldAngle:F2}°.");
+        Check(Math.Abs(atSevenSeconds - heldAngle) < .1 && Math.Abs(atHalfTransition / heldAngle - .5) < .07 && Math.Abs(atEnd) < .3,
+            "learning the gyro drift must not postpone or advance the seven-second hold");
         Expect(60000, 0);
         for (var t = 60020; t <= 120000; t += 20) Send(t, 120 - (t - 60000) * .00035f);
         Expect(120000, -21);
@@ -198,6 +213,29 @@ internal static class HeadTrackingPoseChecks
         Check(pose.TryGetOrientation(At(time), out var head), "expected a live orientation");
         var forward = Vector3.Transform(Vector3.UnitZ, head);
         return MathF.Atan2(forward.X, forward.Z) * 180 / MathF.PI;
+    }
+
+    private static void VerifyInterruptedBiasWindow()
+    {
+        foreach (bool gap in new[] { false, true })
+        {
+            var pose = new HeadTrackingPose(calibrateHeadingBias: true);
+            int resumed = gap ? 1800 : 1515;
+            float before = 0;
+            for (var t = 0; t <= resumed + 8550; t += 5)
+            {
+                if (gap && t is >= 1500 and < 1800) continue;
+                // Fit samples are spaced by at least 35ms. The excursion can
+                // arrive and return between them without entering the regression.
+                var heading = t == 1510 && !gap ? 75 : Math.Min(t * .2, 60);
+                var sensor = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)((1.8 * t / 1000 - heading) * Math.PI / 180));
+                pose.Update(sensor, At(t));
+                if (t == resumed + 6400) before = ReadYaw(pose, t);
+                if (t == resumed + 6970)
+                    Check(Math.Abs(before - ReadYaw(pose, t)) < .1, "bias learning must not restore hold time across a gap or brief turn");
+            }
+            Check(Math.Abs(ReadYaw(pose, resumed + 8550)) < .3, "the uninterrupted part of a first hold must still count after resuming");
+        }
     }
 
     private static long At(int milliseconds) => Stopwatch.Frequency + milliseconds * Stopwatch.Frequency / 1000;
