@@ -8,6 +8,7 @@ public sealed record McpMusicDetailsRequest
     public string? WaveformComment { get; init; }
     public string? DownloadAction { get; init; }
     public bool? NoiseCancellation { get; init; }
+    public bool? SpatialAudio { get; init; }
 }
 
 public sealed record McpMusicDetailsState
@@ -43,6 +44,9 @@ public sealed record McpMusicDetailsState
     public bool EarbudCaseChargeLastKnown { get; init; }
     public bool? EarbudNoiseCancellation { get; init; }
     public bool EarbudNoiseCancellationPending { get; init; }
+    public bool EarbudSpatialAudioAvailable { get; init; }
+    public bool EarbudSpatialAudioEnabled { get; init; }
+    public bool EarbudSpatialAudioPending { get; init; }
     public string? PlaybackAccessoryModel { get; init; }
     public string? PlaybackAccessoryFinish { get; init; }
     public bool PlaybackDeviceListReady { get; init; }

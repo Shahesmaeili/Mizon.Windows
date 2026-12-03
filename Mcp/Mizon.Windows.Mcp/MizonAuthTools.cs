@@ -33,6 +33,10 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
             "Set ANC on the supported headset selected in the open playback device picker. Requires separate Headset control consent and returns success only after device confirmation.",
             """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired active noise cancellation state."}},"required":["enabled"],"additionalProperties":false}""",
             openWorld: true),
+        Define("mizon_set_headset_spatial_audio", "Set 360 Audio with head tracking",
+            "Change head-tracked playback in Mizon for the supported headset selected in the open playback device picker. Requires separate Spatial audio control consent. Enabling waits for the headset to send a valid pose. No motion samples are returned. State readback requires Track details read consent.",
+            """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired head-tracked playback state."}},"required":["enabled"],"additionalProperties":false}""",
+            openWorld: true),
         Define("mizon_get_person_profile", "Artist profile state", "Read the active artist profile, counts and up to the most recently displayed 48 tracks. Requires Artist profile read consent.", EmptySchema, readOnly: true),
         Define("mizon_set_person_following", "Follow or unfollow an artist", "Set the desired follow state on the active artist profile for the signed-in account. Requires Artist profile control consent.",
             """{"type":"object","properties":{"following":{"type":"boolean"}},"required":["following"],"additionalProperties":false}""", openWorld: true),
@@ -156,6 +160,11 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
                 if (args is null || !args.TryGetValue("enabled", out var ancEnabled)
                     || ancEnabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw new ArgumentException();
                 return new() { Operation = "set_headset_noise_cancellation", MusicDetails = new() { NoiseCancellation = ancEnabled.GetBoolean() } };
+            case "mizon_set_headset_spatial_audio":
+                CheckKeys(args, "enabled");
+                if (args is null || !args.TryGetValue("enabled", out var spatialEnabled)
+                    || spatialEnabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw new ArgumentException();
+                return new() { Operation = "set_headset_spatial_audio", MusicDetails = new() { SpatialAudio = spatialEnabled.GetBoolean() } };
             case "mizon_get_person_profile":
                 CheckKeys(args);
                 return new() { Operation = "get_person_profile" };

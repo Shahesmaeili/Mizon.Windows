@@ -661,27 +661,30 @@
                                                                                 </StackPanel>
                                                                             </Grid>
                                                                         </ToggleButton>
-                                                                        <Grid x:Name="EarbudSpatialAudioTile" Grid.Column="1" Padding="8,7" CornerRadius="10" MinHeight="52"
-                                                                              ColumnDefinitions="24,*" ColumnSpacing="7"
-                                                                              Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                                                              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                                                                                ToolTipService.ToolTip="{x:Bind Text('EarbudSpatialAudioUnavailable', Localization.Revision), Mode=OneWay}"
-                                                                                AutomationProperties.HelpText="{x:Bind Text('EarbudSpatialAudioUnavailable', Localization.Revision), Mode=OneWay}">
-                                                                            <Border Width="24" Height="24" CornerRadius="6" VerticalAlignment="Center"
-                                                                                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
-                                                                                    AutomationProperties.AccessibilityView="Raw">
-                                                                                <icon:SymbolIcon Symbol="SoundWaveCircle" FontSize="15"
-                                                                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                                                            </Border>
-                                                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                                                                <TextBlock Text="{x:Bind Text('EarbudSpatialAudio', Localization.Revision), Mode=OneWay}"
-                                                                                           FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
-                                                                                           FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
-                                                                                <TextBlock Text="{x:Bind Text('EarbudSpatialAudioStatus', Localization.Revision), Mode=OneWay}" FontSize="10"
-                                                                                           FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
-                                                                                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                                                            </StackPanel>
-                                                                        </Grid>
+                                                                        <ToggleButton x:Name="EarbudSpatialAudioTile" Grid.Column="1" Padding="8,7" CornerRadius="10" MinHeight="52"
+                                                                                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                                                      HorizontalContentAlignment="Stretch" UseSystemFocusVisuals="True"
+                                                                                      Click="EarbudSpatialAudio_Click"
+                                                                                      AutomationProperties.Name="{x:Bind Text('EarbudSpatialAudio', Localization.Revision), Mode=OneWay}"
+                                                                                      AutomationProperties.HelpText="{x:Bind Text('EarbudSpatialAudioHint', Localization.Revision), Mode=OneWay}">
+                                                                            <Grid ColumnDefinitions="24,*" ColumnSpacing="7" AutomationProperties.AccessibilityView="Raw">
+                                                                                <Grid Width="24" Height="24" CornerRadius="6" VerticalAlignment="Center"
+                                                                                      Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                                                                                    <icon:SymbolIcon x:Name="EarbudSpatialIcon" Symbol="SoundWaveCircle" FontSize="15"
+                                                                                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                                                    <ProgressRing x:Name="EarbudSpatialProgress" Width="16" Height="16" IsActive="False"
+                                                                                                  Visibility="Collapsed" IsHitTestVisible="False"/>
+                                                                                </Grid>
+                                                                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                                                    <TextBlock Text="{x:Bind Text('EarbudSpatialAudio', Localization.Revision), Mode=OneWay}"
+                                                                                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                                                                               FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
+                                                                                    <TextBlock x:Name="EarbudSpatialStatus" FontSize="10"
+                                                                                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                                                                               TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                                                                </StackPanel>
+                                                                            </Grid>
+                                                                        </ToggleButton>
                                                                     </Grid>
                                                                     <TextBlock x:Name="EarbudActionHint" Visibility="Collapsed" TextWrapping="Wrap" FontSize="11"
                                                                                FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"

@@ -27,6 +27,7 @@ public sealed record McpRememberedGrant
     public bool AllowNearbyDevicesRead { get; init; }
     public bool AllowDeviceSessionsRead { get; init; }
     public bool AllowHeadsetControl { get; init; }
+    public bool AllowSpatialAudioControl { get; init; }
     public bool AllowWindowRead { get; init; }
     public bool AllowWindowControl { get; init; }
     public bool AllowVpnRead { get; init; }

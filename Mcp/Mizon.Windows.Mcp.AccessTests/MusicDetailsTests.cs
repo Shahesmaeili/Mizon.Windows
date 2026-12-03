@@ -15,6 +15,7 @@ internal static partial class Program
         var download = new McpRequest { Operation = "set_music_details", MusicDetails = new() { DownloadAction = "download" } };
         var reveal = download with { MusicDetails = new() { DownloadAction = "show_in_folder" } };
         var noise = new McpRequest { Operation = "set_headset_noise_cancellation", MusicDetails = new() { NoiseCancellation = true } };
+        var spatial = new McpRequest { Operation = "set_headset_spatial_audio", MusicDetails = new() { SpatialAudio = true } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
@@ -134,6 +135,8 @@ internal static partial class Program
             Assert((await peer.Call(noise)) is { Success: true, MusicDetails: null } &&
                 (await peer.Call("get_music_details")).MusicDetails?.EarbudNoiseCancellation == true,
                 "The headset scope sets the requested state and independent read permission confirms it");
+            Assert(!(await peer.Call(spatial)).Success && !host.MusicDetailsPage.SpatialAudio,
+                "Existing ANC and track reads cannot start head tracking");
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
             var observedCancellation = false;
@@ -147,6 +150,25 @@ internal static partial class Program
                 "A cancelled headset command cannot change the confirmed state");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(peer.Hello.Connection!.Id)));
             Assert(!(await peer.Call(noise)).Success, "Revocation blocks subsequent headset writes");
+            await host.Approve(peer.Hello.Connection.Id, false, false, false, spatialAudioControl: true);
+            Assert((await peer.Call(spatial with { MusicDetails = new() { SpatialAudio = true, NoiseCancellation = true } })).Code ==
+                "invalid_arguments", "A spatial action cannot also change ANC");
+            Assert((await peer.Call(spatial)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.SpatialAudio,
+                "Independent consent enables spatial playback without returning protected state");
+            Assert(!(await peer.Call(noise)).Success, "Spatial control grants no ANC permission");
+            using var interruptedSpatial = new CancellationTokenSource();
+            interruptedSpatial.Cancel();
+            try
+            {
+                await host.MusicDetails.ExecuteAsync(spatial with { MusicDetails = new() { SpatialAudio = false } }, interruptedSpatial.Token);
+                throw new InvalidOperationException("Cancelled spatial action was accepted.");
+            }
+            catch (OperationCanceledException)
+            {
+                Assert(host.MusicDetailsPage.SpatialAudio, "A cancelled request cannot change the confirmed spatial state");
+            }
+            await host.Ui(() => host.Service.RevokeAsync(host.Item(peer.Hello.Connection.Id)));
+            Assert(!(await peer.Call(spatial)).Success, "Revoked spatial control cannot operate the headset");
         }
     }
 
@@ -258,6 +280,7 @@ internal static partial class Program
         public string? Audience { get; private set; }
         public Guid? Preview { get; private set; }
         private int _discussionVote;
+        public bool SpatialAudio { get; private set; }
 
         public McpMusicDiscussionState ReadDiscussion() => new(_id, true, "newest", null, false, false,
             [new(CommentId, "Synthetic comment", "Synthetic author", "Windows", 1234, _discussionVote, 0, _discussionVote, 0, null, [])]);
@@ -288,6 +311,8 @@ internal static partial class Program
             EarbudCaseChargeLastKnown = HeadphonesAttached,
             EarbudNoiseCancellation = HeadphonesAttached ? NoiseCancellation : null,
             EarbudNoiseCancellationPending = AudioCommandPending,
+            EarbudSpatialAudioAvailable = HeadphonesAttached,
+            EarbudSpatialAudioEnabled = SpatialAudio,
             PlaybackAccessoryModel = HeadphonesAttached ? "Buds3" : null,
             PlaybackAccessoryFinish = HeadphonesAttached ? "Buds3White" : null,
             PlaybackDeviceSwitchPending = AudioCommandPending,
@@ -313,6 +338,14 @@ internal static partial class Program
             token.ThrowIfCancellationRequested();
             if (!HeadphonesAttached) return Task.FromResult(false);
             NoiseCancellation = enabled;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!HeadphonesAttached) return Task.FromResult(false);
+            SpatialAudio = enabled;
             return Task.FromResult(true);
         }
 

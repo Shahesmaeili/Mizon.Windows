@@ -188,7 +188,9 @@
   <data name="EarbudNoiseOn" xml:space="preserve"><value>On</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>Off</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>360 Audio</value></data>
-  <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>Unavailable on this host</value></data>
-  <data name="EarbudSpatialAudioUnavailable" xml:space="preserve"><value>The earbuds have a head-motion sensor. 360° playback requires the host to render audio using that motion. This playback shortcut has no Samsung 360 Audio renderer.</value></data>
+  <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>Unavailable on this output</value></data>
+  <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>Look straight ahead when turning on head tracking. Mizon will keep the virtual speakers in place when you turn your head.</value></data>
+  <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>Connecting to sensor…</value></data>
+  <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>Mizon couldn’t start head tracking. Wear the connected Galaxy Buds and try again.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>Headset battery unavailable</value></data>
 </root>

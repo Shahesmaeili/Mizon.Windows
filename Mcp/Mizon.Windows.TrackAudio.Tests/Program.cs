@@ -1,5 +1,6 @@
 using Mizon.Windows.Services;
 using System.Diagnostics;
+using System.Numerics;
 using Microsoft.UI.Dispatching;
 using Windows.Devices.Enumeration;
 using Windows.Media.Devices;
@@ -70,6 +71,74 @@ try
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (args.Contains("--head-tracked-audio") || args.Contains("--buds-head-tracking"))
+    {
+        var physical = args.Contains("--buds-head-tracking");
+        Guid? container = null;
+        if (physical)
+        {
+            List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
+            var outputs = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
+            var selected = outputs.Select(device => (Device: device, Endpoint: AudioRenderEndpoint.Read(device)))
+                .First(item => item.Device.IsEnabled && !item.Endpoint.IsHandsFree && item.Endpoint.HasSeparateEarbudBatteries);
+            container = selected.Endpoint.BluetoothContainer;
+            await player.ChangeOutputDeviceAsync(selected.Device, isBluetooth: true);
+        }
+        else
+        {
+            var defaultId = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default);
+            await player.ChangeOutputDeviceAsync(await DeviceInformation.CreateFromIdAsync(defaultId));
+        }
+        await player.PlayAsync(main);
+        var playback = (IAudioPlayerService)player;
+        var outputId = TestCapture.Graph(player).PrimaryRenderDevice.Id;
+        var pose = new HeadTrackingPose();
+        using var sensor = new CancellationTokenSource();
+        var watch = Task.CompletedTask;
+        try
+        {
+            if (container is Guid bluetooth)
+                watch = SamsungBudsReader.WatchAsync(bluetooth, new Progress<PlaybackAccessorySnapshot>(), sensor.Token, pose);
+            else
+                pose.Update(Quaternion.Identity);
+            await pose.FirstSample.Task.WaitAsync(TimeSpan.FromSeconds(7));
+            Check(playback.CanRenderHeadTrackedAudio(outputId), "the endpoint graph supports 48 kHz stereo HRTF");
+            Check(playback.SetHeadTracking(outputId, pose), "the decoded stereo program connected to two spatial emitters");
+            if (!physical) pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2));
+            await Task.Delay(370);
+            Check(playback.IsHeadTrackingEnabled && TestCapture.Sources(player).SpatialFrameCount >= 8,
+                "live PCM reached both native HRTF emitters repeatedly and recycled their audio frames");
+            if (!physical)
+            {
+                var orientation = TestCapture.DeviceOutput(player).Listener.Orientation;
+                Check(orientation.Y > 0.1f, "a rightward head turn rotated the actual output listener");
+                pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2));
+                for (var index = 0; index < 12; index++) pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2));
+                await Task.Delay(80);
+                Check(TestCapture.DeviceOutput(player).Listener.Orientation.Y < -0.3f,
+                    "a leftward head turn rotated the actual output listener the opposite way");
+                await player.SwitchStemMixAsync(vocal, backing, 0, default);
+                await Task.Delay(200);
+                Check(TestCapture.Sources(player).HasSpatialFrames && playback.IsHeadTrackingEnabled,
+                    "spatial rendering follows the enabled stem mix");
+                player.SeekTo(TimeSpan.FromSeconds(4));
+                await Task.Delay(175);
+                Check(TestCapture.Sources(player).HasSpatialFrames && player.Position >= TimeSpan.FromSeconds(4),
+                    "spatial frames refill after seeking the normal playback transport");
+            }
+            Check(playback.SetHeadTracking(outputId, null) && !playback.IsHeadTrackingEnabled &&
+                TestCapture.DeviceOutput(player).Listener.Orientation == Quaternion.Identity &&
+                player.AudioPlayerState == AudioPlayerState.Playing, "disabling spatial audio restores dry playback and resets the listener");
+            Console.WriteLine(physical ? "Buds orientation packets and the native spatial route were verified." : "Native spatial route, head direction, stem handoff, seek and bypass passed.");
+        }
+        finally
+        {
+            sensor.Cancel();
+            try { await watch; }
+            catch (OperationCanceledException) when (sensor.IsCancellationRequested) { }
+        }
+        return;
+    }
     if (args.Contains("--bluetooth-handoff"))
     {
         List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];

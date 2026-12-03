@@ -48,6 +48,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         EarbudCaseChargeLastKnown = ViewModel.SelectedAudioDevice?.AccessoryDetails?.CaseChargeIsLastKnown == true,
         EarbudNoiseCancellation = ViewModel.SelectedAudioDevice?.AccessoryDetails?.NoiseCancellation,
         EarbudNoiseCancellationPending = ViewModel.PendingHeadsetDevice is { } headset && headset == ViewModel.SelectedAudioDevice,
+        EarbudSpatialAudioAvailable = ViewModel.IsEarbudSpatialAudioAvailable,
+        EarbudSpatialAudioEnabled = ViewModel.IsEarbudSpatialAudioEnabled,
+        EarbudSpatialAudioPending = ViewModel.IsEarbudSpatialAudioPending,
         PlaybackAccessoryModel = ViewModel.SelectedAudioDevice is { } accessory
             ? (accessory.ReportedEarbudFinish?.Model ?? accessory.AccessoryDetails?.Model)?.ToString() ??
                 accessory.Endpoint.XboxModel?.ToString() : null,
@@ -80,6 +83,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     Task<bool> IMcpMusicDetailsPage.SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) =>
         ViewModel.SetSelectedEarbudNoiseCancellationAsync(enabled, token);
+
+    Task<bool> IMcpMusicDetailsPage.SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token) =>
+        ViewModel.SetEarbudSpatialAudioAsync(enabled, token);
 
     Task<bool> IMcpMusicDetailsPage.ApplyDownloadActionAsync(string action, CancellationToken token) => action == "download"
         ? ViewModel.DownloadCurrentMusicAsync(token) : RevealDownloadedTrackAsync(token);

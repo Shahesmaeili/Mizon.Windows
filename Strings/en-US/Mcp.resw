@@ -149,4 +149,8 @@
   <data name="PermissionHeadsetControl" xml:space="preserve"><value>Control headset noise cancellation</value></data>
   <data name="PermissionHeadsetControlHint" xml:space="preserve"><value>Change active noise cancellation on the supported headset selected in the open playback device picker.</value></data>
   <data name="ChangeHeadsetNoiseCancellation" xml:space="preserve"><value>Changing headset noise cancellation</value></data>
+  <data name="SpatialAudioGroup" xml:space="preserve"><value>Spatial audio</value></data>
+  <data name="PermissionSpatialAudioControl" xml:space="preserve"><value>Control head-tracked playback</value></data>
+  <data name="PermissionSpatialAudioControlHint" xml:space="preserve"><value>Turn 360 Audio on or off for the supported headset selected in the open playback device picker.</value></data>
+  <data name="ChangeHeadsetSpatialAudio" xml:space="preserve"><value>Changing head-tracked playback</value></data>
 </root>

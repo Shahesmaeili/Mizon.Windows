@@ -157,7 +157,18 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
     catch (OperationCanceledException) { }
     Check(page.PendingHeadsetDevice is null && device.AccessoryDetails?.NoiseCancellation == true,
         "cancellation releases the command and cannot change the confirmed value");
+    Check(page.IsEarbudSpatialAudioAvailable && await page.SetEarbudSpatialAudioAsync(true, CancellationToken.None),
+        "the shared action waits for a valid sensor sample and enables playback processing");
+    page.SetAudioOutputMenuOpen(false);
+    Check(page.IsEarbudSpatialAudioEnabled && !page.IsEarbudSpatialAudioPending,
+        "closing the picker keeps the selected output spatialized");
+    page.SetAudioOutputMenuOpen(true);
+    Check(await page.SetEarbudSpatialAudioAsync(false, CancellationToken.None) && !page.IsEarbudSpatialAudioEnabled,
+        "the same control disables spatial rendering");
+    Check(await page.SetEarbudSpatialAudioAsync(true, CancellationToken.None), "head tracking can be re-enabled after cleanup");
     Check(await page.SelectAudioDeviceAsync(selected), "the starting endpoint can be reselected");
+    Check(!page.IsEarbudSpatialAudioEnabled && !page.IsEarbudSpatialAudioPending,
+        "switching output stops the spatial session");
     await SamsungBudsReader.WatchClosed.Task.WaitAsync(TimeSpan.FromSeconds(1));
     Check(device.AccessoryDetails?.Left.Charge != 17, "a notification queued during watch cancellation is ignored");
     page.AudioDevices.Remove(device);

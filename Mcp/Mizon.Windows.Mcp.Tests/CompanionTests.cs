@@ -19,7 +19,8 @@ internal static class CompanionTests
         "mizon_get_window_state", "mizon_set_fullscreen", "mizon_get_device_sessions",
         "mizon_get_vpn_state", "mizon_set_vpn_particles", "mizon_open_vpn_settings",
         "mizon_get_music_details", "mizon_set_music_details", "mizon_get_person_profile", "mizon_set_person_following", "mizon_load_person_tracks", "mizon_open_person_track",
-        "mizon_get_music_discussion", "mizon_manage_music_discussion", "mizon_set_headset_noise_cancellation"
+        "mizon_get_music_discussion", "mizon_manage_music_discussion", "mizon_set_headset_noise_cancellation",
+        "mizon_set_headset_spatial_audio"
     ];
 
     public static async Task Run(string executable, IReadOnlyList<string>? serverArguments = null, bool catalogOnly = false)
@@ -85,6 +86,15 @@ internal static class CompanionTests
             Arguments = new Dictionary<string, JsonElement> { ["enabled"] = JsonString("true") }
         }, cancellationToken: timeout.Token);
         AssertResult(malformedNoiseRequest, noiseTool.OutputSchema!.Value, "invalid_arguments");
+        var spatialTool = tools.Single(tool => tool.Name == "mizon_set_headset_spatial_audio").ProtocolTool;
+        Check.That(spatialTool.InputSchema.GetProperty("properties").GetProperty("enabled").GetProperty("type").GetString() == "boolean",
+            "Spatial playback requires an explicit desired state.");
+        var malformedSpatialRequest = await client.CallToolAsync(new CallToolRequestParams
+        {
+            Name = spatialTool.Name,
+            Arguments = new Dictionary<string, JsonElement> { ["enabled"] = JsonString("true") }
+        }, cancellationToken: timeout.Token);
+        AssertResult(malformedSpatialRequest, spatialTool.OutputSchema!.Value, "invalid_arguments");
         foreach (var arguments in new Dictionary<string, JsonElement>[]
         {
             [], new() { ["repeatEnabled"] = JsonString("true") },

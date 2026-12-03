@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Numerics;
 
 namespace Mizon.Windows.Services;
 
@@ -14,6 +15,12 @@ internal static class SamsungBudsProtocol
     internal const byte LiveNoiseReduction = 152;
     internal const byte LiveNoiseReductionUpdate = 155;
     internal const byte Acknowledgment = 66;
+    internal const byte SpatialMode = 124;
+    internal const byte SpatialData = 194;
+    internal const byte SpatialControl = 195;
+    internal const byte SpatialAttach = 0;
+    internal const byte SpatialDetach = 1;
+    internal const byte SpatialKeepAlive = 4;
     internal const byte Start = 0xFD;
     internal const byte End = 0xDD;
     internal const byte LegacyStart = 0xFE;
@@ -35,6 +42,23 @@ internal static class SamsungBudsProtocol
     internal static bool IsValidBody(ReadOnlySpan<byte> body, bool legacy = false) =>
         body.Length >= 4 && body[^1] == (legacy ? LegacyEnd : End) &&
         Crc(body[..^3]) == BinaryPrimitives.ReadUInt16LittleEndian(body[^3..]);
+
+    internal static bool SupportsHeadTracking(GalaxyBudsModel? model) =>
+        model is GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro;
+
+    internal static bool TryReadHeadRotation(ReadOnlySpan<byte> payload, out Quaternion orientation)
+    {
+        orientation = Quaternion.Identity;
+        if (payload.Length < 10 || payload[0] != 32) return false;
+        const float scale = 1 / 10_000f;
+        var sample = new Quaternion(BinaryPrimitives.ReadInt16LittleEndian(payload[1..]) * scale,
+            BinaryPrimitives.ReadInt16LittleEndian(payload[3..]) * scale,
+            BinaryPrimitives.ReadInt16LittleEndian(payload[5..]) * scale,
+            BinaryPrimitives.ReadInt16LittleEndian(payload[7..]) * scale);
+        if (sample.LengthSquared() is < 0.75f or > 1.25f) return false;
+        orientation = Quaternion.Normalize(sample);
+        return true;
+    }
 
     internal static PlaybackAccessorySnapshot? ReadStatus(ReadOnlySpan<byte> payload, GalaxyBudsModel? hint = null, bool legacy = false)
     {

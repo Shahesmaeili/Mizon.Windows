@@ -14,6 +14,7 @@ internal interface IMcpMusicDetailsPage
     bool SetWaveformCommentPreview(Guid? commentPublicId);
     Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token) => Task.FromResult(false);
     Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
+    Task<bool> SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
     McpMusicDiscussionState? ReadDiscussion() => null;
     Task<McpResponse> ExecuteDiscussionAsync(McpMusicDiscussionRequest request, CancellationToken token) =>
         Task.FromResult(new McpResponse { Code = "discussion_unavailable", Message = "The active track discussion is unavailable." });
@@ -50,9 +51,9 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
-        if (request.Operation == "set_headset_noise_cancellation")
-            return await SetNoiseCancellationAsync(request, token);
-        if (request.MusicDetails?.NoiseCancellation is not null) return Invalid();
+        if (request.Operation is "set_headset_noise_cancellation" or "set_headset_spatial_audio")
+            return await SetHeadsetActionAsync(request, token);
+        if (request.MusicDetails is { NoiseCancellation: not null } or { SpatialAudio: not null }) return Invalid();
         if (request.MusicDetails?.DownloadAction is null) return Execute(request, token);
         token.ThrowIfCancellationRequested();
         if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
@@ -74,17 +75,25 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         };
     }
 
-    private async Task<McpResponse> SetNoiseCancellationAsync(McpRequest request, CancellationToken token)
+    private async Task<McpResponse> SetHeadsetActionAsync(McpRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (HasUnrelatedArguments(request) || request.MusicDetails is not
-            { NoiseCancellation: bool enabled, RepeatEnabled: null, CoverOpen: null, Audience: null,
-                WaveformComment: null, DownloadAction: null })
+            { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null } action)
             return Invalid();
+        var spatial = request.Operation == "set_headset_spatial_audio";
+        var desired = spatial && action.NoiseCancellation is null ? action.SpatialAudio :
+            !spatial && action.SpatialAudio is null ? action.NoiseCancellation : null;
+        if (desired is not bool enabled) return Invalid();
         if (getPage() is not { } page)
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
-        var applied = await page.SetHeadsetNoiseCancellationAsync(enabled, token);
+        var applied = spatial ? await page.SetHeadsetSpatialAudioAsync(enabled, token) :
+            await page.SetHeadsetNoiseCancellationAsync(enabled, token);
         token.ThrowIfCancellationRequested();
+        if (spatial)
+            return applied
+                ? new() { Success = true, Code = "ok", Message = "Applied head-tracked playback state.", MusicDetails = ReferenceEquals(page, getPage()) ? page.ReadState() : null }
+                : new() { Code = "spatial_audio_unavailable", Message = "Open the playback device picker with a supported headset and an available head-motion sensor." };
         return applied
             ? new() { Success = true, Code = "ok", Message = "The headset confirmed the requested noise cancellation state." }
             : new() { Code = "headset_unavailable", Message = "The selected headset did not confirm the requested state. Open the playback device picker with a supported headset selected." };
@@ -96,7 +105,8 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         if (getPage() is not { } page)
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
 
-        if (HasUnrelatedArguments(request) || request.MusicDetails?.DownloadAction is not null)
+        if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or
+            { NoiseCancellation: not null } or { SpatialAudio: not null })
             return Invalid();
 
         switch (request.Operation, request.MusicDetails)

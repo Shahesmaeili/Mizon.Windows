@@ -72,6 +72,7 @@ public sealed partial class MusicsPage
         if (!_audioOutputMenuOpen) return;
 
         _audioOutputMenuOpen = false;
+        _earbudSpatialAction++;
         _audioOutputFocusPending = false;
         if (_audioOutputRoot is not null) _audioOutputRoot.Changed -= AudioOutputRoot_Changed;
         _audioOutputRoot = null;
@@ -80,6 +81,7 @@ public sealed partial class MusicsPage
         AudioOutputVolumeProgress.IsActive = false;
         AudioOutputVolumeWriteProgress.IsActive = false;
         EarbudCommandProgress.IsActive = false;
+        EarbudSpatialProgress.IsActive = false;
         EarbudActionHint.Visibility = Visibility.Collapsed;
         ViewModel.AudioDevices.CollectionChanged -= AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed -= AudioOutputVolumeChangeFailed;

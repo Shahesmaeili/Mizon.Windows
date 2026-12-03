@@ -29,11 +29,12 @@ internal static class SamsungBudsReader
         IProgress<PlaybackAccessorySnapshot>? progress = null) =>
         RunAsync(container, setNoiseCancellation, watch: false, token, progress);
 
-    internal static Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token) =>
-        RunAsync(container, null, watch: true, token, progress);
+    internal static Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token,
+        HeadTrackingPose? pose = null) =>
+        RunAsync(container, null, watch: true, token, progress, pose);
 
     private static async Task<PlaybackAccessorySnapshot?> RunAsync(Guid container, bool? setNoiseCancellation, bool watch,
-        CancellationToken token, IProgress<PlaybackAccessorySnapshot>? progress)
+        CancellationToken token, IProgress<PlaybackAccessorySnapshot>? progress, HeadTrackingPose? pose = null)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
         budget.CancelAfter(TimeSpan.FromSeconds(4));
@@ -61,6 +62,7 @@ internal static class SamsungBudsReader
             var header = new byte[3];
             var body = new byte[1024];
             Task? diagnosticsRefresh = null;
+            byte? originalSpatialMode = null;
             var noiseSent = false;
             try
             {
@@ -94,17 +96,30 @@ internal static class SamsungBudsReader
                         else
                         {
                             progress?.Report(current);
-                            if (!initialize) continue;
-                            await SendAsync(output, SamsungBudsProtocol.Diagnostics, null, legacy, deadline).ConfigureAwait(false);
-                            if (watch)
+                            if (watch && diagnosticsRefresh is not null || !watch && !initialize) continue;
+                            if (pose is not null)
                             {
-                                budget.CancelAfter(Timeout.InfiniteTimeSpan);
-                                diagnosticsRefresh = RefreshDiagnosticsAsync(output, legacy, budget);
+                                if (command != SamsungBudsProtocol.Status) continue;
+                                if (!SamsungBudsProtocol.SupportsHeadTracking(current.Model) || payload.Length < 36 || payload[35] > 1)
+                                    return snapshot;
+                                originalSpatialMode = payload[35];
+                                await SendAsync(output, SamsungBudsProtocol.SpatialMode, 1, legacy, deadline).ConfigureAwait(false);
+                                await SendAsync(output, SamsungBudsProtocol.SpatialControl, SamsungBudsProtocol.SpatialAttach, legacy, deadline).ConfigureAwait(false);
                             }
+                            await SendAsync(output, SamsungBudsProtocol.Diagnostics, null, legacy, deadline).ConfigureAwait(false);
+                            if (!watch) continue;
+                            budget.CancelAfter(Timeout.InfiniteTimeSpan);
+                            diagnosticsRefresh = RefreshDiagnosticsAsync(output, legacy, budget, pose is not null);
                         }
                         continue;
                     }
 
+                    if (pose is not null && command == SamsungBudsProtocol.SpatialData)
+                    {
+                        if (SamsungBudsProtocol.TryReadHeadRotation(payload, out var orientation)) pose.Update(orientation);
+                        else if (!payload.IsEmpty && payload[0] is 34 or 36) pose.Pause();
+                        continue;
+                    }
                     if (snapshot is not { } status) continue;
                     if (setNoiseCancellation is null && command == SamsungBudsProtocol.Diagnostics)
                     {
@@ -133,6 +148,18 @@ internal static class SamsungBudsReader
                     budget.Cancel();
                     await diagnosticsRefresh.ConfigureAwait(false);
                 }
+                if (originalSpatialMode is byte restore)
+                {
+                    pose!.Pause();
+                    using var cleanup = new CancellationTokenSource(TimeSpan.FromMilliseconds(600));
+                    try
+                    {
+                        await SendAsync(output, SamsungBudsProtocol.SpatialControl, SamsungBudsProtocol.SpatialDetach, legacy, cleanup.Token).ConfigureAwait(false);
+                        await SendAsync(output, SamsungBudsProtocol.SpatialMode, restore, legacy, cleanup.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) { }
+                    catch (Exception error) when (BluetoothBatteryReader.IsDeviceError(error)) { }
+                }
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
@@ -147,16 +174,20 @@ internal static class SamsungBudsReader
         return setNoiseCancellation is null ? snapshot : null;
     }
 
-    private static async Task RefreshDiagnosticsAsync(DataWriter output, bool legacy, CancellationTokenSource session)
+    private static async Task RefreshDiagnosticsAsync(DataWriter output, bool legacy, CancellationTokenSource session, bool spatial)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(12));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(spatial ? 2 : 12));
+        var ticks = 0;
         try
         {
             while (await timer.WaitForNextTickAsync(session.Token).ConfigureAwait(false))
             {
                 using var writeDeadline = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
                 writeDeadline.CancelAfter(TimeSpan.FromSeconds(2));
-                await SendAsync(output, SamsungBudsProtocol.Diagnostics, null, legacy, writeDeadline.Token).ConfigureAwait(false);
+                if (spatial)
+                    await SendAsync(output, SamsungBudsProtocol.SpatialControl, SamsungBudsProtocol.SpatialKeepAlive, legacy, writeDeadline.Token).ConfigureAwait(false);
+                if (!spatial || ++ticks % 6 == 0)
+                    await SendAsync(output, SamsungBudsProtocol.Diagnostics, null, legacy, writeDeadline.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { session.Cancel(); }

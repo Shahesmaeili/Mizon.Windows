@@ -188,7 +188,9 @@
   <data name="EarbudNoiseOn" xml:space="preserve"><value>روشن</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>خاموش</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>صدای ۳۶۰</value></data>
-  <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>در دسترس نیست</value></data>
-  <data name="EarbudSpatialAudioUnavailable" xml:space="preserve"><value>گوشی‌ها حسگر حرکت سر دارند. برای پخش ۳۶۰، دستگاه میزبان باید صدا را بر اساس حرکت سر پردازش کند. این پنل به پردازش صدای ۳۶۰ سامسونگ دسترسی ندارد.</value></data>
+  <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>روی این خروجی در دسترس نیست</value></data>
+  <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>هنگام روشن کردن ردیابی سر، روبه‌رو را نگاه کن. با چرخاندن سرت، میزون جهت بلندگوهای مجازی را در جای خود نگه می‌دارد.</value></data>
+  <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>در حال اتصال به حسگر…</value></data>
+  <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>ردیابی حرکت سر شروع نشد. گلکسی بادز متصل را در گوش بگذار و دوباره امتحان کن.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>شارژ هدفون در دسترس نیست</value></data>
 </root>

@@ -75,6 +75,9 @@ public interface IAudioPlayerService
     void AddReverbEffectDefinition(float wetDryMix = 80f, float decayTime = 4f, float roomSize = 100f);
     void RemoveReverbEffectDefinition();
     Task ChangeOutputDeviceAsync(DeviceInformation deviceInformation, bool isBluetooth = false);
+    internal bool CanRenderHeadTrackedAudio(string outputId) => false;
+    internal bool SetHeadTracking(string outputId, HeadTrackingPose? pose) => false;
+    internal bool IsHeadTrackingEnabled => false;
 
     TimeSpan TrackDuration { get; }
     TimeSpan Position { get; }
@@ -92,6 +95,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private AudioGraph? _audioGraph;
     private AudioDeviceOutputNode? _deviceOutputNode;
     private AudioTrackSources? _sources;
+    private HeadTrackingPose? _headTracking;
     private SeekableStemFiles? _cachedStemFiles;
     private ReverbEffectDefinition? _reverbEffectDefinition;
     private SystemMediaTransportControls? _smtc;
@@ -489,6 +493,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 {
                     balance = double.IsFinite(balance) ? Math.Clamp(balance, -1d, 1d) : 0;
                     prepared.Activate(position, balance);
+                    if (_headTracking is not null) TryStartSpatialRendering(prepared);
                     previous?.Stop();
                     if (!wasPlaying && !preservePlayback)
                         ApplyOutputLevel(0);
@@ -761,6 +766,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
             await InitializeSmtcAsync();
             await _releaseRetired;
+            lock (_graphLock) StopHeadTracking();
             var reopenTrack = _sources is not null;
             if (isBluetooth && _renderDeviceIsBluetooth && currentDevice is not null)
                 await SwitchBluetoothOutputAsync(currentDevice, newDevice, reopenTrack);
@@ -936,6 +942,11 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         if (_playState != AudioPlayerState.Playing || Volatile.Read(ref _disposed) != 0) return;
         try
         {
+            lock (_graphLock)
+            {
+                if (_sources?.SpatialRenderFailed == true) StopHeadTracking();
+                if (_headTracking is { } pose) _sources?.UpdateSpatialOrientation(pose);
+            }
             // Observe the decoder's own position off the audio processing thread.
             var position = Position;
             UpdateTaskbarProgress(position);
@@ -946,6 +957,64 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             if (Interlocked.Exchange(ref _positionNotificationFailureLogged, 1) == 0)
                 AppLog.Error("Audio playback position notification failed.", exception);
+        }
+    }
+
+    bool IAudioPlayerService.CanRenderHeadTrackedAudio(string outputId)
+    {
+        lock (_graphLock) return CanRenderHeadTrackedAudio(outputId);
+    }
+
+    private bool CanRenderHeadTrackedAudio(string outputId) =>
+        Volatile.Read(ref _disposed) == 0 && _audioGraph is { } graph && _deviceOutputNode is { } output &&
+        string.Equals(graph.PrimaryRenderDevice?.Id, outputId, StringComparison.OrdinalIgnoreCase) &&
+        HeadTrackedAudioRenderer.Supports(graph, output);
+
+    bool IAudioPlayerService.IsHeadTrackingEnabled { get { lock (_graphLock) return _headTracking is not null; } }
+
+    bool IAudioPlayerService.SetHeadTracking(string outputId, HeadTrackingPose? pose)
+    {
+        lock (_graphLock)
+        {
+            if (pose is null)
+            {
+                StopHeadTracking();
+                return true;
+            }
+            if (!CanRenderHeadTrackedAudio(outputId)) return false;
+            if (_sources is { } sources && !TryStartSpatialRendering(sources)) return false;
+            _headTracking = pose;
+            return true;
+        }
+    }
+
+    private bool TryStartSpatialRendering(AudioTrackSources sources)
+    {
+        try
+        {
+            sources.StartSpatialRendering(_deviceOutputNode!);
+            return true;
+        }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            _headTracking = null;
+            AppLog.Error("Unable to start the HRTF audio route.", error);
+            return false;
+        }
+    }
+
+    private void StopHeadTracking()
+    {
+        if (_headTracking is null) return;
+        _headTracking = null;
+        try
+        {
+            _sources?.StopSpatialRendering();
+            if (_deviceOutputNode is { } output) output.Listener.Orientation = System.Numerics.Quaternion.Identity;
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            AppLog.Error("Unable to release the HRTF audio route.", error);
         }
     }
 
@@ -1029,6 +1098,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 try { _audioGraph?.Stop(); }
                 finally
                 {
+                    StopHeadTracking();
                     ReleaseNodes(_sources, _deviceOutputNode, _audioGraph);
                     _sources = null;
                     _cachedStemFiles?.Release();

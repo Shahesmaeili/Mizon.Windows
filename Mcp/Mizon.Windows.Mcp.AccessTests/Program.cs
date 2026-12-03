@@ -244,7 +244,8 @@ internal static partial class Program
             bool musicRead = false, bool musicControl = false, bool musicSubmit = false, bool presenceRead = false,
             bool windowRead = false, bool windowControl = false, bool vpnRead = false, bool vpnControl = false,
             bool personRead = false, bool personControl = false, bool detailsRead = false, bool detailsControl = false,
-            bool discussionRead = false, bool discussionControl = false, bool nearbyRead = false, bool headsetControl = false) => Ui(async () =>
+            bool discussionRead = false, bool discussionControl = false, bool nearbyRead = false, bool headsetControl = false,
+            bool spatialAudioControl = false) => Ui(async () =>
         {
             var item = Item(id); item.AllowRead = read; item.AllowControl = control; item.AllowSubmit = submit;
             item.AllowAppearanceRead = appearanceRead; item.AllowAppearanceControl = appearanceControl;
@@ -254,6 +255,7 @@ internal static partial class Program
             item.AllowPresenceRead = presenceRead;
             item.AllowNearbyDevicesRead = nearbyRead;
             item.AllowHeadsetControl = headsetControl;
+            item.AllowSpatialAudioControl = spatialAudioControl;
             item.AllowWindowRead = windowRead; item.AllowWindowControl = windowControl;
             item.AllowVpnRead = vpnRead; item.AllowVpnControl = vpnControl;
             item.AllowPersonProfileRead = personRead; item.AllowPersonProfileControl = personControl;

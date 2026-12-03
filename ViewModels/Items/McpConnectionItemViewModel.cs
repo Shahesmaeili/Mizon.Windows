@@ -26,6 +26,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
     private bool _allowNearbyDevicesRead;
     private bool _allowDeviceSessionsRead;
     private bool _allowHeadsetControl;
+    private bool _allowSpatialAudioControl;
     private bool _allowWindowRead;
     private bool _allowWindowControl;
     private bool _allowVpnRead;
@@ -91,6 +92,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         "get_music_details" => Text("ReadMusicDetails"),
         "set_music_details" => Text("ChangeMusicDetails"),
         "set_headset_noise_cancellation" => Text("ChangeHeadsetNoiseCancellation"),
+        "set_headset_spatial_audio" => Text("ChangeHeadsetSpatialAudio"),
         "get_music_discussion" => Text("PermissionMusicDiscussionRead"),
         "manage_music_discussion" => Text("PermissionMusicDiscussionControl"),
         "get_person_profile" => Text("ReadPersonProfile"),
@@ -129,6 +131,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
     public bool AllowNearbyDevicesRead { get => _allowNearbyDevicesRead; set { if (CanApprove) SetField(ref _allowNearbyDevicesRead, value); } }
     public bool AllowDeviceSessionsRead { get => _allowDeviceSessionsRead; set { if (CanApprove) SetField(ref _allowDeviceSessionsRead, value); } }
     public bool AllowHeadsetControl { get => _allowHeadsetControl; set { if (CanApprove) SetField(ref _allowHeadsetControl, value); } }
+    public bool AllowSpatialAudioControl { get => _allowSpatialAudioControl; set { if (CanApprove) SetField(ref _allowSpatialAudioControl, value); } }
     public bool AllowWindowRead { get => _allowWindowRead; set { if (CanApprove) SetField(ref _allowWindowRead, value); } }
     public bool AllowWindowControl { get => _allowWindowControl; set { if (CanApprove) SetField(ref _allowWindowControl, value); } }
     public bool AllowVpnRead { get => _allowVpnRead; set { if (CanApprove) SetField(ref _allowVpnRead, value); } }
@@ -188,7 +191,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
             AllowNavigationRead, AllowNavigationControl, AllowTaskbarRead, AllowTaskbarControl,
             AllowMusicHomeRead, AllowMusicHomeControl, AllowMusicHomeSubmit, AllowPresenceRead, AllowWindowRead, AllowWindowControl, AllowVpnRead, AllowVpnControl,
             AllowPersonProfileRead, AllowPersonProfileControl, AllowMusicDetailsRead, AllowMusicDetailsControl,
-            AllowMusicDiscussionRead, AllowMusicDiscussionControl, AllowNearbyDevicesRead, AllowDeviceSessionsRead, AllowHeadsetControl);
+            AllowMusicDiscussionRead, AllowMusicDiscussionControl, AllowNearbyDevicesRead, AllowDeviceSessionsRead, AllowHeadsetControl, AllowSpatialAudioControl);
         NotifyStatus();
     }
 
@@ -209,6 +212,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         SetField(ref _allowNearbyDevicesRead, grant.AllowNearbyDevicesRead, nameof(AllowNearbyDevicesRead));
         SetField(ref _allowDeviceSessionsRead, grant.AllowDeviceSessionsRead, nameof(AllowDeviceSessionsRead));
         SetField(ref _allowHeadsetControl, grant.AllowHeadsetControl, nameof(AllowHeadsetControl));
+        SetField(ref _allowSpatialAudioControl, grant.AllowSpatialAudioControl, nameof(AllowSpatialAudioControl));
         SetField(ref _allowWindowRead, grant.AllowWindowRead, nameof(AllowWindowRead));
         SetField(ref _allowWindowControl, grant.AllowWindowControl, nameof(AllowWindowControl));
         SetField(ref _allowVpnRead, grant.AllowVpnRead, nameof(AllowVpnRead));
@@ -272,6 +276,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         AllowNearbyDevicesRead = _policy.AllowNearbyDevicesRead,
         AllowDeviceSessionsRead = _policy.AllowDeviceSessionsRead,
         AllowHeadsetControl = _policy.AllowHeadsetControl,
+        AllowSpatialAudioControl = _policy.AllowSpatialAudioControl,
         AllowWindowRead = _policy.AllowWindowRead, AllowWindowControl = _policy.AllowWindowControl,
         AllowVpnRead = _policy.AllowVpnRead, AllowVpnControl = _policy.AllowVpnControl,
         AllowPersonProfileRead = _policy.AllowPersonProfileRead, AllowPersonProfileControl = _policy.AllowPersonProfileControl,

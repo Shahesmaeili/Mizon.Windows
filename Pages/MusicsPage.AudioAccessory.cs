@@ -13,6 +13,8 @@ namespace Mizon.Windows.Pages;
 
 public sealed partial class MusicsPage
 {
+    private long _earbudSpatialAction;
+
     private void SyncAudioAccessory()
     {
         if (!_audioOutputMenuOpen) return;
@@ -61,13 +63,23 @@ public sealed partial class MusicsPage
             details?.NoiseCancellation == true ? Text("EarbudNoiseOn") : Text("EarbudNoiseOff");
         AutomationProperties.SetItemStatus(EarbudNoiseCancellationButton, pending
             ? Text("EarbudApplyingNoiseCancellation") : EarbudNoiseStatus.Text);
-        EarbudNoiseCancellationButton.IsEnabled = !ViewModel.IsAudioDeviceSwitchPending;
+        EarbudNoiseCancellationButton.IsEnabled = !ViewModel.IsAudioDeviceSwitchPending && !ViewModel.IsEarbudSpatialAudioPending;
         EarbudSpatialAudioTile.Visibility = model is GalaxyBudsModel.BudsLive or GalaxyBudsModel.BudsPro or
             GalaxyBudsModel.Buds2 or GalaxyBudsModel.Buds2Pro or GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro or
             GalaxyBudsModel.Buds4 or GalaxyBudsModel.Buds4Pro ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetColumn(EarbudSpatialAudioTile, EarbudNoiseCancellationButton.Visibility == Visibility.Visible ? 1 : 0);
         Grid.SetColumnSpan(EarbudSpatialAudioTile, EarbudNoiseCancellationButton.Visibility == Visibility.Visible ? 1 : 2);
         Grid.SetColumnSpan(EarbudNoiseCancellationButton, EarbudSpatialAudioTile.Visibility == Visibility.Visible ? 1 : 2);
+        var spatialAvailable = ViewModel.IsEarbudSpatialAudioAvailable;
+        var spatialPending = ViewModel.IsEarbudSpatialAudioPending;
+        EarbudSpatialAudioTile.IsEnabled = (spatialAvailable || spatialPending) && !ViewModel.IsAudioDeviceSwitchPending && !pending;
+        EarbudSpatialAudioTile.IsChecked = ViewModel.IsEarbudSpatialAudioEnabled;
+        EarbudSpatialStatus.Text = Text(spatialPending ? "EarbudSpatialAudioConnecting" : !spatialAvailable
+            ? "EarbudSpatialAudioStatus" : ViewModel.IsEarbudSpatialAudioEnabled ? "EarbudNoiseOn" : "EarbudNoiseOff");
+        EarbudSpatialProgress.IsActive = spatialPending;
+        EarbudSpatialProgress.Visibility = spatialPending ? Visibility.Visible : Visibility.Collapsed;
+        EarbudSpatialIcon.Visibility = spatialPending ? Visibility.Collapsed : Visibility.Visible;
+        AutomationProperties.SetItemStatus(EarbudSpatialAudioTile, EarbudSpatialStatus.Text);
     }
 
     private void SyncXboxHeadset(AudioDeviceItemViewModel? device)
@@ -147,6 +159,25 @@ public sealed partial class MusicsPage
         if (_audioOutputMenuOpen && _audioOutputRoot == menuRoot && _observedAudioOutput == device)
         {
             EarbudActionHint.Text = Text("EarbudNoiseCancellationFailed");
+            EarbudActionHint.Visibility = Visibility.Visible;
+        }
+    }
+
+    private async void EarbudSpatialAudio_Click(object sender, RoutedEventArgs args)
+    {
+        var action = ++_earbudSpatialAction;
+        var device = _observedAudioOutput;
+        var menu = _audioOutputRoot;
+        var enable = !ViewModel.IsEarbudSpatialAudioEnabled && !ViewModel.IsEarbudSpatialAudioPending;
+        SyncAudioAccessory();
+        EarbudActionHint.Visibility = Visibility.Collapsed;
+        var applied = false;
+        try { applied = await ViewModel.SetEarbudSpatialAudioAsync(enable, CancellationToken.None); }
+        catch (Exception error) { AppLog.Error("Unable to apply head-tracked audio.", error); }
+        if (!applied && enable && action == _earbudSpatialAction && _audioOutputMenuOpen &&
+            _audioOutputRoot == menu && _observedAudioOutput == device)
+        {
+            EarbudActionHint.Text = Text("EarbudSpatialAudioFailed");
             EarbudActionHint.Visibility = Visibility.Visible;
         }
     }

@@ -36,6 +36,14 @@ namespace Mizon.Windows.Services
     internal sealed class TestPlayer
     {
         public TaskCompletionSource? NextSwitch { get; set; }
+        public bool IsHeadTrackingEnabled { get; private set; }
+        public bool CanRenderHeadTrackedAudio(string outputId) => outputId == "synthetic-buds3";
+        public bool SetHeadTracking(string outputId, HeadTrackingPose? pose)
+        {
+            if (!CanRenderHeadTrackedAudio(outputId)) return false;
+            IsHeadTrackingEnabled = pose is not null;
+            return true;
+        }
         public Task ChangeOutputDeviceAsync(DeviceInformation device, bool isBluetooth)
         {
             var pending = NextSwitch;
@@ -68,13 +76,15 @@ namespace Mizon.Windows.Services
             return status with { Left = status.Left with { Temperature = 35 } };
         }
 
-        internal static async Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token)
+        internal static async Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token,
+            HeadTrackingPose? pose = null)
         {
             try
             {
                 var snapshot = await ReadAsync(container, null, token, progress);
                 if (snapshot is not { } status) return;
                 progress.Report(status);
+                pose?.Update(System.Numerics.Quaternion.Identity);
                 await LiveUpdate.Task.WaitAsync(token);
                 progress.Report(status with { Left = new(80, EarbudPlacement.Idle), CaseCharge = null });
                 await Task.Delay(Timeout.InfiniteTimeSpan, token);

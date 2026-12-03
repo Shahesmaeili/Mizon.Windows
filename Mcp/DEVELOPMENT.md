@@ -33,6 +33,12 @@ notification session. The case percentage carries a last-known flag when
 the latest status has no case reading. Closing the picker or changing output
 cancels the watch. Voltage remains an optional diagnostic in the existing
 read contract and is omitted from the visual shortcut.
+Track read consent also exposes availability, pending state and enabled
+state for 360 Audio. `mizon_set_headset_spatial_audio` uses the native
+picker action and requires independent Spatial audio control consent.
+An earlier ANC grant cannot start the sensor. The operation has an explicit
+desired state, waits for a valid orientation when enabling, and never
+exports Bluetooth identifiers or head-motion samples.
 The same scope reports whether the active track is downloading or has a
 complete file. Track details control can run `downloadAction: "download"`
 or `"show_in_folder"` for that track. The actions never take or return a file path.
