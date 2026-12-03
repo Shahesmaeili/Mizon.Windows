@@ -35,11 +35,15 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         PlaybackDeviceVolume = ViewModel.SelectedAudioDevice?.OutputVolume?.Percentage,
         PlaybackDeviceSilent = ViewModel.SelectedAudioDevice?.OutputVolume?.IsSilent,
         PlaybackDeviceVolumeUnavailable = ViewModel.SelectedAudioDevice?.IsVolumeUnavailable == true,
-        PlaybackDeviceBatteryPercent = ViewModel.SelectedAudioDevice?.Telemetry.BatteryPercent,
-        PlaybackDeviceLeftBatteryPercent = ViewModel.SelectedAudioDevice?.Telemetry.LeftBatteryPercent,
-        PlaybackDeviceRightBatteryPercent = ViewModel.SelectedAudioDevice?.Telemetry.RightBatteryPercent,
-        PlaybackDeviceHasSeparateEarbudBatteries = ViewModel.SelectedAudioDevice?.Telemetry.HasSeparateEarbudBatteries == true,
-        PlaybackDeviceSignalDbm = ViewModel.SelectedAudioDevice?.Telemetry.SignalDbm,
+        PlaybackDeviceBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.BatteryPercent,
+        PlaybackDeviceLeftBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.LeftBatteryPercent,
+        PlaybackDeviceRightBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.RightBatteryPercent,
+        PlaybackDeviceHasSeparateEarbudBatteries = ViewModel.SelectedAudioDevice?.DisplayTelemetry.HasSeparateEarbudBatteries == true,
+        PlaybackDeviceSignalDbm = ViewModel.SelectedAudioDevice?.DisplayTelemetry.SignalDbm,
+        LeftEarbud = DescribeMcpEarbud(ViewModel.SelectedAudioDevice?.AccessoryDetails?.Left),
+        RightEarbud = DescribeMcpEarbud(ViewModel.SelectedAudioDevice?.AccessoryDetails?.Right),
+        EarbudCaseCharge = ViewModel.SelectedAudioDevice?.AccessoryDetails?.CaseCharge,
+        EarbudNoiseCancellation = ViewModel.SelectedAudioDevice?.AccessoryDetails?.NoiseCancellation,
         PlaybackDeviceListReady = ViewModel.IsAudioDeviceListReady,
         PlaybackDeviceCount = ViewModel.AudioDevices.Count,
         PlaybackDeviceSelected = ViewModel.SelectedAudioDevice is not null,
@@ -61,7 +65,13 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
 
+    private static McpEarbudStatus? DescribeMcpEarbud(EarbudStatus? side) =>
+        side is { } value ? new(value.Charge, value.Placement?.ToString(), value.Voltage, value.Temperature) : null;
+
     void IMcpMusicDetailsPage.SetRepeatEnabled(bool enabled) => ViewModel.IsRepeatEnabled = enabled;
+
+    Task<bool> IMcpMusicDetailsPage.SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) =>
+        ViewModel.SetSelectedEarbudNoiseCancellationAsync(enabled, token);
 
     Task<bool> IMcpMusicDetailsPage.ApplyDownloadActionAsync(string action, CancellationToken token) => action == "download"
         ? ViewModel.DownloadCurrentMusicAsync(token) : RevealDownloadedTrackAsync(token);

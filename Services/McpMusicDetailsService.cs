@@ -13,6 +13,7 @@ internal interface IMcpMusicDetailsPage
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
     Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token) => Task.FromResult(false);
+    Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
     McpMusicDiscussionState? ReadDiscussion() => null;
     Task<McpResponse> ExecuteDiscussionAsync(McpMusicDiscussionRequest request, CancellationToken token) =>
         Task.FromResult(new McpResponse { Code = "discussion_unavailable", Message = "The active track discussion is unavailable." });
@@ -49,6 +50,9 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.Operation == "set_headset_noise_cancellation")
+            return await SetNoiseCancellationAsync(request, token);
+        if (request.MusicDetails?.NoiseCancellation is not null) return Invalid();
         if (request.MusicDetails?.DownloadAction is null) return Execute(request, token);
         token.ThrowIfCancellationRequested();
         if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
@@ -68,6 +72,22 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
             Success = true, Code = "ok", Message = "Track download action completed.",
             MusicDetails = snapshot?.MusicPublicId == track ? snapshot : null
         };
+    }
+
+    private async Task<McpResponse> SetNoiseCancellationAsync(McpRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (HasUnrelatedArguments(request) || request.MusicDetails is not
+            { NoiseCancellation: bool enabled, RepeatEnabled: null, CoverOpen: null, Audience: null,
+                WaveformComment: null, DownloadAction: null })
+            return Invalid();
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+        var applied = await page.SetHeadsetNoiseCancellationAsync(enabled, token);
+        token.ThrowIfCancellationRequested();
+        return applied
+            ? new() { Success = true, Code = "ok", Message = "The headset confirmed the requested noise cancellation state." }
+            : new() { Code = "headset_unavailable", Message = "The selected headset did not confirm the requested state. Open the playback device picker with a supported headset selected." };
     }
 
     internal McpResponse Execute(McpRequest request, CancellationToken token)

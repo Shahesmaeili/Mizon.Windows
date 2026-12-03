@@ -29,6 +29,10 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
         Define("mizon_get_music_details", "Track details state", "Read active-track metadata, app language, playback, selected playback-device volume and mute, optional battery percentages (device, left and right) and Bluetooth signal in dBm when observed, cover, contributor and waveform comment counts, up to 64 loaded waveform comment IDs, the open waveform comment ID, download status, and mixer state. Mixer balance ranges from -100 (accompaniment only) to 100 (vocals only). Requires independent Track details read consent.", EmptySchema, readOnly: true),
         Define("mizon_set_music_details", "Set track details state", "Set repeat, cover or comment previews, and audience panels, or download or reveal the active track. Supply exactly one setting or action. Requires Track details control. State readback requires Track details read consent.",
             """{"type":"object","properties":{"repeatEnabled":{"type":"boolean","description":"Desired repeat-one state."},"coverOpen":{"type":"boolean","description":"Whether the cover preview should be open."},"audience":{"type":"string","enum":["live","views","closed"],"description":"Desired state of the audience panel."},"waveformComment":{"description":"Public ID from the current track's waveformCommentPublicIds, or closed.","oneOf":[{"type":"string","format":"uuid"},{"const":"closed"}]},"downloadAction":{"type":"string","enum":["download","show_in_folder"],"description":"Download the active track or reveal its completed file in File Explorer."}},"oneOf":[{"required":["repeatEnabled"]},{"required":["coverOpen"]},{"required":["audience"]},{"required":["waveformComment"]},{"required":["downloadAction"]}],"additionalProperties":false}"""),
+        Define("mizon_set_headset_noise_cancellation", "Set headset noise cancellation",
+            "Set ANC on the supported headset selected in the open playback device picker. Requires separate Headset control consent and returns success only after device confirmation.",
+            """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired active noise cancellation state."}},"required":["enabled"],"additionalProperties":false}""",
+            openWorld: true),
         Define("mizon_get_person_profile", "Artist profile state", "Read the active artist profile, counts and up to the most recently displayed 48 tracks. Requires Artist profile read consent.", EmptySchema, readOnly: true),
         Define("mizon_set_person_following", "Follow or unfollow an artist", "Set the desired follow state on the active artist profile for the signed-in account. Requires Artist profile control consent.",
             """{"type":"object","properties":{"following":{"type":"boolean"}},"required":["following"],"additionalProperties":false}""", openWorld: true),
@@ -147,6 +151,11 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
                         ? new() { RepeatEnabled = detailValue.GetBoolean() }
                         : new() { CoverOpen = detailValue.GetBoolean() }
                 };
+            case "mizon_set_headset_noise_cancellation":
+                CheckKeys(args, "enabled");
+                if (args is null || !args.TryGetValue("enabled", out var ancEnabled)
+                    || ancEnabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw new ArgumentException();
+                return new() { Operation = "set_headset_noise_cancellation", MusicDetails = new() { NoiseCancellation = ancEnabled.GetBoolean() } };
             case "mizon_get_person_profile":
                 CheckKeys(args);
                 return new() { Operation = "get_person_profile" };

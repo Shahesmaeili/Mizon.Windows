@@ -17,6 +17,22 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     public required string Title { get => field; set => SetField(ref field, value); }
     public required DeviceInformation DeviceInformation { get; init; }
     internal AudioRenderEndpoint Endpoint { get; init; }
+    internal PlaybackAccessorySnapshot? AccessoryDetails { get => field; set => SetField(ref field, value); }
+    internal BluetoothAudioTelemetry DisplayTelemetry
+    {
+        get
+        {
+            var sample = Telemetry;
+            if (AccessoryDetails is not { } details) return sample;
+            return sample with
+            {
+                BatteryPercent = details.DeviceCharge ?? sample.BatteryPercent,
+                LeftBatteryPercent = details.Left.Charge ?? sample.LeftBatteryPercent,
+                RightBatteryPercent = details.Right.Charge ?? sample.RightBatteryPercent
+            };
+        }
+    }
+
     internal BluetoothAudioTelemetry Telemetry
     {
         get => Endpoint.HasSeparateEarbudBatteries && !field.HasSeparateEarbudBatteries

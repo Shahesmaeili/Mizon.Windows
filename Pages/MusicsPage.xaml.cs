@@ -521,7 +521,10 @@ namespace Mizon.Windows.Pages
                 if (e.PropertyName == nameof(ViewModel.SelectedAudioDevice))
                     ObserveSelectedAudioOutput();
                 else
+                {
                     SyncSelectedOutputVolume();
+                    SyncAudioAccessory();
+                }
                 SyncAudioOutputMenu();
             }
         }

@@ -14,6 +14,8 @@ device. Its battery tags preserve both slots once the device reports a side,
 and recognize Galaxy Buds3 by its Windows Bluetooth product ID. Direct
 Bluetooth output changes release the previous audio graph before opening the next.
 See the [device readings and hardware checks](tasks/2026-12-03-playback-device-telemetry.md).
+The [accessory driver handoff](tasks/2026-12-03-bluetooth-accessory-drivers.md)
+records the tested Buds3 diagnostics and Xbox Bluetooth capability boundaries.
 
 ## Inline music video stage
 

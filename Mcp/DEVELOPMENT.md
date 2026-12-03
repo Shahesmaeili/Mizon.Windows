@@ -19,6 +19,12 @@ the whole device, left bud and right bud. A separate flag identifies a known
 two-earbud layout while a side's reading is unavailable. Signal is a measured BLE RSSI in
 dBm. Reads use the page's latest snapshot and expire with it. Requesting
 track state does not start Bluetooth discovery or expose radio addresses.
+The same playback snapshot may include bilateral earbud charge, placement,
+voltage, temperature, case charge and ANC state when the selected device
+driver supplies those values. `mizon_set_headset_noise_cancellation` requires
+separate Headset control consent and uses the same operation as the in-app
+toggle on the supported device selected in the open playback device picker.
+The operation takes the desired state and succeeds after device confirmation.
 The same scope reports whether the active track is downloading or has a
 complete file. Track details control can run `downloadAction: "download"`
 or `"show_in_folder"` for that track. The actions never take or return a file path.

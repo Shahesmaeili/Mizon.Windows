@@ -73,6 +73,20 @@
   <data name="AudioOutputVolume" xml:space="preserve"><value>Volume {0}%</value></data>
   <data name="AudioOutputPercent" xml:space="preserve"><value>{0}%</value></data>
   <data name="AudioOutputEstimatedPercent" xml:space="preserve"><value>≈{0}%</value></data>
+  <data name="EarbudLeft" xml:space="preserve"><value>Left earbud</value></data>
+  <data name="EarbudRight" xml:space="preserve"><value>Right earbud</value></data>
+  <data name="EarbudsCase" xml:space="preserve"><value>Case</value></data>
+  <data name="EarbudVoltage" xml:space="preserve"><value>{0:F2} V</value></data>
+  <data name="EarbudTemperature" xml:space="preserve"><value>{0:F2} °C</value></data>
+  <data name="EarbudVoltageUnknown" xml:space="preserve"><value>— V</value></data>
+  <data name="EarbudTemperatureUnknown" xml:space="preserve"><value>— °C</value></data>
+  <data name="EarbudWearing" xml:space="preserve"><value>Wearing</value></data>
+  <data name="EarbudIdle" xml:space="preserve"><value>Not worn</value></data>
+  <data name="EarbudInCase" xml:space="preserve"><value>In case</value></data>
+  <data name="EarbudDisconnected" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="EarbudUnknown" xml:space="preserve"><value>Position unavailable</value></data>
+  <data name="EarbudNoiseCancellation" xml:space="preserve"><value>Noise cancellation</value></data>
+  <data name="EarbudNoiseCancellationFailed" xml:space="preserve"><value>The earbuds didn’t confirm the change.</value></data>
   <data name="AudioOutputBattery" xml:space="preserve"><value>Battery {0}%</value></data>
   <data name="AudioOutputLeftBattery" xml:space="preserve"><value>Left bud {0}%</value></data>
   <data name="AudioOutputRightBattery" xml:space="preserve"><value>Right bud {0}%</value></data>

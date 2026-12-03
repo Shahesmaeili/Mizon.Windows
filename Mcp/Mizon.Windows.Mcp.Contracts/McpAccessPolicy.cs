@@ -21,6 +21,7 @@ public sealed class McpAccessPolicy
     public bool AllowPresenceRead { get; private set; }
     public bool AllowNearbyDevicesRead { get; private set; }
     public bool AllowDeviceSessionsRead { get; private set; }
+    public bool AllowHeadsetControl { get; private set; }
     public bool AllowWindowRead { get; private set; }
     public bool AllowWindowControl { get; private set; }
 
@@ -40,7 +41,7 @@ public sealed class McpAccessPolicy
         bool personProfileRead = false, bool personProfileControl = false,
         bool musicDetailsRead = false, bool musicDetailsControl = false,
         bool musicDiscussionRead = false, bool musicDiscussionControl = false, bool nearbyDevicesRead = false,
-        bool deviceSessionsRead = false)
+        bool deviceSessionsRead = false, bool headsetControl = false)
     {
         if (Status == "disconnected") return;
         AllowRead = read;
@@ -58,6 +59,7 @@ public sealed class McpAccessPolicy
         AllowPresenceRead = presenceRead;
         AllowNearbyDevicesRead = nearbyDevicesRead;
         AllowDeviceSessionsRead = deviceSessionsRead;
+        AllowHeadsetControl = headsetControl;
         AllowWindowRead = windowRead;
         AllowWindowControl = windowControl;
         AllowVpnRead = vpnRead;
@@ -92,6 +94,7 @@ public sealed class McpAccessPolicy
         "get_presence_state" => Status == "approved" && AllowPresenceRead,
         "get_nearby_devices" => Status == "approved" && AllowNearbyDevicesRead,
         "get_device_sessions" => Status == "approved" && AllowDeviceSessionsRead,
+        "set_headset_noise_cancellation" => Status == "approved" && AllowHeadsetControl,
         "get_music_details" => Status == "approved" && AllowMusicDetailsRead,
         "set_music_details" => Status == "approved" && AllowMusicDetailsControl,
         "get_music_discussion" => Status == "approved" && AllowMusicDiscussionRead,
@@ -118,6 +121,7 @@ public sealed class McpAccessPolicy
         AllowMusicHomeRead = AllowMusicHomeControl = AllowMusicHomeSubmit = false;
         AllowPresenceRead = AllowNearbyDevicesRead = false;
         AllowDeviceSessionsRead = false;
+        AllowHeadsetControl = false;
         AllowWindowRead = AllowWindowControl = false;
         AllowVpnRead = AllowVpnControl = false;
         AllowPersonProfileRead = AllowPersonProfileControl = false;

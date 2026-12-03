@@ -148,6 +148,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
             AllowPresenceRead = item.AllowPresenceRead,
             AllowNearbyDevicesRead = item.AllowNearbyDevicesRead,
             AllowDeviceSessionsRead = item.AllowDeviceSessionsRead,
+            AllowHeadsetControl = item.AllowHeadsetControl,
             AllowWindowRead = item.AllowWindowRead, AllowWindowControl = item.AllowWindowControl,
             AllowVpnRead = item.AllowVpnRead, AllowVpnControl = item.AllowVpnControl,
             AllowPersonProfileRead = item.AllowPersonProfileRead, AllowPersonProfileControl = item.AllowPersonProfileControl,
@@ -439,7 +440,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
         {
             if (request.Operation == "connection_status") return Status(connection);
             if (!_enabled || !connection.CanExecute(request.Operation)) return Denied(connection);
-            if (request.MusicDetails is not null && request.Operation is not ("get_music_details" or "set_music_details"))
+            if (request.MusicDetails is not null && request.Operation is not ("get_music_details" or "set_music_details" or "set_headset_noise_cancellation"))
                 return new() { Code = "invalid_arguments", Message = "Unexpected track details arguments.", Connection = connection.Snapshot() };
             if (request.MusicDiscussion is not null && request.Operation != "manage_music_discussion")
                 return new() { Code = "invalid_arguments", Message = "Unexpected track discussion arguments.", Connection = connection.Snapshot() };
@@ -478,7 +479,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
                     "get_presence_state" => _presence is not null
                         ? await _presence.ExecuteAsync(request, authorized.Token)
                         : new McpResponse { Code = "unavailable", Message = "The presence service is unavailable." },
-                    "get_music_details" or "set_music_details" => _musicDetails is not null
+                    "get_music_details" or "set_music_details" or "set_headset_noise_cancellation" => _musicDetails is not null
                         ? await _musicDetails.ExecuteAsync(request, authorized.Token)
                         : new() { Code = "page_unavailable", Message = "Open track details in Mizon first." },
                     "get_music_discussion" or "manage_music_discussion" => _musicDetails is not null

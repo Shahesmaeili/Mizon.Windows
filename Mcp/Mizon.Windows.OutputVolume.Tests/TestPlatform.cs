@@ -42,6 +42,8 @@ namespace Mizon.Windows.Services
 
     internal static class BluetoothBatteryReader
     {
+        internal static bool IsDeviceError(Exception error) => error is IOException or InvalidOperationException or
+            UnauthorizedAccessException or System.Runtime.InteropServices.COMException;
         internal static readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static readonly TaskCompletionSource Cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static readonly TaskCompletionSource FinishFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);

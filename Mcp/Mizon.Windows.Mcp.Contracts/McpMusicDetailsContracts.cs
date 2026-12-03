@@ -7,6 +7,7 @@ public sealed record McpMusicDetailsRequest
     public string? Audience { get; init; }
     public string? WaveformComment { get; init; }
     public string? DownloadAction { get; init; }
+    public bool? NoiseCancellation { get; init; }
 }
 
 public sealed record McpMusicDetailsState
@@ -34,6 +35,10 @@ public sealed record McpMusicDetailsState
     public byte? PlaybackDeviceRightBatteryPercent { get; init; }
     public bool PlaybackDeviceHasSeparateEarbudBatteries { get; init; }
     public int? PlaybackDeviceSignalDbm { get; init; }
+    public McpEarbudStatus? LeftEarbud { get; init; }
+    public McpEarbudStatus? RightEarbud { get; init; }
+    public byte? EarbudCaseCharge { get; init; }
+    public bool? EarbudNoiseCancellation { get; init; }
     public bool PlaybackDeviceListReady { get; init; }
     public int PlaybackDeviceCount { get; init; }
     public bool PlaybackDeviceSelected { get; init; }
@@ -52,3 +57,5 @@ public sealed record McpMusicDetailsState
     public int ContributorCount { get; init; }
     public int ContributorsWithPortrait { get; init; }
 }
+
+public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius);

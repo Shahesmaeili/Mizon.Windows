@@ -24,6 +24,8 @@ public partial class MusicPageViewModel
     internal bool IsAudioDeviceListReady { get => field; private set => SetField(ref field, value); }
     private long _nextBluetoothRead;
     private long _bluetoothExpiresAt;
+    private long _earbudCommandRevision;
+    private CancellationTokenSource? _earbudCommand;
     private string? _preferredAudioDeviceId;
     private Guid? _preferredBluetoothContainer;
     private (AudioDeviceItemViewModel Device, int Percentage)? _pendingEndpointVolume;
@@ -176,10 +178,14 @@ public partial class MusicPageViewModel
         _audioOutputMenuOpen = open;
         if (open)
             RefreshVisibleAudioOutputs();
-        else if (_bluetoothRead is { } pending)
+        else
         {
-            _nextBluetoothRead = 0;
-            pending.Cancel();
+            _earbudCommand?.Cancel();
+            if (_bluetoothRead is { } pending)
+            {
+                _nextBluetoothRead = 0;
+                pending.Cancel();
+            }
         }
     }
 
@@ -228,15 +234,19 @@ public partial class MusicPageViewModel
         {
             var ids = Array.ConvertAll(devices, device => device.Id);
             var telemetry = await Task.Run(() => BluetoothBatteryReader.ReadAsync(ids, request.Token), request.Token);
-            if (request.IsCancellationRequested || watcher != _audioRenderDeviceWatcher || !_audioOutputMenuOpen) return;
-
-            var now = Environment.TickCount64;
-            foreach (var device in devices)
+            if (!request.IsCancellationRequested && watcher == _audioRenderDeviceWatcher && _audioOutputMenuOpen)
             {
-                telemetry.TryGetValue(device.Id, out var reading);
-                if (AudioDevices.Contains(device)) device.UpdateBluetoothTelemetry(reading, now, BluetoothFreshnessMilliseconds);
+                var now = Environment.TickCount64;
+                foreach (var device in devices)
+                {
+                    telemetry.TryGetValue(device.Id, out var reading);
+                    if (AudioDevices.Contains(device)) device.UpdateBluetoothTelemetry(reading, now, BluetoothFreshnessMilliseconds);
+                }
+                _bluetoothExpiresAt = now + BluetoothFreshnessMilliseconds;
             }
-            _bluetoothExpiresAt = now + BluetoothFreshnessMilliseconds;
+
+            if (!request.IsCancellationRequested && watcher == _audioRenderDeviceWatcher && _audioOutputMenuOpen && _earbudCommand is null)
+                await Task.WhenAll(devices.Select(device => RefreshAccessoryAsync(device, watcher, request.Token)));
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error)
@@ -252,11 +262,51 @@ public partial class MusicPageViewModel
         }
     }
 
+    private async Task RefreshAccessoryAsync(AudioDeviceItemViewModel device, DeviceWatcher? watcher, CancellationToken token)
+    {
+        if (device.Endpoint is not { AccessoryDriver: { } driver, BluetoothContainer: Guid container }) return;
+        var revision = _earbudCommandRevision;
+        var standard = device.Telemetry;
+        var details = await Task.Run(async () => await driver.ReadAsync(container, standard, token), token);
+        if (!token.IsCancellationRequested && watcher == _audioRenderDeviceWatcher && _audioOutputMenuOpen &&
+            revision == _earbudCommandRevision && AudioDevices.Contains(device))
+            device.AccessoryDetails = details;
+    }
+
     private void ClearBluetoothReadings()
     {
         if (_bluetoothExpiresAt == 0) return;
         _bluetoothExpiresAt = 0;
-        foreach (var device in AudioDevices) device.Telemetry = default;
+        foreach (var device in AudioDevices)
+        {
+            device.Telemetry = default;
+            device.AccessoryDetails = null;
+        }
+    }
+
+    internal async Task<bool> SetSelectedEarbudNoiseCancellationAsync(bool enabled, CancellationToken token)
+    {
+        if (!_audioOutputMenuOpen || IsAudioDeviceSwitchPending || _earbudCommand is not null ||
+            _audioRenderLifetime is not { } lifetime ||
+            SelectedAudioDevice is not { AccessoryDetails: { NoiseCancellation: not null },
+                Endpoint: { AccessoryDriver: { } driver, BluetoothContainer: Guid container } } selected)
+            return false;
+
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
+        _earbudCommand = request;
+        _earbudCommandRevision++;
+        try
+        {
+            var applied = await Task.Run(async () => await driver.SetNoiseCancellationAsync(container, enabled, request.Token), request.Token);
+            if (request.IsCancellationRequested || SelectedAudioDevice != selected || applied is not { } result)
+                return false;
+
+            selected.AccessoryDetails = selected.AccessoryDetails is { } known
+                ? known with { NoiseCancellation = result.NoiseCancellation }
+                : result;
+            return result.NoiseCancellation == enabled;
+        }
+        finally { _earbudCommand = null; }
     }
 
     private void SelectDefaultAudioDevice()

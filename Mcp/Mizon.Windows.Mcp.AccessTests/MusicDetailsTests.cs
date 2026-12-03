@@ -14,6 +14,7 @@ internal static partial class Program
         var marker = new McpRequest { Operation = "set_music_details", MusicDetails = new() { WaveformComment = SyntheticMusicDetails.CommentId.ToString("D") } };
         var download = new McpRequest { Operation = "set_music_details", MusicDetails = new() { DownloadAction = "download" } };
         var reveal = download with { MusicDetails = new() { DownloadAction = "show_in_folder" } };
+        var noise = new McpRequest { Operation = "set_headset_noise_cancellation", MusicDetails = new() { NoiseCancellation = true } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
@@ -53,6 +54,10 @@ internal static partial class Program
                 { PlaybackDeviceHasSeparateEarbudBatteries: true, PlaybackDeviceLeftBatteryPercent: 0,
                   PlaybackDeviceRightBatteryPercent: null, PlaybackDeviceBatteryPercent: null },
                 "A missing side preserves the known two-earbud layout through the pipe");
+            Assert((await peer.Call("get_music_details")).MusicDetails is
+                { LeftEarbud: { Charge: 0, Placement: "InCase", Voltage: 4.3, TemperatureCelsius: 35.9 },
+                    RightEarbud: { Placement: "Wearing", Voltage: null }, EarbudCaseCharge: 98, EarbudNoiseCancellation: false },
+                "Accessory diagnostics and unknown measurements survive scoped readback");
             await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = false);
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { PlaybackDeviceHasSeparateEarbudBatteries: false, PlaybackDeviceLeftBatteryPercent: null, PlaybackDeviceRightBatteryPercent: null,
@@ -67,6 +72,7 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
+            Assert(!(await peer.Call(noise)).Success, "An existing track control grant cannot change the hardware setting");
             Assert((await peer.Call(reveal)).Code == "download_unavailable", "A missing download cannot open an unrelated folder");
             Assert((await peer.Call(download with { MusicDetails = new() { DownloadAction = "download", RepeatEnabled = true } })).Code
                 == "invalid_arguments", "A download cannot be bundled with another state change");
@@ -102,20 +108,35 @@ internal static partial class Program
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             Assert(!(await peer.Call(repeat)).Success && !(await peer.Call(live)).Success && !(await peer.Call(marker)).Success,
                 "Revocation blocks further track actions.");
-            await host.Approve(id, false, false, false, detailsRead: true);
+            await host.Approve(id, false, false, false, detailsRead: true, headsetControl: true);
         }
 
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
-            Assert(peer.Hello.Connection is { IsRemembered: true, AllowMusicDetailsRead: true, AllowMusicDetailsControl: false },
+            Assert(peer.Hello.Connection is { IsRemembered: true, AllowMusicDetailsRead: true, AllowMusicDetailsControl: false,
+                    AllowHeadsetControl: true },
                 "Track permissions survive restart independently");
+            Assert((await peer.Call(noise)).Code == "headset_unavailable", "A disconnected headset cannot confirm ANC");
+            await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = true);
+            Assert((await peer.Call(noise with { MusicDetails = new() { NoiseCancellation = true, RepeatEnabled = true } })).Code
+                == "invalid_arguments", "A device write cannot carry permissions for a track mutation");
+            Assert((await peer.Call(noise)) is { Success: true, MusicDetails: null } &&
+                (await peer.Call("get_music_details")).MusicDetails?.EarbudNoiseCancellation == true,
+                "The headset scope sets the requested state and independent read permission confirms it");
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
             var observedCancellation = false;
             try { host.MusicDetails.Execute(repeat, cancelled.Token); }
             catch (OperationCanceledException) { observedCancellation = true; }
             Assert(observedCancellation && !host.MusicDetailsPage.RepeatEnabled, "Cancelled requests do not mutate playback");
+            observedCancellation = false;
+            try { await host.MusicDetails.ExecuteAsync(noise with { MusicDetails = new() { NoiseCancellation = false } }, cancelled.Token); }
+            catch (OperationCanceledException) { observedCancellation = true; }
+            Assert(observedCancellation && host.MusicDetailsPage.NoiseCancellation,
+                "A cancelled headset command cannot change the confirmed state");
+            await host.Ui(() => host.Service.RevokeAsync(host.Item(peer.Hello.Connection!.Id)));
+            Assert(!(await peer.Call(noise)).Success, "Revocation blocks subsequent headset writes");
         }
     }
 
@@ -220,6 +241,7 @@ internal static partial class Program
         public bool Loading { get; set; }
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
+        public bool NoiseCancellation { get; private set; }
         public bool RightBatteryUnavailable { get; set; }
         public bool Downloaded { get; private set; }
         public string? Audience { get; private set; }
@@ -249,6 +271,10 @@ internal static partial class Program
             PlaybackDeviceLeftBatteryPercent = HeadphonesAttached ? (byte)0 : null,
             PlaybackDeviceRightBatteryPercent = HeadphonesAttached && !RightBatteryUnavailable ? (byte)78 : null,
             PlaybackDeviceHasSeparateEarbudBatteries = HeadphonesAttached,
+            LeftEarbud = HeadphonesAttached ? new(0, "InCase", 4.3, 35.9) : null,
+            RightEarbud = HeadphonesAttached ? new(RightBatteryUnavailable ? null : (byte)78, "Wearing", null, null) : null,
+            EarbudCaseCharge = HeadphonesAttached ? (byte)98 : null,
+            EarbudNoiseCancellation = HeadphonesAttached ? NoiseCancellation : null,
             PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
             TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
@@ -265,6 +291,13 @@ internal static partial class Program
         }
 
         public void SetRepeatEnabled(bool enabled) => RepeatEnabled = enabled;
+        public Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!HeadphonesAttached) return Task.FromResult(false);
+            NoiseCancellation = enabled;
+            return Task.FromResult(true);
+        }
 
         public Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token)
         {

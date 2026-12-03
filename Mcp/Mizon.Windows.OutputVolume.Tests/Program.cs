@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Buffers.Binary;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels;
 using Mizon.Windows.ViewModels.Items;
@@ -9,6 +10,7 @@ using Windows.System;
 
 await CheckVolumeRacesAsync();
 CheckEarbudBatteryFreshness();
+CheckAccessoryPackets();
 
 var controller = DispatcherQueueController.CreateOnDedicatedThread();
 var queue = controller.DispatcherQueue;
@@ -100,6 +102,38 @@ static void CheckEarbudBatteryFreshness()
     device.UpdateBluetoothTelemetry(new(null, 89, null, -54, true), 31_000, 30_000);
     Check(device.Telemetry is { HasSeparateEarbudBatteries: true, LeftBatteryPercent: 89, RightBatteryPercent: null },
         "a newer left sample cannot extend the lifetime of the old right sample");
+    device.AccessoryDetails = new(new(92, null), new(87, null), null, null);
+    Check(device.DisplayTelemetry is { LeftBatteryPercent: 92, RightBatteryPercent: 87, SignalDbm: -54 },
+        "device-specific percentages update the same icons as standard telemetry");
+    device.AccessoryDetails = null;
+    Check(device.DisplayTelemetry is { LeftBatteryPercent: 89, RightBatteryPercent: null },
+        "an expired device-specific sample restores independently fresh standard telemetry");
+}
+
+static void CheckAccessoryPackets()
+{
+    var status = new byte[13];
+    status[2] = 93;
+    status[3] = 83;
+    status[6] = 0x31;
+    status[7] = 98;
+    status[12] = 1;
+    var snapshot = SamsungBudsProtocol.ReadStatus(status) ?? throw new Exception("Missing state.");
+    Check(snapshot is { Left: { Charge: 93, Placement: EarbudPlacement.InCase }, Right: { Charge: 83, Placement: EarbudPlacement.Wearing },
+            CaseCharge: 98, NoiseCancellation: true }, "Bluetooth status separates batteries, position, case and ANC");
+    var data = new byte[69];
+    Check(SamsungBudsProtocol.WithDiagnostics(snapshot, data).Left.Voltage is null &&
+        SamsungBudsProtocol.WithDiagnostics(snapshot, data).Right.Temperature is null, "unavailable sensor data never becomes a zero measurement");
+    BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(55), 359);
+    BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(57), 341);
+    BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(61), 430);
+    BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(67), 401);
+    Check(SamsungBudsProtocol.WithDiagnostics(snapshot, data) is { Left: { Voltage: 4.3, Temperature: 35.9 },
+        Right: { Voltage: 4.01, Temperature: 34.1 } }, "voltages and temperatures preserve device units and precision");
+    var command = SamsungBudsProtocol.Request(SamsungBudsProtocol.NoiseMode, 1);
+    Check(SamsungBudsProtocol.IsValidBody(command.AsSpan(3)), "command framing writes the expected checksum");
+    command[4] ^= 1;
+    Check(!SamsungBudsProtocol.IsValidBody(command.AsSpan(3)), "a corrupted frame cannot change accessory state");
 }
 
 static async Task CheckVolumeRacesAsync()

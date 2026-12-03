@@ -5,6 +5,29 @@ using Windows.Media.Devices;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
+if (args.Contains("--read-accessories"))
+{
+    List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
+    var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+    var standard = await BluetoothBatteryReader.ReadAsync(devices.Select(device => device.Id).ToArray(), timeout.Token);
+    var tested = 0;
+    foreach (var group in devices.Select(device => (Device: device, Endpoint: AudioRenderEndpoint.Read(device)))
+                 .Where(entry => entry.Endpoint.AccessoryDriver is not null).GroupBy(entry => entry.Endpoint.BluetoothContainer))
+    {
+        var (device, endpoint) = group.FirstOrDefault(entry => !entry.Endpoint.IsHandsFree);
+        if (device is null || endpoint is not { AccessoryDriver: { } driver, BluetoothContainer: Guid container }) continue;
+        tested++;
+        var snapshot = await driver.ReadAsync(container, standard.GetValueOrDefault(device.Id), timeout.Token);
+        Console.WriteLine(driver.HasSeparateEarbudBatteries
+            ? $"Buds3: {snapshot}"
+            : $"Xbox: device charge {snapshot?.DeviceCharge}%, ANC available {snapshot?.NoiseCancellation.HasValue == true}");
+        if (snapshot is null) throw new InvalidOperationException("Identified accessory did not respond.");
+    }
+    if (tested == 0) throw new InvalidOperationException("No supported Bluetooth playback accessory is currently connected.");
+    return;
+}
+
 var root = Directory.CreateTempSubdirectory("mizon-audio-continuity-");
 try
 {

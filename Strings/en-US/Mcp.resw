@@ -145,4 +145,8 @@
   <data name="PermissionNearbyDevicesReadHint" xml:space="preserve"><value>Allows discovery status, device counts and total media bytes transferred.</value></data>
   <data name="PermissionDeviceSessionsRead" xml:space="preserve"><value>Read signed-in device status</value></data>
   <data name="PermissionDeviceSessionsReadHint" xml:space="preserve"><value>Allows reading session counts and the inactivity period.</value></data>
+  <data name="HeadsetGroup" xml:space="preserve"><value>Headset</value></data>
+  <data name="PermissionHeadsetControl" xml:space="preserve"><value>Control headset noise cancellation</value></data>
+  <data name="PermissionHeadsetControlHint" xml:space="preserve"><value>Change active noise cancellation on the supported headset selected in the open playback device picker.</value></data>
+  <data name="ChangeHeadsetNoiseCancellation" xml:space="preserve"><value>Changing headset noise cancellation</value></data>
 </root>

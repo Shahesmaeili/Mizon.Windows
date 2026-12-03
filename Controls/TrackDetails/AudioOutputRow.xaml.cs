@@ -22,7 +22,7 @@ public sealed partial class AudioOutputRow : UserControl
     {
         DeviceTitle.Text = device.Title;
         var description = new StringBuilder(device.Title);
-        var telemetry = device.Telemetry;
+        var telemetry = device.DisplayTelemetry;
         var volume = device.OutputVolume;
         string? volumeLabel = volume is { } state
             ? language.Format(state.IsMuted ? "MusicDetails/AudioOutputMutedVolume" : "MusicDetails/AudioOutputVolume", state.Percentage)

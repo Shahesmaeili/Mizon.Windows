@@ -145,4 +145,8 @@
   <data name="PermissionNearbyDevicesReadHint" xml:space="preserve"><value>وضعیت کشف، تعداد دستگاه‌ها و مجموع حجم رسانهٔ دریافت و ارسال‌شده را نشان می‌دهد.</value></data>
   <data name="PermissionDeviceSessionsRead" xml:space="preserve"><value>خواندن وضعیت دستگاه‌های واردشده</value></data>
   <data name="PermissionDeviceSessionsReadHint" xml:space="preserve"><value>اجازهٔ خواندن تعداد نشست‌ها و زمان انقضای غیرفعال بودن را می‌دهد.</value></data>
+  <data name="HeadsetGroup" xml:space="preserve"><value>هدفون</value></data>
+  <data name="PermissionHeadsetControl" xml:space="preserve"><value>کنترل حذف نویز هدفون</value></data>
+  <data name="PermissionHeadsetControlHint" xml:space="preserve"><value>حذف نویز فعال هدفون سازگارِ انتخاب‌شده را در منوی باز دستگاه پخش تغییر دهد.</value></data>
+  <data name="ChangeHeadsetNoiseCancellation" xml:space="preserve"><value>در حال تغییر حذف نویز هدفون</value></data>
 </root>

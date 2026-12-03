@@ -19,7 +19,7 @@ internal static class CompanionTests
         "mizon_get_window_state", "mizon_set_fullscreen", "mizon_get_device_sessions",
         "mizon_get_vpn_state", "mizon_set_vpn_particles", "mizon_open_vpn_settings",
         "mizon_get_music_details", "mizon_set_music_details", "mizon_get_person_profile", "mizon_set_person_following", "mizon_load_person_tracks", "mizon_open_person_track",
-        "mizon_get_music_discussion", "mizon_manage_music_discussion"
+        "mizon_get_music_discussion", "mizon_manage_music_discussion", "mizon_set_headset_noise_cancellation"
     ];
 
     public static async Task Run(string executable, IReadOnlyList<string>? serverArguments = null, bool catalogOnly = false)
@@ -68,14 +68,23 @@ internal static class CompanionTests
         }
 
         var detailsTool = tools.Single(tool => tool.Name == "mizon_set_music_details").ProtocolTool;
-        Check.That(detailsTool.InputSchema.GetProperty("oneOf").GetArrayLength() == 4,
-            "Track details must advertise mutually exclusive repeat, cover, audience and waveform comment options.");
+        Check.That(detailsTool.InputSchema.GetProperty("oneOf").GetArrayLength() == 5,
+            "Track details must advertise mutually exclusive repeat, cover, audience, waveform comment and download options.");
         var audienceModes = detailsTool.InputSchema.GetProperty("properties").GetProperty("audience").GetProperty("enum")
             .EnumerateArray().Select(value => value.GetString());
         Check.That(audienceModes.SequenceEqual(new[] { "live", "views", "closed" }),
             "The advertised audience action is limited to the two track panes and closing.");
         using var enabled = JsonDocument.Parse("true");
         using var disabled = JsonDocument.Parse("false");
+        var noiseTool = tools.Single(tool => tool.Name == "mizon_set_headset_noise_cancellation").ProtocolTool;
+        Check.That(noiseTool.InputSchema.GetProperty("properties").GetProperty("enabled").GetProperty("type").GetString() == "boolean",
+            "The headset control requires an explicit desired state.");
+        var malformedNoiseRequest = await client.CallToolAsync(new CallToolRequestParams
+        {
+            Name = noiseTool.Name,
+            Arguments = new Dictionary<string, JsonElement> { ["enabled"] = JsonString("true") }
+        }, cancellationToken: timeout.Token);
+        AssertResult(malformedNoiseRequest, noiseTool.OutputSchema!.Value, "invalid_arguments");
         foreach (var arguments in new Dictionary<string, JsonElement>[]
         {
             [], new() { ["repeatEnabled"] = JsonString("true") },

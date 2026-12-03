@@ -38,6 +38,7 @@ public sealed partial class MusicsPage
         ViewModel.SetAudioOutputMenuOpen(true);
         SyncAudioOutputMenu();
         SyncSelectedOutputVolume();
+        SyncAudioAccessory();
     }
 
     private void AudioRenderMenuFlyout_Closed(object sender, object args) => CloseAudioOutputMenu();
@@ -77,6 +78,7 @@ public sealed partial class MusicsPage
         ViewModel.SetAudioOutputMenuOpen(false);
         AudioOutputDiscoveryProgress.IsActive = false;
         AudioOutputVolumeProgress.IsActive = false;
+        EarbudActionHint.Visibility = Visibility.Collapsed;
         ViewModel.AudioDevices.CollectionChanged -= AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed -= AudioOutputVolumeChangeFailed;
         foreach (var pair in _audioOutputItems)
@@ -94,7 +96,8 @@ public sealed partial class MusicsPage
     private void AudioDevice_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName is not (nameof(AudioDeviceItemViewModel.Title) or
-            nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.Telemetry)))
+            nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.Telemetry) or
+            nameof(AudioDeviceItemViewModel.AccessoryDetails)))
             return;
 
         if (sender is AudioDeviceItemViewModel device && _audioOutputItems.TryGetValue(device, out var item))
@@ -192,6 +195,8 @@ public sealed partial class MusicsPage
         if (_observedAudioOutput is not null)
             _observedAudioOutput.PropertyChanged += SelectedAudioOutput_PropertyChanged;
         SyncSelectedOutputVolume();
+        if (_audioOutputMenuOpen) EarbudActionHint.Visibility = Visibility.Collapsed;
+        SyncAudioAccessory();
     }
 
     private void UnobserveSelectedAudioOutput()
@@ -205,6 +210,8 @@ public sealed partial class MusicsPage
     {
         if (args.PropertyName is nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.IsVolumeUnavailable))
             SyncSelectedOutputVolume();
+        else if (args.PropertyName is nameof(AudioDeviceItemViewModel.AccessoryDetails) or nameof(AudioDeviceItemViewModel.Telemetry))
+            SyncAudioAccessory();
     }
 
     private void SyncSelectedOutputVolume()
@@ -285,6 +292,7 @@ public sealed partial class MusicsPage
         RefreshTrackAudience();
         SyncAudioOutputMenu();
         SyncSelectedOutputVolume();
+        SyncAudioAccessory();
         if (CommentNavigationNotice.IsOpen && _commentNoticeKey is { } key)
             CommentNavigationNotice.Message = Text(key);
         ApplyDiscussionComposerLanguage();

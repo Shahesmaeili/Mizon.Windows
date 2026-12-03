@@ -73,6 +73,20 @@
   <data name="AudioOutputVolume" xml:space="preserve"><value>صدا {0}٪</value></data>
   <data name="AudioOutputPercent" xml:space="preserve"><value>{0}٪</value></data>
   <data name="AudioOutputEstimatedPercent" xml:space="preserve"><value>≈{0}٪</value></data>
+  <data name="EarbudLeft" xml:space="preserve"><value>گوشی چپ</value></data>
+  <data name="EarbudRight" xml:space="preserve"><value>گوشی راست</value></data>
+  <data name="EarbudsCase" xml:space="preserve"><value>کیس</value></data>
+  <data name="EarbudVoltage" xml:space="preserve"><value>{0:F2} ولت</value></data>
+  <data name="EarbudTemperature" xml:space="preserve"><value>{0:F2} °C</value></data>
+  <data name="EarbudVoltageUnknown" xml:space="preserve"><value>— ولت</value></data>
+  <data name="EarbudTemperatureUnknown" xml:space="preserve"><value>— °C</value></data>
+  <data name="EarbudWearing" xml:space="preserve"><value>در گوش</value></data>
+  <data name="EarbudIdle" xml:space="preserve"><value>بیرون گوش</value></data>
+  <data name="EarbudInCase" xml:space="preserve"><value>داخل کیس</value></data>
+  <data name="EarbudDisconnected" xml:space="preserve"><value>قطع اتصال</value></data>
+  <data name="EarbudUnknown" xml:space="preserve"><value>وضعیت نامشخص</value></data>
+  <data name="EarbudNoiseCancellation" xml:space="preserve"><value>حذف نویز</value></data>
+  <data name="EarbudNoiseCancellationFailed" xml:space="preserve"><value>هدفون تغییر حالت را تأیید نکرد.</value></data>
   <data name="AudioOutputBattery" xml:space="preserve"><value>باتری {0}٪</value></data>
   <data name="AudioOutputLeftBattery" xml:space="preserve"><value>باتری چپ {0}٪</value></data>
   <data name="AudioOutputRightBattery" xml:space="preserve"><value>باتری راست {0}٪</value></data>

@@ -7,11 +7,13 @@ using Windows.Media.Devices;
 namespace Mizon.Windows.Services;
 
 internal readonly partial record struct AudioRenderEndpoint(
-    Guid? BluetoothContainer, bool IsHandsFree, bool HasSeparateEarbudBatteries = false)
+    Guid? BluetoothContainer, bool IsHandsFree, string? ProductHardwareId = null)
 {
     private const string ContainerProperty = "System.Devices.ContainerId";
     private const string InstanceProperty = "System.Devices.DeviceInstanceId";
     private static readonly List<string> EndpointProperties = [ContainerProperty, InstanceProperty];
+    internal IPlaybackAccessoryDriver? AccessoryDriver => PlaybackAccessoryDrivers.Find(ProductHardwareId);
+    internal bool HasSeparateEarbudBatteries => AccessoryDriver?.HasSeparateEarbudBatteries == true;
 
     internal static DeviceWatcher CreateWatcher() =>
         DeviceInformation.CreateWatcher(MediaDevice.GetAudioRenderSelector(), EndpointProperties, DeviceInformationKind.DeviceInterface);
@@ -38,23 +40,28 @@ internal readonly partial record struct AudioRenderEndpoint(
 
     internal static AudioRenderEndpoint FromParent(Guid container, ReadOnlySpan<char> deviceId)
     {
-        // Bluetooth PnP identifies the Galaxy Buds3 even before its Battery Services answer.
-        const string buds3 = "_VID&00010075_PID&A013";
-        var product = deviceId.IndexOf(buds3, StringComparison.OrdinalIgnoreCase);
-        var end = product + buds3.Length;
-        var isBuds3 = product >= 0 && (end == deviceId.Length || deviceId[end] is '\\' or '_');
-
         if (deviceId.StartsWith(@"BTHHF", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHENUM\{0000111E-", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHENUM\{00001108-", StringComparison.OrdinalIgnoreCase))
-            return new(container, true, isBuds3);
+            return new(container, true, ReadProductHardwareId(deviceId));
 
         if (deviceId.StartsWith(@"BTHENUM\", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHLEDEVICE\", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHLEAUDIO\", StringComparison.OrdinalIgnoreCase))
-            return new(container, false, isBuds3);
+            return new(container, false, ReadProductHardwareId(deviceId));
 
         return default;
+    }
+
+    private static string? ReadProductHardwareId(ReadOnlySpan<char> deviceId)
+    {
+        var vendor = deviceId.IndexOf("_VID&", StringComparison.OrdinalIgnoreCase);
+        if (vendor < 0) return null;
+        var id = deviceId[(vendor + 5)..];
+        if (id.Length < 17 || !id.Slice(8, 5).Equals("_PID&", StringComparison.OrdinalIgnoreCase) ||
+            (id.Length > 17 && id[17] is not ('\\' or '_')))
+            return null;
+        return $"{id[..8]}:{id.Slice(13, 4)}";
     }
 
     [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Locate_DevNodeW", StringMarshalling = StringMarshalling.Utf16)]
