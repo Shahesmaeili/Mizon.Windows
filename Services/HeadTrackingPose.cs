@@ -15,6 +15,7 @@ public sealed class HeadTrackingPose
     private StationaryHeadingCalibration? _calibration;
     private double _biasRadiansPerSecond;
     private double _accumulatedBias;
+    private readonly HeldDirectionCenter _center = new();
     private Quaternion _inverseReference;
     private Quaternion _orientation;
     private Quaternion _velocityOrigin;
@@ -32,10 +33,11 @@ public sealed class HeadTrackingPose
 
     internal void Update(Quaternion sensor, long timestamp)
     {
-        bool ready;
+        bool first;
         lock (_gate)
         {
             if (_tracking && timestamp < _sampleAt) return;
+            first = !_hasReference;
             if (!_hasReference)
             {
                 _inverseReference = Quaternion.Inverse(sensor);
@@ -46,31 +48,19 @@ public sealed class HeadTrackingPose
             // A physical right turn is negative Z, hence positive listener Y
             // in the +Z-forward, +X-right playback coordinate system.
             var relative = Quaternion.Normalize(sensor * _inverseReference);
-            var calibrationFinished = false;
-            if (_calibration is { } calibration)
-            {
-                if (calibration.Observe(sensor, timestamp, out _biasRadiansPerSecond, out var settled))
-                {
-                    if (settled)
-                    {
-                        // The wearer may have moved into position after clicking.
-                        // Use the end of the stable hold as the forward heading.
-                        _inverseReference = Quaternion.Inverse(sensor);
-                        relative = Quaternion.Identity;
-                    }
-                    _calibration = null;
-                    calibrationFinished = true;
-                }
-            }
-            else if (_tracking && _biasRadiansPerSecond != 0)
-            {
-                var elapsed = Stopwatch.GetElapsedTime(_sampleAt, timestamp).TotalSeconds;
-                _accumulatedBias = Math.IEEERemainder(_accumulatedBias + elapsed * _biasRadiansPerSecond, Math.Tau);
-            }
+            var sampleInterval = _tracking ? Stopwatch.GetElapsedTime(_sampleAt, timestamp).TotalSeconds : 0;
+            if (_biasRadiansPerSecond != 0)
+                _accumulatedBias = Math.IEEERemainder(_accumulatedBias + sampleInterval * _biasRadiansPerSecond, Math.Tau);
+            // A stable window can arrive after playback has already started.
+            // Apply the observed drift rate prospectively, without jumping to
+            // the calibration pose or reinterpreting a completed turn.
+            if (_calibration is { } calibration && calibration.Observe(sensor, timestamp, out _biasRadiansPerSecond))
+                _calibration = null;
             if (_accumulatedBias != 0)
                 relative = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -(float)_accumulatedBias) * relative;
             var listener = new Quaternion(-relative.Y, -relative.Z, relative.X, relative.W);
-            if (!_tracking || calibrationFinished || Stopwatch.GetElapsedTime(_sampleAt, timestamp).TotalSeconds > .1)
+            _center.Update(listener, timestamp, sampleInterval);
+            if (!_tracking || sampleInterval > .1)
             {
                 _velocityOrigin = listener;
                 _velocityOriginAt = timestamp;
@@ -105,13 +95,9 @@ public sealed class HeadTrackingPose
             _orientation = listener;
             _sampleAt = timestamp;
             _tracking = true;
-            ready = _calibration is null;
         }
-        if (ready)
-        {
-            FirstSample.TrySetResult();
-            SampleChanged?.Invoke();
-        }
+        if (first) FirstSample.TrySetResult();
+        SampleChanged?.Invoke();
     }
 
     private static Vector3 ReadAngularVelocity(Quaternion from, Quaternion to, float elapsed)
@@ -133,11 +119,8 @@ public sealed class HeadTrackingPose
         {
             if (!_tracking) return;
             _tracking = false;
-            if (_calibration is not null)
-            {
-                _calibration = new();
-                _hasReference = false;
-            }
+            _center.ResetHold();
+            if (_calibration is not null) _calibration = new();
         }
         SampleChanged?.Invoke();
     }
@@ -150,11 +133,11 @@ public sealed class HeadTrackingPose
         lock (_gate)
         {
             orientation = _orientation;
-            if (!_tracking || _calibration is not null) return false;
+            if (!_tracking) return false;
             var age = Math.Max(0, Stopwatch.GetElapsedTime(_sampleAt, timestamp).TotalSeconds);
-            if (age >= .045 || predictionSeconds <= 0) return age <= 1.5;
+            if (age > 1.5) return false;
             var speed = _predictionVelocity.Length();
-            if (speed > 0)
+            if (age < .045 && predictionSeconds > 0 && speed > 0)
             {
                 // Taper extrapolation as reports grow old. A stationary or
                 // delayed headset stays at its last measured angle.
@@ -163,13 +146,62 @@ public sealed class HeadTrackingPose
                 var angle = Math.Min(speed * horizon, MathF.PI / 30) * confidence;
                 orientation = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(_predictionVelocity / speed, angle) * orientation);
             }
+            orientation = _center.Inverse * orientation;
             return true;
         }
     }
 
-    // This bounded startup window is explicitly signaled as a still, forward
-    // calibration. A GRV has no absolute heading: learning from yaw velocity
-    // while listening would erase a slow deliberate turn. Fit once and freeze.
+    // Sample time, not UI timers, determines both the uninterrupted hold and
+    // its transition. Predictions always use measured motion, never the moving
+    // center itself. A real turn interrupts a transition at its current value.
+    private sealed class HeldDirectionCenter
+    {
+        private const double HoldSeconds = 7;
+        private const double TransitionSeconds = 1.5;
+        private static readonly float MinHoldDot = MathF.Cos(2f * MathF.PI / 360); // 2 degrees from the anchor
+        private Quaternion _anchor, _average, _from, _target;
+        private long? _heldSince;
+        private bool _shifting;
+        internal Quaternion Inverse { get; private set; } = Quaternion.Identity;
+
+        internal void ResetHold() => _heldSince = null;
+
+        internal void Update(Quaternion pose, long timestamp, double interval)
+        {
+            if (_heldSince is not { } since || interval > .25 || MathF.Abs(Quaternion.Dot(_anchor, pose)) < MinHoldDot)
+            {
+                _heldSince = timestamp;
+                _anchor = _average = pose;
+                _shifting = false;
+                return;
+            }
+
+            var held = Stopwatch.GetElapsedTime(since, timestamp).TotalSeconds;
+            if (held <= HoldSeconds)
+            {
+                if (interval > 0)
+                    _average = Quaternion.Lerp(_average, pose, (float)(interval / held));
+                return;
+            }
+
+            if (!_shifting)
+            {
+                _from = Inverse;
+                _target = Quaternion.Conjugate(_average);
+                _shifting = true;
+            }
+            if (held >= HoldSeconds + TransitionSeconds)
+            {
+                Inverse = _target;
+                return;
+            }
+            var t = (float)((held - HoldSeconds) / TransitionSeconds);
+            Inverse = Quaternion.Slerp(_from, _target, t * t * (3 - 2 * t));
+        }
+    }
+
+    // Estimate a single bias from consistent low-motion measurements without
+    // blocking the listener. Continually adapting would erase slow head turns.
     private sealed class StationaryHeadingCalibration
     {
         private const double RadiansPerDegree = Math.PI / 180;
@@ -181,10 +213,9 @@ public sealed class HeadTrackingPose
         private int _next;
         private double? _previousFit;
 
-        internal bool Observe(Quaternion sensor, long timestamp, out double rate, out bool settled)
+        internal bool Observe(Quaternion sensor, long timestamp, out double rate)
         {
             rate = 0;
-            settled = false;
             _start ??= timestamp;
             var time = Stopwatch.GetElapsedTime(_start.Value, timestamp).TotalSeconds;
             if (time - _lastObservation >= .035)
@@ -201,14 +232,11 @@ public sealed class HeadTrackingPose
                 if (fit.HasValue && _previousFit.HasValue && Math.Abs(fit.Value - _previousFit.Value) < .45 * RadiansPerDegree)
                 {
                     rate = (fit.Value + _previousFit.Value) / 2;
-                    settled = true;
                     return true;
                 }
                 _previousFit = fit;
             }
-            // Tracking must still start if the wearer keeps moving. In that
-            // case keep the original forward and apply no unmeasured correction.
-            return time >= 4.5;
+            return false;
         }
 
         private double? FitStableWindow(double time)

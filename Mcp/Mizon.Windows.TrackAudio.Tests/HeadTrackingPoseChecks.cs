@@ -15,7 +15,9 @@ internal static class HeadTrackingPoseChecks
             "GRV identity must put the scalar in the first wire field");
         Check(SamsungBudsProtocol.TryReadHeadRotation(right, out var ninety) && ninety.Z < -.70f && ninety.W > .70f,
             "a right turn must decode as negative earth Z");
-        VerifyStationaryCalibration();
+        VerifyAutomaticCenter();
+        VerifyHeldDirectionInterruptions();
+        VerifyGyroDrift();
         var pose = new HeadTrackingPose();
         var changes = 0;
         pose.SampleChanged += () => changes++;
@@ -92,37 +94,88 @@ internal static class HeadTrackingPoseChecks
         }
     }
 
-    private static void VerifyStationaryCalibration()
+    private static void VerifyAutomaticCenter()
     {
         var pose = new HeadTrackingPose(calibrateHeadingBias: true);
         var mount = Quaternion.CreateFromYawPitchRoll(.72f, .34f, -.61f);
-        for (var t = 0; t <= 2400; t += 20) Send(t, 0);
-        Check(pose.FirstSample.Task.IsCompletedSuccessfully, "stationary calibration must have a bounded completion time");
-        for (var t = 2420; t <= 70000; t += 20)
-            Send(t, Math.Min((t - 2400) * .060f, 60)); // turn right, then hold
-        Expect(70000, 60);
-        for (var t = 70020; t <= 120000; t += 20)
-            Send(t, 60 - (t - 70000) * .00035f); // deliberate slow 0.35°/s left
-        Expect(120000, 42.5f);
+        // The wearer is already looking sideways and starts turning immediately.
+        pose.Update(Yaw(55) * mount, At(0));
+        Check(pose.FirstSample.Task.IsCompletedSuccessfully && Math.Abs(ReadYaw(pose, 0)) < .01f,
+            "the first valid report must be usable as forward at any starting angle");
+        for (var t = 10; t <= 300; t += 10)
+        {
+            pose.Update(Yaw(55 + .2f * t) * mount, At(t));
+            Check(Math.Abs(ReadYaw(pose, t) - .2f * t) < .02, "turns must track from the very next report");
+        }
+        float previous = 60;
+        for (var t = 310; t <= 9000; t += 10)
+        {
+            var raw = Yaw(115) * mount;
+            pose.Update(t % 20 == 0 ? Quaternion.Negate(raw) : raw, At(t));
+            var yaw = ReadYaw(pose, t);
+            if (t <= 7290) Check(Math.Abs(yaw - 60) < .02, "short holds must keep the original center");
+            if (t == 8050) Check(yaw is > 28 and < 32, "the seven-second hold should smoothly reach halfway");
+            Check(yaw <= previous + .02 && yaw >= -.02 && previous - yaw < .8, "recentering must follow a bounded monotone arc");
+            previous = yaw;
+        }
+        Check(Math.Abs(previous) < .02, "the held direction must become the new center");
+        pose.Update(Yaw(55) * mount, At(9010));
+        Check(Math.Abs(ReadYaw(pose, 9010) + 60) < .02, "returning to the original direction must be a relative left turn");
 
-        var moving = new HeadTrackingPose(calibrateHeadingBias: true);
-        moving.Update(Quaternion.Identity, At(0));
-        Check(!moving.FirstSample.Task.IsCompleted && !moving.TryGetOrientation(At(0), out _),
-            "a new stationary calibration must remain pending at its initial report");
-        moving.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f), At(120));
-        Check(!moving.FirstSample.Task.IsCompleted, "initial motion must leave time for the wearer to settle");
-        for (var t = 140; t <= 3200; t += 20) moving.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f), At(t));
-        Check(moving.FirstSample.Task.IsCompletedSuccessfully && moving.TryGetOrientation(At(3200), out var settled) &&
-            Math.Abs(settled.Z) < .001, "a stable pose after the initial movement must become the new center");
-        var unstable = new HeadTrackingPose(calibrateHeadingBias: true);
-        for (var t = 0; t <= 4500; t += 20)
-            unstable.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, t * .0004f), At(t));
-        Check(unstable.FirstSample.Task.IsCompletedSuccessfully && unstable.TryGetOrientation(At(4500), out var fallback) &&
-            Math.Abs(fallback.Y) > .7f, "a moving user must get a bounded uncalibrated fallback without losing relative yaw");
-        var sparse = new HeadTrackingPose(calibrateHeadingBias: true);
-        for (var t = 0; t <= 3250; t += 20)
-            if (t % 1000 <= 250) sparse.Update(Quaternion.Identity, At(t));
-        Check(!sparse.FirstSample.Task.IsCompleted, "three short report clusters must not establish a stationary fit across gaps");
+        // An arbitrary new center also rotates the coordinate basis. A local
+        // pitch after turning right must remain pitch rather than becoming roll.
+        var pitch = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .3f);
+        pose.Update(Yaw(60) * pitch * Yaw(55) * mount, At(9020));
+        Check(pose.TryGetOrientation(At(9020), out var result) && Math.Abs(result.X) > .12 &&
+            Math.Abs(result.Z) < .01, "rotation around the newly centered local axes must remain correct");
+
+        static Quaternion Yaw(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -degrees * MathF.PI / 180);
+    }
+
+    private static void VerifyHeldDirectionInterruptions()
+    {
+        var pose = new HeadTrackingPose();
+        void Send(int time, float angle) => pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -angle * MathF.PI / 180), At(time));
+        void Hold(int start, int end, float angle)
+        {
+            for (var t = start; t <= end; t += 10) Send(t, angle);
+        }
+        Send(0, 0);
+        Hold(10, 6010, 40);
+        Hold(6020, 12020, 70);
+        Hold(12800, 18800, 70);
+        Check(Math.Abs(ReadYaw(pose, 18800) - 70) < .05, "movement and missing packets must each restart the full hold");
+        pose.Pause();
+        Hold(22000, 28000, 70);
+        Check(Math.Abs(ReadYaw(pose, 28000) - 70) < .05, "paused time must not count towards recentering");
+        Hold(28010, 29750, 70);
+        var halfway = ReadYaw(pose, 29750);
+        Check(halfway is > 34 and < 36, "a resumed hold must be eligible after seven continuous seconds");
+        Send(29760, 90);
+        var interrupted = ReadYaw(pose, 29760);
+        Hold(29770, 32500, 90);
+        Check(Math.Abs(interrupted - halfway - 20) < .1 && Math.Abs(interrupted - ReadYaw(pose, 32500)) < .05,
+            "movement during the transition must cancel the old target at the current center");
+
+        var wrapped = new HeadTrackingPose(calibrateHeadingBias: true);
+        wrapped.Update(Quaternion.Identity, At(0));
+        for (var t = 10; t <= 8600; t += 10)
+            wrapped.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (t % 20 == 0 ? 179.7f : -179.7f) * MathF.PI / 180), At(t));
+        Check(Math.Abs(ReadYaw(wrapped, 8600)) < .5f, "a stable heading across the ±180° seam must recenter");
+    }
+
+    private static void VerifyGyroDrift()
+    {
+        var pose = new HeadTrackingPose(calibrateHeadingBias: true);
+        var mount = Quaternion.CreateFromYawPitchRoll(.72f, .34f, -.61f);
+        // Start in motion. After the first stable window, hold long enough
+        // to acquire the bias and establish the new center. Slow real motion
+        // must subsequently remain physical motion for the entire minute.
+        for (var t = 0; t <= 6000; t += 20) Send(t, .02f * t);
+        for (var t = 6020; t <= 60000; t += 20) Send(t, 120);
+        Expect(60000, 0);
+        for (var t = 60020; t <= 120000; t += 20) Send(t, 120 - (t - 60000) * .00035f);
+        Expect(120000, -21);
 
         void Send(int time, float physicalYaw)
         {
@@ -135,11 +188,16 @@ internal static class HeadTrackingPoseChecks
 
         void Expect(int time, float expected)
         {
-            Check(pose.TryGetOrientation(At(time), out var head), "a calibrated pose must remain available");
-            var forward = Vector3.Transform(Vector3.UnitZ, head);
-            var yaw = MathF.Atan2(forward.X, forward.Z) * 180 / MathF.PI;
+            var yaw = ReadYaw(pose, time);
             Check(Math.Abs(yaw - expected) < .3, $"expected {expected:F2}° after drift compensation, got {yaw:F2}°");
         }
+    }
+
+    private static float ReadYaw(HeadTrackingPose pose, int time)
+    {
+        Check(pose.TryGetOrientation(At(time), out var head), "expected a live orientation");
+        var forward = Vector3.Transform(Vector3.UnitZ, head);
+        return MathF.Atan2(forward.X, forward.Z) * 180 / MathF.PI;
     }
 
     private static long At(int milliseconds) => Stopwatch.Frequency + milliseconds * Stopwatch.Frequency / 1000;
