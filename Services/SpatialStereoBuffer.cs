@@ -6,8 +6,7 @@ namespace Mizon.Windows.Services;
 // is both the sole producer and the sole consumer.
 internal sealed class SpatialStereoBuffer(int capacity)
 {
-    private readonly float[] _left = new float[capacity];
-    private readonly float[] _right = new float[capacity];
+    private readonly float[] _samples = new float[2 * capacity];
     private int _readAt;
     internal int Count { get; private set; }
 
@@ -25,23 +24,23 @@ internal sealed class SpatialStereoBuffer(int capacity)
         }
 
         var writeAt = (_readAt + Count) % capacity;
-        for (var index = 0; index < frames; index++)
-        {
-            _left[writeAt] = samples[index * 2];
-            _right[writeAt] = samples[index * 2 + 1];
-            if (++writeAt == capacity) writeAt = 0;
-        }
+        var firstPart = 2 * Math.Min(frames, capacity - writeAt);
+        samples[..firstPart].CopyTo(_samples.AsSpan(2 * writeAt));
+        samples[firstPart..(2 * frames)].CopyTo(_samples);
         Count += frames;
         return drop;
     }
 
-    internal void CopyTo(Span<float> left, Span<float> right)
+    internal void CopyTo(Span<float> program, Span<float> left, Span<float> right)
     {
-        var firstPart = Math.Min(left.Length, capacity - _readAt);
-        _left.AsSpan(_readAt, firstPart).CopyTo(left);
-        _right.AsSpan(_readAt, firstPart).CopyTo(right);
-        _left.AsSpan(0, left.Length - firstPart).CopyTo(left[firstPart..]);
-        _right.AsSpan(0, right.Length - firstPart).CopyTo(right[firstPart..]);
+        var firstPart = 2 * Math.Min(left.Length, capacity - _readAt);
+        _samples.AsSpan(2 * _readAt, firstPart).CopyTo(program);
+        _samples.AsSpan(0, program.Length - firstPart).CopyTo(program[firstPart..]);
+        for (var index = 0; index < left.Length; index++)
+        {
+            left[index] = program[2 * index];
+            right[index] = program[2 * index + 1];
+        }
     }
 
     internal void Advance(int count)

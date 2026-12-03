@@ -11,8 +11,8 @@ using global::WinRT;
 
 namespace Mizon.Windows.Services;
 
-// Bridges the decoded stereo program into two native Windows HRTF emitters.
-// The frame tap and both emitters share the playback graph and sample clock.
+// The uncolored stereo bed and both Windows HRTF emitters are fed the same
+// samples on the same graph clock. Only the fallback uses the original bus.
 internal sealed class HeadTrackedAudioRenderer : IDisposable
 {
     private static readonly Vector3 LeftSpeaker = new(-0.5f, 0, 0.866f);
@@ -24,13 +24,16 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private readonly AudioFrameOutputNode _tap;
     private readonly AudioFrameInputNode _left;
     private readonly AudioFrameInputNode _right;
+    private readonly AudioFrameInputNode _program;
     private readonly FramePool _leftFrames;
     private readonly FramePool _rightFrames;
+    private readonly FramePool _programFrames;
     private readonly int _quantum;
     private readonly SpatialStereoBuffer _stereo;
     private readonly double _predictionSeconds;
     private Quaternion _lastOrientation = Quaternion.Identity;
     private long _turnUpdatedAt;
+    private long _mixUpdatedAt;
     private int _frames;
     private int _readyFrames;
     private long _queuedUntil;
@@ -39,7 +42,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private int _starvations;
     private int _disposed;
     private int _failed;
-    private double _wet;
+    private double _routeGain;
+    private double _spatialMix;
 
     internal AudioFrameOutputNode Tap => _tap;
     internal bool IsFailed => Volatile.Read(ref _failed) != 0;
@@ -63,18 +67,24 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         AudioFrameOutputNode? tap = null;
         AudioFrameInputNode? left = null;
         AudioFrameInputNode? right = null;
+        AudioFrameInputNode? program = null;
         FramePool? leftFrames = null;
         FramePool? rightFrames = null;
+        FramePool? programFrames = null;
         try
         {
             left = CreateSpeaker(graph, output, LeftSpeaker);
             right = CreateSpeaker(graph, output, RightSpeaker);
+            program = graph.CreateFrameInputNode(FloatPcm(2));
+            program.OutgoingGain = 0;
+            program.AddOutgoingConnection(output);
             // AudioFrameCompleted can be delivered late even after the engine has
             // consumed the audio. Extra reusable frames do not extend the native
             // playback queue, which is independently limited to two quanta.
             int poolSize = Math.Clamp(4 + (int)Math.Ceiling(0.6 * 48_000 / _quantum), 8, 256);
             leftFrames = new(left, (uint)(2 * _quantum) * sizeof(float), poolSize);
             rightFrames = new(right, (uint)(2 * _quantum) * sizeof(float), poolSize);
+            programFrames = new(program, (uint)(2 * _quantum) * 2 * sizeof(float), poolSize);
             // A frame output accumulates samples from the moment of creation,
             // even while its input is disconnected. Create it last, immediately
             // before enabling the synchronous callback.
@@ -82,8 +92,10 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             _tap = tap;
             _left = left;
             _right = right;
+            _program = program;
             _leftFrames = leftFrames;
             _rightFrames = rightFrames;
+            _programFrames = programFrames;
             graph.QuantumStarted += SupplySpatialFrames;
         }
         catch
@@ -92,7 +104,11 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             finally
             {
                 try { CloseSpeaker(leftFrames, left); }
-                finally { CloseSpeaker(rightFrames, right); }
+                finally
+                {
+                    try { CloseSpeaker(rightFrames, right); }
+                    finally { CloseSpeaker(programFrames, program); }
+                }
             }
             throw;
         }
@@ -128,16 +144,34 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         var hasPose = pose.TryGetOrientation(out var orientation, _predictionSeconds);
         bool moving = hasPose && MoveListener(orientation);
         if (!hasPose) _turnUpdatedAt = 0;
-        var target = hasPose && HasAudioFrames && !IsFailed ? 1d : 0d;
+        var framesReady = HasAudioFrames;
+        var target = hasPose && framesReady && !IsFailed ? 1d : 0d;
         // The native decoder is still running if the spatial frame pump falls
         // behind. Restore it as soon as the queued audio runs out.
-        var wet = target == 0 && !HasAudioFrames ? 0 : _wet + Math.Clamp(target - _wet, -0.5, 0.5);
-        if (_wet != wet)
+        var routeGain = framesReady ? _routeGain + Math.Clamp(target - _routeGain, -0.5, 0.5) : 0;
+        // Keep the original gain, spectrum and channel separation at the
+        // reference pose. A turn continuously introduces the two room-fixed
+        // speakers, reaching full binaural rendering at 25 degrees.
+        var angle = hasPose ? 2 * Math.Acos(Math.Min(Math.Abs(orientation.W), 1f)) : 0;
+        double turn = Math.Clamp((angle * (180 / Math.PI) - 1) / 24, 0, 1);
+        var spatial = turn * turn * (3 - 2 * turn);
+        // A rapid turn through straight ahead should not briefly collapse a
+        // fully spatial mix into the stereo bed. Ease toward the target mix
+        // independently of the listener's intermediate rotation.
+        var blending = Math.Abs(spatial - _spatialMix) > .001;
+        if (blending)
         {
-            _wet = wet;
-            SetBlend(wet);
+            var now = Stopwatch.GetTimestamp();
+            var elapsed = _mixUpdatedAt == 0 ? .006 : Math.Min(.012, Stopwatch.GetElapsedTime(_mixUpdatedAt, now).TotalSeconds);
+            spatial = _spatialMix + (spatial - _spatialMix) * (1 - Math.Exp(-elapsed / .030));
+            _mixUpdatedAt = now;
         }
-        return moving;
+        else _mixUpdatedAt = 0;
+        if (_routeGain != routeGain || _spatialMix != spatial)
+        {
+            SetBlend(routeGain, spatial);
+        }
+        return moving || blending;
     }
 
     // Interpolate the listener that actually drives both ears' HRTF. Leave the
@@ -155,7 +189,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
 
         var now = Stopwatch.GetTimestamp();
         var radians = 2 * MathF.Acos(Math.Min(MathF.Abs(dot), 1f));
-        var moving = _wet > 0 && radians > .005f;
+        var moving = _routeGain > 0 && radians > .005f;
         if (moving)
         {
             // Idle time is never charged to a new turn. Even a delayed control
@@ -174,12 +208,17 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         return moving;
     }
 
-    private void SetBlend(double wet)
+    private void SetBlend(double routeGain, double spatial)
     {
         using var update = _graph.CreateBatchUpdater();
-        _left.OutgoingGain = wet * 0.65;
-        _right.OutgoingGain = wet * 0.65;
-        _dry.Gain = 1 - wet;
+        var bed = 1 - spatial;
+        var level = routeGain / Math.Sqrt(bed * bed + spatial * spatial);
+        _left.OutgoingGain = level * spatial;
+        _right.OutgoingGain = level * spatial;
+        _program.OutgoingGain = level * bed;
+        _dry.Gain = 1 - routeGain;
+        _routeGain = routeGain;
+        _spatialMix = spatial;
     }
 
     internal void Reset()
@@ -191,13 +230,14 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             _tap.Reset();
             _left.Reset();
             _right.Reset();
+            _program.Reset();
             _stereo.Clear();
             _primed = false;
             Volatile.Write(ref _queuedUntil, 0);
             Volatile.Write(ref _readyFrames, 0);
         }
-        _wet = 0;
-        SetBlend(0);
+        _mixUpdatedAt = 0;
+        SetBlend(0, 0);
     }
 
     private void SupplySpatialFrames(AudioGraph sender, object args)
@@ -205,6 +245,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         if (Volatile.Read(ref _disposed) != 0 || IsFailed || !_callbackGate.TryEnter()) return;
         AudioFrame? left = null;
         AudioFrame? right = null;
+        AudioFrame? program = null;
         try
         {
             if (Volatile.Read(ref _disposed) != 0) return;
@@ -213,7 +254,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             if (!_primed && _stereo.Count < target) return;
             var leftQueued = (int)Math.Min(_left.QueuedSampleCount, (uint)target);
             var rightQueued = (int)Math.Min(_right.QueuedSampleCount, (uint)target);
-            var queued = Math.Min(leftQueued, rightQueued);
+            var programQueued = (int)Math.Min(_program.QueuedSampleCount, (uint)target);
+            var queued = Math.Min(programQueued, Math.Min(leftQueued, rightQueued));
             if (_primed && queued == 0 && Stopwatch.GetTimestamp() >= Volatile.Read(ref _queuedUntil))
             {
                 // The fallback has played this part of the track. Resume at
@@ -222,17 +264,19 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
                     _stereo.Advance(_stereo.Count - target);
                 ReportStarvation();
             }
-            var count = Math.Min(target - Math.Max(leftQueued, rightQueued), _stereo.Count);
-            if (count == 0 || !_leftFrames.TryRent(out left) || !_rightFrames.TryRent(out right))
+            var count = Math.Min(target - Math.Max(programQueued, Math.Max(leftQueued, rightQueued)), _stereo.Count);
+            if (count == 0 || !_leftFrames.TryRent(out left) || !_rightFrames.TryRent(out right) || !_programFrames.TryRent(out program))
             {
                 if (_primed && queued < _quantum) ReportStarvation();
                 return;
             }
-            FillPair(left, right, count);
+            FillFrames(left, right, program, count);
             _left.AddFrame(left);
             left = null;
             _right.AddFrame(right);
             right = null;
+            _program.AddFrame(program);
+            program = null;
             _stereo.Advance(count);
             _primed = true;
             // Read by the control worker even if no more callback is delivered.
@@ -250,6 +294,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         {
             if (left is not null) _leftFrames.Return(left);
             if (right is not null) _rightFrames.Return(right);
+            if (program is not null) _programFrames.Return(program);
             _callbackGate.Exit();
         }
     }
@@ -268,11 +313,12 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         Interlocked.Increment(ref _starvations);
     }
 
-    private void FillPair(AudioFrame leftFrame, AudioFrame rightFrame, int count)
+    private void FillFrames(AudioFrame leftFrame, AudioFrame rightFrame, AudioFrame stereoFrame, int count)
     {
         using var left = FrameSamples.LockForWrite(leftFrame);
         using var right = FrameSamples.LockForWrite(rightFrame);
-        _stereo.CopyTo(left.WriteSamples(count), right.WriteSamples(count));
+        using var stereo = FrameSamples.LockForWrite(stereoFrame);
+        _stereo.CopyTo(stereo.WriteSamples(count * 2), left.WriteSamples(count), right.WriteSamples(count));
     }
 
     public void Dispose()
@@ -284,7 +330,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         lock (_callbackGate) { }
         try
         {
-            SetBlend(0);
+            SetBlend(0, 0);
         }
         finally
         {
@@ -292,7 +338,11 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             finally
             {
                 try { CloseSpeaker(_leftFrames, _left); }
-                finally { CloseSpeaker(_rightFrames, _right); }
+                finally
+                {
+                    try { CloseSpeaker(_rightFrames, _right); }
+                    finally { CloseSpeaker(_programFrames, _program); }
+                }
             }
         }
     }

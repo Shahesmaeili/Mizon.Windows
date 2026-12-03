@@ -78,6 +78,11 @@ try
         await SpatialStallChecks.Run(player, main, args.Contains("--buds-output"));
         return;
     }
+    if (args.Contains("--spatial-fidelity"))
+    {
+        await SpatialEarChecks.CheckForwardFidelity(player, root.FullName, args.Contains("--buds-output"));
+        return;
+    }
     if (spatialOutput)
     {
         await SpatialEarChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--live-sensor"), spatialSoak);
@@ -183,12 +188,15 @@ try
             Check(buffer.Append([3, -3, 4, -4, 5, -5]) == 0, "a partial read leaves chronological PCM across a wrapped burst");
             Span<float> left = stackalloc float[4];
             Span<float> right = stackalloc float[4];
-            buffer.CopyTo(left, right);
-            Check(left.SequenceEqual([2, 3, 4, 5]) && right.SequenceEqual([-2, -3, -4, -5]), "both channels retain the same source indices");
+            Span<float> stereo = stackalloc float[8];
+            buffer.CopyTo(stereo, left, right);
+            Check(left.SequenceEqual([2, 3, 4, 5]) && right.SequenceEqual([-2, -3, -4, -5])
+                && stereo.SequenceEqual([2, -2, 3, -3, 4, -4, 5, -5]), "the bypass and both emitters retain identical source positions");
             Check(buffer.Append([6, -6, 7, -7, 8, -8, 9, -9, 10, -10]) == 5,
                 "oversized input reports every discarded source pair");
-            buffer.CopyTo(left, right);
-            Check(left.SequenceEqual([7, 8, 9, 10]) && right.SequenceEqual([-7, -8, -9, -10]),
+            buffer.CopyTo(stereo, left, right);
+            Check(left.SequenceEqual([7, 8, 9, 10]) && right.SequenceEqual([-7, -8, -9, -10])
+                && stereo.SequenceEqual([7, -7, 8, -8, 9, -9, 10, -10]),
                 "bounded overflow retains the newest synchronized stereo pairs");
         }
     }

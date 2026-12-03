@@ -6,20 +6,84 @@ using Windows.Media.Devices;
 
 internal static class SpatialEarChecks
 {
+    internal static async Task CheckForwardFidelity(AudioPlayerService player, string folder, bool useBuds)
+    {
+        var playback = (IAudioPlayerService)player;
+        var device = await SelectOutput(useBuds);
+        await player.ChangeOutputDeviceAsync(device, isBluetooth: useBuds);
+        var pose = new HeadTrackingPose();
+        using var stop = new CancellationTokenSource();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recording = FixtureEarCapture.Start(ready, stop.Token);
+        List<(string Source, bool Left, bool Right, double From, double To)> windows = [];
+        List<EarPower> packets;
+        try
+        {
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            player.Volume = .06;
+            foreach (var (name, left, right, hz) in new[] { ("left", true, false, 0), ("right", false, true, 0),
+                ("center", true, true, 0), ("bass", true, true, 100), ("midrange", true, true, 1000),
+                ("presence", true, true, 4000), ("treble", true, true, 12000) })
+            {
+                var testTrack = Path.Combine(folder, name + ".wav");
+                Signal.Write(testTrack, left, right, steadyProbe: true, probeHz: hz);
+                await player.PlayAsync(testTrack);
+                foreach (var enabled in new[] { false, true })
+                {
+                    if (enabled)
+                    {
+                        SendBudsHeading(pose, 0);
+                        if (!playback.SetHeadTracking(device.Id, pose)) throw new InvalidOperationException("Spatial rendering refused the stereo output.");
+                    }
+                    var from = FixtureEarCapture.ClockMs;
+                    do
+                    {
+                        SendBudsHeading(pose, 0);
+                        await Task.Delay(20);
+                    } while (FixtureEarCapture.ClockMs - from < 850);
+                    windows.Add((name, left, right, from + 350, FixtureEarCapture.ClockMs - 20));
+                }
+                playback.SetHeadTracking(device.Id, null);
+            }
+            await Task.Delay(150);
+        }
+        finally
+        {
+            player.Volume = 0;
+            stop.Cancel();
+            try { packets = await recording; }
+            finally { playback.SetHeadTracking(device.Id, null); }
+        }
+
+        var passed = true;
+        foreach (var pair in windows.Chunk(2))
+        {
+            var dry = Read(pair[0].From, pair[0].To);
+            var spatial = Read(pair[1].From, pair[1].To);
+            if (Math.Max(dry.Left, dry.Right) < 9) throw new InvalidDataException("No measurable dry reference.");
+            var level = Math.Max(dry.Left, dry.Right);
+            var leftDb = Level(spatial.Left) - Level(dry.Left);
+            var rightDb = Level(spatial.Right) - Level(dry.Right);
+            var leakage = pair[0].Left == pair[0].Right ? 0 : (pair[0].Left ? spatial.Right : spatial.Left) / level;
+            Console.WriteLine($"Forward {pair[0].Source}: changes L {leftDb:F2}, R {rightDb:F2} dB; inactive channel power {leakage:P3} of dry active channel.");
+            passed &= (!pair[0].Left || Math.Abs(leftDb) < .15) && (!pair[0].Right || Math.Abs(rightDb) < .15) && leakage < .0001;
+        }
+        if (!passed) throw new InvalidDataException("Centered spatial audio changed program gain or stereo separation.");
+
+        (double Left, double Right) Read(double from, double to)
+        {
+            var held = packets.Where(p => p.StartMs >= from && p.StartMs + p.DurationMs < to).ToArray();
+            if (held.Length < 20) throw new InvalidDataException("Insufficient steady samples for spatial A/B.");
+            return (held.Select(p => p.Left).Order().ElementAt(held.Length / 2), held.Select(p => p.Right).Order().ElementAt(held.Length / 2));
+        }
+    }
+
     private readonly record struct PoseInterval(float Degrees, double Start, double End);
     private static readonly Quaternion BudMount = Quaternion.CreateFromYawPitchRoll(.57f, -.72f, 1.21f);
 
     internal static async Task Run(AudioPlayerService player, string track, bool useBuds, bool useLiveSensor, bool soak)
     {
-        DeviceInformation selected;
-        if (useBuds || useLiveSensor)
-        {
-            List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
-            var endpoints = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
-            selected = endpoints.First(device => device.IsEnabled && AudioRenderEndpoint.Read(device) is
-                { IsHandsFree: false, HasSeparateEarbudBatteries: true });
-        }
-        else selected = await DeviceInformation.CreateFromIdAsync(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default));
+        var selected = await SelectOutput(useBuds || useLiveSensor);
 
         await player.ChangeOutputDeviceAsync(selected, isBluetooth: useBuds || useLiveSensor);
         await player.PlayAsync(track);
@@ -78,6 +142,15 @@ internal static class SpatialEarChecks
         }
         CheckContinuity(packets, start + 300, end - 20);
         if (!useLiveSensor) CheckDirection(packets, holds);
+    }
+
+    private static async Task<DeviceInformation> SelectOutput(bool useBuds)
+    {
+        if (!useBuds) return await DeviceInformation.CreateFromIdAsync(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default));
+        List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
+        var endpoints = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
+        return endpoints.First(device => device.IsEnabled && AudioRenderEndpoint.Read(device) is
+            { IsHandsFree: false, HasSeparateEarbudBatteries: true });
     }
 
     private static async Task ExerciseTurns(HeadTrackingPose pose, List<PoseInterval> holds, bool soak)
