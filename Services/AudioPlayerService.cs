@@ -1107,14 +1107,15 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
     }
 
-    private void UpdateHeadTracking(HeadTrackingPose pose)
+    private bool UpdateHeadTracking(HeadTrackingPose pose)
     {
-        if (_playState != AudioPlayerState.Playing || !_graphLock.TryEnter()) return;
+        if (_playState != AudioPlayerState.Playing) return false;
+        if (!_graphLock.TryEnter()) return true;
         try
         {
-            if (_spatialRenderer is not { } renderer || !ReferenceEquals(_headTracking, pose)) return;
+            if (_spatialRenderer is not { } renderer || !ReferenceEquals(_headTracking, pose)) return false;
             if (renderer.IsFailed) StopHeadTracking();
-            else renderer.Apply(pose);
+            else return renderer.Apply(pose);
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
@@ -1122,6 +1123,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             AppLog.Error("Unable to update head-tracked playback.", error);
         }
         finally { _graphLock.Exit(); }
+        return false;
     }
 
     private void StopHeadTracking()

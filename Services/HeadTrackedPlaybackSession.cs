@@ -131,12 +131,12 @@ internal sealed class HeadTrackingUpdates : IDisposable
 {
     private readonly object _gate = new();
     private readonly HeadTrackingPose _pose;
-    private readonly Action<HeadTrackingPose> _apply;
+    private readonly Func<HeadTrackingPose, bool> _apply;
     private bool _playing;
     private bool _pending;
     private bool _stopped;
 
-    internal HeadTrackingUpdates(HeadTrackingPose pose, Action<HeadTrackingPose> apply, bool playing)
+    internal HeadTrackingUpdates(HeadTrackingPose pose, Func<HeadTrackingPose, bool> apply, bool playing)
     {
         _pose = pose;
         _apply = apply;
@@ -168,6 +168,7 @@ internal sealed class HeadTrackingUpdates : IDisposable
 
     private void Run()
     {
+        var moving = false;
         while (true)
         {
             lock (_gate)
@@ -175,12 +176,12 @@ internal sealed class HeadTrackingUpdates : IDisposable
                 while (!_stopped && !_pending)
                 {
                     // Recheck audio readiness and pose expiry even when the radio falls silent.
-                    if (!Monitor.Wait(_gate, _playing ? 25 : Timeout.Infinite)) break;
+                    if (!Monitor.Wait(_gate, _playing ? (moving ? 6 : 25) : Timeout.Infinite)) break;
                 }
                 if (_stopped) return;
                 _pending = false;
             }
-            _apply(_pose);
+            moving = _apply(_pose);
         }
     }
 

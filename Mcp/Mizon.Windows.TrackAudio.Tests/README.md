@@ -29,5 +29,8 @@ the production Bluetooth status stream and ongoing headset keep-alives active.
 It keeps per-packet timestamps and two channel powers in memory. The test
 checks front balance, graded attenuation at 20° and 65° in either direction,
 sustained response time and the longest silent or missing PCM interval after
-rendering. The digital latency ends at WASAPI. Wireless transport, sensors and
+rendering. An isolated packet also reverses the virtual soundstage between
+±65°. Each ear's 10 ms power envelope must traverse intermediate levels and
+settle at its independently measured target without more sensor reports.
+The digital latency ends at WASAPI. Wireless transport, sensors and
 acoustic latency at the wearer's ears require separate hardware measurement.

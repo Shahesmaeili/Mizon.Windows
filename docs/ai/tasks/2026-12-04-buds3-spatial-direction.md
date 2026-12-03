@@ -78,3 +78,23 @@ Run the Release or win-x64 NativeAOT TrackAudio fixture with
 `--spatial-output-pcm --live-sensor --soak` for a 65-second physical run, or
 `--buds-head-tracking` for route lifetime checks. The real-sensor checks
 require both buds to be worn and the RFCOMM channel available.
+
+## Smooth changes in ear level
+
+The renderer interpolates from the current audible listener orientation to
+the latest reported target along the shortest arc. A new sensor packet
+retargets the current turn. The control worker advances an unfinished turn
+even after an isolated packet. Both virtual speakers use the same listener,
+so ear levels, arrival times and spectral cues move together.
+
+The JIT fixture sent one sudden reversal from +65° to −65° and back on the
+Buds3 stereo endpoint. The largest observed ear-level change per 10 ms fell
+from 4.51 to 1.50 dB. Each ear passed through four or five intermediate level
+bands and settled within 0.01 dB of its reference. In that run the digital
+half-level response to the ordinary 20° and 65° pose steps was 82–89 ms.
+Before interpolation it was 57–68 ms. These are digital measurements of
+controlled steps; acoustic Bluetooth latency is outside the capture.
+The NativeAOT ear test measured at most 1.36 dB per 10 ms and settled within
+0.01 dB in both directions. The subsequent physical-sensor soak had valid
+tracking at 248/248 observations and a longest quiet or missing digital
+interval of 10 ms over 64.85 seconds.

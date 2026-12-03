@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Numerics;
 using System.Threading;
@@ -28,7 +29,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private readonly int _quantum;
     private readonly SpatialStereoBuffer _stereo;
     private readonly double _predictionSeconds;
-    private Quaternion _lastOrientation;
+    private Quaternion _lastOrientation = Quaternion.Identity;
+    private long _turnUpdatedAt;
     private int _frames;
     private int _readyFrames;
     private bool _primed;
@@ -119,19 +121,53 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         }
     }
 
-    internal void Apply(HeadTrackingPose pose)
+    internal bool Apply(HeadTrackingPose pose)
     {
         var hasPose = pose.TryGetOrientation(out var orientation, _predictionSeconds);
-        if (hasPose && MathF.Abs(Quaternion.Dot(orientation, _lastOrientation)) < 0.999998f)
-        {
-            _output.Listener.Orientation = orientation;
-            _lastOrientation = orientation;
-        }
+        bool moving = hasPose && MoveListener(orientation);
+        if (!hasPose) _turnUpdatedAt = 0;
         var target = hasPose && HasAudioFrames && !IsFailed ? 1d : 0d;
         var wet = _wet + Math.Clamp(target - _wet, -0.5, 0.5);
-        if (_wet == wet) return;
-        _wet = wet;
-        SetBlend(wet);
+        if (_wet != wet)
+        {
+            _wet = wet;
+            SetBlend(wet);
+        }
+        return moving;
+    }
+
+    // Interpolate the listener that actually drives both ears' HRTF. Leave the
+    // sensor estimate and the master volume alone. Reversals continue from
+    // the currently audible direction, even if several packets arrive at once.
+    private bool MoveListener(Quaternion target)
+    {
+        var dot = Quaternion.Dot(_lastOrientation, target);
+        if (dot < 0) target = Quaternion.Negate(target);
+        if (_lastOrientation == target)
+        {
+            _turnUpdatedAt = 0;
+            return false;
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        var radians = 2 * MathF.Acos(Math.Min(MathF.Abs(dot), 1f));
+        var moving = _wet > 0 && radians > .005f;
+        if (moving)
+        {
+            // Idle time is never charged to a new turn. Even a delayed control
+            // wake or an isolated large radio packet cannot jump across the mix.
+            var elapsed = _turnUpdatedAt == 0 ? .005 : Math.Min(Stopwatch.GetElapsedTime(_turnUpdatedAt, now).TotalSeconds, .012);
+            // A 10 ms response follows small turns promptly. The speed limit
+            // spreads a large reversal over multiple audio quanta.
+            const double maxRadiansPerSecond = 6 * Math.PI;
+            var fraction = (float)Math.Min(1 - Math.Exp(-elapsed / .010), maxRadiansPerSecond * elapsed / radians);
+            target = Quaternion.Normalize(Quaternion.Slerp(_lastOrientation, target, fraction));
+            _turnUpdatedAt = now;
+        }
+        else _turnUpdatedAt = 0;
+        _output.Listener.Orientation = target;
+        _lastOrientation = target;
+        return moving;
     }
 
     private void SetBlend(double wet)

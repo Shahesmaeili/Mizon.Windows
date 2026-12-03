@@ -93,6 +93,15 @@ internal static class SpatialEarChecks
             } while (FixtureEarCapture.ClockMs - started < 650);
             holds.Add(new(degrees, started, FixtureEarCapture.ClockMs));
         }
+        // A single abrupt packet followed by a stationary sensor. The rendered
+        // transition must finish even when no further orientations arrive.
+        foreach (var degrees in new[] { 65f, -65f, 65f, 0f })
+        {
+            var started = FixtureEarCapture.ClockMs;
+            SendBudsHeading(pose, -degrees * MathF.PI / 180);
+            await Task.Delay(650);
+            holds.Add(new(degrees, started, FixtureEarCapture.ClockMs));
+        }
         var sweep = FixtureEarCapture.ClockMs;
         do
         {
@@ -190,6 +199,38 @@ internal static class SpatialEarChecks
         if (levels[2].Right >= levels[1].Right - .5 || levels[5].Left >= levels[4].Left - .5 ||
             balances[2] <= balances[1] + .5 || balances[5] >= balances[4] - .5)
             throw new InvalidDataException("A larger turn failed to further attenuate the ear on that side.");
+
+        for (var i = 1; i < holds.Count; i++)
+        {
+            var turn = holds[i];
+            if (Math.Abs(turn.Degrees - holds[i - 1].Degrees) != 130) continue;
+            var response = packets.Where(p => p.StartMs >= turn.Start && p.StartMs + p.DurationMs <= turn.End).ToArray();
+            if (response.Length < 40 || response.Any(p => Math.Abs(p.DurationMs - 10) > .5) ||
+                response.Zip(response.Skip(1)).Any(pair => Math.Abs(pair.Second.StartMs - pair.First.StartMs - 10) > 1))
+                throw new InvalidDataException("Expected adjacent 10 ms WASAPI power observations for a stereo transition.");
+
+            // Compare against a separately measured hold of the same target.
+            // Measuring the final level of this transition itself would allow it to stop short.
+            var target = levels[holds.FindIndex(h => h.Degrees == turn.Degrees)];
+            CheckEnvelope(response, true, levels[i - 1].Left, target.Left, turn);
+            CheckEnvelope(response, false, levels[i - 1].Right, target.Right, turn);
+        }
+    }
+
+    private static void CheckEnvelope(EarPower[] packets, bool left, double from, double to, PoseInterval turn)
+    {
+        var levels = packets.Select(p => Level(left ? p.Left : p.Right)).ToArray();
+        var ear = left ? "left" : "right";
+        var span = to - from;
+        var largest = levels.Zip(levels.Skip(1), (a, b) => Math.Abs(b - a)).Max();
+        var intermediate = levels.Select(db => (db - from) / span)
+            .Where(progress => progress is >= .1 and <= .9).Select(progress => (int)(progress * 5)).Distinct().Count();
+        var targetError = packets.Zip(levels).Where(pair => pair.First.StartMs >= turn.Start + 250)
+            .Max(pair => Math.Abs(pair.Second - to));
+        Console.WriteLine($"Single packet to {turn.Degrees:+0;-0}°, {ear}: largest 10 ms step {largest:F2} dB of {Math.Abs(span):F2} dB, " +
+            $"{intermediate} intermediate level bands, held-target error {targetError:F2} dB.");
+        if (largest > 3 || intermediate < 3 || targetError > .45)
+            throw new InvalidDataException($"The {ear} channel did not transition smoothly and settle at {turn.Degrees}°.");
     }
 
     private static double Level(double power) => 10 * Math.Log10(power + .001);
