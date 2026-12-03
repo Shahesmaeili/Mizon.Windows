@@ -1,5 +1,8 @@
 # Head-tracked playback in Mizon for Galaxy Buds3
 
+The [December 4 hardware follow-up](2026-12-04-buds3-spatial-direction.md)
+supersedes the original pose filter, timer and frame-pool measurements below.
+
 The playback picker exposes a native 360 Audio toggle for the selected
 Galaxy Buds3 or Buds3 Pro on a stereo 48 kHz audio route. The user faces
 forward when enabling it. Mizon treats the first valid orientation as

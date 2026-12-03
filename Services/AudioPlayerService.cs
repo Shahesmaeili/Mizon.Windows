@@ -105,7 +105,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private string? _headTrackingOutputId;
     private HeadTrackedPlaybackSession? _headTrackingSession;
     private HeadTrackedAudioRenderer? _spatialRenderer;
-    private Timer? _spatialUpdateTimer;
+    private HeadTrackingUpdates? _spatialUpdates;
     private SeekableStemFiles? _cachedStemFiles;
     private ReverbEffectDefinition? _reverbEffectDefinition;
     private SystemMediaTransportControls? _smtc;
@@ -663,6 +663,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     {
         if (_playState == state) return;
         _playState = state;
+        _spatialUpdates?.SetPlaying(state == AudioPlayerState.Playing);
         if (_smtc is not null)
             _smtc.PlaybackStatus = state switch
             {
@@ -1038,7 +1039,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         try
         {
             var first = session.Pose.FirstSample.Task;
-            if (await Task.WhenAny(first, session.Completion).WaitAsync(TimeSpan.FromSeconds(7), token).ConfigureAwait(false) != first)
+            if (await Task.WhenAny(first, session.Completion).WaitAsync(TimeSpan.FromSeconds(10), token).ConfigureAwait(false) != first)
                 return false;
             token.ThrowIfCancellationRequested();
             lock (_graphLock)
@@ -1077,9 +1078,13 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private bool TrySetHeadTracking(string outputId, HeadTrackingPose pose)
     {
         if (!CanRenderHeadTrackedAudio(outputId) || !TryStartSpatialRendering()) return false;
-        _headTracking = pose;
+        if (!ReferenceEquals(_headTracking, pose))
+        {
+            _spatialUpdates?.Dispose();
+            _headTracking = pose;
+            _spatialUpdates = new(pose, UpdateHeadTracking, _playState == AudioPlayerState.Playing);
+        }
         _headTrackingOutputId = outputId;
-        _spatialUpdateTimer ??= new(UpdateHeadTracking, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(15));
         return true;
     }
 
@@ -1102,12 +1107,12 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
     }
 
-    private void UpdateHeadTracking(object? state)
+    private void UpdateHeadTracking(HeadTrackingPose pose)
     {
         if (_playState != AudioPlayerState.Playing || !_graphLock.TryEnter()) return;
         try
         {
-            if (_spatialRenderer is not { } renderer || _headTracking is not { } pose) return;
+            if (_spatialRenderer is not { } renderer || !ReferenceEquals(_headTracking, pose)) return;
             if (renderer.IsFailed) StopHeadTracking();
             else renderer.Apply(pose);
         }
@@ -1126,8 +1131,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         session?.Dispose();
         _headTrackingOutputId = null;
         _headTracking = null;
-        _spatialUpdateTimer?.Dispose();
-        _spatialUpdateTimer = null;
+        _spatialUpdates?.Dispose();
+        _spatialUpdates = null;
         ReleaseSpatialRenderer();
     }
 

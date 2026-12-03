@@ -1,6 +1,6 @@
 # Windows handoff
 
-Updated: 2026-12-03. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+Updated: 2026-12-04. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
 ## Track details audio
 
@@ -22,6 +22,9 @@ Mizon now renders [head-tracked 360 Audio](tasks/2026-12-03-head-tracked-playbac
 for the selected Galaxy Buds3 or Buds3 Pro in the track player. The feature
 follows the player across track and page changes, retaining the selected
 headset session and forwarding both channels over one shared playback bus.
+The [Buds3 direction and audio continuity check](tasks/2026-12-04-buds3-spatial-direction.md)
+records the scalar-first sensor format, startup calibration, measured ear levels
+and process-scoped playback tests for delayed frame completions.
 
 ## Inline music video stage
 

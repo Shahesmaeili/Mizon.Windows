@@ -17,7 +17,7 @@ internal sealed class HeadTrackedPlaybackSession : IProgress<PlaybackAccessorySn
     private HeadTrackingAccessorySample? _latest;
 
     internal string OutputId { get; }
-    internal HeadTrackingPose Pose { get; } = new();
+    internal HeadTrackingPose Pose { get; } = new(calibrateHeadingBias: true);
     internal Task Completion { get; }
 
     internal HeadTrackedPlaybackSession(string outputId, Guid container, IPlaybackAccessoryDriver driver)
@@ -124,3 +124,73 @@ internal sealed class HeadTrackedPlaybackSession : IProgress<PlaybackAccessorySn
 }
 
 internal sealed record HeadTrackingAccessorySample(PlaybackAccessorySnapshot Snapshot, long Timestamp);
+
+// Listener changes belong off AudioGraph's real-time callback. One worker follows
+// the newest report, coalescing packets without queuing a work item per sensor event.
+internal sealed class HeadTrackingUpdates : IDisposable
+{
+    private readonly object _gate = new();
+    private readonly HeadTrackingPose _pose;
+    private readonly Action<HeadTrackingPose> _apply;
+    private bool _playing;
+    private bool _pending;
+    private bool _stopped;
+
+    internal HeadTrackingUpdates(HeadTrackingPose pose, Action<HeadTrackingPose> apply, bool playing)
+    {
+        _pose = pose;
+        _apply = apply;
+        _playing = _pending = playing;
+        var thread = new Thread(Run) { IsBackground = true, Name = "Mizon spatial listener" };
+        pose.SampleChanged += OnSample;
+        try { thread.Start(); }
+        catch { pose.SampleChanged -= OnSample; throw; }
+    }
+
+    private void OnSample()
+    {
+        lock (_gate)
+        {
+            if (!_playing || _pending || _stopped) return;
+            _pending = true;
+            Monitor.Pulse(_gate);
+        }
+    }
+
+    internal void SetPlaying(bool playing)
+    {
+        lock (_gate)
+        {
+            _playing = _pending = playing;
+            Monitor.Pulse(_gate);
+        }
+    }
+
+    private void Run()
+    {
+        while (true)
+        {
+            lock (_gate)
+            {
+                while (!_stopped && !_pending)
+                {
+                    // Recheck audio readiness and pose expiry even when the radio falls silent.
+                    if (!Monitor.Wait(_gate, _playing ? 25 : Timeout.Infinite)) break;
+                }
+                if (_stopped) return;
+                _pending = false;
+            }
+            _apply(_pose);
+        }
+    }
+
+    public void Dispose()
+    {
+        _pose.SampleChanged -= OnSample;
+        lock (_gate)
+        {
+            _stopped = true;
+            Monitor.Pulse(_gate);
+        }
+    }
+}

@@ -1,0 +1,196 @@
+using System.Buffers.Binary;
+using System.Numerics;
+using Mizon.Windows.Services;
+using Windows.Devices.Enumeration;
+using Windows.Media.Devices;
+
+internal static class SpatialEarChecks
+{
+    private readonly record struct PoseInterval(float Degrees, double Start, double End);
+    private static readonly Quaternion BudMount = Quaternion.CreateFromYawPitchRoll(.57f, -.72f, 1.21f);
+
+    internal static async Task Run(AudioPlayerService player, string track, bool useBuds, bool useLiveSensor, bool soak)
+    {
+        DeviceInformation selected;
+        if (useBuds || useLiveSensor)
+        {
+            List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
+            var endpoints = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
+            selected = endpoints.First(device => device.IsEnabled && AudioRenderEndpoint.Read(device) is
+                { IsHandsFree: false, HasSeparateEarbudBatteries: true });
+        }
+        else selected = await DeviceInformation.CreateFromIdAsync(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default));
+
+        await player.ChangeOutputDeviceAsync(selected, isBluetooth: useBuds || useLiveSensor);
+        await player.PlayAsync(track);
+        var pose = new HeadTrackingPose();
+        var playback = (IAudioPlayerService)player;
+        if (useLiveSensor)
+        {
+            var endpoint = AudioRenderEndpoint.Read(selected);
+            if (endpoint.BluetoothContainer is not Guid container || endpoint.AccessoryDriver is not { } driver ||
+                !await playback.SetHeadTrackedPlaybackAsync(selected.Id, container, driver, true, default))
+                throw new InvalidOperationException("The selected earbuds did not start a live sensor session.");
+        }
+        else
+        {
+            SendBudsHeading(pose, 0);
+            if (!playback.SetHeadTracking(selected.Id, pose)) throw new InvalidOperationException("The selected endpoint could not render spatial audio.");
+        }
+
+        using var stop = new CancellationTokenSource();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recording = FixtureEarCapture.Start(ready, stop.Token);
+        List<PoseInterval> holds = [];
+        List<EarPower> packets;
+        double start, end;
+        try
+        {
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            // Low, fixed fixture gain; the synthetic WAV has about -20 dBFS RMS.
+            player.Volume = 0.06;
+            start = FixtureEarCapture.ClockMs;
+            if (useLiveSensor)
+            {
+                var activePose = TestCapture.ActivePose(player) ?? throw new InvalidOperationException("Missing live head pose.");
+                int fresh = 0, polls = 0;
+                do
+                {
+                    await Task.Delay(250);
+                    if (activePose.TryGetOrientation(out _)) fresh++;
+                    polls++;
+                } while (FixtureEarCapture.ClockMs - start < (soak ? 65000 : 12000));
+                Console.WriteLine($"Live orientation present in {fresh}/{polls} intervals.");
+                if (!playback.IsHeadTrackingEnabled || fresh != polls)
+                    throw new InvalidOperationException("The wearer's active sensor stream lapsed during the continuity test.");
+            }
+            else await ExerciseTurns(pose, holds, soak);
+            end = FixtureEarCapture.ClockMs;
+            // WASAPI can deliver the final packets after their digital presentation time.
+            await Task.Delay(200);
+        }
+        finally
+        {
+            player.Volume = 0;
+            stop.Cancel();
+            try { packets = await recording; }
+            finally { playback.SetHeadTracking(selected.Id, null); }
+        }
+        CheckContinuity(packets, start + 300, end - 20);
+        if (!useLiveSensor) CheckDirection(packets, holds);
+    }
+
+    private static async Task ExerciseTurns(HeadTrackingPose pose, List<PoseInterval> holds, bool soak)
+    {
+        foreach (var degrees in new[] { 0f, 20f, 65f, 0f, -20f, -65f, 0f })
+        {
+            var started = FixtureEarCapture.ClockMs;
+            var radians = -degrees * MathF.PI / 180;
+            do
+            {
+                SendBudsHeading(pose, radians);
+                await Task.Delay(10);
+            } while (FixtureEarCapture.ClockMs - started < 650);
+            holds.Add(new(degrees, started, FixtureEarCapture.ClockMs));
+        }
+        var sweep = FixtureEarCapture.ClockMs;
+        do
+        {
+            var radians = MathF.Sin((float)((FixtureEarCapture.ClockMs - sweep) / 370)) * 1.1f;
+            SendBudsHeading(pose, radians);
+            await Task.Delay(10);
+        } while (FixtureEarCapture.ClockMs - sweep < (soak ? 65000 : 7000));
+    }
+
+    private static void SendBudsHeading(HeadTrackingPose pose, float radians)
+    {
+        var q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, radians) * BudMount;
+        Span<byte> packet = stackalloc byte[10];
+        packet[0] = 32;
+        BinaryPrimitives.WriteInt16LittleEndian(packet[1..], (short)MathF.Round(q.W * 10_000));
+        BinaryPrimitives.WriteInt16LittleEndian(packet[3..], (short)MathF.Round(q.X * 10_000));
+        BinaryPrimitives.WriteInt16LittleEndian(packet[5..], (short)MathF.Round(q.Y * 10_000));
+        BinaryPrimitives.WriteInt16LittleEndian(packet[7..], (short)MathF.Round(q.Z * 10_000));
+        packet[9] = 0;
+        if (!SamsungBudsProtocol.TryReadHeadRotation(packet, out var decoded))
+            throw new InvalidDataException("A valid Buds3 sensor packet was rejected.");
+        pose.Update(decoded);
+    }
+
+    private static void CheckContinuity(List<EarPower> packets, double start, double end)
+    {
+        var measured = packets.Where(p => p.StartMs + p.DurationMs > start && p.StartMs < end).ToArray();
+        if (measured.Length < 8) throw new InvalidDataException("Too few WASAPI packets to measure playback.");
+        var baselinePower = measured.Select(p => p.Left + p.Right).Order().ElementAt(measured.Length / 2);
+        if (baselinePower < 9) throw new InvalidDataException("No measurable stereo output reached process loopback.");
+        var silence = 0d;
+        var longest = 0d;
+        var previousEnd = start;
+        foreach (var packet in measured)
+        {
+            silence += Math.Max(0, packet.StartMs - previousEnd);
+            longest = Math.Max(longest, silence);
+            if (packet.Left + packet.Right < baselinePower * .001)
+                silence += Math.Min(end, packet.StartMs + packet.DurationMs) - Math.Max(start, packet.StartMs);
+            else silence = 0;
+            longest = Math.Max(longest, silence);
+            previousEnd = packet.StartMs + packet.DurationMs;
+        }
+        longest = Math.Max(longest, silence + Math.Max(0, end - previousEnd));
+        Console.WriteLine($"Post-render capture: {end - start:F0} ms, longest silent or missing PCM interval {longest:F1} ms.");
+        if (longest >= 35) throw new InvalidDataException("Captured stereo output contains at least 35 ms of silent or missing PCM.");
+    }
+
+    private static void CheckDirection(List<EarPower> packets, List<PoseInterval> holds)
+    {
+        var levels = holds.Select(hold =>
+        {
+            var tail = packets.Where(p => p.StartMs >= hold.Start + 300 && p.StartMs < hold.End - 20).ToArray();
+            if (tail.Length < 8) throw new InvalidDataException("Too few timed PCM packets in a pose window.");
+            var duration = tail.Sum(p => p.DurationMs);
+            return (Left: Level(tail.Sum(p => p.Left * p.DurationMs) / duration),
+                Right: Level(tail.Sum(p => p.Right * p.DurationMs) / duration));
+        }).ToArray();
+        var reference = levels[0];
+        var balances = levels.Select(p => p.Left - p.Right).ToArray();
+        for (int i = 0; i < holds.Count; ++i)
+        {
+            var level = levels[i];
+            Console.WriteLine($"{holds[i].Degrees:+0;-0;0}° against forward: L {level.Left - reference.Left:+0.00;-0.00;0.00} dB, " +
+                $"R {level.Right - reference.Right:+0.00;-0.00;0.00} dB; L/R {balances[i]:F2} dB.");
+            if (holds[i].Degrees == 0 && (Math.Abs(balances[i]) > 1 ||
+                Math.Abs(level.Left - reference.Left) > .75 || Math.Abs(level.Right - reference.Right) > .75))
+                throw new InvalidDataException("Returning to forward did not restore both ears' centered levels.");
+        }
+        foreach (var index in new[] { 1, 2, 4, 5 })
+        {
+            var turn = holds[index];
+            var right = turn.Degrees > 0;
+            var center = right ? levels[0] : levels[3];
+            var attenuation = right ? center.Right - levels[index].Right : center.Left - levels[index].Left;
+            if (attenuation < .5 || (right ? 1 : -1) * (balances[index] - (center.Left - center.Right)) < 1)
+                throw new InvalidDataException($"Turning {turn.Degrees}° failed to reduce the level in the ear on that side.");
+
+            // Packet QPC timestamps and the application input clock share an origin.
+            // Look for two consecutive packets above each threshold to reject a noise spike.
+            var response = packets.Where(p => p.StartMs >= turn.Start && p.StartMs < turn.End).ToArray();
+            var step = Math.Abs(balances[index] - balances[index - 1]);
+            double Onset(double amount)
+            {
+                bool Crossed(EarPower p) =>
+                    (right ? 1 : -1) * (Level(p.Left) - Level(p.Right) - balances[index - 1]) >= amount;
+                var pair = response.Zip(response.Skip(1)).First(p => Crossed(p.First) && Crossed(p.Second));
+                return pair.First.StartMs - turn.Start;
+            }
+            var first = Onset(Math.Max(.5, step * .15));
+            var half = Onset(step * .5);
+            Console.WriteLine($"Digital pose-to-stereo at {turn.Degrees:+0;-0}°: first {first:F1} ms, half-level {half:F1} ms.");
+            if (half > 150) throw new InvalidDataException("Digital head turn took more than 150 ms to render.");
+        }
+        if (levels[2].Right >= levels[1].Right - .5 || levels[5].Left >= levels[4].Left - .5 ||
+            balances[2] <= balances[1] + .5 || balances[5] >= balances[4] - .5)
+            throw new InvalidDataException("A larger turn failed to further attenuate the ear on that side.");
+    }
+
+    private static double Level(double power) => 10 * Math.Log10(power + .001);
+}

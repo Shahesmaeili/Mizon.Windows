@@ -16,6 +16,9 @@ internal static class TestCapture
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_spatialRenderer")]
     internal static extern ref HeadTrackedAudioRenderer? SpatialRenderer(AudioPlayerService player);
 
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_headTracking")]
+    internal static extern ref HeadTrackingPose? ActivePose(AudioPlayerService player);
+
     // The fixture separates the two channels before they enter the real
     // service. The PCM sink sees the same mixed samples as its speaker connection.
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_sources")]

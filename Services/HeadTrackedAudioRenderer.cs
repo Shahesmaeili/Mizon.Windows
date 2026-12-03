@@ -14,10 +14,10 @@ namespace Mizon.Windows.Services;
 // The frame tap and both emitters share the playback graph and sample clock.
 internal sealed class HeadTrackedAudioRenderer : IDisposable
 {
-    private static readonly Guid MemoryByteAccess = new("5B0D3235-4DBA-4D44-865E-8F1D0E4FD04D");
     private static readonly Vector3 LeftSpeaker = new(-0.5f, 0, 0.866f);
     private static readonly Vector3 RightSpeaker = new(0.5f, 0, 0.866f);
     private readonly AudioGraph _graph;
+    private readonly Lock _callbackGate = new();
     private readonly AudioDeviceOutputNode _output;
     private readonly AudioGraphConnection _dry;
     private readonly AudioFrameOutputNode _tap;
@@ -63,11 +63,18 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         FramePool? rightFrames = null;
         try
         {
-            tap = graph.CreateFrameOutputNode(FloatPcm(2));
             left = CreateSpeaker(graph, output, LeftSpeaker);
             right = CreateSpeaker(graph, output, RightSpeaker);
-            leftFrames = new(left, (uint)(2 * _quantum) * sizeof(float));
-            rightFrames = new(right, (uint)(2 * _quantum) * sizeof(float));
+            // AudioFrameCompleted can be delivered late even after the engine has
+            // consumed the audio. Extra reusable frames do not extend the native
+            // playback queue, which is independently limited to two quanta.
+            int poolSize = Math.Clamp(4 + (int)Math.Ceiling(0.6 * 48_000 / _quantum), 8, 256);
+            leftFrames = new(left, (uint)(2 * _quantum) * sizeof(float), poolSize);
+            rightFrames = new(right, (uint)(2 * _quantum) * sizeof(float), poolSize);
+            // A frame output accumulates samples from the moment of creation,
+            // even while its input is disconnected. Create it last, immediately
+            // before enabling the synchronous callback.
+            tap = graph.CreateFrameOutputNode(FloatPcm(2));
             _tap = tap;
             _left = left;
             _right = right;
@@ -137,23 +144,29 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
 
     internal void Reset()
     {
-        _tap.Reset();
-        _left.Reset();
-        _right.Reset();
-        _stereo.Clear();
-        _primed = false;
-        Volatile.Write(ref _readyFrames, 0);
+        // The player stops the graph before resetting. Finish any callback
+        // already borrowing a frame before discarding the two native queues.
+        lock (_callbackGate)
+        {
+            _tap.Reset();
+            _left.Reset();
+            _right.Reset();
+            _stereo.Clear();
+            _primed = false;
+            Volatile.Write(ref _readyFrames, 0);
+        }
         _wet = 0;
         SetBlend(0);
     }
 
-    private unsafe void SupplySpatialFrames(AudioGraph sender, object args)
+    private void SupplySpatialFrames(AudioGraph sender, object args)
     {
-        if (Volatile.Read(ref _disposed) != 0 || IsFailed) return;
+        if (Volatile.Read(ref _disposed) != 0 || IsFailed || !_callbackGate.TryEnter()) return;
         AudioFrame? left = null;
         AudioFrame? right = null;
         try
         {
+            if (Volatile.Read(ref _disposed) != 0) return;
             CaptureStereo();
             var target = 2 * _quantum;
             if (!_primed && _stereo.Count < target) return;
@@ -185,16 +198,14 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         {
             if (left is not null) _leftFrames.Return(left);
             if (right is not null) _rightFrames.Return(right);
+            _callbackGate.Exit();
         }
     }
 
-    private unsafe void CaptureStereo()
+    private void CaptureStereo()
     {
-        using var frame = _tap.GetFrame();
-        using var samples = frame.LockBuffer(AudioBufferAccessMode.Read);
-        if (samples.Length == 0) return;
-        using var source = new BufferView(samples);
-        var dropped = _stereo.Append(new ReadOnlySpan<float>(source.Data, (int)samples.Length / sizeof(float)));
+        using var source = FrameSamples.Capture(_tap);
+        var dropped = _stereo.Append(source.ReadSamples());
         if (dropped != 0) Interlocked.Add(ref _lostPairs, dropped);
     }
 
@@ -205,22 +216,20 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         Interlocked.Increment(ref _starvations);
     }
 
-    private unsafe void FillPair(AudioFrame leftFrame, AudioFrame rightFrame, int count)
+    private void FillPair(AudioFrame leftFrame, AudioFrame rightFrame, int count)
     {
-        using var left = leftFrame.LockBuffer(AudioBufferAccessMode.Write);
-        using var right = rightFrame.LockBuffer(AudioBufferAccessMode.Write);
-        using var leftData = new BufferView(left);
-        using var rightData = new BufferView(right);
-        var bytes = (uint)count * sizeof(float);
-        if (bytes > leftData.Capacity || bytes > rightData.Capacity) throw new InvalidOperationException("Invalid audio buffer capacity.");
-        _stereo.CopyTo(new Span<float>(leftData.Data, count), new Span<float>(rightData.Data, count));
-        left.Length = right.Length = bytes;
+        using var left = FrameSamples.LockForWrite(leftFrame);
+        using var right = FrameSamples.LockForWrite(rightFrame);
+        _stereo.CopyTo(left.WriteSamples(count), right.WriteSamples(count));
     }
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _graph.QuantumStarted -= SupplySpatialFrames;
+        // Drain the callback that observed the previous generation. New
+        // callbacks see _disposed; no native buffer stays borrowed at close.
+        lock (_callbackGate) { }
         try
         {
             SetBlend(0);
@@ -249,12 +258,13 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private sealed class FramePool : IDisposable
     {
         private readonly AudioFrameInputNode _node;
-        private readonly AudioFrame[] _owned = new AudioFrame[4];
+        private readonly AudioFrame[] _owned;
         private readonly ConcurrentQueue<AudioFrame> _available = new();
 
-        internal FramePool(AudioFrameInputNode node, uint capacity)
+        internal FramePool(AudioFrameInputNode node, uint capacity, int count)
         {
             _node = node;
+            _owned = new AudioFrame[count];
             try
             {
                 for (var index = 0; index < _owned.Length; index++)
@@ -284,38 +294,126 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         }
     }
 
-    private readonly unsafe ref struct BufferView
+    // AudioFrame.LockBuffer and IMemoryBuffer.CreateReference return short-lived
+    // WinRT objects. Use their SDK interfaces directly in the real-time callback
+    // so that no managed projections or finalizers accumulate each quantum.
+    private readonly unsafe ref struct FrameSamples
     {
-        private readonly global::Windows.Foundation.IMemoryBufferReference _reference;
-        private readonly nint _access;
-        internal byte* Data { get; }
-        internal uint Capacity { get; }
+        private static readonly Guid AudioFrameId = new("e36ac304-aab2-4277-9ed0-43cedf8e29c6");
+        private static readonly Guid FrameOutputNodeId = new("b847371b-3299-45f5-88b3-c9d12a3f1cc8");
+        private static readonly Guid MemoryBufferId = new("fbc4dd2a-245b-11e4-af98-689423260cf8");
+        private static readonly Guid MemoryByteAccessId = new("5b0d3235-4dba-4d44-865e-8f1d0e4fd04d");
+        private static readonly Guid ClosableId = new("30d5a829-7fa4-4026-83bb-d75bae4ea99e");
+        private readonly nint _ownedCapture;
+        private readonly nint _buffer;
+        private readonly nint _reference;
+        private readonly float* _samples;
+        private readonly uint _capacity;
 
-        internal BufferView(AudioBuffer buffer)
+        internal static FrameSamples Capture(AudioFrameOutputNode tap)
         {
-            _reference = buffer.CreateReference();
+            nint output = Query(((IWinRTObject)tap).NativeObject.ThisPtr, in FrameOutputNodeId);
             try
             {
-                nint pointer = ((IWinRTObject)_reference).NativeObject.ThisPtr;
-                Marshal.ThrowExceptionForHR(Marshal.QueryInterface(pointer, in MemoryByteAccess, out _access));
+                var getFrame = (delegate* unmanaged[Stdcall]<nint, nint*, int>)(*(nint**)output)[6];
+                nint frame = 0;
+                Marshal.ThrowExceptionForHR(getFrame(output, &frame));
+                return new(frame, AudioBufferAccessMode.Read, frame);
+            }
+            finally { Marshal.Release(output); }
+        }
+
+        internal static FrameSamples LockForWrite(AudioFrame frame)
+        {
+            nint nativeFrame = Query(((IWinRTObject)frame).NativeObject.ThisPtr, in AudioFrameId);
+            try { return new(nativeFrame, AudioBufferAccessMode.Write, 0); }
+            finally { Marshal.Release(nativeFrame); }
+        }
+
+        private FrameSamples(nint nativeFrame, AudioBufferAccessMode accessMode, nint ownedCapture)
+        {
+            this = default;
+            _ownedCapture = ownedCapture;
+            try
+            {
+                // IAudioFrame::LockBuffer. IInspectable has six ABI slots.
+                var lockBuffer = (delegate* unmanaged[Stdcall]<nint, AudioBufferAccessMode, nint*, int>)(*(nint**)nativeFrame)[6];
+                nint buffer = 0;
+                Marshal.ThrowExceptionForHR(lockBuffer(nativeFrame, accessMode, &buffer));
+                _buffer = buffer;
+                var memory = Query(_buffer, in MemoryBufferId);
                 try
                 {
-                    var getBuffer = (delegate* unmanaged[Stdcall]<nint, byte**, uint*, int>)(*(nint**)_access)[3];
+                    var createReference = (delegate* unmanaged[Stdcall]<nint, nint*, int>)(*(nint**)memory)[6];
+                    nint reference = 0;
+                    Marshal.ThrowExceptionForHR(createReference(memory, &reference));
+                    _reference = reference;
+                }
+                finally { Marshal.Release(memory); }
+                var access = Query(_reference, in MemoryByteAccessId);
+                try
+                {
+                    // IMemoryBufferByteAccess derives from IUnknown.
+                    var getBuffer = (delegate* unmanaged[Stdcall]<nint, byte**, uint*, int>)(*(nint**)access)[3];
                     byte* data;
                     uint capacity;
-                    Marshal.ThrowExceptionForHR(getBuffer(_access, &data, &capacity));
-                    Data = data;
-                    Capacity = capacity;
+                    Marshal.ThrowExceptionForHR(getBuffer(access, &data, &capacity));
+                    _samples = (float*)data;
+                    _capacity = capacity;
                 }
-                catch { Marshal.Release(_access); throw; }
+                finally { Marshal.Release(access); }
             }
-            catch { _reference.Dispose(); throw; }
+            catch { Dispose(); throw; }
+        }
+
+        internal ReadOnlySpan<float> ReadSamples()
+        {
+            var getLength = (delegate* unmanaged[Stdcall]<nint, uint*, int>)(*(nint**)_buffer)[7];
+            uint length;
+            Marshal.ThrowExceptionForHR(getLength(_buffer, &length));
+            if (length > _capacity) throw new InvalidOperationException("Invalid captured audio length.");
+            return new(_samples, checked((int)(length / sizeof(float))));
+        }
+
+        internal Span<float> WriteSamples(int count)
+        {
+            uint bytes = checked((uint)count * sizeof(float));
+            if (bytes > _capacity) throw new InvalidOperationException("Invalid audio frame capacity.");
+            var setLength = (delegate* unmanaged[Stdcall]<nint, uint, int>)(*(nint**)_buffer)[8];
+            Marshal.ThrowExceptionForHR(setLength(_buffer, bytes));
+            return new(_samples, count);
+        }
+
+        private static nint Query(nint unknown, in Guid iid)
+        {
+            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unknown, in iid, out var result));
+            return result;
         }
 
         public void Dispose()
         {
-            Marshal.Release(_access);
-            _reference.Dispose();
+            try { Close(_reference); }
+            finally
+            {
+                try { Close(_buffer); }
+                finally { Close(_ownedCapture); }
+            }
+        }
+
+        private static void Close(nint owned)
+        {
+            if (owned == 0) return;
+            try
+            {
+                var closable = Query(owned, in ClosableId);
+                try
+                {
+                    var close = (delegate* unmanaged[Stdcall]<nint, int>)(*(nint**)closable)[6];
+                    Marshal.ThrowExceptionForHR(close(closable));
+                }
+                finally { Marshal.Release(closable); }
+            }
+            finally { Marshal.Release(owned); }
         }
     }
 }

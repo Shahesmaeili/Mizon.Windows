@@ -66,13 +66,21 @@ try
     var main = Path.Combine(root.FullName, "main.wav");
     var vocal = Path.Combine(root.FullName, "vocal.wav");
     var backing = Path.Combine(root.FullName, "backing.wav");
-    Signal.Write(main, true, true);
+    var spatialOutput = args.Contains("--spatial-output-pcm");
+    var spatialSoak = spatialOutput && args.Contains("--soak");
+    Signal.Write(main, true, true, repetitions: spatialSoak ? 4 : 1, steadyProbe: spatialOutput);
     Signal.Write(vocal, true, false);
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (spatialOutput)
+    {
+        await SpatialEarChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--live-sensor"), spatialSoak);
+        return;
+    }
     if (args.Contains("--head-tracked-audio") || args.Contains("--buds-head-tracking"))
     {
+        HeadTrackingPoseChecks.Run();
         VerifySpatialBuffer();
         var physical = args.Contains("--buds-head-tracking");
         Guid? container = null;

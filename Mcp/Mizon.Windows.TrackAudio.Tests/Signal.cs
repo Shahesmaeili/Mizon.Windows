@@ -21,18 +21,22 @@ internal static class Signal
         return samples;
     }
 
-    internal static void Write(string path, bool left, bool right, int silentPrefixSeconds = 0)
+    internal static void Write(string path, bool left, bool right, int silentPrefixSeconds = 0, int repetitions = 1, bool steadyProbe = false)
     {
         using var writer = new BinaryWriter(File.Create(path));
+        var frames = checked(Reference.Length * repetitions);
+        // A 10 ms periodic broadband probe gives every digital capture packet
+        // the same source spectrum and power while comparing absolute ear levels.
+        var period = steadyProbe ? Rate / 100 : Reference.Length;
         writer.Write("RIFF"u8);
-        writer.Write(36 + 4 * Reference.Length);
+        writer.Write(36 + 4 * frames);
         writer.Write("WAVEfmt "u8);
         writer.Write(16); writer.Write((short)1); writer.Write((short)2);
         writer.Write(Rate); writer.Write(Rate * 4); writer.Write((short)4); writer.Write((short)16);
-        writer.Write("data"u8); writer.Write(Reference.Length * 4);
-        for (int i = 0; i < Reference.Length; ++i)
+        writer.Write("data"u8); writer.Write(frames * 4);
+        for (int i = 0; i < frames; ++i)
         {
-            var value = i < silentPrefixSeconds * Rate ? (short)0 : Reference[i];
+            var value = i < silentPrefixSeconds * Rate ? (short)0 : Reference[i % period];
             writer.Write(left ? value : (short)0);
             writer.Write(right ? value : (short)0);
         }

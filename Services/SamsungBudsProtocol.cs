@@ -51,10 +51,13 @@ internal static class SamsungBudsProtocol
         orientation = Quaternion.Identity;
         if (payload.Length < 10 || payload[0] != 32) return false;
         const float scale = 1 / 10_000f;
-        var sample = new Quaternion(BinaryPrimitives.ReadInt16LittleEndian(payload[1..]) * scale,
-            BinaryPrimitives.ReadInt16LittleEndian(payload[3..]) * scale,
+        // The Buds3 GRV frame is scalar-first (W, X, Y, Z). System.Numerics
+        // expects scalar-last. Either ordering has the same norm, so a unit-
+        // length check alone would silently accept the wrong rotation.
+        var sample = new Quaternion(BinaryPrimitives.ReadInt16LittleEndian(payload[3..]) * scale,
             BinaryPrimitives.ReadInt16LittleEndian(payload[5..]) * scale,
-            BinaryPrimitives.ReadInt16LittleEndian(payload[7..]) * scale);
+            BinaryPrimitives.ReadInt16LittleEndian(payload[7..]) * scale,
+            BinaryPrimitives.ReadInt16LittleEndian(payload[1..]) * scale);
         if (sample.LengthSquared() is < 0.75f or > 1.25f) return false;
         orientation = Quaternion.Normalize(sample);
         return true;

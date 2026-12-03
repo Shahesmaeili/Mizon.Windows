@@ -189,8 +189,8 @@
   <data name="EarbudNoiseOff" xml:space="preserve"><value>خاموش</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>صدای ۳۶۰</value></data>
   <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>روی این خروجی در دسترس نیست</value></data>
-  <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>هنگام روشن کردن ردیابی سر، روبه‌رو را نگاه کن. با چرخاندن سرت، میزون جهت بلندگوهای مجازی را در جای خود نگه می‌دارد.</value></data>
-  <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>در حال اتصال به حسگر…</value></data>
+  <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>تا روشن شدن صدای ۳۶۰، روبه‌رو را نگاه کن و سرت را ثابت نگه دار. بعد از آن، با چرخاندن سر، موسیقی در جای خودش می‌ماند.</value></data>
+  <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>روبه‌رو را نگاه کن و سرت را ثابت نگه دار…</value></data>
   <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>ردیابی حرکت سر شروع نشد. گلکسی بادز متصل را در گوش بگذار و دوباره امتحان کن.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>شارژ هدفون در دسترس نیست</value></data>
 </root>
