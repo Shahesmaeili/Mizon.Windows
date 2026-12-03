@@ -45,6 +45,9 @@ public sealed partial class ArtistModelView : UserControl
     private readonly UISettings _uiSettings = new();
     private CancellationTokenSource? _loadCancellation;
     private ModelScene? _scene;
+    private RenderDisplayLifetime? _displayLifetime;
+    private bool _displayReady;
+    private bool _restorePose;
     private bool _loaded;
     private bool _hasPresentedModel;
     private string _statusKey = "LoadingModel";
@@ -141,7 +144,11 @@ public sealed partial class ArtistModelView : UserControl
         control.QueueTextureUpgrade();
     }
 
-    public void ResetView() => ResetView(animate: true);
+    public void ResetView()
+    {
+        _restorePose = false;
+        ResetView(animate: true);
+    }
 
     private void ResetView(bool animate)
     {
@@ -160,7 +167,8 @@ public sealed partial class ArtistModelView : UserControl
     {
         var control = (ArtistModelView)sender;
         control._hasPresentedModel = false;
-        if (control._loaded) control.LoadModel();
+        control._restorePose = false;
+        if (control._displayReady) control.LoadModel();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs args)
@@ -171,62 +179,86 @@ public sealed partial class ArtistModelView : UserControl
         _uiSettings.AnimationsEnabledChanged += OnAnimationsEnabledChanged;
         LocalizationService.Current.PropertyChanged += OnLanguageChanged;
         UpdateLanguage();
-        LoadModel();
+        _displayLifetime = new RenderDisplayLifetime(this, OnDisplayInvalidated, OnDisplayReady);
+        _displayLifetime.Start();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
         if (IsLoaded || !_loaded) return;
         _loaded = false;
+        _displayReady = false;
+        _displayLifetime?.Dispose();
+        _displayLifetime = null;
+        _restorePose = false;
         _uiSettings.AnimationsEnabledChanged -= OnAnimationsEnabledChanged;
         LocalizationService.Current.PropertyChanged -= OnLanguageChanged;
-        StopMotion();
         _isMouseOver = false;
-        _pointerId = null;
-        _dragWithMouse = false;
-        _heldRotationKeys = 0;
-        ReleasePointerCaptures();
-        ProtectedCursor = null;
+        CancelLoad();
+        ReleaseScene();
         _hoverCursor?.Dispose();
         _dragCursor?.Dispose();
         _hoverCursor = _dragCursor = null;
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _loadCancellation = null;
+    }
+
+    private void OnDisplayInvalidated()
+    {
+        if (!_loaded) return;
+        _displayReady = false;
+        _restorePose |= _scene is not null;
+        CancelLoad();
         ReleaseScene();
+    }
+
+    private void OnDisplayReady()
+    {
+        if (!_loaded || _displayReady) return;
+        _displayReady = true;
+        LoadModel();
+    }
+
+    private void CancelLoad()
+    {
+        var previous = _loadCancellation;
+        _loadCancellation = null;
+        previous?.Cancel();
     }
 
     private async void LoadModel(bool preserveView = false)
     {
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
+        if (!_displayReady) return;
+        CancelLoad();
         var cancellation = new CancellationTokenSource();
         _loadCancellation = cancellation;
         var token = cancellation.Token;
         AppLog.Information($"[ArtistModelView] Loading '{ModelPath}'; BaseDirectory='{AppContext.BaseDirectory}'; View={ActualWidth:0.##}x{ActualHeight:0.##}; Host={_modelHost.ActualWidth:0.##}x{_modelHost.ActualHeight:0.##}; IsLoaded={IsLoaded}.");
         preserveView &= _scene is not null;
-        if (!preserveView)
-        {
-            ReleaseScene();
-            _status.Visibility = Visibility.Visible;
-            SetStatus("LoadingModel");
-        }
         ModelScene? pending = null;
         var attached = false;
         try
         {
+            if (!preserveView)
+            {
+                ReleaseScene();
+                if (!_restorePose)
+                {
+                    _status.Visibility = Visibility.Visible;
+                    SetStatus("LoadingModel");
+                }
+            }
             if (string.IsNullOrWhiteSpace(ModelPath)) { SetStatus("NoModel"); return; }
             var model = await GlbModelLoader.LoadAsync(ModelPath, token);
             token.ThrowIfCancellationRequested();
             var compositor = ElementCompositionPreview.GetElementVisual(_modelHost).Compositor;
             pending = await CreateSceneAsync(compositor, model, GetTextureDecodeSize(), token);
             token.ThrowIfCancellationRequested();
-            if (!_loaded) return;
+            if (!_displayReady) return;
             var previous = _scene;
             // A quality upgrade swaps only the rendering resources. Retain the
             // visible pose, pointer capture and spring while the new scene loads.
             ConfigureViewport(pending);
-            if (preserveView)
+            var restoringPose = _restorePose;
+            if (preserveView || restoringPose)
             {
                 pending.Root.Transform.Orientation = _motion.Orientation;
                 pending.Presentation.Offset = _motion.Offset;
@@ -236,7 +268,9 @@ public sealed partial class ArtistModelView : UserControl
             pending = null;
             previous?.Dispose();
             _status.Visibility = Visibility.Collapsed;
-            if (!preserveView) ResetView(animate: false);
+            _restorePose = false;
+            if (restoringPose) ReturnHome();
+            else if (!preserveView) ResetView(animate: false);
             UpdateCursor();
             attached = true;
             if (_animationsEnabled && !preserveView && !_hasPresentedModel)
@@ -260,17 +294,20 @@ public sealed partial class ArtistModelView : UserControl
                     SetStatus("ModelFailed");
                     _status.Visibility = Visibility.Visible;
                 }
-                AppLog.Error($"[ArtistModelView] Failed loading '{ModelPath}'; BaseDirectory='{AppContext.BaseDirectory}'; View={ActualWidth:0.##}x{ActualHeight:0.##}; Host={_modelHost.ActualWidth:0.##}x{_modelHost.ActualHeight:0.##}; Presentation={_scene?.Presentation.Size}; IsLoaded={IsLoaded}.", exception);
+                AppLog.Error($"[ArtistModelView] Failed loading '{ModelPath}'; BaseDirectory='{AppContext.BaseDirectory}'; View={ActualWidth:0.##}x{ActualHeight:0.##}; Host={_modelHost.ActualWidth:0.##}x{_modelHost.ActualHeight:0.##}; IsLoaded={IsLoaded}.", exception);
             }
         }
         finally
         {
-            pending?.Dispose();
-            if (ReferenceEquals(_loadCancellation, cancellation))
+            try { pending?.Dispose(); }
+            finally
             {
-                _loadCancellation = null;
                 cancellation.Dispose();
-                if (attached) QueueTextureUpgrade();
+                if (ReferenceEquals(_loadCancellation, cancellation))
+                {
+                    _loadCancellation = null;
+                    if (attached) QueueTextureUpgrade();
+                }
             }
         }
     }
@@ -289,12 +326,12 @@ public sealed partial class ArtistModelView : UserControl
 
     private void QueueTextureUpgrade()
     {
-        if (!_loaded || _scene is not { HasReducedTextures: true } || _loadCancellation is not null || _textureUpgradeQueued
+        if (!_displayReady || _scene is not { HasReducedTextures: true } || _loadCancellation is not null || _textureUpgradeQueued
             || GetTextureDecodeSize() <= _scene.TextureDecodeSize) return;
         _textureUpgradeQueued = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             _textureUpgradeQueued = false;
-            if (_loaded && _scene is { HasReducedTextures: true } && _loadCancellation is null
+            if (_displayReady && _scene is { HasReducedTextures: true } && _loadCancellation is null
                 && GetTextureDecodeSize() > _scene.TextureDecodeSize)
                 LoadModel(preserveView: true);
         });
@@ -367,6 +404,7 @@ public sealed partial class ArtistModelView : UserControl
                         surface.LoadCompleted += OnImageLoaded;
                         try { await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken); }
                         finally { surface.LoadCompleted -= OnImageLoaded; }
+                        cancellationToken.ThrowIfCancellationRequested();
                         // Scene materials accept a mipmap or visual surface, not a
                         // LoadedImageSurface directly. Capture an offscreen textured sprite.
                         var textureSize = new Vector2((float)surface.DecodedPhysicalSize.Width, (float)surface.DecodedPhysicalSize.Height);
@@ -421,6 +459,18 @@ public sealed partial class ArtistModelView : UserControl
         // Break the graph before closing its objects (including failed partial loads).
         foreach (var item in resources)
         {
+            try { Disconnect(item); }
+            catch (Exception error) when (IsDeviceLost(error)) { }
+        }
+        for (var i = resources.Count - 1; i >= 0; i--)
+        {
+            try { resources[i].Dispose(); }
+            catch (Exception error) when (IsDeviceLost(error)) { }
+        }
+        resources.Clear();
+
+        static void Disconnect(IDisposable item)
+        {
             if (item is LayerVisual layer)
             {
                 layer.Children.RemoveAll();
@@ -445,9 +495,12 @@ public sealed partial class ArtistModelView : UserControl
             if (item is SpriteVisual textureVisual) textureVisual.Brush = null;
             if (item is CompositionSurfaceBrush brush) brush.Surface = null;
         }
-        for (var i = resources.Count - 1; i >= 0; i--) resources[i].Dispose();
-        resources.Clear();
     }
+
+    // A disconnected device can reject property updates while its graph is being
+    // dismantled. The other objects (in particular the texture streams) still need closing.
+    private static bool IsDeviceLost(Exception error) => (uint)error.HResult is
+        0x887A0005 or 0x887A0006 or 0x887A0007 or 0x887A0020 or 0x8899000C;
 
     private static unsafe void Fill(SceneMesh mesh, SceneAttributeSemantic semantic, DirectXPixelFormat format, ReadOnlySpan<byte> data)
     {
@@ -473,14 +526,19 @@ public sealed partial class ArtistModelView : UserControl
 
     private void ReleaseScene()
     {
+        var previous = _scene;
+        _scene = null;
         StopMotion();
         _pointerId = null;
         _dragWithMouse = false;
         _heldRotationKeys = 0;
         ReleasePointerCaptures();
-        ElementCompositionPreview.SetElementChildVisual(_modelHost, null);
-        _scene?.Dispose();
-        _scene = null;
+        if (previous is not null)
+        {
+            try { ElementCompositionPreview.SetElementChildVisual(_modelHost, null); }
+            catch (Exception error) when (IsDeviceLost(error)) { }
+            finally { previous.Dispose(); }
+        }
         UpdateCursor();
     }
 
@@ -754,10 +812,14 @@ public sealed partial class ArtistModelView : UserControl
         {
             if (_disposed) return;
             _disposed = true;
-            Presentation.StopAnimation(nameof(Visual.Opacity));
-            Presentation.StopAnimation(nameof(Visual.Offset));
-            Root.Transform.StopAnimation(nameof(SceneModelTransform.Orientation));
-            DisposeResources(resources);
+            try
+            {
+                Presentation.StopAnimation(nameof(Visual.Opacity));
+                Presentation.StopAnimation(nameof(Visual.Offset));
+                Root.Transform.StopAnimation(nameof(SceneModelTransform.Orientation));
+            }
+            catch (Exception error) when (IsDeviceLost(error)) { }
+            finally { DisposeResources(resources); }
         }
     }
 }
