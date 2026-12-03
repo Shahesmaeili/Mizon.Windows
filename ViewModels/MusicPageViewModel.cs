@@ -1028,6 +1028,7 @@ public partial class MusicPageViewModel : MainViewModel
     private void ResetMusicPresentation()
     {
         IsMusicDownloading = false;
+        HasDownloadedMusic = false;
         MusicDownloadProgress = 0;
         MusicVideo = null;
         MusicVideoCover = null;
@@ -1869,6 +1870,7 @@ public partial class MusicPageViewModel : MainViewModel
                 StoragePath = musicFileResponse.StoragePath,
                 Category = "music",
             };
+            GetCompletedMusicDownloadPath();
         }
     }
 

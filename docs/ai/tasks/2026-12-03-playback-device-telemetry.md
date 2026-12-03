@@ -28,10 +28,10 @@ Reference specifications are the [Bluetooth Battery Service](https://www.bluetoo
 
 ## Device picker follow-up
 
-The picker uses compact icons for volume, charge and signal. The signal icon
-sits opposite the device title. The flyout fits the longest device title plus
-space for the icon and stays within the window budget. Tooltips and the radio
-button's accessible name carry the readings.
+The picker uses compact icons and percentages for volume, charge and signal.
+The signal badge sits eight DIPs after the device title. The flyout fits the
+longest title plus space for the badge and stays within the window budget.
+Tooltips and the radio button's accessible name carry the readings.
 
 The device watcher correlates Bluetooth render profiles by physical container
 and PnP parent. The picker prefers the non-hands-free output for media and
@@ -46,5 +46,20 @@ to Buds3 while both headsets were connected returned Windows
 `AUDCLNT_E_UNSUPPORTED_FORMAT`; playback on the prior route continued.
 Physical button controls, spoken Narrator output and rendered layout were
 outside the automated checks.
+
+The connected Galaxy Buds3's exact Bluetooth PnP product identity provides
+two battery slots before GATT responds. The paired LE Battery Service can
+still be read during a short A2DP state transition. The picker retains the last
+confirmed percentage for each side for up to 30 seconds. An expired or
+unavailable value is shown as a dash on that side.
+
+Opening Xbox while the Buds3 graph was alive reproduced
+`AUDCLNT_E_ENDPOINT_CREATE_FAILED`, and the same sequence reproduced in the
+opposite direction. The destination opened successfully immediately after
+disposing the old graph. For Bluetooth-to-Bluetooth changes, the player
+captures the current position, releases the old graph, and reopens the
+same recording on the requested endpoint. It restores the prior route and
+play state if the next endpoint fails. The internal speakers are never
+used as an intermediate output.
 
 [Windows Bluetooth Classic audio profiles](https://learn.microsoft.com/windows-hardware/drivers/bluetooth/bluetooth-classic-audio)

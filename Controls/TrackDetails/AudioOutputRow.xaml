@@ -6,8 +6,8 @@
     <UserControl.Resources>
         <Style x:Key="MetricTag" TargetType="Border">
             <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Width" Value="24"/>
-            <Setter Property="Height" Value="20"/>
+            <Setter Property="MinHeight" Value="20"/>
+            <Setter Property="Padding" Value="5,1"/>
             <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}"/>
             <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -20,25 +20,43 @@
             <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
         </Style>
+        <Style x:Key="MetricPercent" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="AutomationProperties.AccessibilityView" Value="Raw"/>
+        </Style>
     </UserControl.Resources>
     <StackPanel VerticalAlignment="Center" Spacing="4">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
             <TextBlock x:Name="DeviceTitle" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                        AutomationProperties.AccessibilityView="Raw"
                        TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
             <Border x:Name="SignalTag" Grid.Column="1" Style="{StaticResource MetricTag}">
-                <icon:SymbolIcon x:Name="SignalIcon" Style="{StaticResource MetricIcon}" Symbol="WiFi"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <icon:SymbolIcon x:Name="SignalIcon" Style="{StaticResource MetricIcon}" Symbol="WiFi"/>
+                    <TextBlock x:Name="SignalPercent" Style="{StaticResource MetricPercent}"/>
+                </StackPanel>
             </Border>
         </Grid>
         <StackPanel x:Name="Metrics" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
             <Border x:Name="VolumeTag" Style="{StaticResource MetricTag}">
-                <icon:SymbolIcon x:Name="VolumeIcon" Style="{StaticResource MetricIcon}" Symbol="Speaker2"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <icon:SymbolIcon x:Name="VolumeIcon" Style="{StaticResource MetricIcon}" Symbol="Speaker2"/>
+                    <TextBlock x:Name="VolumePercent" Style="{StaticResource MetricPercent}"/>
+                </StackPanel>
             </Border>
             <Border x:Name="BatteryTag" Style="{StaticResource MetricTag}">
-                <icon:SymbolIcon x:Name="BatteryIcon" Style="{StaticResource MetricIcon}" Symbol="Battery0"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <icon:SymbolIcon x:Name="BatteryIcon" Style="{StaticResource MetricIcon}" Symbol="Battery0"/>
+                    <TextBlock x:Name="BatteryPercent" Style="{StaticResource MetricPercent}"/>
+                </StackPanel>
             </Border>
             <Border x:Name="RightBatteryTag" Style="{StaticResource MetricTag}">
-                <icon:SymbolIcon x:Name="RightBatteryIcon" Style="{StaticResource MetricIcon}" Symbol="Battery0"/>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <icon:SymbolIcon x:Name="RightBatteryIcon" Style="{StaticResource MetricIcon}" Symbol="Battery0"/>
+                    <TextBlock x:Name="RightBatteryPercent" Style="{StaticResource MetricPercent}"/>
+                </StackPanel>
             </Border>
         </StackPanel>
     </StackPanel>

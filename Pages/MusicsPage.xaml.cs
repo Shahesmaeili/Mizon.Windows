@@ -449,6 +449,8 @@ namespace Mizon.Windows.Pages
             ApplyDetailLayout(ActualWidth);
             RefreshTrackTitle();
             RefreshTrackLoadingPresentation();
+            ViewModel.GetCompletedMusicDownloadPath();
+            RefreshTrackDownloadButton();
             AttachWaveformMotion();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             Localization.PropertyChanged -= TrackDetailsLanguageChanged;
@@ -469,6 +471,7 @@ namespace Mizon.Windows.Pages
         {
             if (IsLoaded || !_pageActive) return;
             _pageActive = false;
+            TrackDownloadProgressRing.IsActive = false;
             CloseTrackAudience();
             CloseWaveformCommentPreview();
             StopTrackLoadMotion();
@@ -509,6 +512,8 @@ namespace Mizon.Windows.Pages
             else if (e.PropertyName is nameof(ViewModel.IsTrackMetadataLoading) or nameof(ViewModel.TrackMetadataLoadFailed)
                 or nameof(ViewModel.IsTrackWaveformLoading) or nameof(ViewModel.IsTrackCommentsLoading))
                 RefreshTrackLoadingPresentation();
+            else if (e.PropertyName is nameof(ViewModel.HasDownloadedMusic) or nameof(ViewModel.IsMusicDownloading))
+                RefreshTrackDownloadButton();
             else if (e.PropertyName == nameof(ViewModel.IsAudioDeviceListReady))
                 SyncAudioOutputMenu();
             else if (e.PropertyName is nameof(ViewModel.SelectedAudioDevice) or nameof(ViewModel.IsAudioDeviceSwitchPending))
@@ -547,49 +552,6 @@ namespace Mizon.Windows.Pages
             e.Handled = e.KeyStatus.WasKeyDown || ViewModel.SeekRelative(seconds);
         }
 
-        private async void Button_Click(object sender, RoutedEventArgs e)
-        {
-            if (!_pageActive || sender is not Button button || !button.IsEnabled) return;
-            var musicId = ViewModel.CurrentMusicPublicId;
-            button.IsEnabled = false;
-            try
-            {
-                var path = await ViewModel.DownloadCurrentMusicAsync();
-                if (!_pageActive || ViewModel.CurrentMusicPublicId != musicId) return;
-                var file = await StorageFile.GetFileFromPathAsync(path);
-                var folder = await file.GetParentAsync();
-                if (!_pageActive || ViewModel.CurrentMusicPublicId != musicId) return;
-                var options = new FolderLauncherOptions();
-                options.ItemsToSelect.Add(file);
-                if (!await Launcher.LaunchFolderAsync(folder, options))
-                    throw new InvalidOperationException(Text("DownloadFolderFailed"));
-                var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(button)
-                    ?? Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(button);
-                peer?.RaiseNotificationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
-                    Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.ImportantMostRecent,
-                    Text("DownloadCompleted"), "MusicDownload");
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception error)
-            {
-                AppLog.Error("Manual music download failed.", error);
-                if (_pageActive && ViewModel.CurrentMusicPublicId == musicId)
-                {
-                    try
-                    {
-                        var dialog = new ContentDialog { XamlRoot = XamlRoot };
-                        await ShowLocalizedTrackDialogAsync(dialog, () =>
-                        {
-                            dialog.Title = Text("DownloadFailed");
-                            dialog.Content = Text("DownloadRetry");
-                            dialog.CloseButtonText = Text("Close");
-                        });
-                    }
-                    catch (Exception dialogError) { AppLog.Error("Download error dialog could not be displayed.", dialogError); }
-                }
-            }
-            finally { button.IsEnabled = true; }
-        }
         private void CoverButton_Click(object sender, RoutedEventArgs e) => SetCoverPreview(true, restoreFocus: true);
 
         private bool SetCoverPreview(bool open, bool restoreFocus = false)

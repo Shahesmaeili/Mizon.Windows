@@ -32,7 +32,7 @@ namespace Mizon.Windows.Services
 {
     internal sealed class TestPlayer
     {
-        public Task ChangeOutputDeviceAsync(DeviceInformation device) => Task.CompletedTask;
+        public Task ChangeOutputDeviceAsync(DeviceInformation device, bool isBluetooth) => Task.CompletedTask;
     }
 
     internal static class AppLog

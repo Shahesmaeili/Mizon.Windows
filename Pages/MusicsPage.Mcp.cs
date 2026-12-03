@@ -30,6 +30,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         OnlineViewersCount = ViewModel.LiveViewsCount,
         LiveListenerCount = ViewModel.MusicListeners.Count,
         MusicVideoAvailable = ViewModel.HasMusicVideo,
+        TrackDownloaded = ViewModel.GetCompletedMusicDownloadPath() is not null,
+        TrackDownloading = ViewModel.IsMusicDownloading,
         PlaybackDeviceVolume = ViewModel.SelectedAudioDevice?.OutputVolume?.Percentage,
         PlaybackDeviceSilent = ViewModel.SelectedAudioDevice?.OutputVolume?.IsSilent,
         PlaybackDeviceVolumeUnavailable = ViewModel.SelectedAudioDevice?.IsVolumeUnavailable == true,
@@ -60,6 +62,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
 
     void IMcpMusicDetailsPage.SetRepeatEnabled(bool enabled) => ViewModel.IsRepeatEnabled = enabled;
+
+    Task<bool> IMcpMusicDetailsPage.ApplyDownloadActionAsync(string action, CancellationToken token) => action == "download"
+        ? ViewModel.DownloadCurrentMusicAsync(token) : RevealDownloadedTrackAsync(token);
 
     bool IMcpMusicDetailsPage.SetAudience(string view) => SetTrackAudience(view);
 

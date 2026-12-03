@@ -10,3 +10,10 @@ dotnet publish -c Release -r win-x64 -p:PublishAot=true -o <output>
 Run the published executable on the same machine. The full suite uses FFmpeg on PATH to generate its two synthetic variable-bitrate FLAC inputs. Use `--seek-stress` to include 64 repeated live and paused seeks, with round trips to the master recording and stop/restart. Use `--pcm-only` for the PCM scenarios alone. The fixture creates its own recordings in a temporary directory, mutes its own output node, and leaves system audio settings untouched.
 
 The project links the production audio graph and service, supplies a serial dispatcher and shell adapters, and records the graph's stereo output digitally. The signal has unique positions throughout the recording. The tests locate matching samples independently on both channels to measure continuity, alignment and solo muting after a live switch, seek, resume, output rebuild, failure or repeat. The FLAC recordings carry the same timing marker but have very different bitrate histories before the seek.
+# Bluetooth output handoff
+
+Run the test executable with `--bluetooth-handoff` on a machine with two
+connected Bluetooth render devices. The test uses a muted generated track,
+checks direct changes in both directions during playback, and checks paused
+position, resume, and restoration after a rejected endpoint when a capture
+endpoint is available. It does not change Windows volume or the default device.

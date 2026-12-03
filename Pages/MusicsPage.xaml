@@ -289,8 +289,14 @@
                                     </Grid>
                                     <WrapPanel LineSpacing="8" HorizontalAlignment="Right" ItemSpacing="4">
                                         <TextBlock Text="{Binding CurrentPosition, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="8,0" VerticalAlignment="Center"/>
-                                        <Button Background="{ThemeResource SystemAccentColor}" Padding="10" Click="Button_Click" common:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('Download', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('Download', Localization.Revision), Mode=OneWay}">
-                                            <icon:SymbolIcon Opacity="0.8" FontSize="16" Symbol="ArrowDownload"/>
+                                        <Button x:Name="TrackDownloadButton" Background="{ThemeResource SystemAccentColor}" Padding="10"
+                                                Click="TrackDownloadButton_Click" UseSystemFocusVisuals="True" common:CursorExtensions.Cursor="Hand">
+                                            <Grid Width="16" Height="16">
+                                                <icon:SymbolIcon x:Name="TrackDownloadIcon" Opacity="0.8" FontSize="16" Symbol="ArrowDownload"
+                                                                 AutomationProperties.AccessibilityView="Raw"/>
+                                                <ProgressRing x:Name="TrackDownloadProgressRing" Width="16" Height="16" IsActive="False"
+                                                              Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw"/>
+                                            </Grid>
                                         </Button>
                                         <Button Padding="10" Command="{Binding DesktopShortcutCommand}" common:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('Shortcut', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('Shortcut', Localization.Revision), Mode=OneWay}">
                                             <icon:SymbolIcon Opacity="0.5" FontSize="16" Symbol="Desktop"/>
@@ -558,11 +564,13 @@
                                                                       BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
                                                                     <TextBlock Text="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}" FontSize="12" VerticalAlignment="Center"/>
                                                                     <Border x:Name="AudioOutputVolumeTag" Grid.Column="1" Visibility="Collapsed"
-                                                                            Width="24" Height="20" CornerRadius="4" Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                                            MinHeight="20" Padding="5,1" CornerRadius="4" Background="{ThemeResource ControlFillColorSecondaryBrush}"
                                                                             BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                                                                        <icon:SymbolIcon x:Name="AudioOutputVolumeIcon" Symbol="Speaker2" FontSize="14"
-                                                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
+                                                                        <StackPanel Orientation="Horizontal" Spacing="4" AutomationProperties.AccessibilityView="Raw">
+                                                                            <icon:SymbolIcon x:Name="AudioOutputVolumeIcon" Symbol="Speaker2" FontSize="14"
+                                                                                             VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                                            <TextBlock x:Name="AudioOutputSelectedPercent" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                                        </StackPanel>
                                                                     </Border>
                                                                     <ProgressRing x:Name="AudioOutputVolumeProgress" Grid.Column="1" Width="16" Height="16"
                                                                                   IsActive="False" Visibility="Collapsed"

@@ -4,6 +4,7 @@ using Mizon.Windows.Services;
 using Microsoft.UI.Dispatching;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -13,21 +14,41 @@ public partial class MusicPageViewModel
 {
     private readonly Dictionary<Guid, Task<string>> _activeMusicDownloads = [];
 
-    internal async Task<string> DownloadCurrentMusicAsync()
+    public bool HasDownloadedMusic { get => field; private set => SetField(ref field, value); }
+
+    internal string? GetCompletedMusicDownloadPath()
+    {
+        string? path = null;
+        try
+        {
+            if (_musicMediaResponse is { } media && ResolveTrackSource(media) is { IsCached: true } source)
+                path = source.CachePath;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or UriFormatException)
+        {
+            // A file can be removed between the cache existence check and size validation.
+        }
+        HasDownloadedMusic = path is not null;
+        return path;
+    }
+
+    internal async Task<bool> DownloadCurrentMusicAsync(CancellationToken cancellationToken = default)
     {
         var musicId = _musicPublicId;
-        var loadToken = _musicLoadCancellationTokenSource?.Token ?? CancellationToken.None;
-        if (musicId == Guid.Empty) throw new InvalidOperationException("هنوز آهنگی انتخاب نشده است.");
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(
+            _musicLoadCancellationTokenSource?.Token ?? CancellationToken.None, cancellationToken);
+        var loadToken = lifetime.Token;
+        if (musicId == Guid.Empty) return false;
         await _musicLoadTask.WaitAsync(loadToken);
         loadToken.ThrowIfCancellationRequested();
         if (!IsCurrentMusicLoad(musicId, loadToken)) throw new OperationCanceledException(loadToken);
-        var media = await GetMusicMediaAsync(loadToken)
-            ?? throw new InvalidOperationException("فایل این آهنگ در دسترس نیست.");
+        var media = await GetMusicMediaAsync(loadToken);
+        if (media is null) return false;
         if (!IsCurrentMusicLoad(musicId, loadToken)) throw new OperationCanceledException(loadToken);
 
-        var path = await EnsureMusicDownloadAsync(media, musicId, loadToken).WaitAsync(loadToken);
+        await EnsureMusicDownloadAsync(media, musicId, loadToken).WaitAsync(loadToken);
         if (!IsCurrentMusicLoad(musicId, loadToken)) throw new OperationCanceledException(loadToken);
-        return path;
+        return GetCompletedMusicDownloadPath() is not null;
     }
 
     private Task<string> EnsureMusicDownloadAsync(MediaResponse media, Guid musicId, CancellationToken token = default)
@@ -57,7 +78,12 @@ public partial class MusicPageViewModel
                 var progress = new TrackDownloadProgress(this, musicId, media.MediaPublicId, completion.Task);
                 path = await _mediaDownloader.DownloadToCacheAsync(media, source.Origin, progress: progress, cancellationToken: token);
             }
-            if (_musicPublicId == musicId) MusicDownloadProgress = 100;
+            if (_musicPublicId == musicId && _musicMediaPublicId == media.MediaPublicId)
+            {
+                if (GetCompletedMusicDownloadPath() is null)
+                    throw new IOException("The completed audio file could not be verified in the cache.");
+                MusicDownloadProgress = 100;
+            }
             completion.TrySetResult(path);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

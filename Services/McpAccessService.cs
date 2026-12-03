@@ -478,8 +478,9 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
                     "get_presence_state" => _presence is not null
                         ? await _presence.ExecuteAsync(request, authorized.Token)
                         : new McpResponse { Code = "unavailable", Message = "The presence service is unavailable." },
-                    "get_music_details" or "set_music_details" => _musicDetails?.Execute(request, authorized.Token)
-                        ?? new() { Code = "page_unavailable", Message = "Open track details in Mizon first." },
+                    "get_music_details" or "set_music_details" => _musicDetails is not null
+                        ? await _musicDetails.ExecuteAsync(request, authorized.Token)
+                        : new() { Code = "page_unavailable", Message = "Open track details in Mizon first." },
                     "get_music_discussion" or "manage_music_discussion" => _musicDetails is not null
                         ? await _musicDetails.ExecuteDiscussionAsync(request, authorized.Token)
                         : new() { Code = "page_unavailable", Message = "Open track details in Mizon first." },

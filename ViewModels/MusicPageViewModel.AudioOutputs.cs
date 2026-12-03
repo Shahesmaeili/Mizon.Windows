@@ -14,6 +14,7 @@ namespace Mizon.Windows.ViewModels;
 
 public partial class MusicPageViewModel
 {
+    private const long BluetoothFreshnessMilliseconds = 30_000;
     private readonly DispatcherQueueTimer _audioDeviceDetailsTimer;
     private readonly Dictionary<string, AudioDeviceItemViewModel> _renderEndpoints = new(StringComparer.OrdinalIgnoreCase);
     private DeviceWatcher? _audioRenderDeviceWatcher;
@@ -174,10 +175,7 @@ public partial class MusicPageViewModel
     {
         _audioOutputMenuOpen = open;
         if (open)
-        {
-            if (Environment.TickCount64 >= _nextBluetoothRead) ClearBluetoothReadings();
             RefreshVisibleAudioOutputs();
-        }
         else if (_bluetoothRead is { } pending)
         {
             _nextBluetoothRead = 0;
@@ -226,21 +224,19 @@ public partial class MusicPageViewModel
     {
         var devices = AudioDevices.ToArray();
         var watcher = _audioRenderDeviceWatcher;
-        var received = false;
         try
         {
             var ids = Array.ConvertAll(devices, device => device.Id);
             var telemetry = await Task.Run(() => BluetoothBatteryReader.ReadAsync(ids, request.Token), request.Token);
             if (request.IsCancellationRequested || watcher != _audioRenderDeviceWatcher || !_audioOutputMenuOpen) return;
 
+            var now = Environment.TickCount64;
             foreach (var device in devices)
             {
                 telemetry.TryGetValue(device.Id, out var reading);
-                if (AudioDevices.Contains(device)) device.Telemetry = reading;
+                if (AudioDevices.Contains(device)) device.UpdateBluetoothTelemetry(reading, now, BluetoothFreshnessMilliseconds);
             }
-            received = true;
-            // Permit the next sample to complete without flashing the old tags off each cycle.
-            _bluetoothExpiresAt = Environment.TickCount64 + 30_000;
+            _bluetoothExpiresAt = now + BluetoothFreshnessMilliseconds;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error)
@@ -249,8 +245,6 @@ public partial class MusicPageViewModel
         }
         finally
         {
-            if (!received && _nextBluetoothRead != 0 && watcher == _audioRenderDeviceWatcher && _audioOutputMenuOpen)
-                ClearBluetoothReadings();
             _bluetoothRead = null;
             request.Dispose();
             // A close/reopen or a changed endpoint list can arrive during an outstanding GATT read.
@@ -281,7 +275,7 @@ public partial class MusicPageViewModel
         IsAudioDeviceSwitchPending = true;
         try
         {
-            await _audioPlayerService.ChangeOutputDeviceAsync(device.DeviceInformation);
+            await _audioPlayerService.ChangeOutputDeviceAsync(device.DeviceInformation, device.Endpoint.BluetoothContainer.HasValue);
             if (watcher != _audioRenderDeviceWatcher || !AudioDevices.Contains(device)) return false;
             _preferredAudioDeviceId = device.Id;
             _preferredBluetoothContainer = device.Endpoint.BluetoothContainer;

@@ -159,7 +159,7 @@ public sealed partial class MusicsPage
     {
         const double minContentWidth = 252;
         // Reserve room for the radio indicator, scrollbar, padding and the optional signal icon.
-        const double rowChrome = 112;
+        const double rowChrome = 144;
         var titleWidth = _audioOutputItems.Values.Select(item => ((AudioOutputRow)item.Content).MeasureTitleWidth())
             .DefaultIfEmpty(0).Max();
         var viewportWidth = _audioOutputRoot?.Size.Width is double width && width > 0 ? width : 680;
@@ -233,6 +233,7 @@ public sealed partial class MusicsPage
             {
                 AudioOutputSlider.Value = current.Percentage;
                 AudioOutputVolumeIcon.Symbol = silent ? Symbol.SpeakerMute : Symbol.Speaker2;
+                AudioOutputSelectedPercent.Text = Localization.Format("MusicDetails/AudioOutputPercent", current.Percentage);
                 ToolTipService.SetToolTip(AudioOutputVolumeTag, OutputStateLabel(current));
             }
             AudioOutputVolumeHint.Text = _observedAudioOutput?.IsVolumeUnavailable == true ? Text("AudioOutputVolumeUnavailable") : alert;
@@ -246,6 +247,7 @@ public sealed partial class MusicsPage
         if (!_audioOutputMenuOpen || _syncingOutputSlider || !AudioOutputSlider.IsEnabled) return;
 
         var percentage = (int)Math.Round(args.NewValue);
+        AudioOutputSelectedPercent.Text = Localization.Format("MusicDetails/AudioOutputPercent", percentage);
         ToolTipService.SetToolTip(AudioOutputVolumeTag, Localization.Format("MusicDetails/AudioOutputVolume", percentage));
         ViewModel.QueueSelectedOutputVolume(percentage);
     }
@@ -279,6 +281,7 @@ public sealed partial class MusicsPage
     {
         if (args.PropertyName != nameof(LocalizationService.Revision)) return;
         RefreshTrackTitle();
+        RefreshTrackDownloadButton();
         RefreshTrackAudience();
         SyncAudioOutputMenu();
         SyncSelectedOutputVolume();

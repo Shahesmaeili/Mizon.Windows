@@ -12,6 +12,7 @@ internal interface IMcpMusicDetailsPage
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
+    Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token) => Task.FromResult(false);
     McpMusicDiscussionState? ReadDiscussion() => null;
     Task<McpResponse> ExecuteDiscussionAsync(McpMusicDiscussionRequest request, CancellationToken token) =>
         Task.FromResult(new McpResponse { Code = "discussion_unavailable", Message = "The active track discussion is unavailable." });
@@ -46,15 +47,36 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         return result with { MusicDiscussion = result.MusicDiscussion ?? page.ReadDiscussion() };
     }
 
+    internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
+    {
+        if (request.MusicDetails?.DownloadAction is null) return Execute(request, token);
+        token.ThrowIfCancellationRequested();
+        if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
+            request.MusicDetails is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null,
+                DownloadAction: "download" or "show_in_folder" } command)
+            return Invalid();
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+
+        var track = page.ReadState().MusicPublicId;
+        var completed = await page.ApplyDownloadActionAsync(command.DownloadAction, token);
+        token.ThrowIfCancellationRequested();
+        if (!completed) return new() { Code = "download_unavailable", Message = "The track file is unavailable." };
+        var snapshot = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
+        return new()
+        {
+            Success = true, Code = "ok", Message = "Track download action completed.",
+            MusicDetails = snapshot?.MusicPublicId == track ? snapshot : null
+        };
+    }
+
     internal McpResponse Execute(McpRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (getPage() is not { } page)
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
 
-        if (request.Form is not null || request.Page is not null || request.Language is not null || request.Navigation is not null ||
-            request.Appearance is not null || request.MusicHome is not null || request.Vpn is not null || request.FullScreen is not null ||
-            request.GamepadAction is not null || request.PersonProfile is not null)
+        if (HasUnrelatedArguments(request) || request.MusicDetails?.DownloadAction is not null)
             return Invalid();
 
         switch (request.Operation, request.MusicDetails)
@@ -88,6 +110,11 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
         return new() { Success = true, Code = "ok", Message = "Active track details.", MusicDetails = page.ReadState() };
     }
+
+    private static bool HasUnrelatedArguments(McpRequest request) =>
+        request.Form is not null || request.Page is not null || request.Language is not null || request.Navigation is not null ||
+        request.Appearance is not null || request.MusicHome is not null || request.Vpn is not null || request.FullScreen is not null ||
+        request.GamepadAction is not null || request.PersonProfile is not null || request.MusicDiscussion is not null;
 
     private static McpResponse Invalid() =>
         new() { Code = "invalid_arguments", Message = "Specify exactly one desired detail setting when changing track details." };

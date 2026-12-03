@@ -6,7 +6,8 @@ using Windows.Media.Devices;
 
 namespace Mizon.Windows.Services;
 
-internal readonly partial record struct AudioRenderEndpoint(Guid? BluetoothContainer, bool IsHandsFree)
+internal readonly partial record struct AudioRenderEndpoint(
+    Guid? BluetoothContainer, bool IsHandsFree, bool HasSeparateEarbudBatteries = false)
 {
     private const string ContainerProperty = "System.Devices.ContainerId";
     private const string InstanceProperty = "System.Devices.DeviceInstanceId";
@@ -37,15 +38,21 @@ internal readonly partial record struct AudioRenderEndpoint(Guid? BluetoothConta
 
     internal static AudioRenderEndpoint FromParent(Guid container, ReadOnlySpan<char> deviceId)
     {
+        // Bluetooth PnP identifies the Galaxy Buds3 even before its Battery Services answer.
+        const string buds3 = "_VID&00010075_PID&A013";
+        var product = deviceId.IndexOf(buds3, StringComparison.OrdinalIgnoreCase);
+        var end = product + buds3.Length;
+        var isBuds3 = product >= 0 && (end == deviceId.Length || deviceId[end] is '\\' or '_');
+
         if (deviceId.StartsWith(@"BTHHF", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHENUM\{0000111E-", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHENUM\{00001108-", StringComparison.OrdinalIgnoreCase))
-            return new(container, true);
+            return new(container, true, isBuds3);
 
         if (deviceId.StartsWith(@"BTHENUM\", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHLEDEVICE\", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHLEAUDIO\", StringComparison.OrdinalIgnoreCase))
-            return new(container, false);
+            return new(container, false, isBuds3);
 
         return default;
     }

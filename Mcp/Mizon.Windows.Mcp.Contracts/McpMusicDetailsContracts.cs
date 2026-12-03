@@ -6,6 +6,7 @@ public sealed record McpMusicDetailsRequest
     public bool? CoverOpen { get; init; }
     public string? Audience { get; init; }
     public string? WaveformComment { get; init; }
+    public string? DownloadAction { get; init; }
 }
 
 public sealed record McpMusicDetailsState
@@ -23,6 +24,8 @@ public sealed record McpMusicDetailsState
     public int OnlineViewersCount { get; init; }
     public int LiveListenerCount { get; init; }
     public bool MusicVideoAvailable { get; init; }
+    public bool TrackDownloaded { get; init; }
+    public bool TrackDownloading { get; init; }
     public int? PlaybackDeviceVolume { get; init; }
     public bool? PlaybackDeviceSilent { get; init; }
     public bool PlaybackDeviceVolumeUnavailable { get; init; }

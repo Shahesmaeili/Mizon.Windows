@@ -35,8 +35,12 @@ public sealed partial class AudioOutputRow : UserControl
             ? FormatBud("AudioOutputRightBattery", "AudioOutputRightBatteryUnavailable", telemetry.RightBatteryPercent) : null;
 
         VolumeIcon.Symbol = volume is { IsSilent: true } ? Symbol.SpeakerMute : Symbol.Speaker2;
-        BatteryIcon.Symbol = BatterySymbol(hasSides ? telemetry.LeftBatteryPercent : telemetry.BatteryPercent);
+        var leftOrWhole = hasSides ? telemetry.LeftBatteryPercent : telemetry.BatteryPercent;
+        BatteryIcon.Symbol = BatterySymbol(leftOrWhole);
         RightBatteryIcon.Symbol = BatterySymbol(telemetry.RightBatteryPercent);
+        VolumePercent.Text = FormatPercent(volume?.Percentage);
+        BatteryPercent.Text = FormatPercent(leftOrWhole);
+        RightBatteryPercent.Text = FormatPercent(telemetry.RightBatteryPercent);
         SetTag(VolumeTag, volumeLabel);
         SetTag(BatteryTag, batteryLabel);
         SetTag(RightBatteryTag, rightLabel);
@@ -58,10 +62,14 @@ public sealed partial class AudioOutputRow : UserControl
                 < 70 => Symbol.WiFi2,
                 _ => Symbol.WiFi4
             };
+            SignalPercent.Text = language.Format("MusicDetails/AudioOutputEstimatedPercent", estimate);
             signalDescription = $"{language.Format(key, estimate)}. {language.Format("MusicDetails/AudioOutputSignalMeasurement", dbm)}";
         }
         SetTag(SignalTag, signalDescription);
         return description.ToString();
+
+        string FormatPercent(int? value) => value.HasValue
+            ? language.Format("MusicDetails/AudioOutputPercent", value.Value) : "—";
 
         string FormatBud(string key, string unavailableKey, byte? percentage) =>
             percentage is byte value ? language.Format($"MusicDetails/{key}", value)

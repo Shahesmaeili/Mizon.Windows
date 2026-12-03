@@ -74,7 +74,7 @@ public interface IAudioPlayerService
     void SeekTo(TimeSpan position);
     void AddReverbEffectDefinition(float wetDryMix = 80f, float decayTime = 4f, float roomSize = 100f);
     void RemoveReverbEffectDefinition();
-    Task ChangeOutputDeviceAsync(DeviceInformation deviceInformation);
+    Task ChangeOutputDeviceAsync(DeviceInformation deviceInformation, bool isBluetooth = false);
 
     TimeSpan TrackDuration { get; }
     TimeSpan Position { get; }
@@ -96,6 +96,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private ReverbEffectDefinition? _reverbEffectDefinition;
     private SystemMediaTransportControls? _smtc;
     private NowPlayingMetadata? _nowPlayingMetadata;
+    private bool _renderDeviceIsBluetooth;
     private string? _currentTrackPath;
     private string? _instrumentalSourcePath;
     private volatile AudioPlayerState _playState = AudioPlayerState.Idle;
@@ -744,73 +745,130 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
     }
 
-    public async Task ChangeOutputDeviceAsync(DeviceInformation newDevice)
+    public async Task ChangeOutputDeviceAsync(DeviceInformation newDevice, bool isBluetooth = false)
     {
         ArgumentNullException.ThrowIfNull(newDevice);
         await _playbackTransitionLock.WaitAsync();
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-            if (string.Equals(_audioGraph?.PrimaryRenderDevice?.Id, newDevice.Id, StringComparison.OrdinalIgnoreCase))
+            var currentDevice = _audioGraph?.PrimaryRenderDevice;
+            if (string.Equals(currentDevice?.Id, newDevice.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _renderDeviceIsBluetooth = isBluetooth;
                 return;
+            }
+
             await InitializeSmtcAsync();
             await _releaseRetired;
+            var reopenTrack = _sources is not null;
+            if (isBluetooth && _renderDeviceIsBluetooth && currentDevice is not null)
+                await SwitchBluetoothOutputAsync(currentDevice, newDevice, reopenTrack);
+            else
+                await InstallOutputGraphAsync(newDevice, reopenTrack);
 
-            var (candidateGraph, candidateOutput) = await OpenGraphAsync(newDevice, _lifetime.Token);
-            AudioTrackSources? candidateSources = null;
-            var transferred = false;
+            _renderDeviceIsBluetooth = isBluetooth;
+        }
+        finally
+        {
+            _playbackTransitionLock.Release();
+        }
+    }
+
+    private async Task SwitchBluetoothOutputAsync(DeviceInformation currentDevice, DeviceInformation nextDevice, bool reopenTrack)
+    {
+        lock (_graphLock)
+        {
+            // Some Bluetooth drivers refuse a second render graph until the first is disposed.
+            var graph = _audioGraph;
+            var output = _deviceOutputNode;
+            var sources = _sources;
+            graph?.Stop();
+            _heldPosition = Position;
+            _audioGraph = null;
+            _deviceOutputNode = null;
+            _sources = null;
+            _reverbEffectDefinition = null;
+            _releaseRetired = Task.Run(() => ReleaseNodes(sources, output, graph));
+        }
+        await _releaseRetired;
+
+        try
+        {
+            await InstallOutputGraphAsync(nextDevice, reopenTrack);
+        }
+        catch (Exception switchError) when (Volatile.Read(ref _disposed) == 0)
+        {
             try
             {
-                if (_sources is not null && _currentTrackPath is { } path)
-                    candidateSources = await AudioTrackSources.OpenAsync(candidateGraph, candidateOutput,
-                        path, _instrumentalSourcePath, _cachedStemFiles, OnSourceCompleted, _lifetime.Token);
+                await InstallOutputGraphAsync(currentDevice, reopenTrack);
+            }
+            catch (Exception restoreError)
+            {
+                _renderDeviceIsBluetooth = false;
+                lock (_graphLock) SetPlayState(AudioPlayerState.Idle);
+                throw new AggregateException("Unable to switch or restore the Bluetooth playback output.", switchError, restoreError);
+            }
+            throw;
+        }
+    }
 
-                lock (_graphLock)
+    private async Task InstallOutputGraphAsync(DeviceInformation device, bool reopenTrack)
+    {
+        var (candidateGraph, candidateOutput) = await OpenGraphAsync(device, _lifetime.Token);
+        AudioTrackSources? candidateSources = null;
+        var transferred = false;
+        try
+        {
+            if (reopenTrack && _currentTrackPath is { } path)
+                candidateSources = await AudioTrackSources.OpenAsync(candidateGraph, candidateOutput,
+                    path, _instrumentalSourcePath, _cachedStemFiles, OnSourceCompleted, _lifetime.Token);
+
+            lock (_graphLock)
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+                var wasPlaying = _playState == AudioPlayerState.Playing;
+                var oldGraph = _audioGraph;
+                var oldOutput = _deviceOutputNode;
+                var oldSources = _sources;
+                if (wasPlaying) oldGraph?.Stop();
+                var position = ClampPosition(Position, candidateSources?.Duration ?? TrackDuration);
+                try
                 {
-                    ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-                    var wasPlaying = _playState == AudioPlayerState.Playing;
-                    var oldGraph = _audioGraph;
-                    var oldOutput = _deviceOutputNode;
-                    var oldSources = _sources;
-                    if (wasPlaying) oldGraph?.Stop();
-                    var position = ClampPosition(Position, candidateSources?.Duration ?? TrackDuration);
-                    try
-                    {
-                        candidateOutput.OutgoingGain = _volume * _outputLevel;
-                        candidateSources?.Activate(position, _stemMixBalance);
-                        if (wasPlaying) candidateGraph.Start();
-                    }
-                    catch
-                    {
-                        if (wasPlaying) oldGraph?.Start();
-                        throw;
-                    }
+                    candidateOutput.OutgoingGain = _volume * _outputLevel;
+                    candidateSources?.Activate(position, _stemMixBalance);
+                    if (wasPlaying) candidateGraph.Start();
+                }
+                catch
+                {
+                    if (wasPlaying) oldGraph?.Start();
+                    throw;
+                }
 
-                    _audioGraph = candidateGraph;
-                    _deviceOutputNode = candidateOutput;
-                    _sources = candidateSources;
-                    _reverbEffectDefinition = null;
-                    _heldPosition = position;
-                    transferred = true;
+                _audioGraph = candidateGraph;
+                _deviceOutputNode = candidateOutput;
+                _sources = candidateSources;
+                _reverbEffectDefinition = null;
+                _heldPosition = position;
+                transferred = true;
+                if (oldGraph is not null)
                     _releaseRetired = Task.Run(() => ReleaseNodes(oldSources, oldOutput, oldGraph));
-                    if (candidateSources is not null) TrackDuration = candidateSources.Duration;
+                if (candidateSources is not null) TrackDuration = candidateSources.Duration;
+                try
+                {
                     UpdateSmtcTimeline(position, force: true);
                     if (candidateSources is not null) UpdateTaskbarProgress(position, force: true);
                 }
-            }
-            finally
-            {
-                if (!transferred)
+                catch (Exception error)
                 {
-                    candidateSources?.Dispose();
-                    candidateOutput.Dispose();
-                    candidateGraph.Dispose();
+                    // The route is already committed. A shell update must not turn it into a failed switch.
+                    AppLog.Error("Unable to refresh system playback status after switching audio output.", error);
                 }
             }
         }
         finally
         {
-            _playbackTransitionLock.Release();
+            if (!transferred) ReleaseNodes(candidateSources, candidateOutput, candidateGraph);
         }
     }
 
@@ -844,8 +902,13 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     {
         lock (_graphLock)
         {
-            if (_sources is null || _audioGraph is null || Volatile.Read(ref _disposed) != 0) return;
+            if (Volatile.Read(ref _disposed) != 0) return;
             position = ClampPosition(position, TrackDuration);
+            if (_sources is null || _audioGraph is null)
+            {
+                if (_playState != AudioPlayerState.Idle) _heldPosition = position;
+                return;
+            }
             SeekSources(position);
             UpdateSmtcTimeline(position, force: true);
             UpdateTaskbarProgress(position, force: true);

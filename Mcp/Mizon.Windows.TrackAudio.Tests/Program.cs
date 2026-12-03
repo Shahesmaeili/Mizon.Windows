@@ -1,5 +1,9 @@
 using Mizon.Windows.Services;
 using Microsoft.UI.Dispatching;
+using Windows.Devices.Enumeration;
+using Windows.Media.Devices;
+
+[assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
 var root = Directory.CreateTempSubdirectory("mizon-audio-continuity-");
 try
@@ -12,6 +16,50 @@ try
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (args.Contains("--bluetooth-handoff"))
+    {
+        List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
+        var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
+        var outputs = devices.Select(device => (Device: device, Endpoint: AudioRenderEndpoint.Read(device)))
+            .Where(item => item.Device.IsEnabled && item.Endpoint.BluetoothContainer.HasValue && !item.Endpoint.IsHandsFree)
+            .DistinctBy(item => item.Endpoint.BluetoothContainer).Take(2).Select(item => item.Device).ToArray();
+        Check(outputs.Length == 2, "Two connected Bluetooth playback devices are required.");
+        await player.ChangeOutputDeviceAsync(outputs[0], isBluetooth: true);
+        await player.PlayAsync(main, TimeSpan.FromSeconds(2));
+        for (var index = 1; index <= 4; index++)
+        {
+            var next = outputs[index % outputs.Length];
+            var position = player.Position;
+            await player.ChangeOutputDeviceAsync(next, isBluetooth: true);
+            await Task.Delay(150);
+            Check(TestCapture.Graph(player).PrimaryRenderDevice.Id == next.Id, "switched directly to the requested Bluetooth endpoint");
+            Check(player.AudioPlayerState == AudioPlayerState.Playing && player.Position > position &&
+                player.Position - position < TimeSpan.FromSeconds(1), "playing position continued after a direct switch");
+        }
+
+        await player.PauseAsync();
+        var paused = player.Position;
+        await player.ChangeOutputDeviceAsync(outputs[1], isBluetooth: true);
+        Check(player.AudioPlayerState == AudioPlayerState.Paused && Math.Abs((player.Position - paused).TotalMilliseconds) <= 21,
+            "paused position survived a direct switch");
+        var captureId = MediaDevice.GetDefaultAudioCaptureId(AudioDeviceRole.Default);
+        if (!string.IsNullOrEmpty(captureId) && await DeviceInformation.CreateFromIdAsync(captureId) is { } capture)
+        {
+            var rejected = false;
+            try { await player.ChangeOutputDeviceAsync(capture, isBluetooth: true); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected && TestCapture.Graph(player).PrimaryRenderDevice.Id == outputs[1].Id &&
+                player.AudioPlayerState == AudioPlayerState.Paused &&
+                Math.Abs((player.Position - paused).TotalMilliseconds) <= 21,
+                "rejected output restores the prior Bluetooth route and paused position");
+        }
+        await player.ResumeAsync();
+        await Task.Delay(150);
+        Check(player.Position > paused, "resume on the new Bluetooth endpoint");
+        Console.WriteLine("Passed four direct Bluetooth switches during playback, plus paused handoff and resume.");
+        return;
+    }
+
     await VerifyPlaybackFades();
     await player.PlayAsync(main);
     await Verify("original", true, true, 2500);

@@ -12,6 +12,8 @@ internal static partial class Program
         var repeat = new McpRequest { Operation = "set_music_details", MusicDetails = new() { RepeatEnabled = true } };
         var live = new McpRequest { Operation = "set_music_details", MusicDetails = new() { Audience = "live" } };
         var marker = new McpRequest { Operation = "set_music_details", MusicDetails = new() { WaveformComment = SyntheticMusicDetails.CommentId.ToString("D") } };
+        var download = new McpRequest { Operation = "set_music_details", MusicDetails = new() { DownloadAction = "download" } };
+        var reveal = download with { MusicDetails = new() { DownloadAction = "show_in_folder" } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
@@ -57,6 +59,7 @@ internal static partial class Program
                   PlaybackDeviceBatteryPercent: null, PlaybackDeviceSignalDbm: null },
                 "Switching back to speakers exposes no previous headset measurements");
             Assert(!(await peer.Call(repeat)).Success && !host.MusicDetailsPage.RepeatEnabled, "Read cannot set repeat");
+            Assert(!(await peer.Call(download)).Success && !host.MusicDetailsPage.Downloaded, "Track read consent cannot download or reveal local files");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
             Assert((await peer.Call("get_music_details")).MusicDetails is { WaveformCommentPublicIds: [var loadedId], WaveformCommentPreviewPublicId: null } &&
                 loadedId == SyntheticMusicDetails.CommentId && !(await peer.Call(marker)).Success,
@@ -64,6 +67,11 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
+            Assert((await peer.Call(reveal)).Code == "download_unavailable", "A missing download cannot open an unrelated folder");
+            Assert((await peer.Call(download with { MusicDetails = new() { DownloadAction = "download", RepeatEnabled = true } })).Code
+                == "invalid_arguments", "A download cannot be bundled with another state change");
+            Assert((await peer.Call(download)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.Downloaded &&
+                (await peer.Call(reveal)) is { Success: true, MusicDetails: null }, "Control downloads and reveals only the active track");
             Assert((await peer.Call(open)).Code == "cover_unavailable", "Missing cover yields an actionable failure");
             await host.Ui(() => host.MusicDetailsPage.HasCover = true);
             Assert((await peer.Call(open)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.CoverOpen,
@@ -90,6 +98,7 @@ internal static partial class Program
             await host.Ui(() => host.MusicDetailsPage.Active = false);
             Assert((await peer.Call(open)).Code == "page_unavailable", "Control stops when the track page leaves");
             Assert((await peer.Call(marker)).Code == "page_unavailable", "An inactive page cannot open a waveform comment.");
+            Assert((await peer.Call(reveal)).Code == "page_unavailable", "A closed track page cannot reveal a cached track");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             Assert(!(await peer.Call(repeat)).Success && !(await peer.Call(live)).Success && !(await peer.Call(marker)).Success,
                 "Revocation blocks further track actions.");
@@ -212,6 +221,7 @@ internal static partial class Program
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
         public bool RightBatteryUnavailable { get; set; }
+        public bool Downloaded { get; private set; }
         public string? Audience { get; private set; }
         public Guid? Preview { get; private set; }
         private int _discussionVote;
@@ -240,6 +250,7 @@ internal static partial class Program
             PlaybackDeviceRightBatteryPercent = HeadphonesAttached && !RightBatteryUnavailable ? (byte)78 : null,
             PlaybackDeviceHasSeparateEarbudBatteries = HeadphonesAttached,
             PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
+            TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
             ContributorCount = 2, ContributorsWithPortrait = 1,
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
@@ -254,6 +265,13 @@ internal static partial class Program
         }
 
         public void SetRepeatEnabled(bool enabled) => RepeatEnabled = enabled;
+
+        public Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (action == "download") Downloaded = true;
+            return Task.FromResult(Downloaded);
+        }
 
         public bool SetAudience(string view)
         {

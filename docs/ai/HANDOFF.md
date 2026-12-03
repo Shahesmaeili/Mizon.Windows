@@ -10,7 +10,9 @@ share a staged stop, seek and start sequence over seekable PCM. See the
 
 The playback device picker reads Core Audio volume independently of Bluetooth.
 The picker groups stereo and hands-free profiles by their physical Bluetooth
-device. Its battery icons preserve both slots once the device reports a side.
+device. Its battery tags preserve both slots once the device reports a side,
+and recognize Galaxy Buds3 by its Windows Bluetooth product ID. Direct
+Bluetooth output changes release the previous audio graph before opening the next.
 See the [device readings and hardware checks](tasks/2026-12-03-playback-device-telemetry.md).
 
 ## Inline music video stage

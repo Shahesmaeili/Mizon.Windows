@@ -9,6 +9,8 @@ namespace Mizon.Windows.ViewModels.Items;
 public sealed class AudioDeviceItemViewModel : ViewModelBase
 {
     private bool _readingVolume;
+    private long _leftBatteryReadAt;
+    private long _rightBatteryReadAt;
     private int _failedVolumeReads;
 
     public required string Id { get; init; }
@@ -17,9 +19,37 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     internal AudioRenderEndpoint Endpoint { get; init; }
     internal BluetoothAudioTelemetry Telemetry
     {
-        get => field;
+        get => Endpoint.HasSeparateEarbudBatteries && !field.HasSeparateEarbudBatteries
+            ? new(null, null, null, field.SignalDbm, HasSeparateEarbudBatteries: true)
+            : field;
         set => SetField(ref field, value.WithKnownBatteryLayout(field));
     }
+
+    internal void UpdateBluetoothTelemetry(BluetoothAudioTelemetry sample, long now, long freshnessMilliseconds)
+    {
+        var previous = Telemetry;
+        sample = sample.WithKnownBatteryLayout(previous);
+        if (sample.HasSeparateEarbudBatteries)
+        {
+            sample = sample with
+            {
+                LeftBatteryPercent = KeepRecent(sample.LeftBatteryPercent, previous.LeftBatteryPercent, ref _leftBatteryReadAt),
+                RightBatteryPercent = KeepRecent(sample.RightBatteryPercent, previous.RightBatteryPercent, ref _rightBatteryReadAt)
+            };
+        }
+        Telemetry = sample;
+
+        byte? KeepRecent(byte? value, byte? previousValue, ref long lastReadAt)
+        {
+            if (value.HasValue)
+            {
+                lastReadAt = now;
+                return value;
+            }
+            return now - lastReadAt < freshnessMilliseconds ? previousValue : null;
+        }
+    }
+
     internal AudioEndpointVolumeState? OutputVolume { get => field; set => SetField(ref field, value); }
 
     internal bool IsVolumeUnavailable { get => field; private set => SetField(ref field, value); }

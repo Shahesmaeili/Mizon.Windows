@@ -58,6 +58,7 @@ internal static class BluetoothBatteryReader
         await Task.WhenAll(classicTask, leTask, servicesTask).ConfigureAwait(false);
 
         var connected = classicTask.Result.Select(d => ContainerId(d, AepContainer)).ToHashSet();
+        var pairedLowEnergy = leTask.Result.Select(d => ContainerId(d, AepContainer)).ToHashSet();
         foreach (var device in leTask.Result.Where(d => d.Properties.TryGetValue(AepConnected, out var value) && value is true))
             connected.Add(ContainerId(device, AepContainer));
         var leAddresses = new Dictionary<BluetoothRadioAddress, Guid>();
@@ -77,12 +78,12 @@ internal static class BluetoothBatteryReader
         var batteriesTask = Task.WhenAll(groups.Select(async group =>
         {
             var id = group.Key;
-            var physical = connected.Contains(id);
             var direct = UniquePercentage(group.Select(d => d.Properties.TryGetValue(Battery, out var value) ? Percent(value) : null));
-            if (!physical)
+            var services = servicesTask.Result.Where(d => ContainerId(d, Container) == id).ToArray();
+            // A2DP can be temporarily inactive between output switches even with paired BAS interfaces.
+            if (!connected.Contains(id) && !(pairedLowEnergy.Contains(id) && services.Length > 0))
                 return (id, value: new BluetoothAudioTelemetry(direct, null, null, null));
 
-            var services = servicesTask.Result.Where(d => ContainerId(d, Container) == id).ToArray();
             var readings = await Task.WhenAll(services.Select(d => ReadBatteryAsync(d.Id, token))).ConfigureAwait(false);
             var telemetry = Combine(readings, direct);
             if (telemetry == default)

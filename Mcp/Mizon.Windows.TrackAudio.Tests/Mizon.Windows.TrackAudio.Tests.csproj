@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Services/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioTrackSources.cs" Link="Production/AudioTrackSources.cs" />
     <Compile Include="../../Services/SeekableStemFiles.cs" Link="Production/SeekableStemFiles.cs" />
   </ItemGroup>

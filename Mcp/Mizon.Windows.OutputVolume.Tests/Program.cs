@@ -8,6 +8,7 @@ using Windows.System;
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
 await CheckVolumeRacesAsync();
+CheckEarbudBatteryFreshness();
 
 var controller = DispatcherQueueController.CreateOnDedicatedThread();
 var queue = controller.DispatcherQueue;
@@ -36,6 +37,9 @@ try
                 .GroupBy(device => device.Endpoint.BluetoothContainer).All(group => group.Count() == 1),
                 "one row per identified Bluetooth headset");
             Console.WriteLine($"Windows exposed {rawOutputs.Count} endpoints, picker exposed {page.AudioDevices.Count}.");
+            foreach (var bud in page.AudioDevices.Where(device => device.Title.Contains("Buds3", StringComparison.OrdinalIgnoreCase)))
+                Check(bud.Endpoint.HasSeparateEarbudBatteries && bud.Telemetry.HasSeparateEarbudBatteries,
+                    "the connected Buds3 is identified before battery I/O completes");
             Console.WriteLine($"Real render endpoint was selected and read in {elapsed.ElapsedMilliseconds} ms; volume={selected.OutputVolume!.Value.Percentage}%.");
 
             page.SetAudioOutputMenuOpen(false);
@@ -79,6 +83,24 @@ try
 }
 finally { await controller.ShutdownQueueAsync(); }
 Console.WriteLine("Output volume, lifecycle, stale reads and Bluetooth isolation passed.");
+
+static void CheckEarbudBatteryFreshness()
+{
+    var container = Guid.NewGuid();
+    var pair = AudioRenderEndpoint.FromParent(container, @"BTHENUM\{0000110B-0000-1000-8000-00805F9B34FB}_VID&00010075_PID&A013\example");
+    Check(pair.HasSeparateEarbudBatteries, "known Buds3 PnP product exposes two slots");
+    Check(!AudioRenderEndpoint.FromParent(container, @"BTHENUM\example_VID&0001045E_PID&0B16").HasSeparateEarbudBatteries,
+        "Xbox hardware continues to expose a single battery");
+    var device = new AudioDeviceItemViewModel { Id = "buds", Title = "Buds", DeviceInformation = null!, Endpoint = pair };
+    Check(device.Telemetry.HasSeparateEarbudBatteries, "both slots exist before polling");
+    device.UpdateBluetoothTelemetry(new(null, 90, 91, null, true), 1_000, 30_000);
+    device.UpdateBluetoothTelemetry(new(50, null, null, null), 5_000, 30_000);
+    Check(device.Telemetry is { BatteryPercent: null, LeftBatteryPercent: 90, RightBatteryPercent: 91 },
+        "a brief aggregate sample cannot replace either recent side");
+    device.UpdateBluetoothTelemetry(new(null, 89, null, -54, true), 31_000, 30_000);
+    Check(device.Telemetry is { HasSeparateEarbudBatteries: true, LeftBatteryPercent: 89, RightBatteryPercent: null },
+        "a newer left sample cannot extend the lifetime of the old right sample");
+}
 
 static async Task CheckVolumeRacesAsync()
 {

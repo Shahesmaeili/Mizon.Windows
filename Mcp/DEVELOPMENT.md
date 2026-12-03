@@ -19,6 +19,9 @@ the whole device, left bud and right bud. A separate flag identifies a known
 two-earbud layout while a side's reading is unavailable. Signal is a measured BLE RSSI in
 dBm. Reads use the page's latest snapshot and expire with it. Requesting
 track state does not start Bluetooth discovery or expose radio addresses.
+The same scope reports whether the active track is downloading or has a
+complete file. Track details control can run `downloadAction: "download"`
+or `"show_in_folder"` for that track. The actions never take or return a file path.
 The declared `music-comment` navigation goes directly to its list entry.
 Track discussion has its own read and control grants. `mizon_get_music_discussion`
 returns up to 25 rows from the active track. `mizon_manage_music_discussion`
