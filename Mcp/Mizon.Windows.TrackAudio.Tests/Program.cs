@@ -73,6 +73,11 @@ try
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (args.Contains("--spatial-stall"))
+    {
+        await SpatialStallChecks.Run(player, main, args.Contains("--buds-output"));
+        return;
+    }
     if (spatialOutput)
     {
         await SpatialEarChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--live-sensor"), spatialSoak);

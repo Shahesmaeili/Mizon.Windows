@@ -1,0 +1,131 @@
+using System.Diagnostics;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mizon.Windows.Services;
+using Windows.Devices.Enumeration;
+using Windows.Media.Devices;
+
+internal static class SpatialStallChecks
+{
+    // Hold only the spatial producer's gate. AudioGraph's decoder, device, sensor
+    // and capture clocks continue to run even when the frame callback misses deadlines.
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_callbackGate")]
+    private static extern ref Lock ProducerGate(HeadTrackedAudioRenderer renderer);
+
+    internal static async Task Run(AudioPlayerService player, string track, bool useBuds)
+    {
+        var path = Path.ChangeExtension(track, ".clock.wav");
+        WriteClockSignal(path);
+        DeviceInformation selected;
+        if (useBuds)
+        {
+            List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
+            var outputs = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
+            selected = outputs.First(device => device.IsEnabled && AudioRenderEndpoint.Read(device) is
+                { IsHandsFree: false, HasSeparateEarbudBatteries: true });
+        }
+        else selected = await DeviceInformation.CreateFromIdAsync(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default));
+        await player.ChangeOutputDeviceAsync(selected, useBuds);
+        var playback = (IAudioPlayerService)player;
+        var pose = new HeadTrackingPose();
+        using var stop = new CancellationTokenSource();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var capture = FixtureEarCapture.Start(ready, stop.Token);
+        double start = 0, end = 0;
+        List<EarPower> packets;
+        try
+        {
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            player.Volume = .04;
+            await player.PlayAsync(path);
+            pose.Update(Quaternion.Identity);
+            if (!playback.SetHeadTracking(selected.Id, pose))
+                throw new InvalidOperationException("The selected endpoint could not render spatial audio.");
+            var renderer = TestCapture.SpatialRenderer(player)!;
+            // Deliberately off-center. A test at neutral could accidentally verify only bypass.
+            var direction = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -1.2f);
+            using var refresh = new Timer(_ => pose.Update(direction), null, 0, 15);
+            await Task.Delay(580);
+            start = FixtureEarCapture.ClockMs;
+            await Task.Delay(1050);
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                lock (ProducerGate(renderer)) Thread.Sleep(320);
+                await Task.Delay(340);
+            }
+            end = FixtureEarCapture.ClockMs;
+            if (!playback.IsHeadTrackingEnabled || !renderer.HasAudioFrames)
+                throw new InvalidOperationException("The spatial route failed to recover after a missed callback.");
+            await Task.Delay(180);
+        }
+        finally
+        {
+            player.Volume = 0;
+            stop.Cancel();
+            try { packets = await capture; }
+            finally { playback.SetHeadTracking(selected.Id, null); }
+        }
+        CheckClock(packets, start, end);
+    }
+
+    // Every 100 ms has a different carrier. A replayed 300 ms chunk can sound
+    // continuous and still have the wrong notes; a constant tone would pass.
+    private const int Slots = 11;
+    private static int Tone(int slot) => 600 + 300 * ((slot * 7) % Slots);
+
+    private static void WriteClockSignal(string path)
+    {
+        const int frames = 8 * Signal.Rate;
+        using var file = new BinaryWriter(File.Create(path));
+        file.Write("RIFF"u8); file.Write(36 + frames * 4); file.Write("WAVEfmt "u8);
+        file.Write(16); file.Write((short)1); file.Write((short)2);
+        file.Write(Signal.Rate); file.Write(Signal.Rate * 4); file.Write((short)4); file.Write((short)16);
+        file.Write("data"u8); file.Write(frames * 4);
+        for (var index = 0; index < frames; index++)
+        {
+            var sample = (short)(4000 * Math.Sin(Math.Tau * Tone(index / (Signal.Rate / 10)) * index / Signal.Rate));
+            file.Write(sample);
+            file.Write(sample);
+        }
+    }
+
+    private static void CheckClock(List<EarPower> capture, double start, double end)
+    {
+        var packets = capture.Where(p => p.StartMs >= start && p.StartMs < end).ToArray();
+        if (packets.Length < 100) throw new InvalidDataException("Too few packets for the continuity check.");
+        var baseline = packets.TakeWhile(p => p.StartMs < start + 850).ToArray();
+        if (baseline.Length < 50 || baseline.Average(p => p.Left + p.Right) < 12)
+            throw new InvalidDataException("No measurable pre-stall reference.");
+        // Fit the initial decoder/output latency once. Never refit after a stall,
+        // which would conceal skips or a permanent shift on the source timeline.
+        var origin = Enumerable.Range(0, Slots * 100).MaxBy(offset =>
+            baseline.Count(p => MatchesClock(p, start - offset)));
+        var anchor = start - origin;
+        if (baseline.Count(p => MatchesClock(p, anchor)) < baseline.Length * .85)
+            throw new InvalidDataException("Could not identify the pre-stall source clock.");
+        var longestQuiet = 0d;
+        var longestWrong = 0d;
+        double lastAudible = start, lastOnTime = start;
+        foreach (var p in packets)
+        {
+            longestQuiet = Math.Max(longestQuiet, p.StartMs - lastAudible);
+            longestWrong = Math.Max(longestWrong, p.StartMs - lastOnTime);
+            var packetEnd = p.StartMs + p.DurationMs;
+            if (p.Left + p.Right > 6) lastAudible = packetEnd;
+            if (MatchesClock(p, anchor)) lastOnTime = packetEnd;
+        }
+        longestQuiet = Math.Max(longestQuiet, end - lastAudible);
+        longestWrong = Math.Max(longestWrong, end - lastOnTime);
+        Console.WriteLine($"Three 320 ms producer stalls: longest missing/quiet output {longestQuiet:F1} ms; longest wrong/missing source-clock tone {longestWrong:F1} ms.");
+        if (longestQuiet >= 45 || longestWrong >= 80)
+            throw new InvalidDataException("Spatial playback interrupted or replayed old music during a producer stall.");
+    }
+
+    private static bool MatchesClock(EarPower packet, double anchor)
+    {
+        var middle = packet.StartMs + packet.DurationMs * .5 - anchor;
+        var slot = (int)Math.Floor(middle / 100);
+        var frequency = packet.LeftRisingCrossings * 1000 / packet.DurationMs;
+        return packet.Left > 3 && Math.Abs(frequency - Tone(slot)) <= 125;
+    }
+}

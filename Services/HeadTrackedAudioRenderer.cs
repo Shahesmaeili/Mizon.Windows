@@ -33,6 +33,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private long _turnUpdatedAt;
     private int _frames;
     private int _readyFrames;
+    private long _queuedUntil;
     private bool _primed;
     private long _lostPairs;
     private int _starvations;
@@ -42,7 +43,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
 
     internal AudioFrameOutputNode Tap => _tap;
     internal bool IsFailed => Volatile.Read(ref _failed) != 0;
-    internal bool HasAudioFrames => Volatile.Read(ref _readyFrames) >= 3;
+    internal bool HasAudioFrames => Volatile.Read(ref _readyFrames) >= 3 &&
+        Stopwatch.GetTimestamp() < Volatile.Read(ref _queuedUntil);
     internal int FrameCount => Volatile.Read(ref _frames);
     internal long LostPairs => Interlocked.Read(ref _lostPairs);
     internal int Starvations => Volatile.Read(ref _starvations);
@@ -127,7 +129,9 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         bool moving = hasPose && MoveListener(orientation);
         if (!hasPose) _turnUpdatedAt = 0;
         var target = hasPose && HasAudioFrames && !IsFailed ? 1d : 0d;
-        var wet = _wet + Math.Clamp(target - _wet, -0.5, 0.5);
+        // The native decoder is still running if the spatial frame pump falls
+        // behind. Restore it as soon as the queued audio runs out.
+        var wet = target == 0 && !HasAudioFrames ? 0 : _wet + Math.Clamp(target - _wet, -0.5, 0.5);
         if (_wet != wet)
         {
             _wet = wet;
@@ -189,6 +193,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             _right.Reset();
             _stereo.Clear();
             _primed = false;
+            Volatile.Write(ref _queuedUntil, 0);
             Volatile.Write(ref _readyFrames, 0);
         }
         _wet = 0;
@@ -209,6 +214,14 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             var leftQueued = (int)Math.Min(_left.QueuedSampleCount, (uint)target);
             var rightQueued = (int)Math.Min(_right.QueuedSampleCount, (uint)target);
             var queued = Math.Min(leftQueued, rightQueued);
+            if (_primed && queued == 0 && Stopwatch.GetTimestamp() >= Volatile.Read(ref _queuedUntil))
+            {
+                // The fallback has played this part of the track. Resume at
+                // the decoder's current timeline, never replay the stale tap.
+                if (_stereo.Count > target)
+                    _stereo.Advance(_stereo.Count - target);
+                ReportStarvation();
+            }
             var count = Math.Min(target - Math.Max(leftQueued, rightQueued), _stereo.Count);
             if (count == 0 || !_leftFrames.TryRent(out left) || !_rightFrames.TryRent(out right))
             {
@@ -222,6 +235,9 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             right = null;
             _stereo.Advance(count);
             _primed = true;
+            // Read by the control worker even if no more callback is delivered.
+            Volatile.Write(ref _queuedUntil, Stopwatch.GetTimestamp() +
+                (long)((queued + (long)count) * Stopwatch.Frequency / 48_000));
             if (queued + count < _quantum) ReportStarvation();
             else if (Volatile.Read(ref _readyFrames) < 3) Interlocked.Increment(ref _readyFrames);
             Interlocked.Increment(ref _frames);

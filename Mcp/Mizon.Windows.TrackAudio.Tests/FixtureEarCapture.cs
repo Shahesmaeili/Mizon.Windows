@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
-internal readonly record struct EarPower(double StartMs, double DurationMs, double Left, double Right);
+internal readonly record struct EarPower(double StartMs, double DurationMs, double Left, double Right, int LeftRisingCrossings);
 
 // WASAPI process loopback after the player's stereo rendering. The fixed target is this
 // fixture's own process. Retain packet timing and channel energies only, never raw audio.
@@ -47,6 +47,7 @@ internal static partial class FixtureEarCapture
                             {
                                 if ((flags & 4) != 0) throw new InvalidDataException("WASAPI could not timestamp the digital playback packet.");
                                 double left = 0, right = 0;
+                                var crossings = 0;
                                 if ((flags & 2) == 0)
                                 {
                                     var samples = new ReadOnlySpan<short>((void*)data, checked((int)count * 2));
@@ -54,9 +55,10 @@ internal static partial class FixtureEarCapture
                                     {
                                         left += (double)samples[i] * samples[i];
                                         right += (double)samples[i + 1] * samples[i + 1];
+                                        if (i >= 2 && samples[i - 2] <= 0 && samples[i] > 0) crossings++;
                                     }
                                 }
-                                if (count != 0) result.Add(new(qpc100ns / 10_000d, count * 1000d / Signal.Rate, left / count, right / count));
+                                if (count != 0) result.Add(new(qpc100ns / 10_000d, count * 1000d / Signal.Rate, left / count, right / count, crossings));
                             }
                             finally { reader.ReleaseBuffer(count); }
                             reader.GetNextPacketSize(out next);
