@@ -45,6 +45,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         LeftEarbud = DescribeMcpEarbud(ViewModel.SelectedAudioDevice?.AccessoryDetails?.Left),
         RightEarbud = DescribeMcpEarbud(ViewModel.SelectedAudioDevice?.AccessoryDetails?.Right),
         EarbudCaseCharge = ViewModel.SelectedAudioDevice?.AccessoryDetails?.CaseCharge,
+        EarbudCaseChargeLastKnown = ViewModel.SelectedAudioDevice?.AccessoryDetails?.CaseChargeIsLastKnown == true,
         EarbudNoiseCancellation = ViewModel.SelectedAudioDevice?.AccessoryDetails?.NoiseCancellation,
         EarbudNoiseCancellationPending = ViewModel.PendingHeadsetDevice is { } headset && headset == ViewModel.SelectedAudioDevice,
         PlaybackAccessoryModel = ViewModel.SelectedAudioDevice is { } accessory

@@ -76,15 +76,16 @@
   <data name="EarbudLeft" xml:space="preserve"><value>گوشی چپ</value></data>
   <data name="EarbudRight" xml:space="preserve"><value>گوشی راست</value></data>
   <data name="EarbudsCase" xml:space="preserve"><value>کیس</value></data>
-  <data name="EarbudVoltage" xml:space="preserve"><value>{0:F2} ولت</value></data>
   <data name="EarbudTemperature" xml:space="preserve"><value>{0:F2} °C</value></data>
-  <data name="EarbudVoltageUnknown" xml:space="preserve"><value>— ولت</value></data>
-  <data name="EarbudTemperatureUnknown" xml:space="preserve"><value>— °C</value></data>
+  <data name="EarbudCasePercent" xml:space="preserve"><value>کیس · {0}٪</value></data>
+  <data name="EarbudCaseWaiting" xml:space="preserve"><value>کیس · منتظر درصد شارژ</value></data>
+  <data name="EarbudCaseRefreshHint" xml:space="preserve"><value>درِ کیس را با یکی از گوشی‌ها داخل آن باز کن تا درصد شارژ ارسال شود.</value></data>
+  <data name="EarbudCaseLastKnown" xml:space="preserve"><value>آخرین درصدی که کیس گزارش داده است.</value></data>
   <data name="EarbudWearing" xml:space="preserve"><value>در گوش</value></data>
   <data name="EarbudIdle" xml:space="preserve"><value>بیرون گوش</value></data>
   <data name="EarbudInCase" xml:space="preserve"><value>داخل کیس</value></data>
+  <data name="EarbudCharging" xml:space="preserve"><value>در حال شارژ</value></data>
   <data name="EarbudDisconnected" xml:space="preserve"><value>قطع اتصال</value></data>
-  <data name="EarbudUnknown" xml:space="preserve"><value>وضعیت نامشخص</value></data>
   <data name="EarbudNoiseCancellation" xml:space="preserve"><value>حذف نویز</value></data>
   <data name="EarbudNoiseCancellationFailed" xml:space="preserve"><value>هدفون تغییر حالت را تأیید نکرد.</value></data>
   <data name="AudioOutputBattery" xml:space="preserve"><value>باتری {0}٪</value></data>
@@ -183,7 +184,11 @@
   <data name="AudioOutputSwitching" xml:space="preserve"><value>در حال تعویض دستگاه پخش</value></data>
   <data name="AudioOutputVolumeApplying" xml:space="preserve"><value>در حال تغییر صدای دستگاه</value></data>
   <data name="EarbudApplyingNoiseCancellation" xml:space="preserve"><value>در انتظار تأیید تغییر حذف نویز از هدفون</value></data>
+  <data name="EarbudNoiseApplying" xml:space="preserve"><value>در حال اعمال…</value></data>
+  <data name="EarbudNoiseOn" xml:space="preserve"><value>روشن</value></data>
+  <data name="EarbudNoiseOff" xml:space="preserve"><value>خاموش</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>صدای ۳۶۰</value></data>
-  <data name="EarbudSpatialAudioUnavailable" xml:space="preserve"><value>صدای ۳۶۰ سامسونگ به دستگاه میزبان سازگار سامسونگ نیاز دارد.</value></data>
+  <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>در دسترس نیست</value></data>
+  <data name="EarbudSpatialAudioUnavailable" xml:space="preserve"><value>گوشی‌ها حسگر حرکت سر دارند. برای پخش ۳۶۰، دستگاه میزبان باید صدا را بر اساس حرکت سر پردازش کند. این پنل به پردازش صدای ۳۶۰ سامسونگ دسترسی ندارد.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>شارژ هدفون در دسترس نیست</value></data>
 </root>

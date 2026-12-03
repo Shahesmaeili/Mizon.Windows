@@ -28,6 +28,11 @@ The operation takes the desired state and succeeds after device confirmation.
 Track details read exposes the identified accessory model and finish, with
 pending flags for output switching, volume writes and ANC. The ANC field
 remains the latest confirmed device value while a command is pending.
+Wear, charging and case updates come from the selected Galaxy Buds' live
+notification session. The case percentage carries a last-known flag when
+the latest status has no case reading. Closing the picker or changing output
+cancels the watch. Voltage remains an optional diagnostic in the existing
+read contract and is omitted from the visual shortcut.
 The same scope reports whether the active track is downloading or has a
 complete file. Track details control can run `downloadAction: "download"`
 or `"show_in_folder"` for that track. The actions never take or return a file path.

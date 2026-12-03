@@ -47,6 +47,8 @@ namespace Mizon.Windows.Services
     internal static class SamsungBudsReader
     {
         internal static readonly TaskCompletionSource Diagnostics = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal static readonly TaskCompletionSource LiveUpdate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal static readonly TaskCompletionSource WatchClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static TaskCompletionSource<bool>? Confirmation { get; set; }
         private static bool _enabled;
 
@@ -64,6 +66,25 @@ namespace Mizon.Windows.Services
             progress?.Report(status);
             await Diagnostics.Task.WaitAsync(token);
             return status with { Left = status.Left with { Temperature = 35 } };
+        }
+
+        internal static async Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token)
+        {
+            try
+            {
+                var snapshot = await ReadAsync(container, null, token, progress);
+                if (snapshot is not { } status) return;
+                progress.Report(status);
+                await LiveUpdate.Task.WaitAsync(token);
+                progress.Report(status with { Left = new(80, EarbudPlacement.Idle), CaseCharge = null });
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
+            finally
+            {
+                // This notification models a callback already queued during cancellation.
+                progress.Report(new(new(17, EarbudPlacement.Disconnected), default, null, false));
+                WatchClosed.TrySetResult();
+            }
         }
     }
 

@@ -2,10 +2,12 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Mizon.Windows.Controls.TrackDetails;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels.Items;
 using System;
 using System.Threading;
+using Symbol = FluentIcons.Common.Symbol;
 
 namespace Mizon.Windows.Pages;
 
@@ -32,13 +34,21 @@ public sealed partial class MusicsPage
         var details = device.AccessoryDetails;
         var pending = ViewModel.PendingHeadsetDevice == device;
         var batteries = device.DisplayTelemetry;
-        LeftEarbudCharge.Text = FormatEarbudPercentage(batteries.LeftBatteryPercent);
-        RightEarbudCharge.Text = FormatEarbudPercentage(batteries.RightBatteryPercent);
-        LeftEarbudReadings.Text = DescribeEarbud(details?.Left);
-        RightEarbudReadings.Text = DescribeEarbud(details?.Right);
-        AutomationProperties.SetName(LeftEarbudReadings, $"{Text("EarbudLeft")} · {LeftEarbudCharge.Text} · {LeftEarbudReadings.Text}");
-        AutomationProperties.SetName(RightEarbudReadings, $"{Text("EarbudRight")} · {RightEarbudCharge.Text} · {RightEarbudReadings.Text}");
-        EarbudCaseReading.Text = FormatEarbudPercentage(details?.CaseCharge);
+        var left = Text("EarbudLeft");
+        var right = Text("EarbudRight");
+        UpdateEarbudBadges(left, details?.Left, batteries.LeftBatteryPercent,
+            LeftEarbudCharge, LeftEarbudPlacement, LeftEarbudTemperature);
+        UpdateEarbudBadges(right, details?.Right, batteries.RightBatteryPercent,
+            RightEarbudCharge, RightEarbudPlacement, RightEarbudTemperature);
+        var model = details?.Model ?? device.ReportedEarbudFinish?.Model ?? GalaxyBudsModels.FromDeviceName(device.Title);
+        var caseCharge = details?.CaseCharge;
+        var caseLabel = caseCharge is byte percent
+            ? Localization.Format("MusicDetails/EarbudCasePercent", percent)
+            : Text("EarbudCaseWaiting");
+        var caseHint = caseCharge is null ? Text("EarbudCaseRefreshHint")
+            : details?.CaseChargeIsLastKnown == true ? Text("EarbudCaseLastKnown") : null;
+        EarbudCaseReading.Update(BatterySymbol(caseCharge), model == GalaxyBudsModel.Buds ? null : caseLabel,
+            caseLabel, Localization.TextFontFamily, caseHint);
 
         EarbudNoiseCancellationButton.Visibility = pending || details?.NoiseCancellation.HasValue == true
             ? Visibility.Visible : Visibility.Collapsed;
@@ -46,9 +56,18 @@ public sealed partial class MusicsPage
             EarbudNoiseCancellationButton.IsChecked = confirmed;
         EarbudCommandProgress.IsActive = pending;
         EarbudCommandProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetItemStatus(EarbudNoiseCancellationButton,
-            pending ? Text("EarbudApplyingNoiseCancellation") : string.Empty);
+        EarbudNoiseIcon.Visibility = pending ? Visibility.Collapsed : Visibility.Visible;
+        EarbudNoiseStatus.Text = pending ? Text("EarbudNoiseApplying") :
+            details?.NoiseCancellation == true ? Text("EarbudNoiseOn") : Text("EarbudNoiseOff");
+        AutomationProperties.SetItemStatus(EarbudNoiseCancellationButton, pending
+            ? Text("EarbudApplyingNoiseCancellation") : EarbudNoiseStatus.Text);
         EarbudNoiseCancellationButton.IsEnabled = !ViewModel.IsAudioDeviceSwitchPending;
+        EarbudSpatialAudioTile.Visibility = model is GalaxyBudsModel.BudsLive or GalaxyBudsModel.BudsPro or
+            GalaxyBudsModel.Buds2 or GalaxyBudsModel.Buds2Pro or GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro or
+            GalaxyBudsModel.Buds4 or GalaxyBudsModel.Buds4Pro ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumn(EarbudSpatialAudioTile, EarbudNoiseCancellationButton.Visibility == Visibility.Visible ? 1 : 0);
+        Grid.SetColumnSpan(EarbudSpatialAudioTile, EarbudNoiseCancellationButton.Visibility == Visibility.Visible ? 1 : 2);
+        Grid.SetColumnSpan(EarbudNoiseCancellationButton, EarbudSpatialAudioTile.Visibility == Visibility.Visible ? 1 : 2);
     }
 
     private void SyncXboxHeadset(AudioDeviceItemViewModel? device)
@@ -58,16 +77,19 @@ public sealed partial class MusicsPage
         if (device is null || model is not XboxHeadsetModel headset) return;
 
         XboxHeadsetName.Text = XboxHeadsetModels.Name(headset);
+        XboxHeadsetName.FontFamily = Localization.TextFontFamily;
         UpdateEarbudProductImage(XboxHeadsetImage, XboxHeadsetModels.Photo(headset));
-        XboxHeadsetVolume.Text = device.OutputVolume is { } volume
-            ? OutputStateLabel(volume) : Text("AudioOutputVolumeUnavailable");
+        var volume = device.OutputVolume;
+        var volumeLabel = volume is { } state ? OutputStateLabel(state) : Text("AudioOutputVolumeUnavailable");
+        XboxHeadsetVolume.Update(volume?.IsSilent == true ? Symbol.SpeakerMute : Symbol.Speaker2,
+            volumeLabel, volumeLabel, Localization.TextFontFamily);
         var telemetry = device.DisplayTelemetry;
-        XboxHeadsetBattery.Visibility = headset == XboxHeadsetModel.Stereo1984 ? Visibility.Collapsed : Visibility.Visible;
-        XboxHeadsetBattery.Text = telemetry.BatteryPercent is byte charge
-            ? Localization.Format("MusicDetails/AudioOutputBattery", charge) : Text("HeadsetBatteryUnavailable");
-        XboxHeadsetSignal.Visibility = telemetry.SignalDbm.HasValue ? Visibility.Visible : Visibility.Collapsed;
-        XboxHeadsetSignal.Text = telemetry.SignalDbm is int dbm
-            ? Localization.Format("MusicDetails/AudioOutputSignalMeasurement", dbm) : string.Empty;
+        var chargeLabel = headset != XboxHeadsetModel.Stereo1984 && telemetry.BatteryPercent is byte charge
+            ? Localization.Format("MusicDetails/AudioOutputBattery", charge) : null;
+        XboxHeadsetBattery.Update(BatterySymbol(telemetry.BatteryPercent), chargeLabel, chargeLabel ?? string.Empty, Localization.TextFontFamily);
+        var signalLabel = telemetry.SignalDbm is int dbm
+            ? Localization.Format("MusicDetails/AudioOutputSignalMeasurement", dbm) : null;
+        XboxHeadsetSignal.Update(Symbol.WiFi, signalLabel, signalLabel ?? string.Empty, Localization.TextFontFamily);
     }
 
     private static void UpdateEarbudProductImage(Image image, string? uri)
@@ -77,25 +99,37 @@ public sealed partial class MusicsPage
             image.Source = new BitmapImage { DecodePixelHeight = 216, UriSource = new Uri(uri) };
     }
 
-    private string DescribeEarbud(EarbudStatus? status)
+    private void UpdateEarbudBadges(string side, EarbudStatus? status, byte? charge, HeadsetMetricBadge batteryBadge,
+        HeadsetMetricBadge placementBadge, HeadsetMetricBadge temperatureBadge)
     {
-        var placement = status?.Placement switch
+        var phase = status?.Placement switch
         {
             EarbudPlacement.Wearing => "EarbudWearing",
             EarbudPlacement.Idle => "EarbudIdle",
             EarbudPlacement.InCase or EarbudPlacement.ClosedCase => "EarbudInCase",
+            EarbudPlacement.Charging => "EarbudCharging",
             EarbudPlacement.Disconnected => "EarbudDisconnected",
-            _ => "EarbudUnknown"
+            _ => null
         };
-        var voltage = status?.Voltage is double volts
-            ? Localization.Format("MusicDetails/EarbudVoltage", volts) : Text("EarbudVoltageUnknown");
-        var temperature = status?.Temperature is double degrees
-            ? Localization.Format("MusicDetails/EarbudTemperature", degrees) : Text("EarbudTemperatureUnknown");
-        return $"{voltage}\n{temperature}\n{Text(placement)}";
+        var battery = charge is byte percent ? Localization.Format("MusicDetails/AudioOutputPercent", percent) : null;
+        var placement = phase is not null ? Text(phase) : null;
+        var temperature = status?.Temperature is double degrees ? Localization.Format("MusicDetails/EarbudTemperature", degrees) : null;
+        var font = Localization.TextFontFamily;
+        batteryBadge.Update(BatterySymbol(charge), battery, $"{side} · {battery}", font);
+        placementBadge.Update(status?.Placement == EarbudPlacement.Charging ? Symbol.Flash : Symbol.Headphones,
+            placement, $"{side} · {placement}", font);
+        temperatureBadge.Update(Symbol.Temperature, temperature, $"{side} · {temperature}", font);
     }
 
-    private string FormatEarbudPercentage(byte? value) =>
-        value is byte charge ? Localization.Format("MusicDetails/AudioOutputPercent", charge) : "—";
+    private static Symbol BatterySymbol(byte? charge) => charge switch
+    {
+        null => Symbol.BatteryWarning,
+        <= 15 => Symbol.Battery0,
+        <= 40 => Symbol.Battery4,
+        <= 70 => Symbol.Battery6,
+        <= 90 => Symbol.Battery8,
+        _ => Symbol.Battery10
+    };
 
     private async void EarbudNoiseCancellation_Click(object sender, RoutedEventArgs args)
     {

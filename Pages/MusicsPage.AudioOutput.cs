@@ -164,7 +164,7 @@ public sealed partial class MusicsPage
 
     private void ResizeAudioOutputMenu()
     {
-        const double minContentWidth = 252;
+        var minContentWidth = ViewModel.SelectedAudioDevice?.Endpoint.HasSeparateEarbudBatteries == true ? 328d : 252d;
         // Reserve room for the radio indicator, scrollbar, padding, signal and switch progress.
         const double rowChrome = 166;
         var titleWidth = _audioOutputItems.Values.Select(item => ((AudioOutputRow)item.Content).MeasureTitleWidth())

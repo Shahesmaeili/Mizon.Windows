@@ -11,6 +11,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     private bool _readingVolume;
     private long _leftBatteryReadAt;
     private long _rightBatteryReadAt;
+    private long _caseReadAt;
     private int _failedVolumeReads;
 
     public required string Id { get; init; }
@@ -20,6 +21,28 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     internal PlaybackAccessorySnapshot? AccessoryDetails { get => field; set => SetField(ref field, value); }
     internal GalaxyBudsFinish? ReportedEarbudFinish { get; set; }
     internal long AccessoryUpdatedAt { get; set; }
+
+    internal void AcceptAccessorySnapshot(PlaybackAccessorySnapshot snapshot, long now, long freshnessMilliseconds)
+    {
+        if (snapshot.CaseCharge.HasValue && !snapshot.CaseChargeIsLastKnown)
+            _caseReadAt = now;
+        if (AccessoryDetails is { } previous && now - AccessoryUpdatedAt < freshnessMilliseconds)
+        {
+            if (!snapshot.CaseCharge.HasValue && previous.CaseCharge.HasValue && now - _caseReadAt < freshnessMilliseconds)
+                snapshot = snapshot with { CaseCharge = previous.CaseCharge, CaseChargeIsLastKnown = true };
+            snapshot = snapshot with
+            {
+                Left = snapshot.Left with { Temperature = snapshot.Left.Temperature ?? previous.Left.Temperature,
+                    Voltage = snapshot.Left.Voltage ?? previous.Left.Voltage },
+                Right = snapshot.Right with { Temperature = snapshot.Right.Temperature ?? previous.Right.Temperature,
+                    Voltage = snapshot.Right.Voltage ?? previous.Right.Voltage },
+                NoiseCancellation = snapshot.NoiseCancellation ?? previous.NoiseCancellation
+            };
+        }
+        AccessoryUpdatedAt = now;
+        if (snapshot.Finish is { } finish) ReportedEarbudFinish = finish;
+        AccessoryDetails = snapshot;
+    }
     internal BluetoothAudioTelemetry DisplayTelemetry
     {
         get

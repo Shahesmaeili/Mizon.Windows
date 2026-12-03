@@ -1,0 +1,15 @@
+<UserControl x:Class="Mizon.Windows.Controls.TrackDetails.HeadsetMetricBadge"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:icon="using:FluentIcons.WinUI"
+    IsTabStop="False" Visibility="Collapsed">
+    <Border Padding="6,3" MinHeight="23" CornerRadius="6" Background="{ThemeResource ControlFillColorSecondaryBrush}"
+            BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" HorizontalAlignment="Center">
+            <icon:SymbolIcon x:Name="MetricIcon" FontSize="13" VerticalAlignment="Center"
+                             Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw"/>
+            <TextBlock x:Name="MetricValue" Grid.Column="1" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                       TextWrapping="Wrap" TextReadingOrder="DetectFromContent"/>
+        </Grid>
+    </Border>
+</UserControl>

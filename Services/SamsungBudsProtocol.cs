@@ -6,6 +6,7 @@ namespace Mizon.Windows.Services;
 // Buds3 serial protocol field layout corroborated by GalaxyBudsClient.
 internal static class SamsungBudsProtocol
 {
+    internal const byte LiveStatus = 96;
     internal const byte Status = 97;
     internal const byte Diagnostics = 38;
     internal const byte NoiseMode = 120;
@@ -61,6 +62,46 @@ internal static class SamsungBudsProtocol
         return new(left, right, payload[7] is > 0 and <= 100 ? payload[7] : null, noise, Model: model, Finish: finish);
     }
 
+    internal static PlaybackAccessorySnapshot? ApplyStatus(byte command, ReadOnlySpan<byte> payload,
+        PlaybackAccessorySnapshot? previous, GalaxyBudsModel? hint, bool legacy)
+    {
+        var update = command switch
+        {
+            Status => ReadStatus(payload, previous?.Model ?? hint, legacy),
+            LiveStatus => ReadLiveStatus(payload, previous?.Model ?? hint, legacy),
+            _ => null
+        };
+        if (previous is not { } last || update is not { } current) return update;
+
+        return current with
+        {
+            Left = current.Left with { Temperature = last.Left.Temperature, Voltage = last.Left.Voltage },
+            Right = current.Right with { Temperature = last.Right.Temperature, Voltage = last.Right.Voltage },
+            CaseCharge = current.CaseCharge ?? last.CaseCharge,
+            CaseChargeIsLastKnown = current.CaseCharge is null && last.CaseCharge.HasValue,
+            NoiseCancellation = current.NoiseCancellation ?? last.NoiseCancellation,
+            Model = current.Model ?? last.Model,
+            Finish = current.Finish ?? last.Finish
+        };
+    }
+
+    private static PlaybackAccessorySnapshot? ReadLiveStatus(ReadOnlySpan<byte> payload, GalaxyBudsModel? model, bool legacy)
+    {
+        if (payload.Length < (legacy ? 6 : 7)) return null;
+        var placement = payload[5];
+        var left = legacy ? ((placement & 16) != 0 ? EarbudPlacement.Wearing : EarbudPlacement.Idle) : Placement(placement >> 4);
+        var right = legacy ? ((placement & 1) != 0 ? EarbudPlacement.Wearing : EarbudPlacement.Idle) : Placement(placement & 15);
+        if (payload.Length >= 8 && model is GalaxyBudsModel.Buds2 or GalaxyBudsModel.Buds2Pro or
+            GalaxyBudsModel.BudsFe or GalaxyBudsModel.BudsCore or GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro or
+            GalaxyBudsModel.Buds3Fe or GalaxyBudsModel.Buds4 or GalaxyBudsModel.Buds4Pro)
+        {
+            if ((payload[7] & 16) != 0) left = EarbudPlacement.Charging;
+            if ((payload[7] & 4) != 0) right = EarbudPlacement.Charging;
+        }
+        return new(new(Percent(payload[1]), left), new(Percent(payload[2]), right),
+            !legacy && payload[6] is > 0 and <= 100 ? payload[6] : null, null, Model: model);
+    }
+
     private static GalaxyBudsFinish? ReadFinish(ReadOnlySpan<byte> payload, int offset, bool budsPlus)
     {
         if (payload.Length < offset + 4) return null;
@@ -85,8 +126,10 @@ internal static class SamsungBudsProtocol
             if (payload.Length < 89) return snapshot;
             return snapshot with
             {
-                Left = snapshot.Left with { Temperature = LegacyValue(payload[33..], -30, 100), Voltage = LegacyValue(payload[57..], 2, 5) },
-                Right = snapshot.Right with { Temperature = LegacyValue(payload[41..], -30, 100), Voltage = LegacyValue(payload[81..], 2, 5) }
+                Left = snapshot.Left with { Temperature = LegacyValue(payload[33..], -30, 100) ?? snapshot.Left.Temperature,
+                    Voltage = LegacyValue(payload[57..], 2, 5) ?? snapshot.Left.Voltage },
+                Right = snapshot.Right with { Temperature = LegacyValue(payload[41..], -30, 100) ?? snapshot.Right.Temperature,
+                    Voltage = LegacyValue(payload[81..], 2, 5) ?? snapshot.Right.Voltage }
             };
         }
 
@@ -94,8 +137,10 @@ internal static class SamsungBudsProtocol
         if (payload.Length < versionBytes + 49) return snapshot;
         return snapshot with
         {
-            Left = snapshot.Left with { Temperature = Temperature(payload[(versionBytes + 35)..]), Voltage = Voltage(payload[(versionBytes + 41)..]) },
-            Right = snapshot.Right with { Temperature = Temperature(payload[(versionBytes + 37)..]), Voltage = Voltage(payload[(versionBytes + 47)..]) }
+            Left = snapshot.Left with { Temperature = Temperature(payload[(versionBytes + 35)..]) ?? snapshot.Left.Temperature,
+                Voltage = Voltage(payload[(versionBytes + 41)..]) ?? snapshot.Left.Voltage },
+            Right = snapshot.Right with { Temperature = Temperature(payload[(versionBytes + 37)..]) ?? snapshot.Right.Temperature,
+                Voltage = Voltage(payload[(versionBytes + 47)..]) ?? snapshot.Right.Voltage }
         };
     }
 

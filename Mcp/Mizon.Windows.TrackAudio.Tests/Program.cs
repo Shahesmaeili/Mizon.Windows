@@ -6,11 +6,12 @@ using Windows.Media.Devices;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
-if (args.Contains("--read-accessories"))
+var watchAccessories = args.Contains("--watch-accessories");
+if (args.Contains("--read-accessories") || watchAccessories)
 {
     List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
     var devices = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
-    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(watchAccessories ? 26 : 12));
     var started = Stopwatch.GetTimestamp();
     var standardTask = BluetoothBatteryReader.ReadAsync(devices.Select(device => device.Id).ToArray(), timeout.Token);
     var tested = 0;
@@ -19,6 +20,24 @@ if (args.Contains("--read-accessories"))
     {
         var (device, endpoint) = group.FirstOrDefault(entry => !entry.Endpoint.IsHandsFree);
         if (device is null || endpoint is not { AccessoryDriver: { } driver, BluetoothContainer: Guid container }) continue;
+        if (watchAccessories)
+        {
+            if (!driver.HasSeparateEarbudBatteries) continue;
+            tested++;
+            var received = 0;
+            var watchProgress = new Progress<PlaybackAccessorySnapshot>(snapshot =>
+            {
+                Interlocked.Increment(ref received);
+                Console.WriteLine($"{Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms, " +
+                    $"left={snapshot.Left.Placement}/{snapshot.Left.Charge}%/{snapshot.Left.Temperature}°C/{snapshot.Left.Voltage} V, " +
+                    $"right={snapshot.Right.Placement}/{snapshot.Right.Charge}%/{snapshot.Right.Temperature}°C/{snapshot.Right.Voltage} V, " +
+                    $"case={snapshot.CaseCharge}%, last-known={snapshot.CaseChargeIsLastKnown}");
+            });
+            try { await driver.WatchAsync(container, watchProgress, timeout.Token); }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
+            if (Volatile.Read(ref received) == 0) throw new InvalidOperationException("The selected earbuds sent no notifications.");
+            break;
+        }
         tested++;
         var standard = driver.HasSeparateEarbudBatteries ? default : (await standardTask).GetValueOrDefault(device.Id);
         var partial = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -76,15 +76,16 @@
   <data name="EarbudLeft" xml:space="preserve"><value>Left earbud</value></data>
   <data name="EarbudRight" xml:space="preserve"><value>Right earbud</value></data>
   <data name="EarbudsCase" xml:space="preserve"><value>Case</value></data>
-  <data name="EarbudVoltage" xml:space="preserve"><value>{0:F2} V</value></data>
   <data name="EarbudTemperature" xml:space="preserve"><value>{0:F2} °C</value></data>
-  <data name="EarbudVoltageUnknown" xml:space="preserve"><value>— V</value></data>
-  <data name="EarbudTemperatureUnknown" xml:space="preserve"><value>— °C</value></data>
+  <data name="EarbudCasePercent" xml:space="preserve"><value>Case · {0}%</value></data>
+  <data name="EarbudCaseWaiting" xml:space="preserve"><value>Case · Waiting for charge</value></data>
+  <data name="EarbudCaseRefreshHint" xml:space="preserve"><value>Open the case with an earbud inside so it can report its charge.</value></data>
+  <data name="EarbudCaseLastKnown" xml:space="preserve"><value>Last charge reported by this case.</value></data>
   <data name="EarbudWearing" xml:space="preserve"><value>Wearing</value></data>
   <data name="EarbudIdle" xml:space="preserve"><value>Not worn</value></data>
   <data name="EarbudInCase" xml:space="preserve"><value>In case</value></data>
+  <data name="EarbudCharging" xml:space="preserve"><value>Charging</value></data>
   <data name="EarbudDisconnected" xml:space="preserve"><value>Disconnected</value></data>
-  <data name="EarbudUnknown" xml:space="preserve"><value>Position unavailable</value></data>
   <data name="EarbudNoiseCancellation" xml:space="preserve"><value>Noise cancellation</value></data>
   <data name="EarbudNoiseCancellationFailed" xml:space="preserve"><value>The earbuds didn’t confirm the change.</value></data>
   <data name="AudioOutputBattery" xml:space="preserve"><value>Battery {0}%</value></data>
@@ -183,7 +184,11 @@
   <data name="AudioOutputSwitching" xml:space="preserve"><value>Switching playback device</value></data>
   <data name="AudioOutputVolumeApplying" xml:space="preserve"><value>Changing device volume</value></data>
   <data name="EarbudApplyingNoiseCancellation" xml:space="preserve"><value>Waiting for the earbuds to confirm noise cancellation</value></data>
+  <data name="EarbudNoiseApplying" xml:space="preserve"><value>Applying…</value></data>
+  <data name="EarbudNoiseOn" xml:space="preserve"><value>On</value></data>
+  <data name="EarbudNoiseOff" xml:space="preserve"><value>Off</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>360 Audio</value></data>
-  <data name="EarbudSpatialAudioUnavailable" xml:space="preserve"><value>Samsung 360 Audio requires a supported Samsung host.</value></data>
+  <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>Unavailable on this host</value></data>
+  <data name="EarbudSpatialAudioUnavailable" xml:space="preserve"><value>The earbuds have a head-motion sensor. 360° playback requires the host to render audio using that motion. This playback shortcut has no Samsung 360 Audio renderer.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>Headset battery unavailable</value></data>
 </root>

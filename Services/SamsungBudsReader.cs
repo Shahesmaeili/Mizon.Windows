@@ -20,12 +20,20 @@ internal static class SamsungBudsReader
     private const int AddressInUse = unchecked((int)0x80072740);
     private static readonly List<string> Properties = [ContainerProperty];
     private static readonly RfcommServiceId ModernService = RfcommServiceId.FromUuid(new Guid("2E73A4AD-332D-41FC-90E2-16BEF06523F2"));
+    private static readonly RfcommServiceId StandardBudsService = RfcommServiceId.FromUuid(new Guid("00001101-0000-1000-8000-00805F9B34FB"));
     private static readonly RfcommServiceId LegacyService = RfcommServiceId.FromUuid(new Guid("00001102-0000-1000-8000-00805F9B34FD"));
-    private static readonly RfcommServiceId[] ConfigurationServices = [ModernService, RfcommServiceId.SerialPort, LegacyService];
+    private static readonly RfcommServiceId[] ConfigurationServices = [ModernService, StandardBudsService, LegacyService, RfcommServiceId.SerialPort];
     private static readonly SemaphoreSlim Channel = new(1, 1);
 
-    internal static async Task<PlaybackAccessorySnapshot?> ReadAsync(Guid container, bool? setNoiseCancellation, CancellationToken token,
-        IProgress<PlaybackAccessorySnapshot>? progress = null)
+    internal static Task<PlaybackAccessorySnapshot?> ReadAsync(Guid container, bool? setNoiseCancellation, CancellationToken token,
+        IProgress<PlaybackAccessorySnapshot>? progress = null) =>
+        RunAsync(container, setNoiseCancellation, watch: false, token, progress);
+
+    internal static Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token) =>
+        RunAsync(container, null, watch: true, token, progress);
+
+    private static async Task<PlaybackAccessorySnapshot?> RunAsync(Guid container, bool? setNoiseCancellation, bool watch,
+        CancellationToken token, IProgress<PlaybackAccessorySnapshot>? progress)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
         budget.CancelAfter(TimeSpan.FromSeconds(4));
@@ -52,41 +60,78 @@ internal static class SamsungBudsReader
             using var output = new DataWriter(socket.OutputStream);
             var header = new byte[3];
             var body = new byte[1024];
-            for (var packet = 0; packet < 48; packet++)
+            Task? diagnosticsRefresh = null;
+            var noiseSent = false;
+            try
             {
-                await input.ReadExactlyAsync(header.AsMemory(0, 1), deadline).ConfigureAwait(false);
-                if (header[0] != (legacy ? SamsungBudsProtocol.LegacyStart : SamsungBudsProtocol.Start)) continue;
-                await input.ReadExactlyAsync(header.AsMemory(1, 2), deadline).ConfigureAwait(false);
-                var framing = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(1));
-                var size = (legacy ? header[2] : framing & 0x3FF) + 1;
-                await input.ReadExactlyAsync(body.AsMemory(0, size), deadline).ConfigureAwait(false);
-                if ((!legacy && (framing & 0x2000) != 0) || !SamsungBudsProtocol.IsValidBody(body.AsSpan(0, size), legacy)) continue;
-                var payload = body.AsSpan(1, size - 4);
-
-                if (snapshot is null && body[0] == SamsungBudsProtocol.Status)
+                while (true)
                 {
-                    snapshot = SamsungBudsProtocol.ReadStatus(payload, hint, legacy);
-                    if (snapshot is not { } current) continue;
-                    if (setNoiseCancellation is bool wanted)
+                    await input.ReadExactlyAsync(header.AsMemory(0, 1), deadline).ConfigureAwait(false);
+                    if (header[0] != (legacy ? SamsungBudsProtocol.LegacyStart : SamsungBudsProtocol.Start)) continue;
+                    await input.ReadExactlyAsync(header.AsMemory(1, 2), deadline).ConfigureAwait(false);
+                    var framing = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(1));
+                    var size = (legacy ? header[2] : framing & 0x3FF) + 1;
+                    await input.ReadExactlyAsync(body.AsMemory(0, size), deadline).ConfigureAwait(false);
+                    if ((!legacy && (framing & 0x2000) != 0) || !SamsungBudsProtocol.IsValidBody(body.AsSpan(0, size), legacy)) continue;
+                    var command = body[0];
+                    var payload = body.AsSpan(1, size - 4);
+
+                    if (SamsungBudsProtocol.ApplyStatus(command, payload, snapshot, hint, legacy) is { } current)
                     {
-                        if (current.NoiseCancellation == wanted) return current;
-                        if (current.NoiseCancellation is null) return null;
-                        var command = current.Model == GalaxyBudsModel.BudsLive
-                            ? SamsungBudsProtocol.LiveNoiseReduction : SamsungBudsProtocol.NoiseMode;
-                        await SendAsync(output, command, wanted ? (byte)1 : (byte)0, legacy, deadline).ConfigureAwait(false);
+                        var initialize = snapshot is null;
+                        snapshot = current;
+                        if (setNoiseCancellation is bool wanted)
+                        {
+                            if (command != SamsungBudsProtocol.Status) continue;
+                            if (current.NoiseCancellation == wanted) return current;
+                            if (current.NoiseCancellation is null) return null;
+                            if (noiseSent) continue;
+                            await SendAsync(output, current.Model == GalaxyBudsModel.BudsLive
+                                ? SamsungBudsProtocol.LiveNoiseReduction : SamsungBudsProtocol.NoiseMode,
+                                wanted ? (byte)1 : (byte)0, legacy, deadline).ConfigureAwait(false);
+                            noiseSent = true;
+                        }
+                        else
+                        {
+                            progress?.Report(current);
+                            if (!initialize) continue;
+                            await SendAsync(output, SamsungBudsProtocol.Diagnostics, null, legacy, deadline).ConfigureAwait(false);
+                            if (watch)
+                            {
+                                budget.CancelAfter(Timeout.InfiniteTimeSpan);
+                                diagnosticsRefresh = RefreshDiagnosticsAsync(output, legacy, budget);
+                            }
+                        }
+                        continue;
                     }
-                    else
+
+                    if (snapshot is not { } status) continue;
+                    if (setNoiseCancellation is null && command == SamsungBudsProtocol.Diagnostics)
                     {
-                        progress?.Report(current);
-                        await SendAsync(output, SamsungBudsProtocol.Diagnostics, null, legacy, deadline).ConfigureAwait(false);
+                        snapshot = SamsungBudsProtocol.WithDiagnostics(status, payload);
+                        if (!watch) return snapshot;
+                        progress?.Report(snapshot.Value);
+                    }
+                    else if (NoiseConfirmation(command, payload, status.Model) is bool confirmed)
+                    {
+                        if (setNoiseCancellation is bool wanted)
+                        {
+                            if (noiseSent && confirmed == wanted) return status with { NoiseCancellation = confirmed };
+                        }
+                        else
+                        {
+                            snapshot = status with { NoiseCancellation = confirmed };
+                            progress?.Report(snapshot.Value);
+                        }
                     }
                 }
-                else if (snapshot is { } status)
+            }
+            finally
+            {
+                if (diagnosticsRefresh is not null)
                 {
-                    if (setNoiseCancellation is null && body[0] == SamsungBudsProtocol.Diagnostics)
-                        return SamsungBudsProtocol.WithDiagnostics(status, payload);
-                    if (setNoiseCancellation is bool wanted && NoiseConfirmation(body[0], payload, status.Model) == wanted)
-                        return status with { NoiseCancellation = wanted };
+                    budget.Cancel();
+                    await diagnosticsRefresh.ConfigureAwait(false);
                 }
             }
         }
@@ -100,6 +145,22 @@ internal static class SamsungBudsReader
             if (acquired) Channel.Release();
         }
         return setNoiseCancellation is null ? snapshot : null;
+    }
+
+    private static async Task RefreshDiagnosticsAsync(DataWriter output, bool legacy, CancellationTokenSource session)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(12));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(session.Token).ConfigureAwait(false))
+            {
+                using var writeDeadline = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+                writeDeadline.CancelAfter(TimeSpan.FromSeconds(2));
+                await SendAsync(output, SamsungBudsProtocol.Diagnostics, null, legacy, writeDeadline.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { session.Cancel(); }
+        catch (Exception error) when (BluetoothBatteryReader.IsDeviceError(error)) { session.Cancel(); }
     }
 
     private static bool? NoiseConfirmation(byte command, ReadOnlySpan<byte> payload, GalaxyBudsModel? model)

@@ -56,7 +56,7 @@ internal static partial class Program
                 "A missing side preserves the known two-earbud layout through the pipe");
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { LeftEarbud: { Charge: 0, Placement: "InCase", Voltage: 4.3, TemperatureCelsius: 35.9 },
-                    RightEarbud: { Placement: "Wearing", Voltage: null }, EarbudCaseCharge: 98, EarbudNoiseCancellation: false,
+                    RightEarbud: { Placement: "Wearing", Voltage: null }, EarbudCaseCharge: 98, EarbudCaseChargeLastKnown: true, EarbudNoiseCancellation: false,
                     PlaybackAccessoryModel: "Buds3", PlaybackAccessoryFinish: "Buds3White" },
                 "Accessory diagnostics and unknown measurements survive scoped readback");
             await host.Ui(() => host.MusicDetailsPage.AudioCommandPending = true);
@@ -285,6 +285,7 @@ internal static partial class Program
             LeftEarbud = HeadphonesAttached ? new(0, "InCase", 4.3, 35.9) : null,
             RightEarbud = HeadphonesAttached ? new(RightBatteryUnavailable ? null : (byte)78, "Wearing", null, null) : null,
             EarbudCaseCharge = HeadphonesAttached ? (byte)98 : null,
+            EarbudCaseChargeLastKnown = HeadphonesAttached,
             EarbudNoiseCancellation = HeadphonesAttached ? NoiseCancellation : null,
             EarbudNoiseCancellationPending = AudioCommandPending,
             PlaybackAccessoryModel = HeadphonesAttached ? "Buds3" : null,

@@ -99,11 +99,6 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
     };
     page.AudioDevices.Add(device);
     page.SetAudioOutputMenuOpen(true);
-    await WaitForAsync(() => device.AccessoryDetails?.Left.Charge == 81);
-    Check(!BluetoothBatteryReader.Cancelled.Task.IsCompleted && device.AccessoryDetails?.Left.Temperature is null,
-        "headphone basic status arrives while the general scan and temperatures are still pending");
-    SamsungBudsReader.Diagnostics.SetResult();
-    await WaitForAsync(() => device.AccessoryDetails?.Left.Temperature == 35);
 
     var completeSwitch = page.DelayNextDeviceSwitch();
     var switching = page.SelectAudioDeviceAsync(device);
@@ -112,6 +107,16 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
     completeSwitch.SetResult();
     Check(await switching && page.PendingAudioDevice is null && page.SelectedAudioDevice == device,
         "the selected row updates after the switch");
+
+    await WaitForAsync(() => device.AccessoryDetails?.Left.Charge == 81);
+    Check(!BluetoothBatteryReader.Cancelled.Task.IsCompleted && device.AccessoryDetails?.Left.Temperature is null,
+        "headphone basic status arrives while the general scan and temperatures are still pending");
+    SamsungBudsReader.Diagnostics.SetResult();
+    await WaitForAsync(() => device.AccessoryDetails?.Left.Temperature == 35);
+    SamsungBudsReader.LiveUpdate.SetResult();
+    await WaitForAsync(() => device.AccessoryDetails?.Left.Placement == EarbudPlacement.Idle);
+    Check(device.AccessoryDetails is { Left.Temperature: 35, CaseCharge: 60, CaseChargeIsLastKnown: true },
+        "live wear notifications retain valid temperature and the last known case charge");
 
     var confirmed = new AudioEndpointVolumeState(58, false);
     device.AcceptVolume(confirmed);
@@ -153,6 +158,8 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
     Check(page.PendingHeadsetDevice is null && device.AccessoryDetails?.NoiseCancellation == true,
         "cancellation releases the command and cannot change the confirmed value");
     Check(await page.SelectAudioDeviceAsync(selected), "the starting endpoint can be reselected");
+    await SamsungBudsReader.WatchClosed.Task.WaitAsync(TimeSpan.FromSeconds(1));
+    Check(device.AccessoryDetails?.Left.Charge != 17, "a notification queued during watch cancellation is ignored");
     page.AudioDevices.Remove(device);
     Console.WriteLine("Basic status is independent of diagnostics and the standard scan. Device selection and ANC pending lifecycles passed.");
 
@@ -200,6 +207,17 @@ static void CheckAccessoryPackets()
     var snapshot = SamsungBudsProtocol.ReadStatus(status, GalaxyBudsModel.Buds3) ?? throw new Exception("Missing state.");
     Check(snapshot is { Left: { Charge: 93, Placement: EarbudPlacement.InCase }, Right: { Charge: 83, Placement: EarbudPlacement.Wearing },
             CaseCharge: 98, NoiseCancellation: true }, "Bluetooth status separates batteries, position, case and ANC");
+    var changed = SamsungBudsProtocol.ApplyStatus(SamsungBudsProtocol.LiveStatus, [0, 94, 83, 1, 0, 0x31, 39, 0x10],
+        snapshot, GalaxyBudsModel.Buds3, legacy: false);
+    Check(changed is { Left: { Charge: 94, Placement: EarbudPlacement.Charging }, Right.Placement: EarbudPlacement.Wearing,
+        CaseCharge: 39, CaseChargeIsLastKnown: false, NoiseCancellation: true },
+        "the live event uses its own case and placement offsets without overwriting ANC");
+    var noCaseFrame = SamsungBudsProtocol.ApplyStatus(SamsungBudsProtocol.LiveStatus, [0, 94, 83, 1, 0, 0x21, 101, 0],
+        changed, GalaxyBudsModel.Buds3, legacy: false);
+    Check(noCaseFrame is { Left.Placement: EarbudPlacement.Idle, CaseCharge: 39, CaseChargeIsLastKnown: true },
+        "in-ear status changes when the case is unavailable and the last genuine charge is retained");
+    Check(SamsungBudsProtocol.ApplyStatus(SamsungBudsProtocol.LiveStatus, [0, 94], changed, GalaxyBudsModel.Buds3, legacy: false) is null,
+        "a truncated notification cannot replace the last valid frame");
     var data = new byte[69];
     Check(SamsungBudsProtocol.WithDiagnostics(snapshot, data).Left.Voltage is null &&
         SamsungBudsProtocol.WithDiagnostics(snapshot, data).Right.Temperature is null, "unavailable sensor data never becomes a zero measurement");

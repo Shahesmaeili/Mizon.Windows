@@ -16,6 +16,8 @@ Bluetooth output changes release the previous audio graph before opening the nex
 See the [device readings and hardware checks](tasks/2026-12-03-playback-device-telemetry.md).
 The [accessory driver handoff](tasks/2026-12-03-bluetooth-accessory-drivers.md)
 records the tested Buds3 diagnostics and Xbox Bluetooth capability boundaries.
+The [live Buds telemetry follow-up](tasks/2026-12-03-live-buds-telemetry.md)
+records case battery verification, the new badges and the 360 Audio boundary.
 
 ## Inline music video stage
 

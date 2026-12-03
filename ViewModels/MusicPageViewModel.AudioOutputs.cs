@@ -26,7 +26,6 @@ public partial class MusicPageViewModel
     private long _nextBluetoothRead;
     private long _nextAccessoryRead;
     private long _bluetoothExpiresAt;
-    private long _earbudCommandRevision;
     private CancellationTokenSource? _earbudCommand;
     private string? _preferredAudioDeviceId;
     private Guid? _preferredBluetoothContainer;
@@ -38,7 +37,12 @@ public partial class MusicPageViewModel
     public AudioDeviceItemViewModel? SelectedAudioDevice
     {
         get => field;
-        private set => SetField(ref field, value);
+        private set
+        {
+            if (!SetField(ref field, value)) return;
+            CancelAccessoryWatch();
+            RefreshAccessoryIfDue();
+        }
     }
 
     internal AudioDeviceItemViewModel? PendingAudioDevice
@@ -191,17 +195,19 @@ public partial class MusicPageViewModel
         else
         {
             _earbudCommand?.Cancel();
-            if (_accessoryRead is { } accessory)
-            {
-                _nextAccessoryRead = 0;
-                accessory.Cancel();
-            }
+            CancelAccessoryWatch();
             if (_bluetoothRead is { } pending)
             {
                 _nextBluetoothRead = 0;
                 pending.Cancel();
             }
         }
+    }
+
+    private void CancelAccessoryWatch()
+    {
+        _nextAccessoryRead = 0;
+        _accessoryRead?.Cancel();
     }
 
     private void AudioDeviceDetailsTimer_Tick(DispatcherQueueTimer sender, object args) =>
@@ -284,64 +290,35 @@ public partial class MusicPageViewModel
 
     private void RefreshAccessoryIfDue()
     {
-        if (!_audioOutputMenuOpen || _accessoryRead is not null || _earbudCommand is not null ||
-            Environment.TickCount64 < _nextAccessoryRead)
+        if (!_audioOutputMenuOpen || IsAudioDeviceSwitchPending || _accessoryRead is not null || _earbudCommand is not null ||
+            Environment.TickCount64 < _nextAccessoryRead || _audioRenderLifetime is not { } lifetime ||
+            SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { HasSeparateEarbudBatteries: true } driver,
+                BluetoothContainer: Guid container } } selected)
             return;
 
-        var devices = AudioDevices.Where(device => device.Endpoint.AccessoryDriver is not null).ToArray();
-        if (devices.Length == 0) return;
-        _nextAccessoryRead = Environment.TickCount64 + 8_000;
-        _accessoryRead = new(TimeSpan.FromSeconds(5));
-        _ = RefreshAccessoriesAsync(devices, _accessoryRead);
+        _accessoryRead = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        _ = WatchAccessoryAsync(selected, driver, container, _accessoryRead);
     }
 
-    private async Task RefreshAccessoriesAsync(AudioDeviceItemViewModel[] devices, CancellationTokenSource request)
+    private async Task WatchAccessoryAsync(AudioDeviceItemViewModel device, IPlaybackAccessoryDriver driver, Guid container,
+        CancellationTokenSource request)
     {
-        try { await Task.WhenAll(devices.Select(device => RefreshAccessoryAsync(device, _audioRenderDeviceWatcher, request.Token))); }
-        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        var token = request.Token;
+        var progress = new Progress<PlaybackAccessorySnapshot>(snapshot =>
+        {
+            if (_accessoryRead != request || token.IsCancellationRequested || SelectedAudioDevice != device || !_audioOutputMenuOpen)
+                return;
+            device.AcceptAccessorySnapshot(snapshot, Environment.TickCount64, BluetoothFreshnessMilliseconds);
+        });
+        try { await Task.Run(() => driver.WatchAsync(container, progress, token), token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { AppLog.Error("Unable to read Bluetooth accessory details.", error); }
         finally
         {
             _accessoryRead = null;
             request.Dispose();
-            if (_nextAccessoryRead == 0) RefreshAccessoryIfDue();
-        }
-    }
-
-    private async Task RefreshAccessoryAsync(AudioDeviceItemViewModel device, DeviceWatcher? watcher, CancellationToken token)
-    {
-        if (device.Endpoint is not { AccessoryDriver: { } driver, BluetoothContainer: Guid container }) return;
-        var revision = _earbudCommandRevision;
-        var standard = device.Telemetry;
-        var readFinished = false;
-        var progress = new Progress<PlaybackAccessorySnapshot>(partial =>
-        {
-            if (readFinished) return;
-            if (device.AccessoryDetails is { } previous)
-            {
-                partial = partial with
-                {
-                    Left = partial.Left with { Temperature = previous.Left.Temperature, Voltage = previous.Left.Voltage },
-                    Right = partial.Right with { Temperature = previous.Right.Temperature, Voltage = previous.Right.Voltage }
-                };
-            }
-            Publish(partial);
-        });
-        try
-        {
-            var details = await Task.Run(async () => await driver.ReadAsync(container, standard, token, progress), token);
-            if (details is { } current) Publish(current);
-        }
-        finally { readFinished = true; }
-
-        void Publish(PlaybackAccessorySnapshot snapshot)
-        {
-            if (token.IsCancellationRequested || watcher != _audioRenderDeviceWatcher || !_audioOutputMenuOpen ||
-                revision != _earbudCommandRevision || !AudioDevices.Contains(device))
-                return;
-            device.AccessoryUpdatedAt = Environment.TickCount64;
-            if (snapshot.Finish is { } finish) device.ReportedEarbudFinish = finish;
-            device.AccessoryDetails = snapshot;
+            if (token.IsCancellationRequested) RefreshAccessoryIfDue();
+            else _nextAccessoryRead = Environment.TickCount64 + 2_000;
         }
     }
 
@@ -362,11 +339,10 @@ public partial class MusicPageViewModel
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
         _earbudCommand = request;
-        _earbudCommandRevision++;
         PendingHeadsetDevice = selected;
         try
         {
-            _accessoryRead?.Cancel();
+            CancelAccessoryWatch();
             var applied = await Task.Run(async () => await driver.SetNoiseCancellationAsync(container, enabled, request.Token), request.Token);
             request.Token.ThrowIfCancellationRequested();
             if (SelectedAudioDevice != selected || applied is not { } result)
@@ -419,6 +395,7 @@ public partial class MusicPageViewModel
         finally
         {
             PendingAudioDevice = null;
+            RefreshAccessoryIfDue();
             if (IsAudioDeviceListReady && SelectedAudioDevice is null && !AudioDevices.Contains(device))
                 SelectDefaultAudioDevice();
         }

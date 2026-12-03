@@ -4,14 +4,14 @@ using System.Threading.Tasks;
 
 namespace Mizon.Windows.Services;
 
-internal enum EarbudPlacement { Disconnected, Wearing, Idle, InCase, ClosedCase }
+internal enum EarbudPlacement { Disconnected, Wearing, Idle, InCase, ClosedCase, Charging }
 
 internal readonly record struct EarbudStatus(byte? Charge, EarbudPlacement? Placement,
     double? Voltage = null, double? Temperature = null);
 
 internal readonly record struct PlaybackAccessorySnapshot(
     EarbudStatus Left, EarbudStatus Right, byte? CaseCharge, bool? NoiseCancellation,
-    byte? DeviceCharge = null, GalaxyBudsModel? Model = null, GalaxyBudsFinish? Finish = null);
+    byte? DeviceCharge = null, GalaxyBudsModel? Model = null, GalaxyBudsFinish? Finish = null, bool CaseChargeIsLastKnown = false);
 
 internal readonly record struct EarbudProductImages(string? Left, string? Right, string? Pair = null);
 
@@ -22,6 +22,8 @@ internal interface IPlaybackAccessoryDriver
     EarbudProductImages? GetProductImages(GalaxyBudsFinish? finish) => null;
     ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
         IProgress<PlaybackAccessorySnapshot>? progress = null);
+    Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token) =>
+        Task.CompletedTask;
     ValueTask<PlaybackAccessorySnapshot?> SetNoiseCancellationAsync(Guid container, bool enabled, CancellationToken token) =>
         ValueTask.FromResult<PlaybackAccessorySnapshot?>(null);
 }
@@ -54,6 +56,8 @@ internal static class PlaybackAccessoryDrivers
         public ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
             IProgress<PlaybackAccessorySnapshot>? progress = null) =>
             new(SamsungBudsReader.ReadAsync(container, null, token, progress));
+        public Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token) =>
+            SamsungBudsReader.WatchAsync(container, progress, token);
         public ValueTask<PlaybackAccessorySnapshot?> SetNoiseCancellationAsync(Guid container, bool enabled, CancellationToken token) =>
             new(SamsungBudsReader.ReadAsync(container, enabled, token));
     }

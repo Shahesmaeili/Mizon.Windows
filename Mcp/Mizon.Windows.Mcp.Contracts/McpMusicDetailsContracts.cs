@@ -40,6 +40,7 @@ public sealed record McpMusicDetailsState
     public McpEarbudStatus? LeftEarbud { get; init; }
     public McpEarbudStatus? RightEarbud { get; init; }
     public byte? EarbudCaseCharge { get; init; }
+    public bool EarbudCaseChargeLastKnown { get; init; }
     public bool? EarbudNoiseCancellation { get; init; }
     public bool EarbudNoiseCancellationPending { get; init; }
     public string? PlaybackAccessoryModel { get; init; }
