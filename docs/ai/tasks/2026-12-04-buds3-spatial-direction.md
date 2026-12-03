@@ -3,6 +3,9 @@
 December 4, 2026. Windows playback service, Samsung sensor decoder, picker
 instructions, MCP description and TrackAudio fixtures. Base commit `e30418f`.
 
+The [automatic centering follow-up](2026-12-04-buds-auto-center-stereo.md)
+replaced the manual forward hold described in this historical test.
+
 ## What changed
 
 The Buds3 GRV packet carries W, X, Y, Z. The previous decoder treated the

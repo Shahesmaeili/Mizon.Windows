@@ -26,7 +26,7 @@ endpoint and `--soak` for a 65-second moving scene. The fixture injects known
 sensor orientations and uses Windows process loopback scoped to its own PID.
 Use `--live-sensor` to test sustained digital continuity with the Buds sensor,
 the production Bluetooth status stream and ongoing headset keep-alives active.
-It keeps per-packet timestamps and two channel powers in memory. The test
+It keeps packet timing and signal measurements in memory. The test
 checks front balance, graded attenuation at 20° and 65° in either direction,
 sustained response time and the longest silent or missing PCM interval after
 rendering. An isolated packet also reverses the virtual soundstage between
@@ -34,3 +34,12 @@ rendering. An isolated packet also reverses the virtual soundstage between
 settle at its independently measured target without more sensor reports.
 The digital latency ends at WASAPI. Wireless transport, sensors and
 acoustic latency at the wearer's ears require separate hardware measurement.
+
+Run `--spatial-recenter` to measure the seven-second hold, the audible
+transition and a turn relative to the new center on the default output.
+`--spatial-fidelity --buds-output` compares centered stereo with ordinary
+playback on each channel and at four test frequencies.
+`--spatial-headroom --buds-output` checks small and wide turns, tilt,
+direction changes near the thresholds and peak levels at a low fixture volume.
+`--spatial-stall --buds-output` withholds spatial frames for 320 ms three
+times. A changing test tone identifies both silence and replay of stale audio.

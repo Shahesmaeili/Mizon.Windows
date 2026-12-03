@@ -25,6 +25,9 @@ headset session and forwarding both channels over one shared playback bus.
 The [Buds3 direction and audio continuity check](tasks/2026-12-04-buds3-spatial-direction.md)
 records the scalar-first sensor format, startup calibration, measured ear levels
 and process-scoped playback tests for delayed frame completions.
+The [automatic centering and stereo follow-up](tasks/2026-12-04-buds-auto-center-stereo.md)
+supersedes the forward calibration instructions. It also covers stereo fidelity
+and recovery when spatial frames arrive late.
 
 ## Inline music video stage
 
