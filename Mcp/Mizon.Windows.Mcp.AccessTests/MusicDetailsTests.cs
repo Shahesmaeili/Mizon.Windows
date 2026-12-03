@@ -156,6 +156,10 @@ internal static partial class Program
             Assert((await peer.Call(spatial)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.SpatialAudio,
                 "Independent consent enables spatial playback without returning protected state");
             Assert(!(await peer.Call(noise)).Success, "Spatial control grants no ANC permission");
+            await host.Ui(() => host.MusicDetailsPage.Active = false);
+            Assert((await peer.Call(spatial)).Code == "page_unavailable" && host.MusicDetailsPage.SpatialAudio,
+                "Leaving track details hides MCP controls while playback keeps spatial audio");
+            await host.Ui(() => host.MusicDetailsPage.Active = true);
             using var interruptedSpatial = new CancellationTokenSource();
             interruptedSpatial.Cancel();
             try

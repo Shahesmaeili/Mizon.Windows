@@ -40,9 +40,9 @@ public partial class MusicPageViewModel
         private set
         {
             if (field == value) return;
-            StopEarbudHeadTracking();
             SetField(ref field, value);
             CancelAccessoryWatch();
+            RefreshHeadTrackingState();
             RefreshAccessoryIfDue();
         }
     }
@@ -89,7 +89,6 @@ public partial class MusicPageViewModel
     internal void StopAudioRenderWatching()
     {
         _audioDeviceDetailsTimer.Stop();
-        StopEarbudHeadTracking();
         SetAudioOutputMenuOpen(false);
         var watcher = _audioRenderDeviceWatcher;
         _audioRenderDeviceWatcher = null;
@@ -198,7 +197,7 @@ public partial class MusicPageViewModel
         else
         {
             _earbudCommand?.Cancel();
-            if (_earbudHeadPose is null) CancelAccessoryWatch();
+            CancelAccessoryWatch();
             if (_bluetoothRead is { } pending)
             {
                 _nextBluetoothRead = 0;
@@ -218,8 +217,7 @@ public partial class MusicPageViewModel
 
     private void RefreshVisibleAudioOutputs()
     {
-        if (IsEarbudSpatialAudioEnabled && !_audioPlayerService.IsHeadTrackingEnabled)
-            StopEarbudHeadTracking();
+        RefreshHeadTrackingState();
         RefreshAccessoryIfDue();
         var now = Environment.TickCount64;
         if (_bluetoothExpiresAt != 0 && now >= _bluetoothExpiresAt)
@@ -295,10 +293,10 @@ public partial class MusicPageViewModel
 
     private void RefreshAccessoryIfDue()
     {
-        if ((!_audioOutputMenuOpen && _earbudHeadPose is null) || IsAudioDeviceSwitchPending || _accessoryRead is not null || _earbudCommand is not null ||
+        if (!_audioOutputMenuOpen || IsAudioDeviceSwitchPending || IsEarbudSpatialAudioPending || _accessoryRead is not null || _earbudCommand is not null ||
             Environment.TickCount64 < _nextAccessoryRead || _audioRenderLifetime is not { } lifetime ||
             SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { HasSeparateEarbudBatteries: true } driver,
-                BluetoothContainer: Guid container } } selected)
+                BluetoothContainer: Guid container } } selected || _audioPlayerService.OwnsHeadTrackingTransport(selected.Id))
             return;
 
         _accessoryRead = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -309,15 +307,14 @@ public partial class MusicPageViewModel
         CancellationTokenSource request)
     {
         var token = request.Token;
-        var pose = _earbudHeadPose;
         var progress = new Progress<PlaybackAccessorySnapshot>(snapshot =>
         {
             if (_accessoryRead != request || token.IsCancellationRequested || SelectedAudioDevice != device ||
-                (!_audioOutputMenuOpen && pose is null))
+                !_audioOutputMenuOpen)
                 return;
             device.AcceptAccessorySnapshot(snapshot, Environment.TickCount64, BluetoothFreshnessMilliseconds);
         });
-        try { await Task.Run(() => driver.WatchAsync(container, progress, token, pose), token); }
+        try { await Task.Run(() => driver.WatchAsync(container, progress, token), token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { AppLog.Error("Unable to read Bluetooth accessory details.", error); }
         finally
@@ -325,11 +322,7 @@ public partial class MusicPageViewModel
             _accessoryRead = null;
             request.Dispose();
             if (token.IsCancellationRequested) RefreshAccessoryIfDue();
-            else
-            {
-                if (pose is not null && _earbudHeadPose == pose) StopEarbudHeadTracking();
-                _nextAccessoryRead = Environment.TickCount64 + 2_000;
-            }
+            else _nextAccessoryRead = Environment.TickCount64 + 2_000;
         }
     }
 
@@ -354,6 +347,7 @@ public partial class MusicPageViewModel
         try
         {
             CancelAccessoryWatch();
+            using var pausedTransport = _audioPlayerService.PauseHeadTrackingTransport(selected.Id);
             var applied = await Task.Run(async () => await driver.SetNoiseCancellationAsync(container, enabled, request.Token), request.Token);
             request.Token.ThrowIfCancellationRequested();
             if (SelectedAudioDevice != selected || applied is not { } result)
@@ -390,7 +384,6 @@ public partial class MusicPageViewModel
         try
         {
             _earbudCommand?.Cancel();
-            StopEarbudHeadTracking();
             await _audioPlayerService.ChangeOutputDeviceAsync(device.DeviceInformation, device.Endpoint.BluetoothContainer.HasValue);
             if (watcher != _audioRenderDeviceWatcher || !AudioDevices.Contains(device)) return false;
             _preferredAudioDeviceId = device.Id;

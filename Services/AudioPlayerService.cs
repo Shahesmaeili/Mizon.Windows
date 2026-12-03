@@ -78,6 +78,11 @@ public interface IAudioPlayerService
     internal bool CanRenderHeadTrackedAudio(string outputId) => false;
     internal bool SetHeadTracking(string outputId, HeadTrackingPose? pose) => false;
     internal bool IsHeadTrackingEnabled => false;
+    internal bool OwnsHeadTrackingTransport(string outputId) => false;
+    internal HeadTrackingAccessorySample? ReadHeadTrackingAccessory(string outputId) => null;
+    internal IDisposable? PauseHeadTrackingTransport(string outputId) => null;
+    internal Task<bool> SetHeadTrackedPlaybackAsync(string outputId, Guid container, IPlaybackAccessoryDriver driver, bool enabled,
+        CancellationToken token) => Task.FromResult(false);
 
     TimeSpan TrackDuration { get; }
     TimeSpan Position { get; }
@@ -94,8 +99,13 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private static readonly TimeSpan PlaybackFadeInterval = TimeSpan.FromMilliseconds(12);
     private AudioGraph? _audioGraph;
     private AudioDeviceOutputNode? _deviceOutputNode;
+    private AudioSubmixNode? _playbackBus;
     private AudioTrackSources? _sources;
     private HeadTrackingPose? _headTracking;
+    private string? _headTrackingOutputId;
+    private HeadTrackedPlaybackSession? _headTrackingSession;
+    private HeadTrackedAudioRenderer? _spatialRenderer;
+    private Timer? _spatialUpdateTimer;
     private SeekableStemFiles? _cachedStemFiles;
     private ReverbEffectDefinition? _reverbEffectDefinition;
     private SystemMediaTransportControls? _smtc;
@@ -311,7 +321,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         if (_audioGraph is not null) return;
 
         await InitializeSmtcAsync();
-        var (graph, output) = await OpenGraphAsync(null);
+        var (graph, output, bus) = await OpenGraphAsync(null);
         try
         {
             lock (_graphLock)
@@ -319,18 +329,18 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
                 output.OutgoingGain = _volume * _outputLevel;
                 _deviceOutputNode = output;
+                _playbackBus = bus;
                 _audioGraph = graph;
             }
         }
         catch
         {
-            output.Dispose();
-            graph.Dispose();
+            ReleaseNodes(null, output, graph, bus);
             throw;
         }
     }
 
-    private static async Task<(AudioGraph Graph, AudioDeviceOutputNode Output)> OpenGraphAsync(
+    private static async Task<(AudioGraph Graph, AudioDeviceOutputNode Output, AudioSubmixNode Bus)> OpenGraphAsync(
         DeviceInformation? device, CancellationToken token = default)
     {
         var settings = new AudioGraphSettings(AudioRenderCategory.Media)
@@ -354,7 +364,9 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             var result = await graph.CreateDeviceOutputNodeAsync();
             if (result.Status != AudioDeviceNodeCreationStatus.Success)
                 throw new InvalidOperationException($"Unable to open the audio output: {result.Status}.", result.ExtendedError);
-            return (graph, result.DeviceOutputNode);
+            var bus = graph.CreateSubmixNode();
+            bus.AddOutgoingConnection(result.DeviceOutputNode);
+            return (graph, result.DeviceOutputNode, bus);
         }
         catch
         {
@@ -480,7 +492,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             // All potentially slow I/O runs while the existing source is still audible.
             // New inputs are stopped until we hand both of them the exact same start time.
             await _releaseRetired.WaitAsync(token);
-            prepared = await AudioTrackSources.OpenAsync(graph, _deviceOutputNode!, path, instrumentalPath, _cachedStemFiles, OnSourceCompleted, token);
+            prepared = await AudioTrackSources.OpenAsync(graph, _playbackBus!, path, instrumentalPath, _cachedStemFiles, OnSourceCompleted, token);
             lock (_graphLock)
             {
                 token.ThrowIfCancellationRequested();
@@ -493,7 +505,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 {
                     balance = double.IsFinite(balance) ? Math.Clamp(balance, -1d, 1d) : 0;
                     prepared.Activate(position, balance);
-                    if (_headTracking is not null) TryStartSpatialRendering(prepared);
+                    _spatialRenderer?.Reset();
                     previous?.Stop();
                     if (!wasPlaying && !preservePlayback)
                         ApplyOutputLevel(0);
@@ -714,6 +726,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     {
         if (_sources is null) return;
         _audioGraph?.Stop();
+        _spatialRenderer?.Reset();
         _outputFadeVersion++;
         _outputLevel = 0;
         var sources = _sources;
@@ -733,15 +746,20 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         _taskbarService.ClearProgress();
     }
 
-    private static void ReleaseNodes(AudioTrackSources? sources, AudioDeviceOutputNode? output = null, AudioGraph? graph = null)
+    private static void ReleaseNodes(AudioTrackSources? sources, AudioDeviceOutputNode? output = null, AudioGraph? graph = null,
+        AudioSubmixNode? bus = null)
     {
         try
         {
             try { sources?.Dispose(); }
             finally
             {
-                try { output?.Dispose(); }
-                finally { graph?.Dispose(); }
+                try { bus?.Dispose(); }
+                finally
+                {
+                    try { output?.Dispose(); }
+                    finally { graph?.Dispose(); }
+                }
             }
         }
         catch (Exception exception)
@@ -766,7 +784,6 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
             await InitializeSmtcAsync();
             await _releaseRetired;
-            lock (_graphLock) StopHeadTracking();
             var reopenTrack = _sources is not null;
             if (isBluetooth && _renderDeviceIsBluetooth && currentDevice is not null)
                 await SwitchBluetoothOutputAsync(currentDevice, newDevice, reopenTrack);
@@ -788,14 +805,17 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             // Some Bluetooth drivers refuse a second render graph until the first is disposed.
             var graph = _audioGraph;
             var output = _deviceOutputNode;
+            var bus = _playbackBus;
             var sources = _sources;
             graph?.Stop();
+            ReleaseSpatialRenderer();
             _heldPosition = Position;
             _audioGraph = null;
             _deviceOutputNode = null;
+            _playbackBus = null;
             _sources = null;
             _reverbEffectDefinition = null;
-            _releaseRetired = Task.Run(() => ReleaseNodes(sources, output, graph));
+            _releaseRetired = Task.Run(() => ReleaseNodes(sources, output, graph, bus));
         }
         await _releaseRetired;
 
@@ -812,7 +832,11 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             catch (Exception restoreError)
             {
                 _renderDeviceIsBluetooth = false;
-                lock (_graphLock) SetPlayState(AudioPlayerState.Idle);
+                lock (_graphLock)
+                {
+                    StopHeadTracking();
+                    SetPlayState(AudioPlayerState.Idle);
+                }
                 throw new AggregateException("Unable to switch or restore the Bluetooth playback output.", switchError, restoreError);
             }
             throw;
@@ -821,13 +845,13 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
     private async Task InstallOutputGraphAsync(DeviceInformation device, bool reopenTrack)
     {
-        var (candidateGraph, candidateOutput) = await OpenGraphAsync(device, _lifetime.Token);
+        var (candidateGraph, candidateOutput, candidateBus) = await OpenGraphAsync(device, _lifetime.Token);
         AudioTrackSources? candidateSources = null;
         var transferred = false;
         try
         {
             if (reopenTrack && _currentTrackPath is { } path)
-                candidateSources = await AudioTrackSources.OpenAsync(candidateGraph, candidateOutput,
+                candidateSources = await AudioTrackSources.OpenAsync(candidateGraph, candidateBus,
                     path, _instrumentalSourcePath, _cachedStemFiles, OnSourceCompleted, _lifetime.Token);
 
             lock (_graphLock)
@@ -836,6 +860,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 var wasPlaying = _playState == AudioPlayerState.Playing;
                 var oldGraph = _audioGraph;
                 var oldOutput = _deviceOutputNode;
+                var oldBus = _playbackBus;
                 var oldSources = _sources;
                 if (wasPlaying) oldGraph?.Stop();
                 var position = ClampPosition(Position, candidateSources?.Duration ?? TrackDuration);
@@ -851,14 +876,18 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                     throw;
                 }
 
+                var keepTracking = string.Equals(_headTrackingOutputId, device.Id, StringComparison.OrdinalIgnoreCase);
+                if (!keepTracking) StopHeadTracking();
                 _audioGraph = candidateGraph;
                 _deviceOutputNode = candidateOutput;
+                _playbackBus = candidateBus;
                 _sources = candidateSources;
+                if (keepTracking && _headTracking is not null && !TryStartSpatialRendering()) StopHeadTracking();
                 _reverbEffectDefinition = null;
                 _heldPosition = position;
                 transferred = true;
                 if (oldGraph is not null)
-                    _releaseRetired = Task.Run(() => ReleaseNodes(oldSources, oldOutput, oldGraph));
+                    _releaseRetired = Task.Run(() => ReleaseNodes(oldSources, oldOutput, oldGraph, oldBus));
                 if (candidateSources is not null) TrackDuration = candidateSources.Duration;
                 try
                 {
@@ -874,7 +903,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
         finally
         {
-            if (!transferred) ReleaseNodes(candidateSources, candidateOutput, candidateGraph);
+            if (!transferred) ReleaseNodes(candidateSources, candidateOutput, candidateGraph, candidateBus);
         }
     }
 
@@ -928,6 +957,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         if (playing) graph.Stop();
         try
         {
+            _spatialRenderer?.Reset();
             _sources!.Seek(position);
             _heldPosition = position;
         }
@@ -942,11 +972,6 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         if (_playState != AudioPlayerState.Playing || Volatile.Read(ref _disposed) != 0) return;
         try
         {
-            lock (_graphLock)
-            {
-                if (_sources?.SpatialRenderFailed == true) StopHeadTracking();
-                if (_headTracking is { } pose) _sources?.UpdateSpatialOrientation(pose);
-            }
             // Observe the decoder's own position off the audio processing thread.
             var position = Position;
             UpdateTaskbarProgress(position);
@@ -972,6 +997,70 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
     bool IAudioPlayerService.IsHeadTrackingEnabled { get { lock (_graphLock) return _headTracking is not null; } }
 
+    bool IAudioPlayerService.OwnsHeadTrackingTransport(string outputId)
+    {
+        lock (_graphLock) return GetHeadTrackingSession(outputId) is not null;
+    }
+
+    HeadTrackingAccessorySample? IAudioPlayerService.ReadHeadTrackingAccessory(string outputId)
+    {
+        lock (_graphLock) return GetHeadTrackingSession(outputId)?.GetSnapshot(30_000);
+    }
+
+    IDisposable? IAudioPlayerService.PauseHeadTrackingTransport(string outputId)
+    {
+        lock (_graphLock) return GetHeadTrackingSession(outputId)?.PauseTransport();
+    }
+
+    private HeadTrackedPlaybackSession? GetHeadTrackingSession(string outputId) =>
+        _headTrackingSession is { } session && string.Equals(outputId, session.OutputId, StringComparison.OrdinalIgnoreCase)
+            ? session : null;
+
+    async Task<bool> IAudioPlayerService.SetHeadTrackedPlaybackAsync(string outputId, Guid container,
+        IPlaybackAccessoryDriver driver, bool enabled, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        HeadTrackedPlaybackSession session;
+        lock (_graphLock)
+        {
+            if (!CanRenderHeadTrackedAudio(outputId)) return false;
+            if (!enabled)
+            {
+                StopHeadTracking();
+                return true;
+            }
+            if (_headTrackingSession is not null) return _headTracking is not null && GetHeadTrackingSession(outputId) is not null;
+            _headTrackingOutputId = outputId;
+            _headTrackingSession = session = new(outputId, container, driver);
+        }
+
+        var applied = false;
+        try
+        {
+            var first = session.Pose.FirstSample.Task;
+            if (await Task.WhenAny(first, session.Completion).WaitAsync(TimeSpan.FromSeconds(7), token).ConfigureAwait(false) != first)
+                return false;
+            token.ThrowIfCancellationRequested();
+            lock (_graphLock)
+            {
+                if (_headTrackingSession != session || !CanRenderHeadTrackedAudio(outputId)) return false;
+                applied = TrySetHeadTracking(outputId, session.Pose);
+                return applied;
+            }
+        }
+        catch (TimeoutException) { return false; }
+        finally
+        {
+            if (!applied)
+            {
+                lock (_graphLock)
+                {
+                    if (_headTrackingSession == session) StopHeadTracking();
+                }
+            }
+        }
+    }
+
     bool IAudioPlayerService.SetHeadTracking(string outputId, HeadTrackingPose? pose)
     {
         lock (_graphLock)
@@ -981,35 +1070,75 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 StopHeadTracking();
                 return true;
             }
-            if (!CanRenderHeadTrackedAudio(outputId)) return false;
-            if (_sources is { } sources && !TryStartSpatialRendering(sources)) return false;
-            _headTracking = pose;
-            return true;
+            return TrySetHeadTracking(outputId, pose);
         }
     }
 
-    private bool TryStartSpatialRendering(AudioTrackSources sources)
+    private bool TrySetHeadTracking(string outputId, HeadTrackingPose pose)
     {
+        if (!CanRenderHeadTrackedAudio(outputId) || !TryStartSpatialRendering()) return false;
+        _headTracking = pose;
+        _headTrackingOutputId = outputId;
+        _spatialUpdateTimer ??= new(UpdateHeadTracking, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(15));
+        return true;
+    }
+
+    private bool TryStartSpatialRendering()
+    {
+        if (_spatialRenderer is not null) return true;
         try
         {
-            sources.StartSpatialRendering(_deviceOutputNode!);
+            var input = _playbackBus!;
+            var renderer = new HeadTrackedAudioRenderer(_audioGraph!, _deviceOutputNode!, input.OutgoingConnections[0]);
+            try { input.AddOutgoingConnection(renderer.Tap); }
+            catch { renderer.Dispose(); throw; }
+            _spatialRenderer = renderer;
             return true;
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
-            _headTracking = null;
             AppLog.Error("Unable to start the HRTF audio route.", error);
             return false;
         }
     }
 
-    private void StopHeadTracking()
+    private void UpdateHeadTracking(object? state)
     {
-        if (_headTracking is null) return;
-        _headTracking = null;
+        if (_playState != AudioPlayerState.Playing || !_graphLock.TryEnter()) return;
         try
         {
-            _sources?.StopSpatialRendering();
+            if (_spatialRenderer is not { } renderer || _headTracking is not { } pose) return;
+            if (renderer.IsFailed) StopHeadTracking();
+            else renderer.Apply(pose);
+        }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            StopHeadTracking();
+            AppLog.Error("Unable to update head-tracked playback.", error);
+        }
+        finally { _graphLock.Exit(); }
+    }
+
+    private void StopHeadTracking()
+    {
+        var session = _headTrackingSession;
+        _headTrackingSession = null;
+        session?.Dispose();
+        _headTrackingOutputId = null;
+        _headTracking = null;
+        _spatialUpdateTimer?.Dispose();
+        _spatialUpdateTimer = null;
+        ReleaseSpatialRenderer();
+    }
+
+    private void ReleaseSpatialRenderer()
+    {
+        if (_spatialRenderer is not { } renderer) return;
+        _spatialRenderer = null;
+        try
+        {
+            try { _playbackBus?.RemoveOutgoingConnection(renderer.Tap); }
+            finally { renderer.Dispose(); }
             if (_deviceOutputNode is { } output) output.Listener.Orientation = System.Numerics.Quaternion.Identity;
         }
         catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
@@ -1099,11 +1228,12 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 finally
                 {
                     StopHeadTracking();
-                    ReleaseNodes(_sources, _deviceOutputNode, _audioGraph);
+                    ReleaseNodes(_sources, _deviceOutputNode, _audioGraph, _playbackBus);
                     _sources = null;
                     _cachedStemFiles?.Release();
                     _cachedStemFiles = null;
                     _deviceOutputNode = null;
+                    _playbackBus = null;
                     _audioGraph = null;
                     _playState = AudioPlayerState.Idle;
                     _heldPosition = TimeSpan.Zero;

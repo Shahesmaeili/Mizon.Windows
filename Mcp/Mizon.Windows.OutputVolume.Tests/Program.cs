@@ -74,7 +74,20 @@ try
                 await Task.Delay(10);
             Check(page.SelectedAudioDevice?.Id == selected.Id && page.SelectedAudioDevice != selected &&
                 page.SelectedAudioDevice.OutputVolume.HasValue, "fresh volume and restored selection on page re-entry");
+            var spatialDevice = new AudioDeviceItemViewModel
+            {
+                Id = "synthetic-buds3",
+                Title = "Synthetic Buds3",
+                DeviceInformation = selected.DeviceInformation,
+                Endpoint = AudioRenderEndpoint.FromParent(Guid.NewGuid(), @"BTHENUM\test_VID&00010075_PID&A013")
+            };
+            page.AudioDevices.Add(spatialDevice);
+            Check(await page.SelectAudioDeviceAsync(spatialDevice), "select synthetic output before navigating away");
+            page.SetAudioOutputMenuOpen(true);
+            Check(await page.SetEarbudSpatialAudioAsync(true, CancellationToken.None), "enable the player's spatial session");
             page.StopAudioRenderWatching();
+            Check(page.SelectedAudioDevice is null && page.PlayerSpatialAudioIsEnabled,
+                "unloading the track details watcher leaves the selected output's player session enabled");
             completed.TrySetResult();
         }
         catch (Exception error)

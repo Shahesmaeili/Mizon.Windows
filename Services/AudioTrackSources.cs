@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Media.Audio;
@@ -15,7 +14,6 @@ internal sealed class AudioTrackSources : IDisposable
     private readonly AudioTrackInput _completionInput;
     private readonly Action<AudioTrackSources, int> _completed;
     private int _epoch;
-    private HeadTrackedAudioRenderer? _spatial;
 
     internal AudioTrackInput Primary { get; }
     internal AudioTrackInput? Instrumental { get; }
@@ -24,9 +22,6 @@ internal sealed class AudioTrackSources : IDisposable
     internal TimeSpan Duration { get; }
     internal TimeSpan Position => Primary.Position;
     internal int Epoch => Volatile.Read(ref _epoch);
-    internal bool SpatialRenderFailed => _spatial?.IsFailed == true;
-    internal bool HasSpatialFrames => _spatial?.HasAudioFrames == true;
-    internal int SpatialFrameCount => _spatial?.FrameCount ?? 0;
 
     private AudioTrackSources(AudioGraph graph, AudioTrackInput primary, AudioTrackInput? instrumental,
         AudioSubmixNode? mixer, SeekableStemFiles? files, Action<AudioTrackSources, int> completed)
@@ -43,7 +38,7 @@ internal sealed class AudioTrackSources : IDisposable
         _completionInput.Completed += OnCompleted;
     }
 
-    internal static async Task<AudioTrackSources> OpenAsync(AudioGraph graph, AudioDeviceOutputNode output,
+    internal static async Task<AudioTrackSources> OpenAsync(AudioGraph graph, AudioSubmixNode output,
         string path, string? instrumentalPath, SeekableStemFiles? cached, Action<AudioTrackSources, int> completed, CancellationToken token)
     {
         SeekableStemFiles? files = null;
@@ -94,7 +89,6 @@ internal sealed class AudioTrackSources : IDisposable
     internal void Seek(TimeSpan position)
     {
         Interlocked.Increment(ref _epoch);
-        _spatial?.Reset();
         if (Instrumental is not { } instrumental)
         {
             Primary.Seek(position);
@@ -145,50 +139,17 @@ internal sealed class AudioTrackSources : IDisposable
 
     private void OnCompleted() => _completed(this, Epoch);
 
-    internal void StartSpatialRendering(AudioDeviceOutputNode output)
-    {
-        if (_spatial is not null) return;
-        var source = (IAudioInputNode?)Mixer ?? Primary.Node;
-        var dry = source.OutgoingConnections.First(connection => connection.Destination.Equals(output));
-        var spatial = new HeadTrackedAudioRenderer(_graph, output, dry);
-        try
-        {
-            source.AddOutgoingConnection(spatial.Tap);
-            _spatial = spatial;
-        }
-        catch
-        {
-            spatial.Dispose();
-            throw;
-        }
-    }
-
-    internal void UpdateSpatialOrientation(HeadTrackingPose pose) => _spatial?.Apply(pose);
-
-    internal void StopSpatialRendering()
-    {
-        var spatial = _spatial;
-        _spatial = null;
-        if (spatial is null) return;
-        try { ((IAudioInputNode?)Mixer ?? Primary.Node).RemoveOutgoingConnection(spatial.Tap); }
-        finally { spatial.Dispose(); }
-    }
-
     public void Dispose()
     {
         _completionInput.Completed -= OnCompleted;
-        try { StopSpatialRendering(); }
+        try { Primary.Dispose(); }
         finally
         {
-            try { Primary.Dispose(); }
+            try { Instrumental?.Dispose(); }
             finally
             {
-                try { Instrumental?.Dispose(); }
-                finally
-                {
-                    try { Mixer?.Dispose(); }
-                    finally { Files?.Release(); }
-                }
+                try { Mixer?.Dispose(); }
+                finally { Files?.Release(); }
             }
         }
     }

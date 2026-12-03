@@ -11,7 +11,7 @@ using global::WinRT;
 namespace Mizon.Windows.Services;
 
 // Bridges the decoded stereo program into two native Windows HRTF emitters.
-// The frame tap runs in the same graph as playback, with one quantum of buffering.
+// The frame tap and both emitters share the playback graph and sample clock.
 internal sealed class HeadTrackedAudioRenderer : IDisposable
 {
     private static readonly Guid MemoryByteAccess = new("5B0D3235-4DBA-4D44-865E-8F1D0E4FD04D");
@@ -25,16 +25,25 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private readonly AudioFrameInputNode _right;
     private readonly FramePool _leftFrames;
     private readonly FramePool _rightFrames;
+    private readonly int _quantum;
+    private readonly SpatialStereoBuffer _stereo;
+    private readonly double _predictionSeconds;
     private Quaternion _lastOrientation;
     private int _frames;
+    private int _readyFrames;
+    private bool _primed;
+    private long _lostPairs;
+    private int _starvations;
     private int _disposed;
     private int _failed;
     private double _wet;
 
     internal AudioFrameOutputNode Tap => _tap;
     internal bool IsFailed => Volatile.Read(ref _failed) != 0;
-    internal bool HasAudioFrames => Volatile.Read(ref _frames) >= 3;
+    internal bool HasAudioFrames => Volatile.Read(ref _readyFrames) >= 3;
     internal int FrameCount => Volatile.Read(ref _frames);
+    internal long LostPairs => Interlocked.Read(ref _lostPairs);
+    internal int Starvations => Volatile.Read(ref _starvations);
 
     internal static bool Supports(AudioGraph graph, AudioDeviceOutputNode output) =>
         graph.EncodingProperties.SampleRate == 48_000 && output.EncodingProperties.ChannelCount >= 2;
@@ -44,6 +53,9 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         _graph = graph;
         _output = output;
         _dry = dry;
+        _quantum = graph.SamplesPerQuantum;
+        _stereo = new(6 * _quantum);
+        _predictionSeconds = Math.Clamp((graph.LatencyInSamples + _quantum) / 48_000d, 0, .055);
         AudioFrameOutputNode? tap = null;
         AudioFrameInputNode? left = null;
         AudioFrameInputNode? right = null;
@@ -54,8 +66,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             tap = graph.CreateFrameOutputNode(FloatPcm(2));
             left = CreateSpeaker(graph, output, LeftSpeaker);
             right = CreateSpeaker(graph, output, RightSpeaker);
-            leftFrames = new(left, (uint)graph.SamplesPerQuantum * sizeof(float));
-            rightFrames = new(right, (uint)graph.SamplesPerQuantum * sizeof(float));
+            leftFrames = new(left, (uint)(2 * _quantum) * sizeof(float));
+            rightFrames = new(right, (uint)(2 * _quantum) * sizeof(float));
             _tap = tap;
             _left = left;
             _right = right;
@@ -102,8 +114,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
 
     internal void Apply(HeadTrackingPose pose)
     {
-        var hasPose = pose.TryGetOrientation(out var orientation);
-        if (hasPose && MathF.Abs(Quaternion.Dot(orientation, _lastOrientation)) < 0.99999f)
+        var hasPose = pose.TryGetOrientation(out var orientation, _predictionSeconds);
+        if (hasPose && MathF.Abs(Quaternion.Dot(orientation, _lastOrientation)) < 0.999998f)
         {
             _output.Listener.Orientation = orientation;
             _lastOrientation = orientation;
@@ -128,7 +140,9 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         _tap.Reset();
         _left.Reset();
         _right.Reset();
-        Volatile.Write(ref _frames, 0);
+        _stereo.Clear();
+        _primed = false;
+        Volatile.Write(ref _readyFrames, 0);
         _wet = 0;
         SetBlend(0);
     }
@@ -140,18 +154,27 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         AudioFrame? right = null;
         try
         {
-            using var frame = _tap.GetFrame();
-            using var samples = frame.LockBuffer(AudioBufferAccessMode.Read);
-            var count = (int)Math.Min(samples.Length / (2 * sizeof(float)), _graph.SamplesPerQuantum);
-            if (count == 0) return;
-            using var source = new BufferView(samples);
-            var stereo = new ReadOnlySpan<float>(source.Data, (int)samples.Length / sizeof(float))[^(count * 2)..];
-            if (!_leftFrames.TryRent(out left) || !_rightFrames.TryRent(out right)) return;
-            SplitStereo(stereo, left, right, count);
+            CaptureStereo();
+            var target = 2 * _quantum;
+            if (!_primed && _stereo.Count < target) return;
+            var leftQueued = (int)Math.Min(_left.QueuedSampleCount, (uint)target);
+            var rightQueued = (int)Math.Min(_right.QueuedSampleCount, (uint)target);
+            var queued = Math.Min(leftQueued, rightQueued);
+            var count = Math.Min(target - Math.Max(leftQueued, rightQueued), _stereo.Count);
+            if (count == 0 || !_leftFrames.TryRent(out left) || !_rightFrames.TryRent(out right))
+            {
+                if (_primed && queued < _quantum) ReportStarvation();
+                return;
+            }
+            FillPair(left, right, count);
             _left.AddFrame(left);
             left = null;
             _right.AddFrame(right);
             right = null;
+            _stereo.Advance(count);
+            _primed = true;
+            if (queued + count < _quantum) ReportStarvation();
+            else if (Volatile.Read(ref _readyFrames) < 3) Interlocked.Increment(ref _readyFrames);
             Interlocked.Increment(ref _frames);
         }
         catch (Exception error) when (error is COMException or InvalidOperationException or ArgumentException)
@@ -165,7 +188,24 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         }
     }
 
-    private static unsafe void SplitStereo(ReadOnlySpan<float> stereo, AudioFrame leftFrame, AudioFrame rightFrame, int count)
+    private unsafe void CaptureStereo()
+    {
+        using var frame = _tap.GetFrame();
+        using var samples = frame.LockBuffer(AudioBufferAccessMode.Read);
+        if (samples.Length == 0) return;
+        using var source = new BufferView(samples);
+        var dropped = _stereo.Append(new ReadOnlySpan<float>(source.Data, (int)samples.Length / sizeof(float)));
+        if (dropped != 0) Interlocked.Add(ref _lostPairs, dropped);
+    }
+
+    private void ReportStarvation()
+    {
+        _primed = false;
+        Volatile.Write(ref _readyFrames, 0);
+        Interlocked.Increment(ref _starvations);
+    }
+
+    private unsafe void FillPair(AudioFrame leftFrame, AudioFrame rightFrame, int count)
     {
         using var left = leftFrame.LockBuffer(AudioBufferAccessMode.Write);
         using var right = rightFrame.LockBuffer(AudioBufferAccessMode.Write);
@@ -173,13 +213,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         using var rightData = new BufferView(right);
         var bytes = (uint)count * sizeof(float);
         if (bytes > leftData.Capacity || bytes > rightData.Capacity) throw new InvalidOperationException("Invalid audio buffer capacity.");
-        var leftSamples = (float*)leftData.Data;
-        var rightSamples = (float*)rightData.Data;
-        for (var index = 0; index < count; index++)
-        {
-            leftSamples[index] = stereo[index * 2];
-            rightSamples[index] = stereo[index * 2 + 1];
-        }
+        _stereo.CopyTo(new Span<float>(leftData.Data, count), new Span<float>(rightData.Data, count));
         left.Length = right.Length = bytes;
     }
 

@@ -7,10 +7,6 @@ namespace Mizon.Windows.ViewModels;
 
 public partial class MusicPageViewModel
 {
-    private HeadTrackingPose? _earbudHeadPose;
-    private CancellationTokenSource? _headTrackingActivation;
-    private string? _spatialOutputId;
-
     internal bool IsEarbudSpatialAudioAvailable => SelectedAudioDevice is { } device &&
         SamsungBudsProtocol.SupportsHeadTracking(device.AccessoryDetails?.Model ?? device.ReportedEarbudFinish?.Model ??
             GalaxyBudsModels.FromDeviceName(device.Title)) &&
@@ -23,56 +19,42 @@ public partial class MusicPageViewModel
     {
         token.ThrowIfCancellationRequested();
         if (!_audioOutputMenuOpen || IsAudioDeviceSwitchPending) return false;
+        if (SelectedAudioDevice is not { Endpoint: { BluetoothContainer: Guid container, AccessoryDriver: { } driver } } device ||
+            _audioRenderLifetime is not { } lifetime)
+            return false;
         if (!enabled)
         {
-            StopEarbudHeadTracking();
-            return true;
+            var stopped = await _audioPlayerService.SetHeadTrackedPlaybackAsync(device.Id, container, driver, false, token);
+            RefreshHeadTrackingState();
+            RefreshAccessoryIfDue();
+            return stopped;
         }
         if (IsEarbudSpatialAudioEnabled) return true;
-        if (IsEarbudSpatialAudioPending || _earbudCommand is not null || !IsEarbudSpatialAudioAvailable ||
-            SelectedAudioDevice is not { } device || _audioRenderLifetime is not { } lifetime)
-            return false;
+        if (IsEarbudSpatialAudioPending || _earbudCommand is not null || !IsEarbudSpatialAudioAvailable) return false;
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
-        request.CancelAfter(TimeSpan.FromSeconds(7));
-        var pose = new HeadTrackingPose();
-        _headTrackingActivation = request;
-        _earbudHeadPose = pose;
-        _spatialOutputId = device.Id;
         IsEarbudSpatialAudioPending = true;
         CancelAccessoryWatch();
-        RefreshAccessoryIfDue();
         try
         {
-            await pose.FirstSample.Task.WaitAsync(request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            if (_earbudHeadPose != pose || SelectedAudioDevice != device || !_audioPlayerService.SetHeadTracking(device.Id, pose))
-                return false;
-            IsEarbudSpatialAudioEnabled = true;
-            return true;
+            return await _audioPlayerService.SetHeadTrackedPlaybackAsync(device.Id, container, driver, true, request.Token);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { return false; }
         finally
         {
-            if (_headTrackingActivation == request)
-            {
-                _headTrackingActivation = null;
-                IsEarbudSpatialAudioPending = false;
-                if (!IsEarbudSpatialAudioEnabled) StopEarbudHeadTracking();
-            }
+            IsEarbudSpatialAudioPending = false;
+            RefreshHeadTrackingState();
+            RefreshAccessoryIfDue();
         }
     }
 
-    private void StopEarbudHeadTracking()
+    private void RefreshHeadTrackingState()
     {
-        if (_earbudHeadPose is null) return;
-        _earbudHeadPose = null;
-        _headTrackingActivation?.Cancel();
-        _headTrackingActivation = null;
-        if (_spatialOutputId is { } outputId) _audioPlayerService.SetHeadTracking(outputId, null);
-        _spatialOutputId = null;
-        IsEarbudSpatialAudioPending = false;
-        IsEarbudSpatialAudioEnabled = false;
-        CancelAccessoryWatch();
+        var selected = SelectedAudioDevice;
+        IsEarbudSpatialAudioEnabled = selected is not null && _audioPlayerService.OwnsHeadTrackingTransport(selected.Id) &&
+            _audioPlayerService.IsHeadTrackingEnabled;
+        if (_audioOutputMenuOpen && selected is not null && _earbudCommand is null &&
+            _audioPlayerService.ReadHeadTrackingAccessory(selected.Id) is { } sample && sample.Timestamp > selected.AccessoryUpdatedAt)
+            selected.AcceptAccessorySnapshot(sample.Snapshot, sample.Timestamp, BluetoothFreshnessMilliseconds);
     }
 }

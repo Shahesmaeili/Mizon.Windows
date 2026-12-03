@@ -73,8 +73,10 @@ try
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
     if (args.Contains("--head-tracked-audio") || args.Contains("--buds-head-tracking"))
     {
+        VerifySpatialBuffer();
         var physical = args.Contains("--buds-head-tracking");
         Guid? container = null;
+        IPlaybackAccessoryDriver? driver = null;
         if (physical)
         {
             List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
@@ -82,6 +84,7 @@ try
             var selected = outputs.Select(device => (Device: device, Endpoint: AudioRenderEndpoint.Read(device)))
                 .First(item => item.Device.IsEnabled && !item.Endpoint.IsHandsFree && item.Endpoint.HasSeparateEarbudBatteries);
             container = selected.Endpoint.BluetoothContainer;
+            driver = selected.Endpoint.AccessoryDriver;
             await player.ChangeOutputDeviceAsync(selected.Device, isBluetooth: true);
         }
         else
@@ -93,39 +96,52 @@ try
         var playback = (IAudioPlayerService)player;
         var outputId = TestCapture.Graph(player).PrimaryRenderDevice.Id;
         var pose = new HeadTrackingPose();
-        using var sensor = new CancellationTokenSource();
-        var watch = Task.CompletedTask;
         try
         {
-            if (container is Guid bluetooth)
-                watch = SamsungBudsReader.WatchAsync(bluetooth, new Progress<PlaybackAccessorySnapshot>(), sensor.Token, pose);
-            else
-                pose.Update(Quaternion.Identity);
-            await pose.FirstSample.Task.WaitAsync(TimeSpan.FromSeconds(7));
             Check(playback.CanRenderHeadTrackedAudio(outputId), "the endpoint graph supports 48 kHz stereo HRTF");
-            Check(playback.SetHeadTracking(outputId, pose), "the decoded stereo program connected to two spatial emitters");
-            if (!physical) pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2));
+            if (container is Guid bluetooth && driver is not null)
+                Check(await playback.SetHeadTrackedPlaybackAsync(outputId, bluetooth, driver, true, default),
+                    "the player owns the real Buds orientation session");
+            else
+            {
+                pose.Update(Quaternion.Identity);
+                Check(playback.SetHeadTracking(outputId, pose), "the decoded stereo program connected to two spatial emitters");
+                await Turn(-MathF.PI / 2);
+            }
             await Task.Delay(370);
-            Check(playback.IsHeadTrackingEnabled && TestCapture.Sources(player).SpatialFrameCount >= 8,
+            var renderer = TestCapture.SpatialRenderer(player) ?? throw new InvalidOperationException("The graph has no spatial renderer.");
+            Check(playback.IsHeadTrackingEnabled && renderer.FrameCount >= 8,
                 "live PCM reached both native HRTF emitters repeatedly and recycled their audio frames");
             if (!physical)
             {
                 var orientation = TestCapture.DeviceOutput(player).Listener.Orientation;
                 Check(orientation.Y > 0.1f, "a rightward head turn rotated the actual output listener");
-                pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2));
-                for (var index = 0; index < 12; index++) pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2));
+                await Turn(MathF.PI / 2);
                 await Task.Delay(80);
                 Check(TestCapture.DeviceOutput(player).Listener.Orientation.Y < -0.3f,
                     "a leftward head turn rotated the actual output listener the opposite way");
-                await player.SwitchStemMixAsync(vocal, backing, 0, default);
-                await Task.Delay(200);
-                Check(TestCapture.Sources(player).HasSpatialFrames && playback.IsHeadTrackingEnabled,
-                    "spatial rendering follows the enabled stem mix");
-                player.SeekTo(TimeSpan.FromSeconds(4));
-                await Task.Delay(175);
-                Check(TestCapture.Sources(player).HasSpatialFrames && player.Position >= TimeSpan.FromSeconds(4),
-                    "spatial frames refill after seeking the normal playback transport");
             }
+            var framesBefore = renderer.FrameCount;
+            await Task.Delay(1800);
+            Check(renderer.FrameCount > framesBefore + 50 && renderer.LostPairs == 0 && renderer.Starvations == 0,
+                "steady playback submits paired PCM without overflowing or starving");
+            Console.WriteLine($"Steady run: {renderer.FrameCount - framesBefore} PCM batches, {renderer.LostPairs} lost pairs, {renderer.Starvations} starvations.");
+            await player.SwitchStemMixAsync(vocal, backing, 0, default);
+            await Task.Delay(200);
+            Check(ReferenceEquals(renderer, TestCapture.SpatialRenderer(player)) && renderer.HasAudioFrames && playback.IsHeadTrackingEnabled,
+                "the device keeps the same renderer across a mix or track change");
+            player.SeekTo(TimeSpan.FromSeconds(4));
+            await Task.Delay(175);
+            Check(renderer.HasAudioFrames && player.Position >= TimeSpan.FromSeconds(4),
+                "spatial frames refill after seeking the normal playback transport");
+            await player.StopAsync();
+            await player.PlayAsync(main);
+            await Task.Delay(190);
+            Check(ReferenceEquals(renderer, TestCapture.SpatialRenderer(player)) && renderer.HasAudioFrames && playback.IsHeadTrackingEnabled,
+                "playlist stop and next-track start keep the active output's spatial route");
+            await player.ChangeOutputDeviceAsync(TestCapture.Graph(player).PrimaryRenderDevice, isBluetooth: physical);
+            Check(ReferenceEquals(renderer, TestCapture.SpatialRenderer(player)) && playback.IsHeadTrackingEnabled,
+                "reapplying the selected endpoint leaves spatial playback active");
             Check(playback.SetHeadTracking(outputId, null) && !playback.IsHeadTrackingEnabled &&
                 TestCapture.DeviceOutput(player).Listener.Orientation == Quaternion.Identity &&
                 player.AudioPlayerState == AudioPlayerState.Playing, "disabling spatial audio restores dry playback and resets the listener");
@@ -133,11 +149,35 @@ try
         }
         finally
         {
-            sensor.Cancel();
-            try { await watch; }
-            catch (OperationCanceledException) when (sensor.IsCancellationRequested) { }
+            playback.SetHeadTracking(outputId, null);
         }
         return;
+
+        async Task Turn(float radians)
+        {
+            for (var index = 0; index < 12; index++)
+            {
+                await Task.Delay(8);
+                pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, radians));
+            }
+        }
+
+        static void VerifySpatialBuffer()
+        {
+            var buffer = new SpatialStereoBuffer(4);
+            Check(buffer.Append([1, -1, 2, -2]) == 0, "PCM burst starts with two pairs");
+            buffer.Advance(1);
+            Check(buffer.Append([3, -3, 4, -4, 5, -5]) == 0, "a partial read leaves chronological PCM across a wrapped burst");
+            Span<float> left = stackalloc float[4];
+            Span<float> right = stackalloc float[4];
+            buffer.CopyTo(left, right);
+            Check(left.SequenceEqual([2, 3, 4, 5]) && right.SequenceEqual([-2, -3, -4, -5]), "both channels retain the same source indices");
+            Check(buffer.Append([6, -6, 7, -7, 8, -8, 9, -9, 10, -10]) == 5,
+                "oversized input reports every discarded source pair");
+            buffer.CopyTo(left, right);
+            Check(left.SequenceEqual([7, 8, 9, 10]) && right.SequenceEqual([-7, -8, -9, -10]),
+                "bounded overflow retains the newest synchronized stereo pairs");
+        }
     }
     if (args.Contains("--bluetooth-handoff"))
     {

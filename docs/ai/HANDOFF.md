@@ -20,7 +20,8 @@ The [live Buds telemetry follow-up](tasks/2026-12-03-live-buds-telemetry.md)
 records case battery verification, the new badges and the 360 Audio boundary.
 Mizon now renders [head-tracked 360 Audio](tasks/2026-12-03-head-tracked-playback.md)
 for the selected Galaxy Buds3 or Buds3 Pro in the track player. The feature
-reuses the Bluetooth watch, decoder timeline and Windows audio engine.
+follows the player across track and page changes, retaining the selected
+headset session and forwarding both channels over one shared playback bus.
 
 ## Inline music video stage
 

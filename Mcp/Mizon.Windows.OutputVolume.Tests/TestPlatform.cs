@@ -28,6 +28,7 @@ namespace Mizon.Windows.ViewModels
 
         internal TaskCompletionSource DelayNextDeviceSwitch() =>
             _audioPlayerService.NextSwitch = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal bool PlayerSpatialAudioIsEnabled => _audioPlayerService.IsHeadTrackingEnabled;
     }
 }
 
@@ -38,16 +39,22 @@ namespace Mizon.Windows.Services
         public TaskCompletionSource? NextSwitch { get; set; }
         public bool IsHeadTrackingEnabled { get; private set; }
         public bool CanRenderHeadTrackedAudio(string outputId) => outputId == "synthetic-buds3";
-        public bool SetHeadTracking(string outputId, HeadTrackingPose? pose)
+        public bool OwnsHeadTrackingTransport(string outputId) => IsHeadTrackingEnabled && outputId == "synthetic-buds3";
+        public HeadTrackingAccessorySample? ReadHeadTrackingAccessory(string outputId) => null;
+        public IDisposable? PauseHeadTrackingTransport(string outputId) => null;
+        public Task<bool> SetHeadTrackedPlaybackAsync(string outputId, Guid container, IPlaybackAccessoryDriver driver, bool enabled,
+            CancellationToken token)
         {
-            if (!CanRenderHeadTrackedAudio(outputId)) return false;
-            IsHeadTrackingEnabled = pose is not null;
-            return true;
+            token.ThrowIfCancellationRequested();
+            if (!CanRenderHeadTrackedAudio(outputId)) return Task.FromResult(false);
+            IsHeadTrackingEnabled = enabled;
+            return Task.FromResult(true);
         }
         public Task ChangeOutputDeviceAsync(DeviceInformation device, bool isBluetooth)
         {
             var pending = NextSwitch;
             NextSwitch = null;
+            IsHeadTrackingEnabled = false;
             return pending?.Task ?? Task.CompletedTask;
         }
     }
