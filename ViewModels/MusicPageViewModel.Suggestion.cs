@@ -64,7 +64,8 @@ public partial class MusicPageViewModel
 
             token.ThrowIfCancellationRequested();
             leavePlaylist?.Invoke();
-            await _audioPlayerService.PlayAsync(GetMainSourcePath(media), startPosition);
+            await _audioPlayerService.PlayAsync(ResolveTrackSource(media).PlaybackPath, startPosition);
+            FinishStreamingCache(id);
             if (token.IsCancellationRequested)
             {
                 await _audioPlayerService.StopAsync();

@@ -1,6 +1,9 @@
 using Mizon.API.Client.Operations.Media;
+using Mizon.API.Client.Responses.Media;
+using Mizon.Windows.Services;
+using Microsoft.UI.Dispatching;
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -8,8 +11,8 @@ namespace Mizon.Windows.ViewModels;
 
 public partial class MusicPageViewModel
 {
-    // Runs on the UI dispatcher, like the existing playback/download activation path.
-    // Both paths share the per-media task and the downloader's cross-process cache lease.
+    private readonly Dictionary<Guid, Task<string>> _activeMusicDownloads = [];
+
     internal async Task<string> DownloadCurrentMusicAsync()
     {
         var musicId = _musicPublicId;
@@ -22,50 +25,79 @@ public partial class MusicPageViewModel
             ?? throw new InvalidOperationException("فایل این آهنگ در دسترس نیست.");
         if (!IsCurrentMusicLoad(musicId, loadToken)) throw new OperationCanceledException(loadToken);
 
-        var path = _mediaDownloader.GetCachedFilePath(media);
-        if (File.Exists(path)) return path;
-        if (_activeMusicDownloads.TryGetValue(media.MediaPublicId, out var existing))
-        {
-            await existing.WaitAsync(loadToken);
-            if (!IsCurrentMusicLoad(musicId, loadToken)) throw new OperationCanceledException(loadToken);
-            if (!File.Exists(path)) throw new IOException("فایل دانلودشده پیدا نشد.");
-            return path;
-        }
+        var path = await EnsureMusicDownloadAsync(media, musicId, loadToken).WaitAsync(loadToken);
+        if (!IsCurrentMusicLoad(musicId, loadToken)) throw new OperationCanceledException(loadToken);
+        return path;
+    }
 
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Task<string> EnsureMusicDownloadAsync(MediaResponse media, Guid musicId, CancellationToken token = default)
+    {
+        if (_activeMusicDownloads.TryGetValue(media.MediaPublicId, out var existing)) return existing;
+        var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         _activeMusicDownloads.Add(media.MediaPublicId, completion.Task);
-        var finished = false;
-        var progress = new Progress<MediaDownloader.MediaDownloadProgress>(value =>
-        {
-            if (!finished && IsCurrentMusicLoad(musicId, loadToken)) MusicDownloadProgress = value.Percentage;
-        });
-        IsMusicDownloading = true;
-        MusicDownloadProgress = 0;
+        _ = DownloadMusicAndCompleteAsync(media, musicId, completion, token);
+        return completion.Task;
+    }
+
+    private async Task DownloadMusicAndCompleteAsync(MediaResponse media, Guid musicId,
+        TaskCompletionSource<string> completion, CancellationToken token)
+    {
         try
         {
-            path = await _mediaDownloader.DownloadToCacheAsync(media, new Uri(media.StoragePath),
-                progress: progress, cancellationToken: loadToken);
-            if (!IsCurrentMusicLoad(musicId, loadToken)) throw new OperationCanceledException(loadToken);
-            MusicDownloadProgress = 100;
-            completion.TrySetResult();
-            return path;
+            token.ThrowIfCancellationRequested();
+            var source = ResolveTrackSource(media);
+            var path = source.CachePath;
+            if (!source.IsCached)
+            {
+                if (_musicPublicId == musicId)
+                {
+                    IsMusicDownloading = true;
+                    MusicDownloadProgress = 0;
+                }
+                var progress = new TrackDownloadProgress(this, musicId, media.MediaPublicId, completion.Task);
+                path = await _mediaDownloader.DownloadToCacheAsync(media, source.Origin, progress: progress, cancellationToken: token);
+            }
+            if (_musicPublicId == musicId) MusicDownloadProgress = 100;
+            completion.TrySetResult(path);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            completion.TrySetCanceled(loadToken);
-            throw;
+            completion.TrySetCanceled(token);
         }
         catch (Exception error)
         {
+            AppLog.Error($"Music cache download failed. MusicPublicId='{musicId}'.", error);
             completion.TrySetException(error);
+            // Opportunistic playback caching may have no waiter. Explicit downloads
+            // await this same task and still receive the failure.
             _ = completion.Task.Exception;
-            throw;
         }
         finally
         {
-            finished = true;
             _activeMusicDownloads.Remove(media.MediaPublicId);
-            if (IsCurrentMusicLoad(musicId, loadToken)) IsMusicDownloading = false;
+            if (_musicPublicId == musicId) IsMusicDownloading = false;
+        }
+    }
+
+    private sealed class TrackDownloadProgress(MusicPageViewModel owner, Guid musicId, Guid mediaId, Task<string> transfer)
+        : IProgress<MediaDownloader.MediaDownloadProgress>
+    {
+        private int _percentage = -1;
+        private int _queued;
+
+        public void Report(MediaDownloader.MediaDownloadProgress value)
+        {
+            var percent = (int)value.Percentage;
+            if (Interlocked.Exchange(ref _percentage, percent) == percent || Interlocked.Exchange(ref _queued, 1) != 0) return;
+            owner._dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, ReportOnDispatcher);
+        }
+
+        private void ReportOnDispatcher()
+        {
+            Interlocked.Exchange(ref _queued, 0);
+            if (owner._musicPublicId == musicId && owner._activeMusicDownloads.TryGetValue(mediaId, out var active)
+                && ReferenceEquals(active, transfer))
+                owner.MusicDownloadProgress = Volatile.Read(ref _percentage);
         }
     }
 }

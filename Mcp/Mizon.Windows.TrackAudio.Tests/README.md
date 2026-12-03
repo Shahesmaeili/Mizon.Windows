@@ -1,0 +1,12 @@
+# Track audio playback checks
+
+Run on Windows with an active output device and the .NET 11 SDK.
+
+~~~powershell
+dotnet run -c Release
+dotnet publish -c Release -r win-x64 -p:PublishAot=true -o <output>
+~~~
+
+Run the published executable on the same machine. The full suite uses FFmpeg on PATH to generate its two synthetic variable-bitrate FLAC inputs. Use `--seek-stress` to include 64 repeated live and paused seeks, with round trips to the master recording and stop/restart. Use `--pcm-only` for the PCM scenarios alone. The fixture creates its own recordings in a temporary directory, mutes its own output node, and leaves system audio settings untouched.
+
+The project links the production audio graph and service, supplies a serial dispatcher and shell adapters, and records the graph's stereo output digitally. The signal has unique positions throughout the recording. The tests locate matching samples independently on both channels to measure continuity, alignment and solo muting after a live switch, seek, resume, output rebuild, failure or repeat. The FLAC recordings carry the same timing marker but have very different bitrate histories before the seek.

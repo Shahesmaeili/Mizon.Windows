@@ -374,6 +374,8 @@ public partial class MusicPageViewModel : MainViewModel
 
         _dispatcherQueue.TryEnqueue(() =>
         {
+            if (e.AudioPlayerState == AudioPlayerState.Idle && _audioPlayerService.AudioPlayerState == AudioPlayerState.Idle)
+                FinishStreamingCache();
             if (e.AudioPlayerState == AudioPlayerState.Playing)
             {
                 _rgbMusicLightingService.Resume();
@@ -635,7 +637,7 @@ public partial class MusicPageViewModel : MainViewModel
         // Only the source changed; it now comes from the server waveform frame.
         var intensity = Math.Clamp(Math.Abs(waveform.RMS), 0f, 1f);
 
-        _dispatcherQueue.TryEnqueue(() => ServerWaveformIntensity = intensity);
+        ServerWaveformIntensity = intensity;
     }
 
     private static int FindWaveformIndex(List<WaveformResponse> waveforms, int offsetInMilliseconds)
@@ -1621,8 +1623,7 @@ public partial class MusicPageViewModel : MainViewModel
                 if (media is null || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
                     return;
 
-                _ = EnsureMusicDownloadAsync(media);
-                await _audioPlayerService.PlayAsync(GetMainSourcePath(media), TimeSpan.Zero);
+                await PlayMainTrackAsync(media, musicPublicId, TimeSpan.Zero);
             }
 
             if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing)
@@ -2271,7 +2272,7 @@ public partial class MusicPageViewModel : MainViewModel
             {
                 var media = await GetMusicMediaAsync(token);
                 if (media is not null && IsCurrentMusicLoad(musicPublicId, token) && IsStemMixerActive)
-                    await _audioPlayerService.SwitchToMainAsync(GetMainSourcePath(media), token);
+                    await _audioPlayerService.SwitchToMainAsync(ResolveTrackSource(media).PlaybackPath, token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -2299,6 +2300,9 @@ public partial class MusicPageViewModel : MainViewModel
             {
                 await _audioPlayerService.PlayStemMixAsync(paths.Value.VocalsPath, paths.Value.InstrumentalPath,
                     StemMixBalance / 100d, token, startPosition);
+                FinishStreamingCache(musicPublicId);
+                if (IsCurrentMusicLoad(musicPublicId, token) && _audioPlayerService.IsStemMixing)
+                    _audioPlayerService.StemMixBalance = StemMixBalance / 100d;
                 return true;
             }
         }
@@ -2351,16 +2355,6 @@ public partial class MusicPageViewModel : MainViewModel
         return File.Exists(path) ? path : null;
     }
 
-    private string GetMainSourcePath(MediaResponse media)
-    {
-        var cachedPath = _mediaDownloader.GetCachedFilePath(media);
-        if (File.Exists(cachedPath))
-            return cachedPath;
-
-        var uri = new Uri(media.StoragePath);
-        return uri.IsFile ? uri.LocalPath : uri.AbsoluteUri;
-    }
-
     private async Task<MediaResponse?> GetMusicMediaAsync(CancellationToken cancellationToken)
     {
         if (_musicMediaResponse is not null)
@@ -2385,30 +2379,6 @@ public partial class MusicPageViewModel : MainViewModel
 
         _musicMediaResponse = baseApiResponse.Content!;
         return _musicMediaResponse;
-    }
-
-    private async Task DownloadMusicAsync(MediaResponse mediaResponse, Guid musicPublicId)
-    {
-        IsMusicDownloading = true;
-        MusicDownloadProgress = 0;
-
-        try
-        {
-            await foreach (var chunk in _mediaDownloader.DownloadAsync(
-                mediaResponse,
-                new Uri(mediaResponse.StoragePath)))
-            {
-                if (_musicPublicId == musicPublicId)
-                    MusicDownloadProgress = chunk.FileSize > 0
-                        ? Math.Min(100, (double)chunk.TotalDownloaded / chunk.FileSize * 100)
-                        : 0;
-            }
-            if (_musicPublicId == musicPublicId) MusicDownloadProgress = 100;
-        }
-        finally
-        {
-            if (_musicPublicId == musicPublicId) IsMusicDownloading = false;
-        }
     }
 
     private async Task GetMusicCoverFileAsync(Guid musicPublicId, Guid mediaPublicId, CancellationToken cancellationToken)

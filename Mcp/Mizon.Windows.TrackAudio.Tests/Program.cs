@@ -1,0 +1,193 @@
+using Mizon.Windows.Services;
+using Microsoft.UI.Dispatching;
+
+var root = Directory.CreateTempSubdirectory("mizon-audio-continuity-");
+try
+{
+    var main = Path.Combine(root.FullName, "main.wav");
+    var vocal = Path.Combine(root.FullName, "vocal.wav");
+    var backing = Path.Combine(root.FullName, "backing.wav");
+    Signal.Write(main, true, true);
+    Signal.Write(vocal, true, false);
+    Signal.Write(backing, false, true);
+    using var dispatcher = new DispatcherQueue();
+    using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    await player.PlayAsync(main);
+    await Verify("original", true, true, 2500);
+    var handoff = player.Position;
+    await player.SwitchStemMixAsync(vocal, backing, 0, default);
+    Check(player.IsStemMixing && player.AudioPlayerState == AudioPlayerState.Playing, "running mix handoff");
+    await Verify("mixed handoff", true, true);
+    Check(player.Position > handoff, "timeline continued");
+    player.SeekTo(TimeSpan.FromSeconds(4.321));
+    await Verify("running seek", true, true);
+    player.StemMixBalance = -1;
+    await Verify("instrumental solo", false, true);
+    player.StemMixBalance = 1;
+    await Verify("vocal solo", true, false);
+    // Rebuild only this player's graph against the already-selected endpoint.
+    // The test never changes the default device, endpoint volume or system settings.
+    await player.PauseAsync();
+    var endpointId = Windows.Media.Devices.MediaDevice.GetDefaultAudioRenderId(Windows.Media.Devices.AudioDeviceRole.Default);
+    var endpoint = await Windows.Devices.Enumeration.DeviceInformation.CreateFromIdAsync(endpointId);
+    var pausedPosition = player.Position;
+    await player.ChangeOutputDeviceAsync(endpoint);
+    Check(player.IsStemMixing && player.AudioPlayerState == AudioPlayerState.Paused &&
+        Math.Abs((player.Position - pausedPosition).TotalMilliseconds) <= 21, "paused output rebuild");
+    await player.ResumeAsync();
+    await Verify("vocal solo after output rebuild", true, false);
+    await player.PauseAsync();
+    player.SeekTo(TimeSpan.FromSeconds(7));
+    await player.SwitchToMainAsync(main, default);
+    Check(player.AudioPlayerState == AudioPlayerState.Paused && Math.Abs((player.Position - TimeSpan.FromSeconds(7)).TotalMilliseconds) <= 21, "paused seek and switch");
+    await player.ResumeAsync();
+    await Verify("resumed original", true, true);
+    using (var cancellation = new CancellationTokenSource())
+    {
+        cancellation.Cancel();
+        try { await player.SwitchStemMixAsync(vocal, backing, 1, cancellation.Token); throw new Exception("Cancelled switch accepted"); }
+        catch (OperationCanceledException) { }
+    }
+    try { await player.SwitchStemMixAsync(vocal, Path.Combine(root.FullName, "missing.wav"), 1, default); throw new Exception("Missing stem accepted"); }
+    catch (FileNotFoundException) { }
+    Check(!player.IsStemMixing && player.AudioPlayerState == AudioPlayerState.Playing, "cancel/failure preserves original");
+    await Verify("original after failed switch", true, true);
+    await player.PlayStemMixAsync(vocal, backing, 0);
+    player.AudioPlayeRepeatMode = AudioPlayeRepeatMode.RepeatOne;
+    var restart = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    player.TrackRestarted += (_, _) => restart.TrySetResult();
+    player.SeekTo(TimeSpan.FromSeconds(Signal.Seconds - .3));
+    await restart.Task.WaitAsync(TimeSpan.FromSeconds(4));
+    await Verify("mixed repeat", true, true);
+    player.AudioPlayeRepeatMode = AudioPlayeRepeatMode.Off;
+    var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    player.TrackEnded += (_, _) => ended.TrySetResult();
+    player.SeekTo(TimeSpan.FromSeconds(Signal.Seconds - .2));
+    await ended.Task.WaitAsync(TimeSpan.FromSeconds(4));
+    Check(player.AudioPlayerState == AudioPlayerState.Idle, "natural end");
+    // Native compressed seeks can land on different sample indices when the two
+    // stems have different bitrate distributions and no FLAC seek table.
+    string? preparedDirectory = null;
+    if (!args.Contains("--pcm-only"))
+    {
+        var sparse = Path.Combine(root.FullName, "sparse-vocal.wav");
+        Signal.Write(sparse, true, false, silentPrefixSeconds: 8);
+        var flacVocal = await EncodeFlac(sparse);
+        var flacBacking = await EncodeFlac(backing);
+        await player.PlayAsync(main, TimeSpan.FromSeconds(11));
+        await player.SwitchStemMixAsync(flacVocal, flacBacking, 0, default);
+        await Verify("variable bitrate FLAC handoff", true, true);
+        player.SeekTo(TimeSpan.FromSeconds(15.123));
+        await Verify("variable bitrate FLAC seek", true, true);
+        var prepared = TestCapture.Sources(player).Files ?? throw new Exception("Missing prepared stems");
+        preparedDirectory = Path.GetDirectoryName(prepared.VocalsPath);
+        Check(preparedDirectory is not null && prepared.VocalsPath != flacVocal, "compressed stems are seekable");
+        await player.PauseAsync();
+        await player.SwitchToMainAsync(main, default);
+        await player.SwitchStemMixAsync(flacVocal, flacBacking, 0, default);
+        Check(ReferenceEquals(prepared, TestCapture.Sources(player).Files), "prepared files reused on return");
+        if (args.Contains("--seek-stress"))
+        {
+            await player.ResumeAsync();
+            for (var attempt = 0; attempt < 64; attempt++)
+            {
+                if (attempt % 16 == 7)
+                {
+                    await player.SwitchToMainAsync(main, default);
+                    await player.SwitchStemMixAsync(flacVocal, flacBacking, 0, default);
+                }
+                else if (attempt % 16 == 15)
+                {
+                    await player.StopAsync();
+                    await player.PlayStemMixAsync(flacVocal, flacBacking, 0);
+                }
+                var seek = TimeSpan.FromMilliseconds(8500 + attempt * 1291 % 9000);
+                if (attempt % 5 == 3)
+                {
+                    await player.PauseAsync();
+                    player.SeekTo(seek);
+                    await player.ResumeAsync();
+                }
+                else player.SeekTo(seek);
+                await Verify($"repeated seek {attempt + 1:D2}", true, true, 330);
+            }
+        }
+    }
+    await player.PlayAsync(main);
+    player.Dispose();
+    player.Dispose();
+    try
+    {
+        await player.PlayAsync(main);
+        throw new InvalidOperationException("Disposed playback accepted a new source");
+    }
+    catch (ObjectDisposedException) { }
+    // Window shutdown can return before the device graph and its retired decoder
+    // have finished closing. Observe completion without blocking its dispatcher.
+    using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8)))
+    {
+        while (player.AudioPlayerState != AudioPlayerState.Idle || Directory.Exists(preparedDirectory))
+            await Task.Delay(20, deadline.Token);
+    }
+    Console.WriteLine("PASS playback disposal and decoded-file cleanup");
+
+    async Task Verify(string label, bool expectLeft, bool expectRight, int milliseconds = 600)
+    {
+        var path = Path.Combine(root.FullName, label + ".wav");
+        File.WriteAllBytes(path, []);
+        await TestCapture.RecordAsync(player, path, TimeSpan.FromMilliseconds(milliseconds));
+        var (left, right) = Signal.Read(path);
+        var minimum = (milliseconds - 150) * Signal.Rate / 1000;
+        Check(left.Length >= minimum, $"{label} PCM length {left.Length} >= {minimum}");
+        var where = Signal.Rate / 10;
+        var last = left.Length - where;
+        var active = expectLeft ? left : right;
+        var firstOffset = Signal.Match(active, where);
+        var largestDrift = 0;
+        var largestSkew = 0;
+        for (var sample = where; sample + 512 < last; sample += Signal.Rate / 4)
+        {
+            var offset = Signal.Match(active, sample);
+            largestDrift = Math.Max(largestDrift, Math.Abs(offset - firstOffset - (sample - where)));
+            if (expectLeft && expectRight)
+                largestSkew = Math.Max(largestSkew, Math.Abs(offset - Signal.Match(right, sample)));
+        }
+        var silent = 0;
+        var longestSilence = 0;
+        var mutedPeak = 0;
+        var maxChannelDifference = 0;
+        for (var sample = where; sample < last; sample++)
+        {
+            silent = Math.Abs((int)active[sample]) < 8 ? silent + 1 : 0;
+            longestSilence = Math.Max(longestSilence, silent);
+            if (expectLeft && expectRight)
+                maxChannelDifference = Math.Max(maxChannelDifference, Math.Abs(left[sample] - right[sample]));
+            else
+                mutedPeak = Math.Max(mutedPeak, Math.Abs((int)(expectLeft ? right[sample] : left[sample])));
+        }
+        Console.WriteLine($"{label}: {left.Length} frames, max source jump {largestDrift}, max stereo skew {largestSkew}, longest near-silence {longestSilence}, muted peak {mutedPeak}, max channel difference {maxChannelDifference}, first source sample {firstOffset}");
+        Check(largestDrift <= 1 && largestSkew <= 1 && longestSilence < Signal.Rate / 100 && mutedPeak < 8 && maxChannelDifference <= 1, label);
+    }
+
+    static async Task<string> EncodeFlac(string wav)
+    {
+        var flac = Path.ChangeExtension(wav, ".flac");
+        var options = new System.Diagnostics.ProcessStartInfo("ffmpeg") { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var argument in new[] { "-nostdin", "-loglevel", "error", "-i", wav, "-c:a", "flac", flac })
+            options.ArgumentList.Add(argument);
+        using var encoder = System.Diagnostics.Process.Start(options) ?? throw new InvalidOperationException("FFmpeg failed to start");
+        await encoder.WaitForExitAsync();
+        if (encoder.ExitCode != 0) throw new InvalidOperationException($"FFmpeg exited {encoder.ExitCode}");
+        return flac;
+    }
+
+    static void Check(bool success, string label)
+    {
+        if (!success) throw new InvalidOperationException(label);
+    }
+}
+finally
+{
+    SystemMediaTransportControlsInterop.DisposePlayer();
+    root.Delete(recursive: true);
+}

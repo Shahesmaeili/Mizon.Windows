@@ -1,6 +1,12 @@
 # Windows handoff
 
-Updated: 2026-12-02. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+Updated: 2026-12-03. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+
+## Track details audio
+
+Track details uses the native decoder clock for ordinary playback. Mixer stems
+share a staged stop, seek and start sequence over seekable PCM. See the
+[playback changes, measured output and regression checks](tasks/2026-12-03-track-playback-continuity.md).
 
 ## Inline music video stage
 

@@ -1,0 +1,44 @@
+using System.Runtime.CompilerServices;
+using Mizon.Windows.Services;
+using Windows.Media.Audio;
+using Windows.Media.MediaProperties;
+using Windows.Storage;
+using Windows.Media.Transcoding;
+
+internal static class TestCapture
+{
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_audioGraph")]
+    internal static extern ref AudioGraph Graph(AudioPlayerService player);
+
+    // The fixture separates the two channels before they enter the real
+    // service. The PCM sink sees the same mixed samples as its speaker connection.
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_sources")]
+    internal static extern ref AudioTrackSources Sources(AudioPlayerService player);
+
+    private static IAudioInputNode CurrentOutput(AudioPlayerService player)
+    {
+        var sources = Sources(player);
+        return (IAudioInputNode?)sources.Mixer ?? sources.Primary.Node;
+    }
+
+    internal static async Task RecordAsync(AudioPlayerService player, string path, TimeSpan duration)
+    {
+        var file = await StorageFile.GetFileFromPathAsync(path);
+        var format = MediaEncodingProfile.CreateWav(AudioEncodingQuality.High);
+        format.Audio = AudioEncodingProperties.CreatePcm(Signal.Rate, 2, 16);
+        var result = await Graph(player).CreateFileOutputNodeAsync(file, format);
+        if (result.Status != AudioFileNodeCreationStatus.Success)
+            throw new InvalidOperationException($"Capture sink creation failed: {result.Status}");
+
+        var sink = result.FileOutputNode;
+        var source = CurrentOutput(player);
+        source.AddOutgoingConnection(sink);
+        try { await Task.Delay(duration); }
+        finally { source.RemoveOutgoingConnection(sink); }
+
+        // FinalizeAsync closes the native file-output node, including its encoder.
+        var error = await sink.FinalizeAsync();
+        if (error != TranscodeFailureReason.None)
+            throw new InvalidOperationException($"PCM sink failed: {error}");
+    }
+}

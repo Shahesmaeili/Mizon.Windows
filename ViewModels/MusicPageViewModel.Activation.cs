@@ -1,8 +1,6 @@
 using Mizon.API.Client.Responses.Media;
 using Mizon.Windows.Services;
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,8 +8,8 @@ namespace Mizon.Windows.ViewModels;
 
 public partial class MusicPageViewModel
 {
-    private readonly Dictionary<Guid, Task> _activeMusicDownloads = [];
     private Guid _playingMusicPublicId;
+    private (Guid MusicId, MediaResponse Media)? _cacheAfterStreaming;
     internal Guid CurrentMusicPublicId => _musicPublicId;
 
     // An explicit "play" activation is idempotent. The on-page button remains a toggle.
@@ -29,7 +27,7 @@ public partial class MusicPageViewModel
 
         if (action == MusicActivationAction.Download)
         {
-            await EnsureMusicDownloadAsync(media).WaitAsync(token);
+            await EnsureMusicDownloadAsync(media, musicPublicId).WaitAsync(token);
             return IsCurrentMusicLoad(musicPublicId, token);
         }
         if (action != MusicActivationAction.Play) return true;
@@ -69,8 +67,7 @@ public partial class MusicPageViewModel
             if (!mixed)
             {
                 token.ThrowIfCancellationRequested();
-                _ = EnsureMusicDownloadAsync(media);
-                await _audioPlayerService.PlayAsync(GetMainSourcePath(media), startPosition ?? TimeSpan.Zero);
+                await PlayMainTrackAsync(media, musicPublicId, startPosition ?? TimeSpan.Zero);
             }
             // Native AudioGraph node creation itself cannot be cancelled. Retire a late
             // source before a newer activation gets the playback guard.
@@ -89,40 +86,29 @@ public partial class MusicPageViewModel
         finally { _isPlaybackTransitioning = false; }
     }
 
-    private Task EnsureMusicDownloadAsync(MediaResponse media)
+    private async Task PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position)
     {
-        if (File.Exists(_mediaDownloader.GetCachedFilePath(media)))
-        {
-            IsMusicDownloading = false;
+        var source = ResolveTrackSource(media);
+        await _audioPlayerService.PlayAsync(source.PlaybackPath, position);
+        if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing) return;
+        FinishStreamingCache(musicId);
+        if (source.IsStreaming)
+            _cacheAfterStreaming = (musicId, media);
+        else if (!source.IsCached)
+            _ = EnsureMusicDownloadAsync(media, musicId);
+        else if (_musicPublicId == musicId)
             MusicDownloadProgress = 100;
-            return Task.CompletedTask;
-        }
-        if (_activeMusicDownloads.TryGetValue(media.MediaPublicId, out var existing))
-        {
-            IsMusicDownloading = true;
-            return existing;
-        }
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _activeMusicDownloads.Add(media.MediaPublicId, completion.Task);
-        _ = DownloadMusicAndCompleteAsync(media, _musicPublicId, completion);
-        return completion.Task;
     }
 
-    private async Task DownloadMusicAndCompleteAsync(MediaResponse media, Guid musicPublicId, TaskCompletionSource completion)
+    private TrackAudioSource ResolveTrackSource(MediaResponse media) =>
+        TrackAudioSource.Resolve(media.StoragePath, _mediaDownloader.GetCachedFilePath(media), media.FileSize);
+
+    // Let the decoder use the available bandwidth for an uncached network source.
+    // Explicit downloads still start immediately. Only one playing track can be pending.
+    private void FinishStreamingCache(Guid? keepPlayingId = null)
     {
-        try
-        {
-            await DownloadMusicAsync(media, musicPublicId);
-            completion.TrySetResult();
-        }
-        catch (Exception exception)
-        {
-            AppLog.Error($"Music cache download failed. MusicPublicId='{musicPublicId}'.", exception);
-            completion.TrySetException(exception);
-            // Playback streams independently, so its cache download can have no awaiting
-            // caller. Explicit activation callers still receive this same failure.
-            _ = completion.Task.Exception;
-        }
-        finally { _activeMusicDownloads.Remove(media.MediaPublicId); }
+        if (_cacheAfterStreaming is not { } pending || pending.MusicId == keepPlayingId) return;
+        _cacheAfterStreaming = null;
+        _ = EnsureMusicDownloadAsync(pending.Media, pending.MusicId);
     }
 }
