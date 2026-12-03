@@ -5,6 +5,7 @@ using Microsoft.Graphics.Canvas.Geometry;
 using Mizon.Windows.Common;
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Windows.Foundation;
 using Windows.UI;
 
@@ -23,6 +24,9 @@ internal sealed class MusicSuggestionSignal : IDisposable
     private readonly CanvasRadialGradientBrush _darkGlow;
     private readonly CanvasRadialGradientBrush _lightGlow;
     private readonly CanvasRadialGradientBrush?[] _fields = new CanvasRadialGradientBrush[66];
+    private readonly GaussianBlurEffect _blur = new() { BorderMode = EffectBorderMode.Soft };
+    private readonly RippleSample[]?[] _rippleProfiles = new RippleSample[MusicCloudProjection.Count][];
+    private ArrivalPaths? _arrivalPaths;
     private readonly CanvasStrokeStyle _round = new()
     {
         StartCap = CanvasCapStyle.Round, EndCap = CanvasCapStyle.Round, LineJoin = CanvasLineJoin.Round
@@ -33,8 +37,8 @@ internal sealed class MusicSuggestionSignal : IDisposable
         _device = device;
         _darkDot = DotBrush(device, DarkInk);
         _lightDot = DotBrush(device, LightInk);
-        _darkGlow = new(device, DarkInk, Opacity(DarkInk, 0));
-        _lightGlow = new(device, LightInk, Opacity(LightInk, 0));
+        _darkGlow = SetUnitRadius(new(device, DarkInk, Opacity(DarkInk, 0)));
+        _lightGlow = SetUnitRadius(new(device, LightInk, Opacity(LightInk, 0)));
     }
 
     internal void Draw(CanvasDrawingSession drawing, Vector2 center, ReadOnlySpan<MusicCloudProjection.Dot> dots,
@@ -106,10 +110,15 @@ internal sealed class MusicSuggestionSignal : IDisposable
         DrawBlur(drawing, list, blur);
     }
 
-    private static void DrawBlur(CanvasDrawingSession drawing, CanvasCommandList source, float amount)
+    private void DrawBlur(CanvasDrawingSession drawing, CanvasCommandList source, float amount)
     {
-        using var effect = new GaussianBlurEffect { Source = source, BlurAmount = amount, BorderMode = EffectBorderMode.Soft };
-        drawing.DrawImage(effect);
+        _blur.Source = source;
+        try
+        {
+            _blur.BlurAmount = amount;
+            drawing.DrawImage(_blur);
+        }
+        finally { _blur.Source = null; }
     }
 
     private void DrawGrab(CanvasDrawingSession drawing, Vector2 center, ReadOnlySpan<MusicCloudProjection.Dot> dots,
@@ -169,10 +178,10 @@ internal sealed class MusicSuggestionSignal : IDisposable
         var stops = new CanvasGradientStop[FieldStops.Length];
         for (var i = 0; i < stops.Length; i++)
             stops[i] = new() { Position = FieldStops[i], Color = Opacity(ink, FieldRest[i] - FieldStretch[i] * step / 32) };
-        return _fields[index] = new(_device, stops);
+        return _fields[index] = SetUnitRadius(new(_device, stops));
     }
 
-    private static CanvasRadialGradientBrush DotBrush(ICanvasResourceCreator device, Color ink) => new(device,
+    private static CanvasRadialGradientBrush DotBrush(ICanvasResourceCreator device, Color ink) => SetUnitRadius(new(device,
         [
             new() { Position = 0, Color = ink },
             new() { Position = 1f / 6, Color = Opacity(ink, 0.78) },
@@ -180,13 +189,19 @@ internal sealed class MusicSuggestionSignal : IDisposable
             new() { Position = 0.50f, Color = Opacity(ink, 0.105) },
             new() { Position = 2f / 3, Color = Opacity(ink, 0.018) },
             new() { Position = 1, Color = Opacity(ink, 0) }
-        ]);
+        ]));
+
+    private static CanvasRadialGradientBrush SetUnitRadius(CanvasRadialGradientBrush brush)
+    {
+        brush.Center = Vector2.Zero;
+        brush.RadiusX = brush.RadiusY = 1;
+        return brush;
+    }
 
     private static void DrawGlow(CanvasDrawingSession drawing, Vector2 point, float radius, double alpha,
         CanvasRadialGradientBrush brush)
     {
-        brush.Center = point;
-        brush.RadiusX = brush.RadiusY = radius;
+        brush.Transform = new Matrix3x2(radius, 0, 0, radius, point.X, point.Y);
         brush.Opacity = (float)alpha;
         drawing.FillCircle(point, radius, brush);
     }
@@ -251,151 +266,174 @@ internal sealed class MusicSuggestionSignal : IDisposable
         var pulse = 1 + 0.06 * Math.Sin(time * (Math.Tau / 1.4)) + 0.08 * tension;
         var radius = Math.Max(0.5, 116 * 0.36 * 2.4 * age * pulse);
         var alpha = 1 - Math.Exp(-1.6 * 0.38 * strength * remaining * remaining);
-        var phase = MusicCloudProjection.Hash(seed, 909) * Math.Tau;
         var width = (float)(0.55 + 0.088 * radius);
-        ReadOnlySpan<double> density = [0.85, 0.34, 1, 0.45, 0.86, 0.23, 0.85];
+        var profile = _rippleProfiles[seed] ??= CreateRippleProfile(seed);
+        var travel = 1.8 * age;
         using var list = new CanvasCommandList(_device);
         using (var source = list.CreateDrawingSession())
         {
-            var before = RipplePoint(center, radius, 0, phase, age);
-            for (var i = 1; i <= 72; i++)
+            var before = profile[0].PointAt(center, radius, travel);
+            foreach (ref readonly var sample in profile.AsSpan(1))
             {
-                var angle = Math.Tau * i / 72;
-                var point = RipplePoint(center, radius, angle, phase, age);
-                var fraction = ((angle - phase) / Math.Tau + 1) % 1;
-                var band = fraction * (density.Length - 1);
-                var index = (int)band;
-                var shade = density[index] + (density[index + 1] - density[index]) * (band - index);
-                source.DrawLine(before, point, Opacity(ink, alpha * shade), width, _round);
+                var point = sample.PointAt(center, radius, travel);
+                source.DrawLine(before, point, Opacity(ink, alpha * sample.Shade), width, _round);
                 before = point;
             }
         }
         DrawBlur(drawing, list, (float)(0.35 + radius * 0.033));
     }
 
-    private static Vector2 RipplePoint(Vector2 center, double radius, double angle, double phase, double age)
+    private readonly record struct RippleSample(Vector2 Direction, double Bend, double Phase, double Shade)
     {
-        var bend = 0.075 * Math.Sin(3 * angle + phase) + 0.055 * Math.Cos(5 * angle - phase)
-            + 0.028 * Math.Sin(8 * angle + phase + 1.8 * age);
-        return center + MusicCloudActivity.Direction(angle) * (float)(radius * (1 + bend));
+        internal Vector2 PointAt(Vector2 center, double radius, double travel) =>
+            center + Direction * (float)(radius * (1 + (Bend + 0.028 * Math.Sin(Phase + travel))));
+    }
+
+    private static RippleSample[] CreateRippleProfile(int seed)
+    {
+        var phase = MusicCloudProjection.Hash(seed, 909) * Math.Tau;
+        ReadOnlySpan<double> density = [0.85, 0.34, 1, 0.45, 0.86, 0.23, 0.85];
+        var samples = new RippleSample[73];
+        for (var sample = 0; sample < samples.Length; sample++)
+        {
+            var angle = Math.Tau * sample / 72;
+            var bend = 0.075 * Math.Sin(3 * angle + phase) + 0.055 * Math.Cos(5 * angle - phase);
+            var fraction = ((angle - phase) / Math.Tau + 1) % 1;
+            var band = fraction * (density.Length - 1);
+            var index = (int)band;
+            var shade = density[index] + (density[index + 1] - density[index]) * (band - index);
+            samples[sample] = new(MusicCloudActivity.Direction(angle), bend, 8 * angle + phase, shade);
+        }
+        return samples;
+    }
+
+    [InlineArray(8)]
+    private struct OpacityPaths
+    {
+        private CanvasPathBuilder? _path;
     }
 
     private static void DrawMotes(CanvasDrawingSession drawing, Vector2 center,
         System.Collections.Generic.IReadOnlyList<MusicCloudActivity.Mote> motes, double time, Color ink)
     {
-        for (var bucket = 0; bucket < 8; bucket++)
+        OpacityPaths paths = default;
+        try
         {
-            using var path = new CanvasPathBuilder(drawing);
-            var any = false;
             for (var i = 0; i < motes.Count; i++)
             {
                 var mote = motes[i];
                 var age = Math.Max(0, time - mote.Birth);
                 var progress = age / mote.Life;
                 var alpha = Math.Max(0, 1 - progress) * Math.Min(1, 8 * progress) * mote.Opacity;
-                if (alpha < 0.015 || Bucket(alpha) != bucket) continue;
+                if (alpha < 0.015) continue;
                 var launchSpeed = mote.Velocity.Length();
                 if (launchSpeed <= 0) continue;
                 var velocity = launchSpeed * Math.Exp(-MusicCloudActivity.Mote.Drag * age);
                 var length = (float)(mote.Radius * Math.Min(3, 1 + velocity / 120));
-                AddEllipse(path, center + mote.Position(age), mote.Velocity * (length / launchSpeed), (float)mote.Radius);
-                any = true;
+                AddEllipse(paths[Bucket(alpha)] ??= new(drawing), center + mote.Position(age),
+                    mote.Velocity * (length / launchSpeed), (float)mote.Radius);
             }
-            if (!any) continue;
-            using var geometry = CanvasGeometry.CreatePath(path);
-            drawing.FillGeometry(geometry, Opacity(ink, (bucket + 0.5) / 8));
+            for (var bucket = 0; bucket < 8; bucket++)
+                FillPath(drawing, paths[bucket], Opacity(ink, (bucket + 0.5) / 8));
         }
+        finally { DisposePaths(paths); }
     }
 
     private void DrawBurst(CanvasDrawingSession drawing, Vector2 center, MusicCloudBurst burst, Color ink, double opacity)
     {
-
-        for (var bucket = 0; bucket < 8; bucket++)
+        OpacityPaths particles = default;
+        OpacityPaths trails = default;
+        try
         {
-            using var particles = new CanvasPathBuilder(drawing);
-            using var trails = new CanvasPathBuilder(drawing);
-            var hasParticles = false;
-            var hasTrails = false;
-            foreach (var mote in burst.Motes)
+            // Classify each primitive once and retain the original draw order.
+            foreach (ref readonly var mote in burst.Motes)
             {
                 var fade = Math.Max(0, 1 - burst.Age / mote.Life);
-                if (fade <= 0.02 || Bucket(mote.Shade * fade) != bucket) continue;
+                if (fade <= 0.02) continue;
                 var speed = mote.Velocity.Length();
                 var direction = speed > 0.001 ? mote.Velocity / speed : Vector2.UnitX;
                 var size = (float)(mote.Size * (0.42 + 0.58 * fade));
-                AddEllipse(particles, center + mote.Position, direction * (size * Math.Min(5, 1 + speed * 0.012f)), size);
-                hasParticles = true;
+                AddEllipse(particles[Bucket(mote.Shade * fade)] ??= new(drawing),
+                    center + mote.Position, direction * (size * Math.Min(5, 1 + speed * 0.012f)), size);
             }
             var filaments = burst.Filaments;
             for (var index = 0; index < filaments.Length; index++)
             {
-                var filament = filaments[index];
+                ref readonly var filament = ref filaments[index];
                 if (filament.Finished || filament.Samples < 2) continue;
                 var fade = Math.Min(1, (burst.Age - filament.Start) / 0.04)
                     * (1 - 0.7 * MusicCloudBurst.Smooth((filament.CaptureTime - 0.05) * 4));
                 var shade = fade * filament.Shade;
                 for (var step = 1; step < filament.Samples; step++)
                 {
-                    if (Bucket(shade * step / (filament.Samples - 1)) != bucket) continue;
-                    trails.BeginFigure(center + burst.TrailPoint(index, step - 1));
-                    trails.AddLine(center + burst.TrailPoint(index, step));
-                    trails.EndFigure(CanvasFigureLoop.Open);
-                    hasTrails = true;
+                    var path = trails[Bucket(shade * step / (filament.Samples - 1))] ??= new(drawing);
+                    path.BeginFigure(center + burst.TrailPoint(index, step - 1));
+                    path.AddLine(center + burst.TrailPoint(index, step));
+                    path.EndFigure(CanvasFigureLoop.Open);
                 }
-                if (Bucket(shade) != bucket) continue;
                 var radius = (float)(filament.Width * 1.55);
-                AddEllipse(particles, center + filament.Position, new(radius, 0), radius);
-                hasParticles = true;
+                AddEllipse(particles[Bucket(shade)] ??= new(drawing),
+                    center + filament.Position, new(radius, 0), radius);
             }
-            var alpha = (bucket + 0.5) / 8 * opacity;
-            if (hasTrails)
+            for (var bucket = 0; bucket < 8; bucket++)
             {
-                using var geometry = CanvasGeometry.CreatePath(trails);
-                drawing.DrawGeometry(geometry, Opacity(ink, 0.91 * alpha), 0.82f, _round);
-            }
-            if (hasParticles)
-            {
-                using var geometry = CanvasGeometry.CreatePath(particles);
-                drawing.FillGeometry(geometry, Opacity(ink, alpha));
+                var alpha = (bucket + 0.5) / 8 * opacity;
+                if (trails[bucket] is { } path)
+                {
+                    using var geometry = CanvasGeometry.CreatePath(path);
+                    drawing.DrawGeometry(geometry, Opacity(ink, 0.91 * alpha), 0.82f, _round);
+                }
+                FillPath(drawing, particles[bucket], Opacity(ink, alpha));
             }
         }
+        finally
+        {
+            DisposePaths(trails);
+            DisposePaths(particles);
+        }
+    }
+
+    private static void FillPath(CanvasDrawingSession drawing, CanvasPathBuilder? path, Color color)
+    {
+        if (path is null) return;
+        using var geometry = CanvasGeometry.CreatePath(path);
+        drawing.FillGeometry(geometry, color);
+    }
+
+    private static void DisposePaths(ReadOnlySpan<CanvasPathBuilder?> paths)
+    {
+        foreach (var path in paths) path?.Dispose();
     }
 
     internal void DrawArrival(CanvasDrawingSession drawing, Vector2 cloud, Vector2 pointer, Rect bounds, double age, bool dark)
     {
         if (age is < 0 or >= 1.12 || bounds.Width <= 0 || bounds.Height <= 0) return;
         var ink = dark ? DarkInk : LightInk;
-        Span<Vector2> outline = stackalloc Vector2[53];
-        var outlineLength = RoundedOutline(bounds, outline);
-        var border = outline[..outlineLength];
-        Span<Vector2> curve = stackalloc Vector2[21];
-        for (var index = 0; index < 38; index++)
+        var paths = _arrivalPaths ??= new();
+        paths.Update(cloud, pointer, bounds);
+        for (var index = 0; index < ArrivalPaths.StrandCount; index++)
         {
-            var spread = Math.Sin(index * 12.71);
-            var depth = (Math.Cos(index * 2.43) + 1) / 2;
-            var origin = cloud + MusicCloudActivity.Direction(index * 2.4) * (float)(12 + depth * 28);
-            var tip = pointer + new Vector2((float)(spread * 10), (float)(Math.Cos(index * 2.2) * 8));
-            var edgeFraction = (index + 0.5) / 38;
-            var edge = PointAt(border, edgeFraction);
+            var depth = paths.Depths[index];
+            var edgeFraction = (index + 0.5) / ArrivalPaths.StrandCount;
             var delay = 0.10 * depth;
             var alpha = 0.23 + 0.52 * depth;
-            WriteCurve(origin, tip, 15 * spread, curve);
-            Streak(drawing, curve, (age - delay) / 0.40, Opacity(ink, alpha), (float)(0.45 + 0.7 * depth));
-            WriteCurve(tip, edge, spread * Math.Min(bounds.Width / 5, 58), curve);
-            Streak(drawing, curve, (age - 0.18 - delay) / 0.48, Opacity(ink, alpha), (float)(0.38 + 0.6 * depth));
+            var color = Opacity(ink, alpha);
+            Streak(drawing, paths.Curve(index * 2), paths.Lengths[index * 2],
+                (age - delay) / 0.40, color, (float)(0.45 + 0.7 * depth));
+            Streak(drawing, paths.Curve(index * 2 + 1), paths.Lengths[index * 2 + 1],
+                (age - 0.18 - delay) / 0.48, color, (float)(0.38 + 0.6 * depth));
             var trace = (age - 0.40 - delay) / 0.66;
             if (trace is >= 0 and < 1)
-                Stroke(drawing, border, edgeFraction, Math.Min(1, edgeFraction + 0.12 * trace),
+                Stroke(drawing, paths.Outline, paths.OutlineLength, edgeFraction, Math.Min(1, edgeFraction + 0.12 * trace),
                     Opacity(ink, alpha * Math.Sin(Math.PI * trace)), 0.6f);
         }
     }
 
-
-    private void Streak(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, double time, Color ink, float width)
+    private void Streak(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, float length, double time, Color ink, float width)
     {
         if (time is < 0 or >= 1) return;
         using var path = new CanvasPathBuilder(drawing);
-        if (!AppendSegment(path, points, Math.Max(0, (time - 0.32) / 0.68), Math.Min(1, time * 1.55), out var tip))
+        if (!AppendSegment(path, points, length, Math.Max(0, (time - 0.32) / 0.68), Math.Min(1, time * 1.55), out var tip))
             return;
         using var geometry = CanvasGeometry.CreatePath(path);
         drawing.DrawGeometry(geometry, ink, width, _round);
@@ -416,9 +454,9 @@ internal sealed class MusicSuggestionSignal : IDisposable
         }
     }
 
-    private static Vector2 PointAt(ReadOnlySpan<Vector2> points, double fraction)
+    private static Vector2 PointAt(ReadOnlySpan<Vector2> points, float length, double fraction)
     {
-        var target = (float)(Length(points) * fraction);
+        var target = (float)(length * fraction);
         for (var i = 1; i < points.Length; i++)
         {
             var step = Vector2.Distance(points[i - 1], points[i]);
@@ -450,20 +488,20 @@ internal sealed class MusicSuggestionSignal : IDisposable
         return count;
     }
 
-    private void Stroke(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, double from, double to, Color ink, float width)
+    private void Stroke(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, float length, double from, double to, Color ink, float width)
     {
+        if (to <= from) return;
         using var path = new CanvasPathBuilder(drawing);
-        if (!AppendSegment(path, points, from, to, out _)) return;
+        if (!AppendSegment(path, points, length, from, to, out _)) return;
         using var geometry = CanvasGeometry.CreatePath(path);
         drawing.DrawGeometry(geometry, ink, width, _round);
     }
 
-    private static bool AppendSegment(CanvasPathBuilder path, ReadOnlySpan<Vector2> points, double from, double to,
+    private static bool AppendSegment(CanvasPathBuilder path, ReadOnlySpan<Vector2> points, float length, double from, double to,
         out Vector2 end)
     {
         end = default;
         if (to <= from) return false;
-        var length = Length(points);
         var lo = (float)(length * from);
         var hi = (float)(length * to);
         var total = 0f;
@@ -497,6 +535,47 @@ internal sealed class MusicSuggestionSignal : IDisposable
         return length;
     }
 
+    // Only the visible interval of each curve changes during arrival. Keep the
+    // sampled points and lengths until the cloud or card changes coordinates.
+    private sealed class ArrivalPaths
+    {
+        internal const int StrandCount = 38;
+        private const int CurvePointCount = 21;
+        private readonly Vector2[] _curves = new Vector2[StrandCount * 2 * CurvePointCount];
+        private Vector2 _cloud, _pointer;
+        private Rect _bounds;
+        internal double[] Depths { get; } = new double[StrandCount];
+        internal Vector2[] Outline { get; } = new Vector2[53];
+        internal float OutlineLength { get; private set; }
+        internal float[] Lengths { get; } = new float[StrandCount * 2];
+
+        internal Span<Vector2> Curve(int index) => _curves.AsSpan(index * CurvePointCount, CurvePointCount);
+
+        internal void Update(Vector2 cloud, Vector2 pointer, Rect bounds)
+        {
+            if (cloud == _cloud && pointer == _pointer && bounds.Equals(_bounds)) return;
+            _cloud = cloud;
+            _pointer = pointer;
+            _bounds = bounds;
+            RoundedOutline(bounds, Outline);
+            OutlineLength = Length(Outline);
+            for (var index = 0; index < StrandCount; index++)
+            {
+                var spread = Math.Sin(index * 12.71);
+                var depth = Depths[index] = (Math.Cos(index * 2.43) + 1) / 2;
+                var origin = cloud + MusicCloudActivity.Direction(index * 2.4) * (float)(12 + depth * 28);
+                var tip = pointer + new Vector2((float)(spread * 10), (float)(Math.Cos(index * 2.2) * 8));
+                var edge = PointAt(Outline, OutlineLength, (index + 0.5) / StrandCount);
+                var first = Curve(index * 2);
+                var second = Curve(index * 2 + 1);
+                WriteCurve(origin, tip, 15 * spread, first);
+                WriteCurve(tip, edge, spread * Math.Min(bounds.Width / 5, 58), second);
+                Lengths[index * 2] = Length(first);
+                Lengths[index * 2 + 1] = Length(second);
+            }
+        }
+    }
+
     private static void AddEllipse(CanvasPathBuilder path, Vector2 center, Vector2 majorAxis, float radius)
     {
         var axis = Vector2.Normalize(majorAxis);
@@ -524,6 +603,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
         _darkGlow.Dispose();
         _lightGlow.Dispose();
         foreach (var brush in _fields) brush?.Dispose();
+        _blur.Dispose();
         _round.Dispose();
     }
 }

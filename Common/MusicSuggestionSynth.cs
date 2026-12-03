@@ -3,7 +3,7 @@ using System.Threading;
 
 namespace Mizon.Windows.Common;
 
-internal enum MusicSuggestionSoundCue { Grab, Release, Tear, Arrive, Next, Dismiss }
+internal enum MusicSuggestionSoundCue { Grab, Release, Tear, Arrive }
 
 internal sealed class MusicSuggestionSynth
 {
@@ -105,8 +105,6 @@ internal sealed class MusicSuggestionSynth
             MusicSuggestionSoundCue.Release => 0.10f * Fade(age, ReleaseDuration, 0.026f),
             MusicSuggestionSoundCue.Arrive => 0.077f * Fade(age, 0.20f, 0.015f)
                 + 0.034f * Fade(age - 0.10f, 0.26f, 0.037f),
-            MusicSuggestionSoundCue.Next => 0.050f * Fade(age, 0.125f, 0.012f),
-            MusicSuggestionSoundCue.Dismiss => 0.043f * Fade(age, 0.16f, 0.026f),
             _ => 0
         });
     }

@@ -40,7 +40,7 @@ internal static class MusicSuggestionSoundTests
         check(Peak(tear, 1.81) == 0, "The fireworks stop emitting when the tear tail ends.");
 
         foreach (var cue in new[] { MusicSuggestionSoundCue.Grab, MusicSuggestionSoundCue.Release,
-                     MusicSuggestionSoundCue.Arrive, MusicSuggestionSoundCue.Next, MusicSuggestionSoundCue.Dismiss })
+                     MusicSuggestionSoundCue.Arrive })
         {
             sound.Reset();
             sound.Play(cue, 2, 0.70f);

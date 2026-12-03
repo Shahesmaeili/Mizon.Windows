@@ -1,3 +1,4 @@
+using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.UI;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Composition;
@@ -38,11 +39,13 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private CanvasControl? _quietSurface, _stretchSurface, _arrivalSurface;
     private SpriteVisual? _resultShadowVisual;
     private MusicSuggestionSignal? _renderer;
+    private CanvasDevice? _renderDevice;
     private MusicCloudActivity? _activity;
     private Window? _window;
     private XamlRoot? _root;
     private Pointer? _pointer;
     private Vector2 _press, _burstRest, _burstTip, _arrivalOffset;
+    private (double Left, double Top)? _stretchPosition;
     private Vector2? _pointerSpot;
     private MusicCloudTearGate _tearGate;
     private MusicSuggestionFeedback _feedback;
@@ -234,7 +237,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
                 _quietSurface.Opacity = _illumination;
                 SignalHost.Children.Add(_quietSurface);
             }
-            Project(Time);
+            var now = Time;
+            Project(now, _spring.At(now).Offset);
             _quietSurface.Invalidate();
         }
         else
@@ -245,6 +249,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
             RemoveStretch();
             _renderer?.Dispose();
             _renderer = null;
+            _renderDevice = null;
             _activity = null;
         }
 
@@ -269,8 +274,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void Surface_CreateResources(CanvasControl canvas, CanvasCreateResourcesEventArgs args)
     {
+        var device = canvas.Device;
+        if (ReferenceEquals(device, _renderDevice) && _renderer is not null) return;
         _renderer?.Dispose();
-        _renderer = new(canvas);
+        _renderer = new(device);
+        _renderDevice = device;
     }
 
     private void RemoveSurface(ref CanvasControl? field, Panel parent,
@@ -330,7 +338,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _renderer?.DrawArrival(args.DrawingSession, center, center + _arrivalOffset, card, Time - _arrivalStart, IsDark);
     }
 
-    private void Project(double now)
+    private void Project(double now, Vector2 offset)
     {
         _frameTime = now;
         var activity = _activity;
@@ -342,7 +350,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
         }
 
         var age = _burstStart >= 0 ? now - _burstStart : -1;
-        var offset = _spring.At(now).Offset;
         Span<Vector3> rests = stackalloc Vector3[MusicCloudProjection.Count];
         var motion = activity.Motion;
         var computedRests = motion.Advance(now, age is > 0 and < MusicSuggestionPull.CollapseSeconds ? 1 : _pull.Strength,
@@ -356,15 +363,14 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void AdvanceFrame(double now)
     {
-
-        Project(now);
+        var spring = _spring.At(now);
+        Project(now, spring.Offset);
         var bursting = !_reduced && _burstStart >= 0 && now - _burstStart < MusicSuggestionPull.ExpandedSeconds;
         var tension = _activity?.Motion.Tension ?? 0;
         var returning = _activity?.Motion.IsReturning(now) == true;
-        var spring = _spring.At(now);
         var moving = !_reduced && (_tracking || bursting || returning || spring.Offset.LengthSquared() > 0.25f * 0.25f);
         var opacity = UpdateIllumination(now, _tracking || bursting || tension > 0.01);
-        UpdateCloudLighting(now, (float)opacity, (float)tension);
+        UpdateCloudLighting(now, (float)opacity, (float)tension, spring.Offset);
         UpdateSuggestionSound(now, spring);
         _wantStretch = moving && OverlayHost is { IsLoaded: true };
         if (_wantStretch && OverlayHost is { } host)
@@ -380,8 +386,13 @@ public sealed partial class MusicSuggestionWidget : UserControl
             if (double.IsFinite(_stretchSurface.Width)) side = Math.Max(side, _stretchSurface.Width);
             if (_stretchSurface.Width != side) _stretchSurface.Width = _stretchSurface.Height = side;
             var center = CenterIn(host);
-            Canvas.SetLeft(_stretchSurface, center.X - side / 2);
-            Canvas.SetTop(_stretchSurface, center.Y - side / 2);
+            var position = (Left: center.X - side / 2, Top: center.Y - side / 2);
+            if (_stretchPosition != position)
+            {
+                Canvas.SetLeft(_stretchSurface, position.Left);
+                Canvas.SetTop(_stretchSurface, position.Top);
+                _stretchPosition = position;
+            }
             if (_stretchReady) _stretchSurface.Opacity = opacity;
             _stretchSurface.Invalidate();
         }
@@ -458,6 +469,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (_stretchSurface is null) return;
         _stretchReady = false;
         _wantStretch = false;
+        _stretchPosition = null;
         _pendingSurfaceSwap = null;
         RemoveSurface(ref _stretchSurface, _stretchHost, DrawStretch);
         OverlayHost?.Children.Remove(_stretchHost);
@@ -749,11 +761,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
         return true;
     }
 
-    internal bool CloseSuggestion(bool playSound = false) => CloseResult(playSound, leavingPage: false);
+    internal bool CloseSuggestion() => CloseResult(leavingPage: false);
 
-    internal void LeavePage() => CloseResult(playSound: false, leavingPage: true);
+    internal void LeavePage() => CloseResult(leavingPage: true);
 
-    private bool CloseResult(bool playSound, bool leavingPage)
+    private bool CloseResult(bool leavingPage)
     {
         var lifetime = _resultLifetime;
         _resultLifetime = null;
@@ -764,21 +776,21 @@ public sealed partial class MusicSuggestionWidget : UserControl
         lifetime?.Cancel();
         ClearSuggestion();
         lifetime?.Dispose();
-        StopPull();
         StopArrival();
         FinishText();
-        CloseOverflow();
         if (leavingPage || !CanInteract || !_inViewport)
         {
+            StopPull();
             FinishScrim();
             return lifetime is not null;
         }
 
         if (lifetime is null) return false;
+        // The released cloud is still visible through the fading scrim.
+        // Let it finish settling on the same timeline after the card closes.
         ResultLayer.IsHitTestVisible = false;
         ResultCard.Visibility = Visibility.Collapsed;
         HideScrim();
-        if (playSound) PlaySuggestionSound(MusicSuggestionSoundCue.Dismiss, 0.58f, center: true);
         OpenButton.Focus(FocusState.Programmatic);
         return true;
     }

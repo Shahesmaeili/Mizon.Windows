@@ -386,12 +386,11 @@ public sealed partial class MusicSuggestionWidget
 
     private void Details_Click(object sender, RoutedEventArgs args) => OpenSuggestionDetails();
 
-    private void Close_Click(object sender, RoutedEventArgs args) => CloseSuggestion(playSound: true);
+    private void Close_Click(object sender, RoutedEventArgs args) => CloseSuggestion();
 
     private async void Next_Click(object sender, RoutedEventArgs args)
     {
         if (IsSuggestionLoading || _changingPlayback) return;
-        PlaySuggestionSound(MusicSuggestionSoundCue.Next, 0.72f, center: true);
         await NextSuggestionAsync();
     }
 }

@@ -40,7 +40,7 @@ public sealed partial class MusicSuggestionWidget
         var pulse = _inputFeedback ? _feedback.Begin(now) : MusicSuggestionPulse.Alignment;
         // The native adapter plays the first alignment tap as it accepts the device.
         MarkLightingPulse(pulse, now);
-        UpdateCloudLighting(now, (float)_illumination, 0);
+        UpdateCloudLighting(now, (float)_illumination, 0, _spring.At(now).Offset);
         UpdateTimer();
     }
 
@@ -101,7 +101,7 @@ public sealed partial class MusicSuggestionWidget
         _pulseStart = _lightingReleased = -1;
     }
 
-    private void UpdateCloudLighting(double now, float illumination, float tension)
+    private void UpdateCloudLighting(double now, float illumination, float tension, Vector2 springOffset)
     {
         if (!_rgbGesture) return;
         var pulseAge = _pulseStart < 0 ? -1 : now - _pulseStart;
@@ -115,7 +115,7 @@ public sealed partial class MusicSuggestionWidget
             return;
         }
 
-        var origin = waves ? _burstTip : _spring.At(now).Offset;
+        var origin = waves ? _burstTip : springOffset;
         if (_lightingReleased >= 0)
         {
             var fade = 1 - MusicCloudBurst.Smooth(System.Math.Clamp((now - _lightingReleased) / 0.42, 0, 1));
