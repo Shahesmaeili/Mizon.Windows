@@ -33,3 +33,17 @@ Run the production-source playback suite with `dotnet run --project Mcp/Mizon.Wi
 External references: [Microsoft's guidance on Media Foundation seek accuracy](https://learn.microsoft.com/en-us/windows/win32/medfound/processing-media-data-with-the-source-reader), [AudioGraph render callbacks](https://learn.microsoft.com/en-us/uwp/api/windows.media.audio.audiograph.quantumstarted), [FLAC seek tables in RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html#section-8.5).
 
 The test suite uses generated audio. Private recordings, per-device traces and real account data are excluded. The test machine had one active physical output. Physical controller, Narrator and a second physical endpoint were outside the audio measurement.
+
+## Play and pause fades
+
+The old player contained a 400 ms volume fade that was bypassed during
+diagnostics. The updated player restores it for a fresh start, resume and
+pause. The fade adjusts the AudioGraph output gain relative to the selected
+app volume. Pause stops the graph only after the fade, then captures the
+decoder position. Changing between the master and stems while playing
+keeps the active output level and does not start a new fade.
+
+The regression fixture checks native output gain during play, volume changes,
+pause, resume and an interrupted fade. Per-process WASAPI loopback measured
+280–300 ms for the 15–85% portions of the fade on generated audio, with no
+discontinuity flags in two runs.

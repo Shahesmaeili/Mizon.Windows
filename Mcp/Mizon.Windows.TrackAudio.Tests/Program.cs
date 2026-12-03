@@ -12,6 +12,7 @@ try
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    await VerifyPlaybackFades();
     await player.PlayAsync(main);
     await Verify("original", true, true, 2500);
     var handoff = player.Position;
@@ -130,6 +131,51 @@ try
             await Task.Delay(20, deadline.Token);
     }
     Console.WriteLine("PASS playback disposal and decoded-file cleanup");
+
+    async Task VerifyPlaybackFades()
+    {
+        var silent = Path.Combine(root.FullName, "silent.wav");
+        Signal.Write(silent, false, false);
+        player.Volume = .6;
+        await player.PlayAsync(silent);
+        var output = TestCapture.DeviceOutput(player);
+        Check(output.OutgoingGain < .15, "new playback starts near silence");
+        await Task.Delay(150);
+        Check(output.OutgoingGain is > 0 and < .6, "playback gain increases gradually");
+        player.Volume = .35;
+        Check(output.OutgoingGain is > 0 and < .35, "volume changes keep the active fade");
+        await Task.Delay(350);
+        Check(Math.Abs(output.OutgoingGain - .35) < .001, "fade-in reaches the current volume");
+
+        var pause = player.PauseAsync();
+        await Task.Delay(150);
+        Check(player.AudioPlayerState == AudioPlayerState.Playing && output.OutgoingGain is > 0 and < .35,
+            "pause fades while the recording is still rendering");
+        await pause;
+        var position = player.Position;
+        Check(player.AudioPlayerState == AudioPlayerState.Paused && output.OutgoingGain == 0,
+            "pause reaches silence before stopping");
+        await Task.Delay(100);
+        Check(player.Position == position, "paused position is stable after the fade");
+        await player.ResumeAsync();
+        await Task.Delay(100);
+        Check(player.Position >= position && output.OutgoingGain is > 0 and < .35, "resume fades in from the paused position");
+        await player.PauseAsync();
+        Check(output.OutgoingGain == 0 && player.AudioPlayerState == AudioPlayerState.Paused,
+            "pause interrupts fade-in and finishes muted");
+        await player.ResumeAsync();
+        await Task.Delay(450);
+        player.AudioPlayeRepeatMode = AudioPlayeRepeatMode.RepeatOne;
+        player.SeekTo(TimeSpan.FromSeconds(Signal.Seconds - .15));
+        await player.PauseAsync();
+        Check(player.AudioPlayerState == AudioPlayerState.Paused && player.Position == TimeSpan.Zero,
+            "pause at the repeat boundary stays paused and rewinds for resume");
+        player.AudioPlayeRepeatMode = AudioPlayeRepeatMode.Off;
+        await player.ResumeAsync();
+        await player.StopAsync();
+        player.Volume = 0;
+        Console.WriteLine("PASS play, pause, resume and interrupted output fades");
+    }
 
     async Task Verify(string label, bool expectLeft, bool expectRight, int milliseconds = 600)
     {

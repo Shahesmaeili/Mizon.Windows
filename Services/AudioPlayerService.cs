@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -86,6 +87,8 @@ public interface IAudioPlayerService
 
 public class AudioPlayerService : IAudioPlayerService, IDisposable
 {
+    private static readonly TimeSpan PlaybackFadeDuration = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan PlaybackFadeInterval = TimeSpan.FromMilliseconds(12);
     private AudioGraph? _audioGraph;
     private AudioDeviceOutputNode? _deviceOutputNode;
     private AudioTrackSources? _sources;
@@ -113,6 +116,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private int _disposed;
     private double _stemMixBalance;
     private double _volume = 1;
+    private double _outputLevel;
+    private int _outputFadeVersion;
 
     public AudioPlayerService(DispatcherQueue dispatcher, ITaskbarService taskbarService)
     {
@@ -161,8 +166,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             lock (_graphLock)
             {
                 _volume = Math.Clamp(value, 0d, 1d);
-                if (_deviceOutputNode is { } output)
-                    output.OutgoingGain = _volume;
+                ApplyOutputLevel(_outputLevel);
             }
         }
     }
@@ -238,9 +242,9 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             switch (args.Button)
             {
                 case SystemMediaTransportControlsButton.Play:
-                    if (_playState == AudioPlayerState.Paused)
+                    if (_playState != AudioPlayerState.Idle)
                         await ResumeAsync();
-                    else if (_playState == AudioPlayerState.Idle && !string.IsNullOrWhiteSpace(_currentTrackPath))
+                    else if (!string.IsNullOrWhiteSpace(_currentTrackPath))
                         await TogglePlayPauseAsync();
                     break;
 
@@ -272,11 +276,14 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
     private void ResumeCore()
     {
-        if (_playState != AudioPlayerState.Paused || _sources is null || _audioGraph is null)
+        if (Volatile.Read(ref _disposed) != 0 || _playState != AudioPlayerState.Paused ||
+            _sources is null || _audioGraph is null)
             return;
 
+        ApplyOutputLevel(0);
         _audioGraph.Start();
         SetPlayState(AudioPlayerState.Playing);
+        _ = FadeOutputAsync(1);
         UpdateSmtcTimeline(_heldPosition, force: true);
     }
 
@@ -305,7 +312,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             lock (_graphLock)
             {
                 ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-                output.OutgoingGain = _volume;
+                output.OutgoingGain = _volume * _outputLevel;
                 _deviceOutputNode = output;
                 _audioGraph = graph;
             }
@@ -471,6 +478,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                     balance = double.IsFinite(balance) ? Math.Clamp(balance, -1d, 1d) : 0;
                     prepared.Activate(position, balance);
                     previous?.Stop();
+                    if (!wasPlaying && !preservePlayback)
+                        ApplyOutputLevel(0);
                     if (!preservePlayback || wasPlaying)
                         graph.Start();
                 }
@@ -504,6 +513,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 TrackDuration = _sources.Duration;
                 if (!preservePlayback || wasPlaying)
                     SetPlayState(AudioPlayerState.Playing);
+                if (!wasPlaying && !preservePlayback)
+                    _ = FadeOutputAsync(1);
                 UpdateTaskbarProgress(position, force: true);
                 UpdateSmtcTimeline(position, force: true);
                 PositionUpdated?.Invoke(this, new(position));
@@ -529,9 +540,26 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             lock (_graphLock)
             {
-                if (_playState != AudioPlayerState.Playing || _audioGraph is null) return;
+                if (Volatile.Read(ref _disposed) != 0 || _playState != AudioPlayerState.Playing || _audioGraph is null)
+                    return;
+            }
+
+            await FadeOutputAsync(0);
+            lock (_graphLock)
+            {
+                if (Volatile.Read(ref _disposed) != 0 || _audioGraph is null)
+                    return;
+
+                // Let a naturally completed track finish. If repeat is on, honor the
+                // pause and position the stopped decoder for the next manual resume.
+                var reachedEnd = TrackDuration > TimeSpan.Zero && Position >= TrackDuration;
+                if (reachedEnd && AudioPlayeRepeatMode != AudioPlayeRepeatMode.RepeatOne)
+                    return;
+
                 _audioGraph.Stop();
-                _heldPosition = Position;
+                if (reachedEnd)
+                    _sources?.Seek(TimeSpan.Zero);
+                _heldPosition = reachedEnd ? TimeSpan.Zero : Position;
                 SetPlayState(AudioPlayerState.Paused);
                 UpdateTaskbarProgress(_heldPosition, force: true);
                 UpdateSmtcTimeline(_heldPosition, force: true);
@@ -540,6 +568,65 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         finally
         {
             _playbackTransitionLock.Release();
+        }
+    }
+
+    private void ApplyOutputLevel(double level)
+    {
+        _outputLevel = level;
+        if (_deviceOutputNode is { } output)
+            output.OutgoingGain = _volume * level;
+    }
+
+    private async ValueTask FadeOutputAsync(double targetLevel)
+    {
+        try
+        {
+            double initialLevel;
+            int version;
+            CancellationToken token;
+            lock (_graphLock)
+            {
+                if (Volatile.Read(ref _disposed) != 0 || _deviceOutputNode is null)
+                    return;
+
+                version = ++_outputFadeVersion;
+                initialLevel = _outputLevel;
+                if (initialLevel == targetLevel || _volume == 0)
+                {
+                    ApplyOutputLevel(targetLevel);
+                    return;
+                }
+                token = _lifetime.Token;
+            }
+
+            // Advance wall-clock time outside AudioGraph's render callback. Only
+            // active ramps have a timer, and a newer command uses the current level.
+            var startedAt = Stopwatch.GetTimestamp();
+            using var timer = new PeriodicTimer(PlaybackFadeInterval);
+            while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+            {
+                var elapsed = Stopwatch.GetElapsedTime(startedAt);
+                lock (_graphLock)
+                {
+                    if (version != _outputFadeVersion || Volatile.Read(ref _disposed) != 0)
+                        return;
+
+                    if (elapsed >= PlaybackFadeDuration)
+                    {
+                        ApplyOutputLevel(targetLevel);
+                        return;
+                    }
+
+                    var progress = elapsed / PlaybackFadeDuration;
+                    ApplyOutputLevel(initialLevel + (targetLevel - initialLevel) * progress);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (Volatile.Read(ref _disposed) != 0) { }
+        catch (Exception exception)
+        {
+            AppLog.Error("Unable to fade the playback output.", exception);
         }
     }
 
@@ -610,6 +697,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     {
         if (_sources is null) return;
         _audioGraph?.Stop();
+        _outputFadeVersion++;
+        _outputLevel = 0;
         var sources = _sources;
         sources.Stop();
         var previousRelease = _releaseRetired;
@@ -676,7 +765,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                     var position = ClampPosition(Position, candidateSources?.Duration ?? TrackDuration);
                     try
                     {
-                        candidateOutput.OutgoingGain = _volume;
+                        candidateOutput.OutgoingGain = _volume * _outputLevel;
                         candidateSources?.Activate(position, _stemMixBalance);
                         if (wasPlaying) candidateGraph.Start();
                     }
