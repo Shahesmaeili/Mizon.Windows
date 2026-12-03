@@ -65,7 +65,7 @@ package path and never forwards MCP messages. Launch diagnostics use stderr.
 1. Start Mizon and enable the local MCP server in the AI client.
 2. Call `mizon_get_connection` to create a pending request. Listing tools alone
    does not connect to Mizon or request permission.
-3. In Mizon, open **AI connections** from its connection notice or Settings.
+3. Sign in to Mizon and open **AI connections** in Settings.
 4. Review the client label and choose read, control and optional submit access.
 5. Approve the connection. The client can call `mizon_get_connection` to check
    its status, then use only its granted operations.
