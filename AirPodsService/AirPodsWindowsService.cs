@@ -24,9 +24,12 @@ internal sealed class AirPodsWindowsService : ServiceBase
 
     protected override void OnStart(string[] args)
     {
-        // Fail before reporting Running when another owner already uses a virtual controller.
-        if (AirPodsUsbIpController.HasExistingController())
-            throw new InvalidOperationException("Another USB/IP radio owner is already running.");
+        using var wpods = new ServiceController("WPodsService");
+        var otherInstalled = false;
+        try { _ = wpods.Status; otherInstalled = true; }
+        catch (InvalidOperationException failure) when (failure.InnerException is System.ComponentModel.Win32Exception { NativeErrorCode: 1060 }) { }
+        if (otherInstalled && (wpods.Status != ServiceControllerStatus.Stopped || wpods.StartType != ServiceStartMode.Disabled))
+            throw new InvalidOperationException("The WPods radio service must be disabled and stopped.");
         _worker = Task.Run(RunAsync);
         _ = ObserveCompletionAsync(_worker);
     }

@@ -16,6 +16,8 @@ internal sealed unsafe partial class AirPodsUsbIpController : IDisposable
     private static readonly Guid Interface = new("b4030c06-dc5f-4fcc-87eb-e5515a0935c0");
     private const uint ImportOnce = 0x22e018;
     private const uint ReleasePort = 0x22e004;
+    private const uint ReadImports = 0x22e008;
+    private const uint ReadPersistentImports = 0x22e010;
     private readonly SafeFileHandle _handle;
     private int _ownedPort;
 
@@ -44,6 +46,28 @@ internal sealed unsafe partial class AirPodsUsbIpController : IDisposable
         var code = Marshal.GetLastPInvokeError();
         handle.Dispose();
         throw new Win32Exception(code, "The USB/IP controller could not be opened.");
+    }
+
+    internal void EnsureIdle()
+    {
+        // vhci.h: DWORD header followed by imported_device[1] on win-x64.
+        const int requestSize = 1136;
+        uint input = requestSize;
+        byte* response = stackalloc byte[requestSize];
+        if (!Control(_handle, ReadImports, &input, sizeof(uint), response, requestSize, out var read, 0) || read != sizeof(uint))
+            throw new IOException("The USB/IP controller has active imports or could not be verified.");
+
+        Span<byte> persistent = new byte[4096];
+        fixed (byte* data = persistent)
+        {
+            if (!Control(_handle, ReadPersistentImports, null, 0, data, (uint)persistent.Length, out read, 0))
+            {
+                if (Marshal.GetLastPInvokeError() is 2 or 3) return; // No persistent value or key.
+                throw new IOException("The persistent USB/IP imports could not be verified.");
+            }
+        }
+        if (read > persistent.Length || persistent[..(int)read].ContainsAnyExcept((byte)0))
+            throw new IOException("The USB/IP controller has persistent imports.");
     }
 
     internal static byte[] CreateAttachRequest(int port, string busId)

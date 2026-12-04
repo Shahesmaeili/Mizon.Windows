@@ -6,6 +6,13 @@ using Mizon.Windows.Services.AirPods;
 if (args is ["--check"])
     return await AirPodsServiceChecks.RunAsync();
 
+if (args is ["--check-controller"])
+{
+    try { using var controller = AirPodsUsbIpController.Open(); controller.EnsureIdle(); return 0; }
+    catch (Exception failure) when (failure is IOException or System.ComponentModel.Win32Exception)
+    { Console.Error.WriteLine(failure.Message); return 1; }
+}
+
 if (args is ["--supports-radio"])
 {
 #if MIZON_PRIVATE_AIRPODS_RADIO

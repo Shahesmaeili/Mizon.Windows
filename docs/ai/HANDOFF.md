@@ -12,9 +12,11 @@ playback and installation checks. WPods and Mizon cannot share ownership of the
 same physical adapter.
 
 The separate [AirPods Windows service](../../AirPodsService/README.md)
-builds as a .NET 11 NativeAOT executable and lets WinUI connect under normal
-user permissions. Installation, boot and physical playback of the service
-are pending removal of the other installed Bluetooth radio owner.
+builds as a .NET 11 NativeAOT executable. The installed service reused the
+idle signed controller after WPods was disabled. The paired AirPods returned
+exact earbud battery, an acknowledged listening-mode change and physical
+head motion. See the [live service check](tasks/2026-12-04-windows-airpods.md#installed-service-check)
+for the remaining stereo playback and boot verification.
 
 ## Track details audio
 

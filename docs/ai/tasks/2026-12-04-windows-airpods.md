@@ -207,3 +207,28 @@ alive independently of the visible app. The experimental Mizon path uses an
 interactive lease instead. It rejects a controller already present before
 provisioning any temporary drivers and does not register a persistent
 service. Installing both radio owners on one adapter is outside this test.
+
+## Installed service check
+
+On the development PC, WPodsService was stopped and set to Disabled.
+Its existing signed controller had no active or persistent imports.
+The .NET 11 NativeAOT Mizon service reused that controller and started
+under its own registered service account as the single radio owner.
+The ordinary WinUI package saw the resulting stereo endpoint. A
+standard-user protocol check authenticated to the installed service.
+The real AirPods sent exact battery for
+both earbuds, confirmed a listening-mode change and restoration, and
+sent 212 valid orientation samples during approximately 103 degrees of
+physical movement. The case had no valid percentage while both buds
+were being worn.
+
+The real track page could not select the AirPods stereo endpoint.
+An independent shared WASAPI Initialize and both Raw and Default
+AudioGraph returned 0x8889000F for that paired endpoint after reconnect.
+On the same controller, the Buds3 stereo endpoint opened and its Raw
+graph advanced. The available hardware evidence localizes the observed
+failure below Mizon's player pipeline to creation of that Windows audio
+endpoint. It does not establish a failed USB transfer or a driver root cause.
+Restarting only the selected A2DP device returned Win32 3010.
+Continuous AirPods stereo, in-app 360 Audio and post-reboot startup must
+be verified separately.

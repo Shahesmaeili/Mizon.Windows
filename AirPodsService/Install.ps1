@@ -35,7 +35,10 @@ if ($Remove) {
 }
 
 if ($service -or (Test-Path -LiteralPath $installDirectory)) { throw 'A Mizon service installation already exists.' }
-if (Get-Service -Name 'WPodsService' -ErrorAction SilentlyContinue) { throw 'WPods must be uninstalled and its original Bluetooth driver restored first.' }
+$wpods = Get-CimInstance Win32_Service -Filter "Name='WPodsService'"
+if ($wpods -and ($wpods.State -ne 'Stopped' -or $wpods.StartMode -ne 'Disabled')) {
+    throw 'Disable and stop the WPods radio service before installing Mizon AirPods.'
+}
 if ($AirPodsAddress -eq '000000000000') { throw 'The selected paired AirPods identity is invalid.' }
 $physical = Get-PnpDevice -PresentOnly -InstanceId $AdapterInstance
 $binding = (Get-PnpDeviceProperty -InstanceId $AdapterInstance -KeyName DEVPKEY_Device_Service).Data

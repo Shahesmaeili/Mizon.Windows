@@ -31,8 +31,10 @@ dotnet publish AirPodsService/Mizon.AirPods.Service.csproj -c Debug -r win-x64 -
 ```
 
 The installer needs one Windows administrator confirmation. Before installation
-the selected adapter must be healthy on its original driver and WPods must be
-uninstalled. Record the intended Windows account's SID and the paired AirPods
+the selected adapter must be healthy on its original driver. An installed
+WPods service must be stopped with startup set to Disabled. Mizon can reuse
+the existing signed USB/IP controller when it verifies that the controller
+has neither current nor persistent imports. Record the intended Windows account's SID and the paired AirPods
 Classic Bluetooth address. The installer copies the published NativeAOT binary
 to Program Files, registers automatic startup and leaves the first start to
 Windows or the administrator.
@@ -45,7 +47,8 @@ After startup, connect the paired AirPods in Windows if needed. Choose their
 stereo output in Mizon and select **Connect AirPods controls**. Use
 `./AirPodsService/Install.ps1 -Remove` from an administrator shell to restore
 the original Bluetooth driver and unregister the service. Setup and cleanup
-operate only on the controller and packages staged for this lease.
+operate only on the controller and packages staged for this lease. An existing
+idle controller and its driver packages remain installed after Mizon stops.
 
 ## Verification
 

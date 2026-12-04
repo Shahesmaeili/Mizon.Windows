@@ -54,6 +54,7 @@ internal sealed class AirPodsRadioLease : IAsyncDisposable
             using var processExited = new AirPodsRadioRecovery.ProcessWaitHandle(watch.SafeHandle);
             await WaitForSignalAsync(prepared).ConfigureAwait(false);
             controller = AirPodsUsbIpController.Open();
+            controller.EnsureIdle();
             timeout.Token.ThrowIfCancellationRequested();
             proceed.Set();
             await WaitForSignalAsync(ready).ConfigureAwait(false);

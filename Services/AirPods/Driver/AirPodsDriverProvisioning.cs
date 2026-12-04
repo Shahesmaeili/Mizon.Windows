@@ -26,7 +26,11 @@ internal sealed unsafe partial class AirPodsDriverProvisioning : IDisposable
         try
         {
             if (AirPodsUsbIpController.HasExistingController())
-                throw new IOException("Another installation already owns a USB/IP controller.");
+            {
+                using var existing = AirPodsUsbIpController.Open();
+                existing.EnsureIdle();
+                return true; // The existing controller and its packages retain their original owner.
+            }
 
             // Program Files prevents a standard-user process from swapping a
             // signed payload or placing a reparse point in our staging folder.
