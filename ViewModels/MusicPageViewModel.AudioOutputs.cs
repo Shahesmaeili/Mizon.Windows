@@ -296,7 +296,9 @@ public partial class MusicPageViewModel
         try
         {
             var ids = Array.ConvertAll(devices, device => device.Id);
-            var telemetry = await Task.Run(() => BluetoothBatteryReader.ReadAsync(ids, request.Token), request.Token);
+            var wirelessHeadsets = devices.Where(d => d.Endpoint.XboxModel is XboxHeadsetModel.Wireless1944 or XboxHeadsetModel.Wireless2065)
+                .Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var telemetry = await Task.Run(() => BluetoothBatteryReader.ReadAsync(ids, request.Token, wirelessHeadsets), request.Token);
             if (!request.IsCancellationRequested && watcher == _audioRenderDeviceWatcher && _audioOutputMenuOpen)
             {
                 var now = Environment.TickCount64;

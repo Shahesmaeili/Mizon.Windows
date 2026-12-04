@@ -126,7 +126,7 @@ namespace Mizon.Windows.Services
         internal static int Calls;
 
         internal static async Task<IReadOnlyDictionary<string, BluetoothAudioTelemetry>> ReadAsync(
-            IReadOnlyList<string> endpointIds, CancellationToken token)
+            IReadOnlyList<string> endpointIds, CancellationToken token, IReadOnlySet<string>? chargingEndpoints = null)
         {
             var call = Interlocked.Increment(ref Calls);
             if (call == 2)
