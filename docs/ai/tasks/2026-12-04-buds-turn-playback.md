@@ -1,0 +1,36 @@
+# Stereo playback during head turns
+
+Codex integrated the Windows changes on `codex/buds-hold-continuity` from
+`a075acf`. The affected production paths are the Windows player, its
+headset shortcut and the existing permission-scoped track details surface.
+
+The renderer keeps one full-band stereo pair through turns and automatic
+recentering. The fractional-delay filter preserves treble when the required
+ear delay falls between two PCM samples. Its sample-clock slew limit bounds
+each ear's gain even when sensor reports arrive in a batch. Once a seven-second
+hold has been verified, the playback clock advances the reference between
+fresh reports and freezes it when the data ages out. The control worker can
+restore the running decoder during an underrun even while another operation
+holds the player lock. Seek, output replacement and teardown still synchronize
+with that worker.
+
+## Measured output
+
+The .NET 11 win-x64 NativeAOT TrackAudio fixture ran on the Buds3 stereo
+endpoint with per-process WASAPI capture. The orientations in these measurements
+were synthetic. The live sensor did not start during the separate attempt.
+
+| Check | Result |
+| --- | --- |
+| Three injected 320 ms producer stalls, two during player lock contention | Old route produced 270 ms of missing or quiet audio and 300 ms of wrong or missing source tone. Revised route measured 10 ms and 30 ms respectively. |
+| Hold a 60-degree right turn, then return to the original heading | L/R difference +7.73 dB before recentering, 0.00 dB after, then −7.73 dB. The central 20–80% of the transition lasted 600 ms. The 13.8-second capture had no silent or missing interval. |
+| Moving orientations on the Buds3 output | No measured missing or silent interval during 71.9 seconds. |
+| 204 independent-channel PCM probes from 100 Hz to 20 kHz | Worst magnitude error after intentional attenuation was 0.0102 dB. The inactive channel stayed silent. |
+| One abrupt 130-degree reversal, irregular frame sizes | Largest measured gain step was 1.47 dB per 10 ms in the DSP test. |
+| Normal playback and stems | The NativeAOT track suite passed 64 repeated seeks and the disposal checks. |
+
+These are digital measurements before wireless transport. They do not measure
+acoustic output at the wearer's ears. The existing transport scope and headset
+permissions continue to own their respective actions. See the [shortcut
+changes](2026-12-04-playback-shortcut-details.md), [wear handling](2026-12-04-noise-cancellation-wear.md)
+and [waveform timing](2026-12-04-transport-waveform-timing.md).

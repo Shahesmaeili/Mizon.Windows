@@ -28,6 +28,9 @@ and process-scoped playback tests for delayed frame completions.
 The [automatic centering and stereo follow-up](tasks/2026-12-04-buds-auto-center-stereo.md)
 supersedes the forward calibration instructions. It also covers stereo fidelity
 and recovery when spatial frames arrive late.
+The [turn fidelity and interruption report](tasks/2026-12-04-buds-turn-playback.md)
+supersedes the angle-based route switching and records the one-stream renderer,
+the contended playback tests, and wear-aware headset controls.
 
 ## Inline music video stage
 
