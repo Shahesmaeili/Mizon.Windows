@@ -39,9 +39,9 @@ public sealed partial class MusicsPage
         var left = Text("EarbudLeft");
         var right = Text("EarbudRight");
         UpdateEarbudBadges(left, details?.Left, batteries.LeftBatteryPercent,
-            LeftEarbudCharge, LeftEarbudPlacement, LeftEarbudTemperature);
+            LeftEarbudCharge, LeftEarbudPlacement);
         UpdateEarbudBadges(right, details?.Right, batteries.RightBatteryPercent,
-            RightEarbudCharge, RightEarbudPlacement, RightEarbudTemperature);
+            RightEarbudCharge, RightEarbudPlacement);
         var model = details?.Model ?? device.ReportedEarbudFinish?.Model ?? GalaxyBudsModels.FromDeviceName(device.Title);
         var caseCharge = details?.CaseCharge;
         var caseLabel = caseCharge is byte percent
@@ -99,9 +99,6 @@ public sealed partial class MusicsPage
         var chargeLabel = headset != XboxHeadsetModel.Stereo1984 && telemetry.BatteryPercent is byte charge
             ? Localization.Format("MusicDetails/AudioOutputBattery", charge) : null;
         XboxHeadsetBattery.Update(BatterySymbol(telemetry.BatteryPercent), chargeLabel, chargeLabel ?? string.Empty, Localization.TextFontFamily);
-        var signalLabel = telemetry.SignalDbm is int dbm
-            ? Localization.Format("MusicDetails/AudioOutputSignalMeasurement", dbm) : null;
-        XboxHeadsetSignal.Update(Symbol.WiFi, signalLabel, signalLabel ?? string.Empty, Localization.TextFontFamily);
     }
 
     private static void UpdateEarbudProductImage(Image image, string? uri)
@@ -112,7 +109,7 @@ public sealed partial class MusicsPage
     }
 
     private void UpdateEarbudBadges(string side, EarbudStatus? status, byte? charge, HeadsetMetricBadge batteryBadge,
-        HeadsetMetricBadge placementBadge, HeadsetMetricBadge temperatureBadge)
+        HeadsetMetricBadge placementBadge)
     {
         var phase = status?.Placement switch
         {
@@ -125,12 +122,10 @@ public sealed partial class MusicsPage
         };
         var battery = charge is byte percent ? Localization.Format("MusicDetails/AudioOutputPercent", percent) : null;
         var placement = phase is not null ? Text(phase) : null;
-        var temperature = status?.Temperature is double degrees ? Localization.Format("MusicDetails/EarbudTemperature", degrees) : null;
         var font = Localization.TextFontFamily;
         batteryBadge.Update(BatterySymbol(charge), battery, $"{side} · {battery}", font);
         placementBadge.Update(status?.Placement == EarbudPlacement.Charging ? Symbol.Flash : Symbol.Headphones,
             placement, $"{side} · {placement}", font);
-        temperatureBadge.Update(Symbol.Temperature, temperature, $"{side} · {temperature}", font);
     }
 
     private static Symbol BatterySymbol(byte? charge) => charge switch

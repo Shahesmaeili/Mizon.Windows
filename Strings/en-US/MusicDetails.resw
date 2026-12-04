@@ -72,11 +72,9 @@
   <data name="NoAudioOutputs" xml:space="preserve"><value>No playback devices found</value></data>
   <data name="AudioOutputVolume" xml:space="preserve"><value>Volume {0}%</value></data>
   <data name="AudioOutputPercent" xml:space="preserve"><value>{0}%</value></data>
-  <data name="AudioOutputEstimatedPercent" xml:space="preserve"><value>≈{0}%</value></data>
   <data name="EarbudLeft" xml:space="preserve"><value>Left earbud</value></data>
   <data name="EarbudRight" xml:space="preserve"><value>Right earbud</value></data>
   <data name="EarbudsCase" xml:space="preserve"><value>Case</value></data>
-  <data name="EarbudTemperature" xml:space="preserve"><value>{0:F2} °C</value></data>
   <data name="EarbudCasePercent" xml:space="preserve"><value>Case · {0}%</value></data>
   <data name="EarbudCaseWaiting" xml:space="preserve"><value>Case · Waiting for charge</value></data>
   <data name="EarbudCaseRefreshHint" xml:space="preserve"><value>Open the case with an earbud inside so it can report its charge.</value></data>
@@ -94,10 +92,6 @@
   <data name="AudioOutputLeftBatteryUnavailable" xml:space="preserve"><value>Left earbud battery unavailable</value></data>
   <data name="AudioOutputRightBatteryUnavailable" xml:space="preserve"><value>Right earbud battery unavailable</value></data>
   <data name="AudioOutputMutedVolume" xml:space="preserve"><value>Muted · {0}%</value></data>
-  <data name="AudioOutputSignalWeak" xml:space="preserve"><value>Weak signal ≈{0}%</value></data>
-  <data name="AudioOutputSignalFair" xml:space="preserve"><value>Fair signal ≈{0}%</value></data>
-  <data name="AudioOutputSignalStrong" xml:space="preserve"><value>Strong signal ≈{0}%</value></data>
-  <data name="AudioOutputSignalMeasurement" xml:space="preserve"><value>Measured Bluetooth signal {0} dBm. The percentage is estimated on a scale from −90 to −50 dBm.</value></data>
   <data name="AudioOutputVolumeLoading" xml:space="preserve"><value>Reading device volume</value></data>
   <data name="AudioOutputDiscovering" xml:space="preserve"><value>Finding playback devices</value></data>
   <data name="AudioOutputFailed" xml:space="preserve"><value>Could not switch the playback device.</value></data>

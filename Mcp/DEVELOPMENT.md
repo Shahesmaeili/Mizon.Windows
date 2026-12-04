@@ -32,8 +32,8 @@ Wear, charging and case updates come from the selected Galaxy Buds' live
 notification session. The case percentage carries a last-known flag when
 the latest status has no case reading. Closing the picker cancels its own
 watch. An enabled spatial playback session owns the headset watch until the
-player changes output or the user disables it. Voltage remains an optional diagnostic in the existing
-read contract and is omitted from the visual shortcut.
+player changes output or the user disables it. Voltage, temperature and raw signal strength remain optional diagnostics in the
+read contract. The visual shortcut shows earbud and case charge and earbud placement.
 Track read consent also exposes availability, pending state and enabled
 state for 360 Audio. `mizon_set_headset_spatial_audio` uses the native
 picker action and requires independent Spatial audio control consent.

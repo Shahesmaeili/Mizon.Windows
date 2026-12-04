@@ -52,26 +52,6 @@ public sealed partial class AudioOutputRow : UserControl
         SetTag(RightBatteryTag, rightLabel);
         Metrics.Visibility = description.Length > device.Title.Length ? Visibility.Visible : Visibility.Collapsed;
 
-        string? signalDescription = null;
-        if (telemetry.SignalDbm is int dbm)
-        {
-            var estimate = BluetoothSignalQuality.EstimatePercentage(dbm);
-            var key = estimate switch
-            {
-                < 30 => "MusicDetails/AudioOutputSignalWeak",
-                < 70 => "MusicDetails/AudioOutputSignalFair",
-                _ => "MusicDetails/AudioOutputSignalStrong"
-            };
-            SignalIcon.Symbol = estimate switch
-            {
-                < 30 => Symbol.WiFi1,
-                < 70 => Symbol.WiFi2,
-                _ => Symbol.WiFi4
-            };
-            SignalPercent.Text = language.Format("MusicDetails/AudioOutputEstimatedPercent", estimate);
-            signalDescription = $"{language.Format(key, estimate)}. {language.Format("MusicDetails/AudioOutputSignalMeasurement", dbm)}";
-        }
-        SetTag(SignalTag, signalDescription);
         return description.ToString();
 
         string FormatPercent(int? value) => value.HasValue

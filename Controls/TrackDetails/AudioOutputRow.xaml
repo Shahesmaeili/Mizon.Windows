@@ -28,17 +28,11 @@
         </Style>
     </UserControl.Resources>
     <StackPanel VerticalAlignment="Center" Spacing="4">
-        <Grid ColumnDefinitions="*,Auto,14" ColumnSpacing="8" HorizontalAlignment="Left">
+        <Grid ColumnDefinitions="*,14" ColumnSpacing="8" HorizontalAlignment="Left">
             <TextBlock x:Name="DeviceTitle" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                        AutomationProperties.AccessibilityView="Raw"
                        TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
-            <Border x:Name="SignalTag" Grid.Column="1" Style="{StaticResource MetricTag}">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <icon:SymbolIcon x:Name="SignalIcon" Style="{StaticResource MetricIcon}" Symbol="WiFi"/>
-                    <TextBlock x:Name="SignalPercent" Style="{StaticResource MetricPercent}"/>
-                </StackPanel>
-            </Border>
-            <ProgressRing x:Name="SwitchProgress" Grid.Column="2" Width="14" Height="14"
+            <ProgressRing x:Name="SwitchProgress" Grid.Column="1" Width="14" Height="14"
                           IsActive="False" Visibility="Collapsed" IsHitTestVisible="False"
                           AutomationProperties.AccessibilityView="Raw"/>
         </Grid>
