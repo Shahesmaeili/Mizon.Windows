@@ -50,3 +50,34 @@ headless checks. The AirPods protocol fixture checks the BLE packet, address
 identity, missing data and unavailable controls. The USB-C Pro 2 was identified
 on the local machine. The in-app watcher did not receive a report that met
 its paired-device identity check. The case scan was a separate .NET probe.
+
+## Signed USB/IP hardware proof
+
+With explicit permission for a temporary test of the active Intel `8087:0026`
+radio, the Microsoft-signed `usbip-win2` 0.9.8.1 UDE and filter packages were
+verified against the distribution pinned by WPods. A .NET 11 NativeAOT test
+process opened the virtual controller, attached the radio over loopback using
+the driver's IOCTL, and opened AAP on the paired AirPods Pro 2 USB-C. The test
+used the upstream C# radio transport outside the repository. It ran without
+registering the WPods Windows service or invoking the USB/IP command-line
+client for attach. [Pinned driver asset](https://github.com/FPNDev/wpods/blob/30dc36db1c45aa4dbdfea1dbe67354eba6bac6ef/native/fetch-usbip.ps1) ·
+[Driver release](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1).
+
+The paired headset reported all three battery components over AAP and
+acknowledged the requested listening-mode change. The first sensor request
+produced no motion samples. A repeat with the upstream RTBuddy capability
+negotiation and alternate start format produced 852 decoded orientation
+samples, including 92 showing movement. These runs verified the
+headset side of spatial audio. The live 360 mix in the Mizon player remains
+unverified. [RTBuddy implementation reference](https://github.com/Untrosss/HeadTracker).
+
+Installing the extension with a global device update returned `3010` for
+the USB hubs. Staging the filter package and applying the UDE package only
+to the temporary virtual controller allowed the test to run without a restart.
+The test supervisor verified restoration of the original Intel driver and
+removed the temporary USB/IP packages. [PnPUtil return codes](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/pnputil-return-values).
+
+The app's release path still requires a design for radio ownership and
+recovery. The modified radio depends on the relay process while it is bound
+to WinUSB. Exiting that process removes the virtual radio, and a process
+that terminates unexpectedly cannot restore its own device binding.
