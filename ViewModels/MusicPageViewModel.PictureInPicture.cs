@@ -26,11 +26,7 @@ public partial class MusicPageViewModel
             _isPlaybackTransitioning = true;
             try
             {
-                if (_audioPlayerService.AudioPlayerState == AudioPlayerState.Playing)
-                    await _audioPlayerService.PauseAsync();
-                else
-                    await _audioPlayerService.ResumeAsync();
-                UpdateColors();
+                await SetCurrentTrackPlayStateAsync(musicId, _audioPlayerService.AudioPlayerState != AudioPlayerState.Playing);
             }
             finally { _isPlaybackTransitioning = false; }
             return;

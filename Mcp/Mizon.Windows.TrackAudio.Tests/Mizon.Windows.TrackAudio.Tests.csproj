@@ -9,6 +9,7 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Controls/MorphingGeometryTransition.cs;../../Services/MusicTransportMotion.cs;../../ViewModels/MusicPageViewModel.Transport.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/BluetoothAudioTelemetry.cs;../../Services/BluetoothAudioSignalReader.cs;../../Services/BluetoothBatteryReader.cs;../../Services/IPlaybackAccessoryDriver.cs;../../Services/GalaxyBudsModels.cs;../../Services/SamsungBudsProtocol.cs;../../Services/SamsungBudsReader.cs;../../Services/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />

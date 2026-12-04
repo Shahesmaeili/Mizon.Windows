@@ -9,11 +9,13 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Windows.UI;
+using Windows.UI.ViewManagement;
 using FluentSymbol = FluentIcons.Common.Symbol;
 using FluentSymbolIcon = FluentIcons.WinUI.SymbolIcon;
 
@@ -22,14 +24,16 @@ namespace Mizon.Windows.Controls;
 /// <summary>Animates between SVG paths or FluentIcons symbols when IsSecondary changes.</summary>
 public sealed class MorphingGeometry : UserControl
 {
+    internal event Action<float>? ProgressChanged;
+    internal float Progress => _transition.Progress;
     private readonly CanvasControl _canvas;
     private readonly DispatcherQueueTimer _timer;
     private CanvasGeometry? _primaryGeometry, _secondaryGeometry;
     private List<Vector2>? _primaryPoints, _secondaryPoints;
     private string? _cachedPrimarySource, _cachedSecondarySource;
     private int _cachedPointCount;
-    private float _progress, _startProgress, _targetProgress;
-    private DateTimeOffset _transitionStartedAt;
+    private MorphingGeometryTransition _transition;
+    private readonly UISettings _motion = new();
 
     public MorphingGeometry()
     {
@@ -39,7 +43,8 @@ public sealed class MorphingGeometry : UserControl
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(16);
         _timer.Tick += Timer_Tick;
-        Unloaded += (_, _) => { _timer.Stop(); ResetGeometry(); };
+        Loaded += ControlLoaded;
+        Unloaded += ControlUnloaded;
     }
 
     public string? PrimaryData { get => (string?)GetValue(PrimaryDataProperty); set => SetValue(PrimaryDataProperty, value); }
@@ -66,24 +71,61 @@ public sealed class MorphingGeometry : UserControl
     private static void OnIsSecondaryChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
         var control = (MorphingGeometry)sender;
-        control._startProgress = control._progress;
-        control._targetProgress = (bool)args.NewValue ? 1f : 0f;
-        control._transitionStartedAt = DateTimeOffset.UtcNow;
+        var now = Stopwatch.GetTimestamp();
+        if (control._timer.IsRunning) control.AdvanceTransition(now);
+        control._transition.Retarget((bool)args.NewValue, now);
+        if (!control.IsLoaded || !control._motion.AnimationsEnabled || control.AnimationDuration <= TimeSpan.Zero)
+        {
+            control.CompleteTransition();
+            return;
+        }
         control._timer.Start();
     }
 
-    private void Timer_Tick(DispatcherQueueTimer sender, object args)
+    private void Timer_Tick(DispatcherQueueTimer sender, object args) => AdvanceTransition(Stopwatch.GetTimestamp());
+
+    private void AdvanceTransition(long now)
     {
-        var t = Math.Clamp((float)((DateTimeOffset.UtcNow - _transitionStartedAt).TotalMilliseconds / Math.Max(1, AnimationDuration.TotalMilliseconds)), 0f, 1f);
-        _progress = _startProgress + ((_targetProgress - _startProgress) * (t * t * (3f - (2f * t))));
+        if (_transition.Advance(now, AnimationDuration)) _timer.Stop();
+        PresentProgress();
+    }
+
+    private void ControlLoaded(object sender, RoutedEventArgs args)
+    {
+        _motion.AnimationsEnabledChanged += AnimationsEnabledChanged;
+        CompleteTransition();
+    }
+
+    private void ControlUnloaded(object sender, RoutedEventArgs args)
+    {
+        _motion.AnimationsEnabledChanged -= AnimationsEnabledChanged;
+        _timer.Stop();
+        ResetGeometry();
+    }
+
+    private void AnimationsEnabledChanged(UISettings sender, UISettingsAnimationsEnabledChangedEventArgs args) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsLoaded && !_motion.AnimationsEnabled) CompleteTransition();
+        });
+
+    private void CompleteTransition()
+    {
+        _timer.Stop();
+        _transition.Complete();
+        PresentProgress();
+    }
+
+    private void PresentProgress()
+    {
+        ProgressChanged?.Invoke(Progress);
         _canvas.Invalidate();
-        if (t >= 1f) _timer.Stop();
     }
 
     private void Canvas_Draw(CanvasControl sender, CanvasDrawEventArgs args)
     {
         if (!EnsureGeometry(sender) || _primaryPoints is null || _secondaryPoints is null) return;
-        var points = FitToCanvas(Morph(_primaryPoints, _secondaryPoints, _progress), (float)sender.ActualWidth, (float)sender.ActualHeight);
+        var points = FitToCanvas(Morph(_primaryPoints, _secondaryPoints, Progress), (float)sender.ActualWidth, (float)sender.ActualHeight);
         using var builder = new CanvasPathBuilder(sender);
         builder.BeginFigure(points[0]);
         for (var index = 1; index < points.Count; index++) builder.AddLine(points[index]);

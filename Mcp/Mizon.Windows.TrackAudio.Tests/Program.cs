@@ -13,6 +13,12 @@ if (args.Contains("--spatial-stereo-dsp"))
     return;
 }
 
+if (args.Contains("--transport-visuals"))
+{
+    await Mizon.Windows.ViewModels.MusicPageViewModel.CheckTransportMotionAsync();
+    return;
+}
+
 var watchAccessories = args.Contains("--watch-accessories");
 if (args.Contains("--read-accessories") || watchAccessories)
 {

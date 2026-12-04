@@ -49,7 +49,7 @@ public partial class MusicPageViewModel
                 try
                 {
                     if (startPosition.HasValue) ApplyMusicSeek(startPosition.Value);
-                    await _audioPlayerService.ResumeAsync();
+                    await SetCurrentTrackPlayStateAsync(musicPublicId, true);
                 }
                 finally { _isPlaybackTransitioning = false; }
                 token.ThrowIfCancellationRequested();

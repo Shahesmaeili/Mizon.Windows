@@ -1627,10 +1627,10 @@ public partial class MusicPageViewModel : MainViewModel
                 switch (_audioPlayerService.AudioPlayerState)
                 {
                     case AudioPlayerState.Playing:
-                        await _audioPlayerService.PauseAsync();
+                        await SetCurrentTrackPlayStateAsync(musicPublicId, false);
                         return;
                     case AudioPlayerState.Paused:
-                        await _audioPlayerService.ResumeAsync();
+                        await SetCurrentTrackPlayStateAsync(musicPublicId, true);
                         return;
                 }
             }
@@ -1673,7 +1673,7 @@ public partial class MusicPageViewModel : MainViewModel
             AudioPlayerState.Paused => PlayState.Paused,
             _ => PlayState.Idle
         };
-        UpdateColors();
+        RefreshTransportPresentation();
     }
 
     public async Task LoadMusicPlaylistsAsync(bool preserveExistingItems = false, CancellationToken cancellationToken = default)

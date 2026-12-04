@@ -14,13 +14,24 @@ namespace Mizon.Windows.UserControls;
 public sealed partial class MusicTransportControl : UserControl
 {
     public static readonly DependencyProperty ModelProperty = DependencyProperty.Register(
-        nameof(Model), typeof(MusicPageViewModel), typeof(MusicTransportControl), new PropertyMetadata(null));
+        nameof(Model), typeof(MusicPageViewModel), typeof(MusicTransportControl), new PropertyMetadata(null, OnModelChanged));
 
     public MusicPageViewModel? Model
     {
         get => (MusicPageViewModel?)GetValue(ModelProperty);
         set => SetValue(ModelProperty, value);
     }
+
+    private static void OnModelChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        var control = (MusicTransportControl)sender;
+        if (control.IsLoaded && args.NewValue is MusicPageViewModel model)
+            model.SetWaveformTransportProgress(control.PlaybackGlyph.Progress);
+    }
+
+    private void OnMorphProgress(float value) => Model?.SetWaveformTransportProgress(value);
+
+    private TimeSpan PlaybackMorphDuration => MusicTransportMotion.TransitionDuration;
 
     public LocalizationService Localization => LocalizationService.Current;
     private CompositionGeometricClip? _clip;
@@ -39,6 +50,8 @@ public sealed partial class MusicTransportControl : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
+        PlaybackGlyph.ProgressChanged += OnMorphProgress;
+        OnMorphProgress(PlaybackGlyph.Progress);
         if (_clip is not null) return;
         try
         {
@@ -66,7 +79,11 @@ public sealed partial class MusicTransportControl : UserControl
         }
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs args) => ReleaseNotch();
+    private void OnUnloaded(object sender, RoutedEventArgs args)
+    {
+        PlaybackGlyph.ProgressChanged -= OnMorphProgress;
+        ReleaseNotch();
+    }
 
     private void ReleaseNotch()
     {

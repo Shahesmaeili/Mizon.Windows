@@ -19,10 +19,10 @@
                 <trackControls:WaveProgressBar x:Load="{x:Bind Model.IsMusicDownloading, Mode=OneWay}" x:Name="DownloadProgress"
                     Value="{x:Bind Model.MusicDownloadProgress, Mode=OneWay}" Style="{StaticResource DefaultWaveProgressBarStyle}" BorderThickness="0" WaveThickness="0"
                     Background="Transparent" Width="60" Height="60" ShowText="False" IsHitTestVisible="False"/>
-                <controls:MorphingGeometry Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    AnimationDuration="0:0:0.5" FillColor="{ThemeResource TextFillColorPrimary}"
+                <controls:MorphingGeometry x:Name="PlaybackGlyph" Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    AnimationDuration="{x:Bind PlaybackMorphDuration}" FillColor="{ThemeResource TextFillColorPrimary}"
                     PrimarySymbol="Play" SecondarySymbol="Pause" IconVariant="Regular"
-                    IsSecondary="{x:Bind Model.IsPlaying, Mode=OneWay}"/>
+                    IsSecondary="{x:Bind Model.IsTransportVisuallyPlaying, Mode=OneWay}"/>
             </Grid>
         </Button>
         <ToggleButton IsChecked="{x:Bind Model.IsRepeatEnabled, Mode=TwoWay}" Width="30" Height="30"
