@@ -222,6 +222,7 @@ static void CheckEarbudBatteryFreshness()
 
 static void CheckAccessoryPackets()
 {
+    CheckNoiseControlWear();
     var status = new byte[13];
     status[2] = 93;
     status[3] = 83;
@@ -293,6 +294,46 @@ static void CheckAccessoryPackets()
           XboxHeadsetModels.Identify(null, "Headset (Xbox Stereo Headset)", null) == XboxHeadsetModel.Stereo1984 &&
           XboxHeadsetModels.Identify(null, "Headset Earphone (Xbox Controller)", null) is null,
         "Xbox photos use the identified hardware model, never a generic controller jack");
+}
+
+static void CheckNoiseControlWear()
+{
+    const EarbudPlacement worn = EarbudPlacement.Wearing;
+    const EarbudPlacement inCase = EarbudPlacement.InCase;
+    byte[] payload = new byte[33];
+    payload[0] = 8;
+    payload[6] = 0x13; // left worn, right in the open case
+    payload[12] = 1;   // firmware remembers the selected ANC mode
+    payload[28] = 1;
+    PlaybackAccessorySnapshot Read(GalaxyBudsModel model) =>
+        SamsungBudsProtocol.ReadStatus(payload, model) ?? throw new Exception("Missing extended status.");
+    var bud = Read(GalaxyBudsModel.Buds3);
+    Check(bud.NoiseControlsWithOneEarbud == true && SamsungBudsProtocol.AllowsNoiseCommand(bud, true),
+        "one worn Buds3 can enable ANC when one-earbud controls are enabled");
+    Check(Read(GalaxyBudsModel.BudsPro).NoiseControlsWithOneEarbud == false &&
+          Read(GalaxyBudsModel.BudsLive).NoiseControlsWithOneEarbud is null, "older models use their own field layout");
+    payload[0] = 2;
+    Check(Read(GalaxyBudsModel.Buds2).NoiseControlsWithOneEarbud is null, "early Buds2 revision has no one-ear flag");
+    payload[28] = 0;
+    var bothRequired = Read(GalaxyBudsModel.Buds3Pro);
+    Check(bothRequired.NoiseCancellation == true && !SamsungBudsProtocol.AllowsNoiseCommand(bothRequired, true) &&
+          SamsungBudsProtocol.AllowsNoiseCommand(bothRequired, false), "remembered ANC cannot bypass wear checks, OFF remains available");
+    payload[28] = 0xFF;
+    var unknown = Read(GalaxyBudsModel.Buds3);
+    Check(unknown.NoiseControlsWithOneEarbud is null && SamsungBudsProtocol.AllowsNoiseCommand(unknown, true),
+        "an unrecognized setting permits device confirmation when one ear is worn");
+    var live = SamsungBudsProtocol.ApplyStatus(SamsungBudsProtocol.LiveStatus, [0, 94, 83, 1, 0, 0x31, 39], bud, bud.Model, false);
+    Check(live is { NoiseControlsWithOneEarbud: true, Left.Placement: inCase, Right.Placement: worn },
+        "bilateral live updates preserve the actual one-ear preference and can switch sides");
+    var removed = SamsungBudsProtocol.ApplyNoiseConfirmation(SamsungBudsProtocol.NoiseModeUpdate, [1, 0], bud);
+    Check(removed is { NoiseCancellation: true, Left.Placement: EarbudPlacement.Idle, Right.Placement: inCase } &&
+          !SamsungBudsProtocol.AllowsNoiseCommand(removed.Value, true), "removal in the mode report prevents a false activation");
+    var ack = SamsungBudsProtocol.ApplyNoiseConfirmation(SamsungBudsProtocol.Acknowledgment, [SamsungBudsProtocol.NoiseMode, 1], removed!.Value);
+    Check(ack == removed && !SamsungBudsProtocol.AllowsNoiseCommand(ack.Value, true), "a mode-only ACK cannot fabricate wear");
+    Check(SamsungBudsProtocol.CanEnableNoiseCancellation(bud.Model, worn, worn, false) &&
+          !SamsungBudsProtocol.CanEnableNoiseCancellation(bud.Model, null, null, null) &&
+          SamsungBudsProtocol.CanEnableNoiseCancellation(GalaxyBudsModel.BudsPro, null, null, null),
+        "dual wear permits any preference, unknown Buds3 wear waits, and older missing placement defers to the device");
 }
 
 static async Task CheckVolumeRacesAsync()
