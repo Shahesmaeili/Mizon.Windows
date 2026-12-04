@@ -130,6 +130,14 @@ internal static partial class Program
                 "Track permissions survive restart independently");
             Assert((await peer.Call(noise)).Code == "headset_unavailable", "A disconnected headset cannot confirm ANC");
             await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = true);
+            await host.Ui(() => host.MusicDetailsPage.NoiseWearRequirement = "wear_one");
+            Assert((await peer.Call("get_music_details")).MusicDetails is
+                { CanEnableEarbudNoiseCancellation: false, EarbudNoiseCancellationWearRequirement: "wear_one" }
+                && (await peer.Call(noise)).Code == "headset_unavailable" && !host.MusicDetailsPage.NoiseCancellation,
+                "A consented read reports a wear blocker and the same page rejects activation");
+            Assert((await peer.Call(noise with { MusicDetails = new() { NoiseCancellation = false } })).Success,
+                "The headset control can request off while the wear requirement is unmet");
+            await host.Ui(() => host.MusicDetailsPage.NoiseWearRequirement = null);
             Assert((await peer.Call(noise with { MusicDetails = new() { NoiseCancellation = true, RepeatEnabled = true } })).Code
                 == "invalid_arguments", "A device write cannot carry permissions for a track mutation");
             Assert((await peer.Call(noise)) is { Success: true, MusicDetails: null } &&
@@ -278,6 +286,7 @@ internal static partial class Program
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
         public bool NoiseCancellation { get; private set; }
+        public string? NoiseWearRequirement { get; set; }
         public bool AudioCommandPending { get; set; }
         public bool RightBatteryUnavailable { get; set; }
         public bool Downloaded { get; private set; }
@@ -314,6 +323,8 @@ internal static partial class Program
             EarbudCaseCharge = HeadphonesAttached ? (byte)98 : null,
             EarbudCaseChargeLastKnown = HeadphonesAttached,
             EarbudNoiseCancellation = HeadphonesAttached ? NoiseCancellation : null,
+            CanEnableEarbudNoiseCancellation = HeadphonesAttached && NoiseWearRequirement is null && !AudioCommandPending,
+            EarbudNoiseCancellationWearRequirement = NoiseWearRequirement,
             EarbudNoiseCancellationPending = AudioCommandPending,
             EarbudSpatialAudioAvailable = HeadphonesAttached,
             EarbudSpatialAudioEnabled = SpatialAudio,
@@ -340,7 +351,7 @@ internal static partial class Program
         public Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (!HeadphonesAttached) return Task.FromResult(false);
+            if (!HeadphonesAttached || (enabled && NoiseWearRequirement is not null)) return Task.FromResult(false);
             NoiseCancellation = enabled;
             return Task.FromResult(true);
         }

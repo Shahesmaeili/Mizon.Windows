@@ -47,6 +47,14 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         EarbudCaseCharge = ViewModel.SelectedAudioDevice?.AccessoryDetails?.CaseCharge,
         EarbudCaseChargeLastKnown = ViewModel.SelectedAudioDevice?.AccessoryDetails?.CaseChargeIsLastKnown == true,
         EarbudNoiseCancellation = ViewModel.SelectedAudioDevice?.AccessoryDetails?.NoiseCancellation,
+        CanEnableEarbudNoiseCancellation = ViewModel.CanEnableSelectedEarbudNoiseCancellation,
+        EarbudNoiseCancellationWearRequirement = ViewModel.SelectedEarbudNoiseWearRequirement switch
+        {
+            EarbudNoiseWearRequirement.WaitingForStatus => "waiting_for_status",
+            EarbudNoiseWearRequirement.WearOne => "wear_one",
+            EarbudNoiseWearRequirement.WearBoth => "wear_both",
+            _ => null
+        },
         EarbudNoiseCancellationPending = ViewModel.PendingHeadsetDevice is { } headset && headset == ViewModel.SelectedAudioDevice,
         EarbudSpatialAudioAvailable = ViewModel.IsEarbudSpatialAudioAvailable,
         EarbudSpatialAudioEnabled = ViewModel.IsEarbudSpatialAudioEnabled,

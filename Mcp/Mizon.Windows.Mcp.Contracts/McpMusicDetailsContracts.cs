@@ -44,6 +44,8 @@ public sealed record McpMusicDetailsState
     public bool EarbudCaseChargeLastKnown { get; init; }
     public bool? EarbudNoiseCancellation { get; init; }
     public bool EarbudNoiseCancellationPending { get; init; }
+    public bool CanEnableEarbudNoiseCancellation { get; init; }
+    public string? EarbudNoiseCancellationWearRequirement { get; init; }
     public bool EarbudSpatialAudioAvailable { get; init; }
     public bool EarbudSpatialAudioEnabled { get; init; }
     public bool EarbudSpatialAudioPending { get; init; }

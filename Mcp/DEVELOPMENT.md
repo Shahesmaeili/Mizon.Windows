@@ -24,6 +24,9 @@ voltage, temperature, case charge and ANC state when the selected device
 driver supplies those values. `mizon_set_headset_noise_cancellation` requires
 separate Headset control consent and uses the same operation as the in-app
 toggle on the supported device selected in the open playback device picker.
+The existing track read grant reports whether ANC can be enabled and an optional
+wear requirement (`wear_one`, `wear_both`, or `waiting_for_status`). Turning
+ANC off remains possible when the buds have been removed.
 The operation takes the desired state and succeeds after device confirmation.
 Track details read exposes the identified accessory model and finish, with
 pending flags for output switching, volume writes and ANC. The ANC field
