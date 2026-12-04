@@ -141,6 +141,13 @@ internal sealed class SpatialStereoBuffer(int capacity)
         if (phase == 0) return history[_write + whole + Center];
         var first = _write + whole;
         var kernel = phase * Taps;
+        if (Vector.IsHardwareAccelerated && Taps % Vector<float>.Count == 0)
+        {
+            var products = Vector<float>.Zero;
+            for (var tap = 0; tap < Taps; tap += Vector<float>.Count)
+                products += new Vector<float>(history, first + tap) * new Vector<float>(DelayKernel, kernel + tap);
+            return Vector.Sum(products);
+        }
         var sum = 0f;
         for (var tap = 0; tap < Taps; tap++)
             sum += history[first + tap] * DelayKernel[kernel + tap];
