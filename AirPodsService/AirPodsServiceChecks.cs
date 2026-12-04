@@ -37,9 +37,16 @@ internal static class AirPodsServiceChecks
         await client.ReadExactlyAsync(response, token);
         if (BinaryPrimitives.ReadUInt16LittleEndian(response) != 2 || response[2] != 0x12 || response[3] != 0x34)
             throw new InvalidOperationException("Reading frame changed.");
-        if (!AirPodsAapCommands.TryEncode(AirPodsAapCommands.StartTracking, out var start)) throw new InvalidOperationException();
-        await client.WriteAsync(new byte[] { start }, token);
+        if (!AirPodsAapCommands.TryEncode(AirPodsAapCommands.Notifications, out var subscribe) ||
+            !AirPodsAapCommands.TryEncode(AirPodsAapCommands.OffMode, out var off) ||
+            !AirPodsAapCommands.TryEncode(AirPodsAapCommands.StartTracking, out var start) ||
+            AirPodsAapCommands.TryEncode(AirPodsAapCommands.EnableEarDetection, out _) ||
+            AirPodsAapCommands.TryEncode(AirPodsAapCommands.AllowOffMode, out _))
+            throw new InvalidOperationException("The selected commands must remain inside the service allowlist.");
+        await client.WriteAsync(new byte[] { subscribe, subscribe, off, start }, token);
         await headset.Started.Task.WaitAsync(token);
+        if (!headset.Commands.SequenceEqual(new byte[] { 0x0f, 0x0a, 0x0f, 0x34, 0x0d, 0x17 }))
+            throw new InvalidOperationException("Wear enable must follow the first subscription and Off eligibility must precede Off.");
         await client.DisposeAsync();
         await serving.WaitAsync(token);
         if (!headset.Stopped) throw new InvalidOperationException("Motion remained on after the client disconnected.");
@@ -52,6 +59,7 @@ internal static class AirPodsServiceChecks
         private bool _readingSent;
         internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal bool Stopped { get; private set; }
+        internal List<byte> Commands { get; } = [];
 
         public async ValueTask<int> ReceiveAsync(Memory<byte> packet, CancellationToken token)
         {
@@ -65,8 +73,16 @@ internal static class AirPodsServiceChecks
         public ValueTask SendAsync(ReadOnlyMemory<byte> packet, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (packet.Span.SequenceEqual(AirPodsAapCommands.StartTracking)) Started.TrySetResult();
+            if (packet.Span.SequenceEqual(AirPodsAapCommands.StartTracking))
+            {
+                Commands.Add(0x17);
+                Started.TrySetResult();
+            }
             else if (packet.Span.SequenceEqual(AirPodsAapCommands.StopTracking)) Stopped = true;
+            else if (packet.Span.SequenceEqual(AirPodsAapCommands.Notifications)) Commands.Add(0x0f);
+            else if (packet.Span.SequenceEqual(AirPodsAapCommands.EnableEarDetection)) Commands.Add(0x0a);
+            else if (packet.Span.SequenceEqual(AirPodsAapCommands.AllowOffMode)) Commands.Add(0x34);
+            else if (packet.Span.SequenceEqual(AirPodsAapCommands.OffMode)) Commands.Add(0x0d);
             else throw new InvalidOperationException("Unexpected control.");
             return ValueTask.CompletedTask;
         }

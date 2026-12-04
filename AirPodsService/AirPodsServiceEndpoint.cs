@@ -63,11 +63,33 @@ internal static partial class AirPodsServiceEndpoint
         async Task ReceiveCommandsAsync(CancellationToken cancellation)
         {
             byte[] command = new byte[1];
+            bool wearReportsRequested = false;
             while (await client.ReadAsync(command, cancellation) != 0)
             {
                 var payload = AirPodsAapCommands.Decode(command[0]);
                 if (payload.IsEmpty) throw new InvalidDataException("Unsupported AirPods service command.");
+                // Firmware can ignore Off while the corresponding mode is disabled.
+                // Enable it only when the user explicitly selects Off.
+                if (payload.Equals((ReadOnlyMemory<byte>)AirPodsAapCommands.OffMode))
+                {
+                    await headset.SendAsync(AirPodsAapCommands.AllowOffMode, cancellation);
+                    await Task.Delay(TimeSpan.FromMilliseconds(100), cancellation);
+                }
+                else if (payload.Equals((ReadOnlyMemory<byte>)AirPodsAapCommands.Capabilities))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(100), cancellation);
+                }
                 await headset.SendAsync(payload, cancellation);
+
+                if (!wearReportsRequested && payload.Equals((ReadOnlyMemory<byte>)AirPodsAapCommands.Notifications))
+                {
+                    // AirPods finish their initial settings report after subscribing.
+                    // Apply wear detection after that startup exchange.
+                    await Task.Delay(TimeSpan.FromSeconds(1), cancellation);
+                    await headset.SendAsync(AirPodsAapCommands.EnableEarDetection, cancellation);
+                    wearReportsRequested = true;
+                }
+
                 if (payload.Equals((ReadOnlyMemory<byte>)AirPodsAapCommands.StartTracking)) tracking = true;
                 else if (payload.Equals((ReadOnlyMemory<byte>)AirPodsAapCommands.StopTracking)) tracking = false;
             }

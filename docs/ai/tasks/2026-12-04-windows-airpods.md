@@ -287,3 +287,21 @@ and the player reported 360 Audio on. A 15-second process loopback with
 360 Audio enabled measured 1,498 stereo packets, 1,495 with signal in both
 channels, no gap between packet timestamps and at most 30 ms of silent PCM.
 The NativeAOT service and development API retained their original PIDs.
+
+With 1.0.0.8 the real picker confirmed a pointer-driven change from Adaptive
+to ANC. Inserting the left bud into its open case also produced exact charge
+on that side and a live case reading. AAP wear packets need their own
+notification setup. The service now negotiates features, waits for the
+initial settings window and enables wear detection after subscribing.
+The wait and setting are run only once in an accessory pipe session.
+Selecting Off enables that mode on the enrolled AirPods before requesting
+it. Both actions are scoped to the existing approved headset and pipe.
+NativeAOT service fixtures passed command order, ACL framing, identity
+rejection and cleanup.
+
+After a live service update, Windows re-enumerated the AirPods as a 48 kHz
+endpoint. Shared WASAPI, Default and Raw AudioGraph all produced
+0x8889000F on AirPods even as the Buds3 endpoint opened at 48 kHz.
+A restart of just the selected MMDevice completed but did not recover
+the endpoint. Restarting its A2DP profile returned 3010 (reboot required).
+The user approved one reboot for recovery and physical verification.
