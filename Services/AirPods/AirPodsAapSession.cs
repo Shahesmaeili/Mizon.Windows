@@ -12,6 +12,7 @@ internal sealed class AirPodsAapSession : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly CancellationToken _lifetime;
     private readonly Lock _stateGate = new();
+    private readonly AirPodsAapProtocol _protocol = new();
     private readonly Task _receive;
     private PlaybackAccessorySnapshot? _snapshot;
     private PendingMode? _pendingMode;
@@ -134,7 +135,7 @@ internal sealed class AirPodsAapSession : IAsyncDisposable
                 lock (_stateGate)
                 {
                     snapshot = _snapshot.GetValueOrDefault();
-                    if (!AirPodsAapProtocol.TryReadStatus(packet, ref snapshot, Environment.TickCount64)) continue;
+                    if (!_protocol.TryReadStatus(packet, ref snapshot, Environment.TickCount64)) continue;
                     changed = _snapshot != snapshot;
                     _snapshot = snapshot;
                     if (packet[4] == 9 && _pendingMode is { } pending && snapshot.ListeningMode == pending.Mode)

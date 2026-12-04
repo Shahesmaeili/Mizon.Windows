@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Mizon.Windows.Services.AirPods;
 using Windows.Devices.Enumeration;
 using Windows.Media;
 using Windows.Media.Audio;
@@ -345,6 +346,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             ReleaseNodes(null, output, graph, bus);
             throw;
         }
+        if (defaultUsbIp is not null)
+            _ = AirPodsPlaybackRoute.Follow(defaultUsbIp.Id, AudioRenderEndpoint.Read(defaultUsbIp));
     }
 
     private static async Task<(AudioGraph Graph, AudioDeviceOutputNode Output, AudioSubmixNode Bus, IAudioNode Volume)> OpenGraphAsync(
@@ -849,6 +852,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                                _audioGraph?.RenderDeviceAudioProcessing == AudioProcessing.Raw))
             {
                 _renderDeviceIsBluetooth = isBluetooth;
+                _ = AirPodsPlaybackRoute.Follow(newDevice.Id, AudioRenderEndpoint.Read(newDevice));
                 return;
             }
 
@@ -903,6 +907,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             catch (Exception restoreError)
             {
                 _renderDeviceIsBluetooth = false;
+                _ = AirPodsPlaybackRoute.Follow(null);
                 lock (_graphLock)
                 {
                     StopHeadTracking();
@@ -977,6 +982,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             if (!transferred) ReleaseNodes(candidateSources, candidateOutput, candidateGraph, candidateBus);
         }
+        _ = AirPodsPlaybackRoute.Follow(device.Id, AudioRenderEndpoint.Read(device));
     }
 
     private static TimeSpan ClampPosition(TimeSpan position, TimeSpan duration) =>
@@ -1345,6 +1351,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
         finally
         {
+            await AirPodsPlaybackRoute.Follow(null).ConfigureAwait(false);
             _lifetime.Dispose();
             _playbackTransitionLock.Release();
         }

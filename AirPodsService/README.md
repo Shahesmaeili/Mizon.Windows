@@ -43,12 +43,19 @@ Windows or the administrator.
 ./AirPodsService/Install.ps1 -PublishedExecutable '<publish-directory>/Mizon.AirPods.Service.exe' -OwnerSid '<windows-account-sid>' -AdapterInstance '<physical-intel-device-instance>' -AirPodsAddress '<12-hex-digits>'
 ```
 
-After startup, connect the paired AirPods in Windows if needed. Choose their
-stereo output in Mizon and select **Connect AirPods controls**. Use
+After startup, connect the paired AirPods in Windows if needed. Once their
+stereo output is active in Mizon, the player automatically connects to the
+service for battery, listening mode and head motion. The accessory connection
+continues across track changes and with the output picker closed. Switching
+to another output frees the accessory connection. Use
 `./AirPodsService/Install.ps1 -Remove` from an administrator shell to restore
 the original Bluetooth driver and unregister the service. Setup and cleanup
 operate only on the controller and packages staged for this lease. An existing
 idle controller and its driver packages remain installed after Mizon stops.
+The installed service keeps a small recovery record in its protected install
+directory until Windows verifies restoration of the original driver. If
+shutdown interrupts restoration, the next service launch reads that record
+and recovers the enrolled adapter before starting a new session.
 
 ## Verification
 

@@ -36,6 +36,9 @@ internal sealed class AirPodsDriver(AirPodsModel model) : IPlaybackAccessoryDriv
         return binding;
     }
 
+    internal static bool HasLiveSession(Guid container) =>
+        Volatile.Read(ref _active) is { } binding && binding.Container == container && !binding.Session.Completion.IsCompleted;
+
     private AirPodsAapSession? GetSession(Guid container) =>
         Volatile.Read(ref _active) is { } binding && binding.Container == container && binding.Model == model &&
         !binding.Session.Completion.IsCompleted ? binding.Session : null;

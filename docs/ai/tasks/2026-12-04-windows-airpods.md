@@ -232,3 +232,58 @@ endpoint. It does not establish a failed USB transfer or a driver root cause.
 Restarting only the selected A2DP device returned Win32 3010.
 Continuous AirPods stereo, in-app 360 Audio and post-reboot startup must
 be verified separately.
+
+## Recovery after Windows restart and 44.1 kHz playback
+
+The approved restart left the adapter on WinUSB. The original service then
+exited with code 31 because it could not capture a native binding. The
+service now records the original INF before switching and recovers that
+binding before any new takeover. The updated installed binary started from
+the actual post-reboot WinUSB state using the previously verified Intel INF.
+WPods stayed stopped and disabled. A second full boot was not used for this check.
+
+After recovery, Core Audio reported a 44,100 Hz stereo endpoint. Shared
+WASAPI and Raw AudioGraph both opened. A 15-second process-loopback capture
+of Arezome in the real WinUI player produced 1,497 packets with zero timestamp
+gap. Both channels had signal in 1,494 packets. The longest interval with
+silent PCM was 30 ms.
+
+The installed service subsequently read a valid case charge of 43% while
+one bud was in the open case. With both buds worn, the normal WinUI
+accessory panel connected without an administrator prompt and rendered
+individual left and right percentages.
+
+The head-tracked path now creates its input and tap at the graph rate
+and scales timing and DSP coefficients at both 44.1 and 48 kHz. The
+impulse-delay regression and existing stereo DSP checks passed.
+
+## Automatic accessory connection and the shared headset panel
+
+The selected AirPods Pro 2 USB-C stereo graph now opens the enrolled headset
+through the installed Mizon service. The player retains that pipe across
+picker closes and page changes. Switching output cancels and drains the old
+client before starting the next one. WinUI has no manual connect/disconnect
+control, and a quiet, live AAP session no longer loses its last confirmed
+telemetry after the regular battery freshness window.
+
+The AirPods panel uses the existing per-earbud badges for placement and
+battery. The AAP decoder combines wear reports, explicit primary-bud changes
+and physical battery identities. Charging and placement are independent,
+so an earbud can be both in its case and charging. An unavailable case
+immediately shows its last measured percentage as last known. Protocol
+references: [LibrePods AAP notifications](https://github.com/librepods-org/librepods/blob/main/docs/AAP%20Definitions.md#ear-detection)
+and [WPods's role and battery handling](https://github.com/FPNDev/wpods/blob/06671c10a2beb8c8179cb21a697dad31a618c5e8/src/WPods/Core/Aap.cs).
+
+The AirPods listening modes are native, directly selectable buttons in the
+picker. Mouse, keyboard and directional focus use the same command path.
+The panel highlights the device-confirmed mode and displays progress while
+it waits. The existing MCP track read scope reports each side's placement
+and optional charging bit. Existing headset-control permission still gates
+mode changes.
+
+In the 1.0.0.7 hardware build, Arezome played on the paired AirPods,
+the panel reopened with the same connection and per-side readings,
+and the player reported 360 Audio on. A 15-second process loopback with
+360 Audio enabled measured 1,498 stereo packets, 1,495 with signal in both
+channels, no gap between packet timestamps and at most 30 ms of silent PCM.
+The NativeAOT service and development API retained their original PIDs.

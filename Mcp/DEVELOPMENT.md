@@ -63,9 +63,10 @@ Bluetooth identifiers stay local to the player.
 Leaving track details removes the MCP page controls while the selected
 output's spatial playback continues. Reopening the track reads that same state.
 The AirPods Windows service uses the same headset-control grants for ANC
-and spatial audio. Track read consent reports the connection state on the
-selected output. Service registration, driver setup and the initial connection
-to the headset are outside MCP.
+and spatial audio. Track read consent reports each earbud's placement and independently reported charging status, as well as the connection state on the
+selected output. Opening or closing the picker does not affect that connection.
+The player automatically follows the selected compatible stereo endpoint.
+MCP cannot start the service, change the driver, or connect and disconnect the headset.
 The same scope reports whether the active track is downloading or has a
 complete file. Track details control can run `downloadAction: "download"`
 or `"show_in_folder"` for that track. The actions never take or return a file path.

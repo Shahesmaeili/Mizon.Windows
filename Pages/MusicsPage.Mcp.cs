@@ -63,10 +63,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         EarbudSpatialAudioAvailable = ViewModel.IsEarbudSpatialAudioAvailable,
         EarbudSpatialAudioEnabled = ViewModel.IsEarbudSpatialAudioEnabled,
         EarbudSpatialAudioPending = ViewModel.IsEarbudSpatialAudioPending,
-        AirPodsControlsConnection = _airPodsRouteSetup is not null ? "connecting"
-            : Services.AirPods.AirPodsPlaybackRoute.IsConnectedOutput(ViewModel.SelectedAudioDevice?.Id) ? "connected"
-            : ViewModel.SelectedAudioDevice?.Endpoint is { } airPods &&
-                Services.AirPods.AirPodsPlaybackRoute.SupportsOutput(airPods) ? "available" : null,
+        AirPodsControlsConnection = Services.AirPods.AirPodsPlaybackRoute.ReadConnection(ViewModel.SelectedAudioDevice?.Id),
         PlaybackAccessoryModel = ViewModel.SelectedAudioDevice is { } accessory
             ? (accessory.ReportedEarbudFinish?.Model ?? accessory.AccessoryDetails?.Model)?.ToString() ??
                 (accessory.Endpoint.AirPods is { } apple ? AirPodsModels.Name(apple) : accessory.Endpoint.XboxModel?.ToString()) : null,
@@ -108,7 +105,10 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
     }
 
     private static McpEarbudStatus? DescribeMcpEarbud(EarbudStatus? side) =>
-        side is { } value ? new(value.Charge, value.Placement?.ToString(), value.Voltage, value.Temperature) : null;
+        side is { } value ? new(value.Charge, value.Placement?.ToString(), value.Voltage, value.Temperature)
+        {
+            IsCharging = value.IsCharging ?? (value.Placement == EarbudPlacement.Charging ? true : null)
+        } : null;
 
     void IMcpMusicDetailsPage.SetRepeatEnabled(bool enabled) => ViewModel.IsRepeatEnabled = enabled;
 

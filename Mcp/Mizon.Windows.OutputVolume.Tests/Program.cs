@@ -457,6 +457,9 @@ static void CheckAirPodsBatteryFreshness()
     device.AcceptAccessorySnapshot(sample with { CaseCharge = null, CaseObservedAt = null, CaseIsCharging = null }, 1_500, 30_000);
     Check(device.DisplayCaseCharge == (60, true) && device.DisplayCaseIsCharging is null,
         "a missing AirPods case reading only preserves the last-known percentage");
+    device.AcceptAccessorySnapshot(sample with { CaseChargeIsLastKnown = true, CaseIsCharging = null }, 1_600, 30_000);
+    Check(device.DisplayCaseCharge == (60, true) && device.DisplayCaseIsCharging is null,
+        "an explicit disconnected case is last known immediately, even before its battery reading ages out");
     device.RefreshCaseCharge(1_802_000, 30_000);
     Check(device.DisplayCaseCharge == default && device.DisplayCaseIsCharging is null, "the historical case reading expires");
 }

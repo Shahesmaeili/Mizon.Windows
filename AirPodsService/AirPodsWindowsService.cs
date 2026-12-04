@@ -59,6 +59,7 @@ internal sealed class AirPodsWindowsService : ServiceBase
         try
         {
             var token = _stopping.Token;
+            using var recovery = new AirPodsBootRecovery(_radio);
             await using var lease = await AirPodsRadioLease.TakeAsync(_radio, token, isService: true);
             await using var radio = await AirPodsRadioPackets.StartAsync(_radio, _address, lease.Controller, token);
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);

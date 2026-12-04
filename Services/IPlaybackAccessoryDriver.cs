@@ -9,7 +9,10 @@ internal enum EarbudPlacement { Disconnected, Wearing, Idle, InCase, ClosedCase,
 internal enum HeadsetListeningMode : byte { Off = 1, NoiseCancellation, Transparency, Adaptive }
 
 internal readonly record struct EarbudStatus(byte? Charge, EarbudPlacement? Placement,
-    double? Voltage = null, double? Temperature = null);
+    double? Voltage = null, double? Temperature = null)
+{
+    internal bool? IsCharging { get; init; }
+}
 
 internal readonly record struct PlaybackAccessorySnapshot(
     EarbudStatus Left, EarbudStatus Right, byte? CaseCharge, bool? NoiseCancellation,

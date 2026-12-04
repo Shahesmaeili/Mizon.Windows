@@ -556,15 +556,6 @@
                                                                 <ProgressRing x:Name="AudioOutputDiscoveryProgress" Width="18" Height="18" Margin="6"
                                                                               IsActive="False" Visibility="Collapsed"
                                                                               AutomationProperties.Name="{x:Bind Text('AudioOutputDiscovering', Localization.Revision), Mode=OneWay}"/>
-                                                                <Button x:Name="AirPodsRouteButton" Click="AirPodsRouteButton_Click" Visibility="Collapsed"
-                                                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                                                        FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}">
-                                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                                        <ProgressRing x:Name="AirPodsRouteProgress" Width="16" Height="16" IsActive="False"
-                                                                                      Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw"/>
-                                                                        <TextBlock x:Name="AirPodsRouteLabel" VerticalAlignment="Center"/>
-                                                                    </StackPanel>
-                                                                </Button>
                                                                 <Grid x:Name="AudioOutputVolumeSection" Visibility="Collapsed" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Padding="8,6"
                                                                       BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
                                                                     <TextBlock Text="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}" FontSize="12" VerticalAlignment="Center"
@@ -638,15 +629,49 @@
                                                                                                           HorizontalAlignment="Center"/>
                                                                     </Grid>
                                                                     <trackControls:HeadsetMetricBadge x:Name="EarbudCombinedCharge" HorizontalAlignment="Center"/>
-                                                                    <Grid x:Name="HeadsetListeningModesPanel" Visibility="Collapsed" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                                        <ComboBox x:Name="HeadsetListeningModePicker" HorizontalAlignment="Stretch"
-                                                                                  Header="{x:Bind Text('HeadsetListeningMode', Localization.Revision), Mode=OneWay}"
-                                                                                  PlaceholderText="{x:Bind Text('HeadsetListeningModeUnavailable', Localization.Revision), Mode=OneWay}"
-                                                                                  FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
-                                                                                  SelectionChanged="HeadsetListeningMode_SelectionChanged"/>
-                                                                        <ProgressRing x:Name="HeadsetListeningModeProgress" Grid.Column="1" Width="18" Height="18"
-                                                                                      VerticalAlignment="Bottom" Margin="4,0,4,10" Visibility="Collapsed"
-                                                                                      AutomationProperties.Name="{x:Bind Text('EarbudApplyingNoiseCancellation', Localization.Revision), Mode=OneWay}"/>
+                                                                    <Grid x:Name="HeadsetListeningModesPanel" Visibility="Collapsed" ColumnDefinitions="*,*"
+                                                                          RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="5">
+                                                                        <TextBlock Text="{x:Bind Text('HeadsetListeningMode', Localization.Revision), Mode=OneWay}"
+                                                                                   FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="12" VerticalAlignment="Center"/>
+                                                                        <ProgressRing x:Name="HeadsetListeningModeProgress" Grid.Column="1" Width="16" Height="16"
+                                                                                      HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed" IsActive="False"
+                                                                                      AutomationProperties.Name="{x:Bind Text('HeadsetListeningModeApplying', Localization.Revision), Mode=OneWay}"/>
+                                                                        <ToggleButton x:Name="HeadsetModeOff" Grid.Row="1" Grid.Column="0"
+                                                                                      Tag="Off" Click="HeadsetListeningMode_Click" Padding="6,4"
+                                                                                      CornerRadius="7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                                      MinHeight="30" AllowFocusWhenDisabled="True" UseSystemFocusVisuals="True"
+                                                                                      AutomationProperties.Name="{x:Bind Text('EarbudNoiseOff', Localization.Revision), Mode=OneWay}">
+                                                                            <TextBlock Text="{x:Bind Text('EarbudNoiseOff', Localization.Revision), Mode=OneWay}"
+                                                                                       FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="11"
+                                                                                       TextAlignment="Center" TextWrapping="Wrap"/>
+                                                                        </ToggleButton>
+                                                                        <ToggleButton x:Name="HeadsetModeNoiseCancellation" Grid.Row="1" Grid.Column="1"
+                                                                                      Tag="NoiseCancellation" Click="HeadsetListeningMode_Click" Padding="6,4"
+                                                                                      CornerRadius="7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                                      MinHeight="30" AllowFocusWhenDisabled="True" UseSystemFocusVisuals="True"
+                                                                                      AutomationProperties.Name="{x:Bind Text('EarbudNoiseCancellation', Localization.Revision), Mode=OneWay}">
+                                                                            <TextBlock Text="{x:Bind Text('EarbudNoiseCancellation', Localization.Revision), Mode=OneWay}"
+                                                                                       FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="11"
+                                                                                       TextAlignment="Center" TextWrapping="Wrap"/>
+                                                                        </ToggleButton>
+                                                                        <ToggleButton x:Name="HeadsetModeTransparency" Grid.Row="2" Grid.Column="0"
+                                                                                      Tag="Transparency" Click="HeadsetListeningMode_Click" Padding="6,4"
+                                                                                      CornerRadius="7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                                      MinHeight="30" AllowFocusWhenDisabled="True" UseSystemFocusVisuals="True"
+                                                                                      AutomationProperties.Name="{x:Bind Text('HeadsetTransparency', Localization.Revision), Mode=OneWay}">
+                                                                            <TextBlock Text="{x:Bind Text('HeadsetTransparency', Localization.Revision), Mode=OneWay}"
+                                                                                       FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="11"
+                                                                                       TextAlignment="Center" TextWrapping="Wrap"/>
+                                                                        </ToggleButton>
+                                                                        <ToggleButton x:Name="HeadsetModeAdaptive" Grid.Row="2" Grid.Column="1"
+                                                                                      Tag="Adaptive" Click="HeadsetListeningMode_Click" Padding="6,4"
+                                                                                      CornerRadius="7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                                      MinHeight="30" AllowFocusWhenDisabled="True" UseSystemFocusVisuals="True"
+                                                                                      AutomationProperties.Name="{x:Bind Text('HeadsetAdaptive', Localization.Revision), Mode=OneWay}">
+                                                                            <TextBlock Text="{x:Bind Text('HeadsetAdaptive', Localization.Revision), Mode=OneWay}"
+                                                                                       FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="11"
+                                                                                       TextAlignment="Center" TextWrapping="Wrap"/>
+                                                                        </ToggleButton>
                                                                     </Grid>
                                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                                                         <ToggleButton x:Name="EarbudNoiseCancellationButton" Visibility="Collapsed" AllowFocusWhenDisabled="True" CornerRadius="10"

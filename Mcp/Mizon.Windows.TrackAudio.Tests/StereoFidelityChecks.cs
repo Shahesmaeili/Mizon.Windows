@@ -63,6 +63,29 @@ internal static class StereoFidelityChecks
             throw new InvalidDataException("Elevation, roll or front/back cues disappeared.");
         Console.WriteLine($"Held turns: 204 isolated-channel measurements, 100 Hz to 20 kHz; worst magnitude error {worstDb:F4} dB after intended attenuation, zero inactive-channel samples. Elevation, roll and rear impulse cues passed.");
         CheckSingleReportReversals();
+        VerifyDelayAtDeviceRates();
+    }
+
+    private static void VerifyDelayAtDeviceRates()
+    {
+        foreach (uint rate in new uint[] { 44_100, 48_000 })
+        {
+            var renderer = new SpatialStereoBuffer(480, rate);
+            float[] stereo = new float[960];
+            var cues = new Vector4(1, 0, 0, 0);
+            for (int i = 0; i < 10; i++) renderer.ApplyEarCues(stereo, cues);
+            stereo[0] = stereo[1] = 1;
+            renderer.ApplyEarCues(stereo, cues);
+            int left = 0, right = 0;
+            for (int i = 1; i < stereo.Length / 2; i++)
+            {
+                if (MathF.Abs(stereo[i * 2]) > MathF.Abs(stereo[left * 2])) left = i;
+                if (MathF.Abs(stereo[i * 2 + 1]) > MathF.Abs(stereo[right * 2 + 1])) right = i;
+            }
+            if (Math.Abs(right - left - rate * .0006) > .6)
+                throw new InvalidDataException($"The interaural delay changed at {rate} Hz.");
+        }
+        Console.WriteLine("Spatial interaural timing passed at both 44.1 and 48 kHz.");
     }
 
     private static void CheckSingleReportReversals()

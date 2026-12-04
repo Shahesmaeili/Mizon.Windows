@@ -1,22 +1,23 @@
 # Windows handoff
 
-Updated: 2026-12-04. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+Updated: 2026-12-05. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
 ## AirPods USB/IP playback evaluation
 
-The private .NET 11 WinUI build can create a scoped USB/IP radio session,
-select the paired Pro 2 USB-C stereo endpoint and connect the AAP controls.
-The [hardware evaluation](tasks/2026-12-04-windows-airpods.md#in-app-radio-evaluation)
-records the two connection attempts, the stereo-selection fix and the remaining
-playback and installation checks. WPods and Mizon cannot share ownership of the
-same physical adapter.
+The .NET 11 NativeAOT Windows service owns the virtual radio while running.
+The WinUI player automatically follows the compatible selected AirPods Pro 2
+USB-C stereo endpoint. Its accessory connection survives picker close and track
+navigation. Changing playback output releases the client pipe while the Windows
+service keeps running. The picker shares the Galaxy Buds layout and controls,
+with no separate AirPods connect or disconnect action.
 
-The separate [AirPods Windows service](../../AirPodsService/README.md)
-builds as a .NET 11 NativeAOT executable. The installed service reused the
-idle signed controller after WPods was disabled. The paired AirPods returned
-exact earbud battery, an acknowledged listening-mode change and physical
-head motion. See the [live service check](tasks/2026-12-04-windows-airpods.md#installed-service-check)
-for the remaining stereo playback and boot verification.
+The service reused the idle signed controller after WPods was disabled and
+recovered a stale WinUSB binding using the saved original Intel INF. The paired
+AirPods returned exact earbud and case batteries, an acknowledged listening-mode
+change and physical head motion. The WinUI player subsequently rendered continuous
+44.1 kHz stereo. See the [service setup](../../AirPodsService/README.md) and
+the [hardware verification](tasks/2026-12-04-windows-airpods.md) for what was
+measured and remaining limits.
 
 ## Track details audio
 
@@ -52,12 +53,8 @@ for seven-second recentering with uneven motion reports. The
 [selected headset watch](tasks/2026-12-04-selected-headset-watch.md) describes
 how the selected device keeps reporting when the playback device menu closes.
 See the [AirPods and track contributors handoff](tasks/2026-12-04-windows-airpods.md)
-for the AirPods BLE reader, the verified exact-driver recovery after process
-termination, paired-headset AAP results and the remaining USB/IP stereo playback
-blocker. The shared AirPods accessory driver can consume an authenticated
-AAP session. Isolated Raw playback reached the headset through USB/IP; the
-full graph still stalled on the same endpoint. The fixture measures stereo
-PCM before exercising the scoped battery, listening-mode and motion operations.
+for BLE fallback, AAP read and control coverage, 44.1 kHz playback and scoped
+driver recovery.
 The track insights panel shows daily, monthly and yearly view history and
 uses the same aggregate endpoint for listening patterns and comment totals.
 Each card opens a native detail flyout. See the [track insight handoff](tasks/2026-12-04-track-insights.md).

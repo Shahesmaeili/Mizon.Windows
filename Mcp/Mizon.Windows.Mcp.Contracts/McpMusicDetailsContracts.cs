@@ -81,7 +81,10 @@ public sealed record McpMusicDetailsState
     public McpMusicInsights? Insights { get; init; }
 }
 
-public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius);
+public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius)
+{
+    public bool? IsCharging { get; init; }
+}
 public sealed record McpMusicInsights(string Period, string? OpenPanel, bool Loading, bool Failed, long? TotalViews,
     long? Plays, long? Comments, McpMusicViewBucket[] Buckets);
 public sealed record McpMusicViewBucket(DateTimeOffset StartUtc, long Views);

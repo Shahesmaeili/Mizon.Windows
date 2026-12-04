@@ -128,6 +128,7 @@ namespace Mizon.Windows.Services
 
     internal static class AppLog
     {
+        internal static void Information(string message) => Console.WriteLine(message);
         internal static void Error(string message, Exception error) => Console.Error.WriteLine($"{message} {error.Message}");
     }
 

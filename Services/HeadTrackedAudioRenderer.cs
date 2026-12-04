@@ -24,6 +24,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private readonly AudioFrameInputNode _program;
     private readonly FramePool _programFrames;
     private readonly int _quantum;
+    private readonly uint _sampleRate;
     private readonly SpatialStereoBuffer _stereo;
     private readonly double _predictionSeconds;
     private Quaternion _lastOrientation = Quaternion.Identity;
@@ -49,15 +50,16 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     internal int Starvations => Volatile.Read(ref _starvations);
 
     internal static bool Supports(AudioGraph graph, AudioDeviceOutputNode output) =>
-        graph.EncodingProperties.SampleRate == 48_000 && output.EncodingProperties.ChannelCount >= 2;
+        graph.EncodingProperties.SampleRate is 44_100 or 48_000 && output.EncodingProperties.ChannelCount >= 2;
 
     internal HeadTrackedAudioRenderer(AudioGraph graph, AudioDeviceOutputNode output, AudioGraphConnection dry)
     {
         _graph = graph;
         _dry = dry;
         _quantum = graph.SamplesPerQuantum;
-        _stereo = new(6 * _quantum);
-        _predictionSeconds = Math.Clamp((graph.LatencyInSamples + _quantum) / 48_000d, 0, .055);
+        _sampleRate = graph.EncodingProperties.SampleRate;
+        _stereo = new(6 * _quantum, _sampleRate);
+        _predictionSeconds = Math.Clamp((graph.LatencyInSamples + _quantum) / (double)_sampleRate, 0, .055);
         AudioFrameOutputNode? tap = null;
         AudioFrameInputNode? program = null;
         FramePool? programFrames = null;
@@ -69,7 +71,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             // AudioFrameCompleted can be delivered late even after the engine has
             // consumed the audio. Extra reusable frames do not extend the native
             // playback queue, which is independently limited to two quanta.
-            int poolSize = Math.Clamp(4 + (int)Math.Ceiling(0.6 * 48_000 / _quantum), 8, 256);
+            int poolSize = Math.Clamp(4 + (int)Math.Ceiling(0.6 * _sampleRate / _quantum), 8, 256);
             programFrames = new(program, (uint)(2 * _quantum) * 2 * sizeof(float), poolSize);
             // A frame output accumulates samples from the moment of creation,
             // even while its input is disconnected. Create it last, immediately
@@ -88,8 +90,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         }
     }
 
-    private static AudioEncodingProperties FloatPcm(uint channels) =>
-        new() { Subtype = MediaEncodingSubtypes.Float, SampleRate = 48_000, ChannelCount = channels, BitsPerSample = 32 };
+    private AudioEncodingProperties FloatPcm(uint channels) =>
+        new() { Subtype = MediaEncodingSubtypes.Float, SampleRate = _sampleRate, ChannelCount = channels, BitsPerSample = 32 };
 
     internal bool Apply(HeadTrackingPose pose)
     {
@@ -210,7 +212,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             _primed = true;
             // Read by the control worker even if no more callback is delivered.
             Volatile.Write(ref _queuedUntil, Stopwatch.GetTimestamp() +
-                (long)((queued + (long)count) * Stopwatch.Frequency / 48_000));
+                (long)((queued + (long)count) * Stopwatch.Frequency / _sampleRate));
             if (queued + count < _quantum) ReportStarvation();
             else if (Volatile.Read(ref _readyFrames) < 3) Interlocked.Increment(ref _readyFrames);
             Interlocked.Increment(ref _frames);

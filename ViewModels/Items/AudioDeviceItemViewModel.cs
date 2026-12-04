@@ -62,7 +62,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     {
         if (Endpoint.AccessoryDriver is { UsesSamsungCaseCache: false, HasSeparateEarbudBatteries: true })
         {
-            var observed = AccessoryDetails is { CaseObservedAt: long time } && now - time < freshness;
+            var observed = AccessoryDetails is { CaseChargeIsLastKnown: false, CaseObservedAt: long time } && now - time < freshness;
             DisplayCaseIsCharging = observed ? AccessoryDetails?.CaseIsCharging : null;
             DisplayCaseCharge = observed && AccessoryDetails?.CaseCharge is byte percent ? (percent, false)
                 : _lastCaseReading is { } stored && now - stored.At < 30 * 60 * 1000 ? (stored.Percent, true) : (null, false);

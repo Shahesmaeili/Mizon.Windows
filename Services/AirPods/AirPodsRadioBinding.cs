@@ -30,6 +30,7 @@ internal sealed unsafe partial class AirPodsRadioBinding
 
     private readonly string _instance;
     private readonly string _originalInf;
+    internal string OriginalInf => _originalInf;
 
     private AirPodsRadioBinding(string instance, string originalInf)
     {
@@ -116,6 +117,19 @@ internal sealed unsafe partial class AirPodsRadioBinding
         }
         throw new IOException("Windows has not started the original Bluetooth driver.");
     }
+
+    internal static void RestoreRecordedBinding(string instance, string originalInf)
+    {
+        if (!IsSupportedInstance(instance) || !IsDriverFileName(originalInf) || !File.Exists(InfPath(originalInf)))
+            throw new IOException("The recorded Bluetooth driver is invalid or missing.");
+        var node = Locate(instance);
+        if (GetParent(out var parent, node, 0) != 0 ||
+            !string.Equals(GetString(parent, DeviceService), "USBHUB3", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The recorded physical Bluetooth adapter is unavailable.");
+        new AirPodsRadioBinding(instance, originalInf).Restore();
+    }
+
+    internal bool IsRestored() => IsOriginal();
 
     private bool IsOriginal()
     {

@@ -200,7 +200,8 @@
   <data name="EarbudNoiseOn" xml:space="preserve"><value>روشن</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>خاموش</value></data>
   <data name="HeadsetListeningMode" xml:space="preserve"><value>حالت شنیدن</value></data>
-  <data name="HeadsetListeningModeUnavailable" xml:space="preserve"><value>کنترل هدفون در دسترس نیست</value></data>
+  <data name="HeadsetListeningModeApplying" xml:space="preserve"><value>در حال تغییر حالت شنیدن</value></data>
+  <data name="HeadsetListeningModeFailed" xml:space="preserve"><value>هدفون تغییر حالت شنیدن را تأیید نکرد.</value></data>
   <data name="HeadsetTransparency" xml:space="preserve"><value>شنیدن صدای محیط</value></data>
   <data name="HeadsetAdaptive" xml:space="preserve"><value>صدای تطبیقی</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>صدای ۳۶۰</value></data>
@@ -209,14 +210,4 @@
   <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>در حال اتصال به حسگر حرکت…</value></data>
   <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>ردیابی حرکت سر شروع نشد. هدفون انتخاب‌شده را در گوش بگذار و دوباره امتحان کن.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>شارژ هدفون در دسترس نیست</value></data>
-  <data name="AirPodsLink" xml:space="preserve"><value>اتصال کنترل‌های ایرپاد</value></data>
-  <data name="AirPodsRestore" xml:space="preserve"><value>بازگرداندن بلوتوث ویندوز</value></data>
-  <data name="AirPodsDisconnect" xml:space="preserve"><value>قطع اتصال کنترل‌های ایرپاد</value></data>
-  <data name="AirPodsConnecting" xml:space="preserve"><value>در حال آماده‌سازی ایرپاد…</value></data>
-  <data name="AirPodsConfirmTitle" xml:space="preserve"><value>اتصال کنترل‌های ایرپاد</value></data>
-  <data name="AirPodsConfirmBody" xml:space="preserve"><value>ویندوز تأیید مدیر را می‌خواهد. دستگاه‌های بلوتوث این آداپتور برای مدت کوتاهی قطع می‌شوند. اگر ایرپاد دوباره وصل نشد، در تنظیمات بلوتوث ویندوز «اتصال» را بزن. با بستن میزون، درایور اصلی برمی‌گردد.</value></data>
-  <data name="AirPodsConnect" xml:space="preserve"><value>اتصال</value></data>
-  <data name="AirPodsConnectFailed" xml:space="preserve"><value>اتصال کنترل‌های ایرپاد انجام نشد. اتصال بلوتوث و راه‌اندازی درایور را بررسی کن.</value></data>
-  <data name="AirPodsCancel" xml:space="preserve"><value>لغو اتصال ایرپاد</value></data>
-  <data name="AirPodsRestoreFailed" xml:space="preserve"><value>ویندوز هنوز بازگشت درایور اصلی بلوتوث را تأیید نکرده است.</value></data>
 </root>

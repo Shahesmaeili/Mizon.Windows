@@ -5,7 +5,7 @@ namespace Mizon.Windows.Services;
 
 // All positions count stereo sample pairs. The graph's synchronous callback
 // is both the sole producer and the sole consumer.
-internal sealed class SpatialStereoBuffer(int capacity)
+internal sealed class SpatialStereoBuffer(int capacity, uint sampleRate = 48_000)
 {
     private readonly float[] _samples = new float[2 * capacity];
     private int _readAt;
@@ -18,7 +18,11 @@ internal sealed class SpatialStereoBuffer(int capacity)
     private const float EarAttenuation = .68f;
     // 1.3 dB per 10 ms at 48 kHz, expressed as a relative change in amplitude
     // per output sample. Only a large unrendered pose change reaches this limit.
-    private const float MaxRelativeGainStep = .000312f;
+    private readonly float _maxRelativeGainStep = .000312f * 48_000 / sampleRate;
+    private readonly float _maximumDelayFrames = .0006f * sampleRate;
+    private readonly int _highReflection = (int)MathF.Round(3f * sampleRate / 48_000) * 2;
+    private readonly int _lowReflection = (int)MathF.Round(8f * sampleRate / 48_000) * 2;
+    private readonly int _rearReflection = (int)MathF.Round(11f * sampleRate / 48_000) * 2;
     private static readonly float[] DelayKernel;
     private readonly float[] _leftHistory = new float[HistoryLength * 2];
     private readonly float[] _rightHistory = new float[HistoryLength * 2];
@@ -116,7 +120,7 @@ internal sealed class SpatialStereoBuffer(int capacity)
             // The control thread can publish several turns between two audio
             // callbacks. Bound what each ear actually hears in sample time;
             // both arrival-time and level cues use the same audible position.
-            var maxPanStep = (1 - EarAttenuation * MathF.Abs(pan)) * (MaxRelativeGainStep / EarAttenuation);
+            var maxPanStep = (1 - EarAttenuation * MathF.Abs(pan)) * (_maxRelativeGainStep / EarAttenuation);
             pan += Math.Clamp(cues.X - pan, -maxPanStep, maxPanStep);
             var lateral = MathF.Abs(pan);
             var gain = 1 - EarAttenuation * lateral;
@@ -135,7 +139,7 @@ internal sealed class SpatialStereoBuffer(int capacity)
 
     private float ReadDelayed(float[] history, float lateral)
     {
-        var delay = (int)MathF.Round(28.8f * Phases * lateral);
+        var delay = (int)MathF.Round(_maximumDelayFrames * Phases * lateral);
         var whole = delay / Phases;
         var phase = delay % Phases;
         if (phase == 0) return history[_write + whole + Center];
@@ -159,8 +163,8 @@ internal sealed class SpatialStereoBuffer(int capacity)
     // two channels together. These weights are zero at the reference pose.
     private float ApplyPinna(float value, int at, float elevation, float rear)
     {
-        var heightReflection = _pinnaHistory[(at + (elevation >= 0 ? 6 : 16)) & 31];
-        var rearReflection = _pinnaHistory[(at + 22) & 31];
+        var heightReflection = _pinnaHistory[(at + (elevation >= 0 ? _highReflection : _lowReflection)) & 31];
+        var rearReflection = _pinnaHistory[(at + _rearReflection) & 31];
         return value + .08f * MathF.Abs(elevation) * (heightReflection - value)
                      + .05f * rear * (rearReflection - value);
     }
