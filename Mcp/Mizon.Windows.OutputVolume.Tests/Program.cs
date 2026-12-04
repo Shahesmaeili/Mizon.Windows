@@ -147,6 +147,46 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
     }
     finally { page.OutputVolumeChangeFailed -= OnFailed; }
 
+    var basis = device.AccessoryDetails!.Value;
+    void SetWear(EarbudPlacement? left, EarbudPlacement? right, bool? allowSingle = null) =>
+        device.AcceptAccessorySnapshot(basis with
+        {
+            Left = basis.Left with { Placement = left }, Right = basis.Right with { Placement = right },
+            NoiseControlsWithOneEarbud = allowSingle
+        }, Environment.TickCount64, 30_000);
+
+    var callsBefore = SamsungBudsReader.CommandCalls;
+    Check(page.SelectedEarbudNoiseWearRequirement == EarbudNoiseWearRequirement.WearOne &&
+          !page.CanEnableSelectedEarbudNoiseCancellation && !await page.SetSelectedEarbudNoiseCancellationAsync(true, default) &&
+          page.PendingHeadsetDevice is null && SamsungBudsReader.CommandCalls == callsBefore,
+        "enabling with neither Buds3 worn never opens the command transport");
+    SetWear(null, EarbudPlacement.Idle);
+    Check(page.SelectedEarbudNoiseWearRequirement == EarbudNoiseWearRequirement.WaitingForStatus &&
+          !page.CanEnableSelectedEarbudNoiseCancellation, "missing wear confirmation waits for a new status");
+    SetWear(EarbudPlacement.Wearing, EarbudPlacement.InCase, false);
+    Check(page.SelectedEarbudNoiseWearRequirement == EarbudNoiseWearRequirement.WearBoth &&
+          !page.CanEnableSelectedEarbudNoiseCancellation, "the device's two-ear setting is honored");
+    SetWear(EarbudPlacement.Wearing, EarbudPlacement.Wearing, false);
+    Check(page.CanEnableSelectedEarbudNoiseCancellation, "both worn satisfy the two-ear setting");
+    SetWear(EarbudPlacement.InCase, EarbudPlacement.Wearing, true);
+    Check(page.CanEnableSelectedEarbudNoiseCancellation, "one worn satisfies the single-ear setting on either side");
+    SetWear(EarbudPlacement.Wearing, EarbudPlacement.InCase);
+    device.AccessoryUpdatedAt = Environment.TickCount64 - 30_000;
+    Check(page.SelectedEarbudNoiseWearRequirement == EarbudNoiseWearRequirement.WaitingForStatus &&
+          !await page.SetSelectedEarbudNoiseCancellationAsync(true, default) && SamsungBudsReader.CommandCalls == callsBefore,
+        "stale wear cannot enable ANC");
+    SetWear(EarbudPlacement.Wearing, EarbudPlacement.InCase);
+    Check(page.CanEnableSelectedEarbudNoiseCancellation, "one worn with an unreported setting defers to the headset");
+
+    SamsungBudsReader.CommandPlacement = EarbudPlacement.Idle;
+    SamsungBudsReader.Confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    var removedDuringCommand = page.SetSelectedEarbudNoiseCancellationAsync(true, default);
+    SamsungBudsReader.Confirmation.SetResult(true);
+    Check(!await removedDuringCommand && page.PendingHeadsetDevice is null,
+        "a positive mode response after the only worn bud is removed cannot confirm an effective enable");
+    SamsungBudsReader.CommandPlacement = EarbudPlacement.Wearing;
+    SetWear(EarbudPlacement.Wearing, EarbudPlacement.InCase);
+
     SamsungBudsReader.Confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
     var enabling = page.SetSelectedEarbudNoiseCancellationAsync(true, CancellationToken.None);
     Check(page.PendingHeadsetDevice == device && device.AccessoryDetails?.NoiseCancellation == false &&
@@ -157,6 +197,12 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
         "confirmation clears pending state and updates the actual value");
 
     SamsungBudsReader.Confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    device.AcceptAccessorySnapshot(device.AccessoryDetails!.Value with
+    {
+        Left = new(81, EarbudPlacement.InCase), Right = new(80, EarbudPlacement.InCase)
+    }, Environment.TickCount64, 30_000);
+    Check(page.CanSetSelectedEarbudNoiseCancellation(false) && !page.CanEnableSelectedEarbudNoiseCancellation,
+        "the wearer can still turn confirmed ANC off with both buds in the case");
     var rejected = page.SetSelectedEarbudNoiseCancellationAsync(false, CancellationToken.None);
     SamsungBudsReader.Confirmation.SetResult(false);
     Check(!await rejected && page.PendingHeadsetDevice is null && device.AccessoryDetails?.NoiseCancellation == true,
@@ -184,6 +230,8 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
         "switching output stops the spatial session");
     await SamsungBudsReader.WatchClosed.Task.WaitAsync(TimeSpan.FromSeconds(1));
     Check(device.AccessoryDetails?.Left.Charge != 17, "a notification queued during watch cancellation is ignored");
+    Check(device.AccessoryDetails is { Left.Placement: null, Right.Placement: null, CaseCharge: not null },
+        "leaving an output drops its old wear reports and retains the case reading");
     page.AudioDevices.Remove(device);
     Console.WriteLine("Basic status is independent of diagnostics and the standard scan. Device selection and ANC pending lifecycles passed.");
 

@@ -65,6 +65,8 @@ namespace Mizon.Windows.Services
         internal static readonly TaskCompletionSource LiveUpdate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static readonly TaskCompletionSource WatchClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static TaskCompletionSource<bool>? Confirmation { get; set; }
+        internal static EarbudPlacement CommandPlacement { get; set; } = EarbudPlacement.Wearing;
+        internal static int CommandCalls;
         private static bool _enabled;
 
         internal static async Task<PlaybackAccessorySnapshot?> ReadAsync(Guid container, bool? wanted, CancellationToken token,
@@ -72,12 +74,13 @@ namespace Mizon.Windows.Services
         {
             if (wanted is bool enabled)
             {
+                Interlocked.Increment(ref CommandCalls);
                 if (Confirmation is not { } response || !await response.Task.WaitAsync(token)) return null;
                 _enabled = enabled;
-                return new(default, default, null, enabled);
+                return new(new(81, CommandPlacement), new(80, EarbudPlacement.InCase), 60, enabled, Model: GalaxyBudsModel.Buds3);
             }
 
-            var status = new PlaybackAccessorySnapshot(new(81, EarbudPlacement.Wearing), new(80, EarbudPlacement.InCase), 60, _enabled);
+            var status = new PlaybackAccessorySnapshot(new(81, EarbudPlacement.Wearing), new(80, EarbudPlacement.InCase), 60, _enabled, Model: GalaxyBudsModel.Buds3);
             progress?.Report(status);
             await Diagnostics.Task.WaitAsync(token);
             return status with { Left = status.Left with { Temperature = 35 } };

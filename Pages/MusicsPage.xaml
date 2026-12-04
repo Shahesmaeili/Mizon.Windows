@@ -632,7 +632,7 @@
                                                                                                           HorizontalAlignment="Center"/>
                                                                     </Grid>
                                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                                        <ToggleButton x:Name="EarbudNoiseCancellationButton" Visibility="Collapsed" CornerRadius="10"
+                                                                        <ToggleButton x:Name="EarbudNoiseCancellationButton" Visibility="Collapsed" AllowFocusWhenDisabled="True" CornerRadius="10"
                                                                                       Padding="8,7" MinHeight="52" HorizontalContentAlignment="Stretch"
                                                                                       HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                                                                       UseSystemFocusVisuals="True" Click="EarbudNoiseCancellation_Click"

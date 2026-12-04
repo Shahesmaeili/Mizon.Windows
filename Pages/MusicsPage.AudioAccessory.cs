@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Mizon.Windows.Controls.TrackDetails;
 using Mizon.Windows.Services;
+using Mizon.Windows.ViewModels;
 using Mizon.Windows.ViewModels.Items;
 using System;
 using System.Threading;
@@ -59,11 +60,14 @@ public sealed partial class MusicsPage
         EarbudCommandProgress.IsActive = pending;
         EarbudCommandProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         EarbudNoiseIcon.Visibility = pending ? Visibility.Collapsed : Visibility.Visible;
-        EarbudNoiseStatus.Text = pending ? Text("EarbudNoiseApplying") :
-            details?.NoiseCancellation == true ? Text("EarbudNoiseOn") : Text("EarbudNoiseOff");
+        var noiseEnabled = details?.NoiseCancellation == true;
+        var wearHint = NoiseWearHint();
+        EarbudNoiseStatus.Text = pending ? Text("EarbudNoiseApplying") : noiseEnabled
+            ? wearHint is null ? Text("EarbudNoiseOn") : $"{Text("EarbudNoiseOn")} · {wearHint}"
+            : wearHint ?? Text("EarbudNoiseOff");
         AutomationProperties.SetItemStatus(EarbudNoiseCancellationButton, pending
             ? Text("EarbudApplyingNoiseCancellation") : EarbudNoiseStatus.Text);
-        EarbudNoiseCancellationButton.IsEnabled = !ViewModel.IsAudioDeviceSwitchPending && !ViewModel.IsEarbudSpatialAudioPending;
+        EarbudNoiseCancellationButton.IsEnabled = ViewModel.CanSetSelectedEarbudNoiseCancellation(!noiseEnabled);
         EarbudSpatialAudioTile.Visibility = model is GalaxyBudsModel.BudsLive or GalaxyBudsModel.BudsPro or
             GalaxyBudsModel.Buds2 or GalaxyBudsModel.Buds2Pro or GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro or
             GalaxyBudsModel.Buds4 or GalaxyBudsModel.Buds4Pro ? Visibility.Visible : Visibility.Collapsed;
@@ -138,6 +142,14 @@ public sealed partial class MusicsPage
         _ => Symbol.Battery10
     };
 
+    private string? NoiseWearHint() => ViewModel.SelectedEarbudNoiseWearRequirement switch
+    {
+        EarbudNoiseWearRequirement.WearOne => Text("EarbudNoiseWearOne"),
+        EarbudNoiseWearRequirement.WearBoth => Text("EarbudNoiseWearBoth"),
+        EarbudNoiseWearRequirement.WaitingForStatus => Text("EarbudNoiseWaitingForPlacement"),
+        _ => null
+    };
+
     private async void EarbudNoiseCancellation_Click(object sender, RoutedEventArgs args)
     {
         SyncAudioAccessory();
@@ -153,6 +165,11 @@ public sealed partial class MusicsPage
         catch (Exception error) { AppLog.Error("The Bluetooth headset did not confirm the noise cancellation change.", error); }
         if (_audioOutputMenuOpen && _audioOutputRoot == menuRoot && _observedAudioOutput == device)
         {
+            if (!current && NoiseWearHint() is not null)
+            {
+                SyncAudioAccessory();
+                return;
+            }
             EarbudActionHint.Text = Text("EarbudNoiseCancellationFailed");
             EarbudActionHint.Visibility = Visibility.Visible;
         }

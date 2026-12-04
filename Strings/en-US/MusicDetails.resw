@@ -179,6 +179,9 @@
   <data name="AudioOutputVolumeApplying" xml:space="preserve"><value>Changing device volume</value></data>
   <data name="EarbudApplyingNoiseCancellation" xml:space="preserve"><value>Waiting for the earbuds to confirm noise cancellation</value></data>
   <data name="EarbudNoiseApplying" xml:space="preserve"><value>Applying…</value></data>
+  <data name="EarbudNoiseWearOne" xml:space="preserve"><value>Put an earbud in your ear</value></data>
+  <data name="EarbudNoiseWearBoth" xml:space="preserve"><value>Put both earbuds in your ears</value></data>
+  <data name="EarbudNoiseWaitingForPlacement" xml:space="preserve"><value>Waiting for earbud placement…</value></data>
   <data name="EarbudNoiseOn" xml:space="preserve"><value>On</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>Off</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>360 Audio</value></data>

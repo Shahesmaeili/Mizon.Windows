@@ -43,6 +43,16 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
         if (snapshot.Finish is { } finish) ReportedEarbudFinish = finish;
         AccessoryDetails = snapshot;
     }
+    internal void ClearAccessoryPlacement()
+    {
+        if (AccessoryDetails is { } status)
+            AccessoryDetails = status with
+            {
+                Left = status.Left with { Placement = null },
+                Right = status.Right with { Placement = null }
+            };
+    }
+
     internal BluetoothAudioTelemetry DisplayTelemetry
     {
         get

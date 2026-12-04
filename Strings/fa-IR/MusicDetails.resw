@@ -179,6 +179,9 @@
   <data name="AudioOutputVolumeApplying" xml:space="preserve"><value>در حال تغییر صدای دستگاه</value></data>
   <data name="EarbudApplyingNoiseCancellation" xml:space="preserve"><value>در انتظار تأیید تغییر حذف نویز از هدفون</value></data>
   <data name="EarbudNoiseApplying" xml:space="preserve"><value>در حال اعمال…</value></data>
+  <data name="EarbudNoiseWearOne" xml:space="preserve"><value>یک گوشی را در گوش بگذار</value></data>
+  <data name="EarbudNoiseWearBoth" xml:space="preserve"><value>هر دو گوشی را در گوش بگذار</value></data>
+  <data name="EarbudNoiseWaitingForPlacement" xml:space="preserve"><value>در انتظار وضعیت قرارگیری گوشی‌ها…</value></data>
   <data name="EarbudNoiseOn" xml:space="preserve"><value>روشن</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>خاموش</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>صدای ۳۶۰</value></data>

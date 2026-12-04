@@ -12,6 +12,8 @@ using Windows.Media.Devices;
 
 namespace Mizon.Windows.ViewModels;
 
+internal enum EarbudNoiseWearRequirement { None, WaitingForStatus, WearOne, WearBoth }
+
 public partial class MusicPageViewModel
 {
     private const long BluetoothFreshnessMilliseconds = 30_000;
@@ -40,6 +42,7 @@ public partial class MusicPageViewModel
         private set
         {
             if (field == value) return;
+            if (field is { } previous) previous.ClearAccessoryPlacement();
             SetField(ref field, value);
             CancelAccessoryWatch();
             RefreshHeadTrackingState();
@@ -198,6 +201,8 @@ public partial class MusicPageViewModel
         {
             _earbudCommand?.Cancel();
             CancelAccessoryWatch();
+            if (SelectedAudioDevice is { } selected && !_audioPlayerService.OwnsHeadTrackingTransport(selected.Id))
+                selected.ClearAccessoryPlacement();
             if (_bluetoothRead is { } pending)
             {
                 _nextBluetoothRead = 0;
@@ -322,7 +327,11 @@ public partial class MusicPageViewModel
             _accessoryRead = null;
             request.Dispose();
             if (token.IsCancellationRequested) RefreshAccessoryIfDue();
-            else _nextAccessoryRead = Environment.TickCount64 + 2_000;
+            else
+            {
+                if (SelectedAudioDevice == device) device.ClearAccessoryPlacement();
+                _nextAccessoryRead = Environment.TickCount64 + 2_000;
+            }
         }
     }
 
@@ -333,12 +342,42 @@ public partial class MusicPageViewModel
         foreach (var device in AudioDevices) device.Telemetry = default;
     }
 
+    internal EarbudNoiseWearRequirement SelectedEarbudNoiseWearRequirement
+    {
+        get
+        {
+            if (SelectedAudioDevice is not { AccessoryDetails: { NoiseCancellation: not null } status } device)
+                return EarbudNoiseWearRequirement.None;
+            if (Environment.TickCount64 - device.AccessoryUpdatedAt >= BluetoothFreshnessMilliseconds)
+                return EarbudNoiseWearRequirement.WaitingForStatus;
+            return GetEarbudNoiseWearRequirement(device, status);
+        }
+    }
+
+    private static EarbudNoiseWearRequirement GetEarbudNoiseWearRequirement(AudioDeviceItemViewModel device, PlaybackAccessorySnapshot status)
+    {
+        var model = status.Model ?? device.ReportedEarbudFinish?.Model ?? GalaxyBudsModels.FromDeviceName(device.Title);
+        if (SamsungBudsProtocol.CanEnableNoiseCancellation(model, status.Left.Placement, status.Right.Placement, status.NoiseControlsWithOneEarbud))
+            return EarbudNoiseWearRequirement.None;
+        if (status.Left.Placement is null || status.Right.Placement is null)
+            return EarbudNoiseWearRequirement.WaitingForStatus;
+        return status.NoiseControlsWithOneEarbud == false ? EarbudNoiseWearRequirement.WearBoth : EarbudNoiseWearRequirement.WearOne;
+    }
+
+    internal bool CanEnableSelectedEarbudNoiseCancellation => CanSetSelectedEarbudNoiseCancellation(true);
+
+    internal bool CanSetSelectedEarbudNoiseCancellation(bool enabled) =>
+        _audioOutputMenuOpen && !IsAudioDeviceSwitchPending && !IsEarbudSpatialAudioPending && _earbudCommand is null &&
+        _audioRenderLifetime is not null &&
+        SelectedAudioDevice is { AccessoryDetails.NoiseCancellation: not null,
+            Endpoint: { AccessoryDriver: not null, BluetoothContainer: not null } } &&
+        (!enabled || SelectedEarbudNoiseWearRequirement == EarbudNoiseWearRequirement.None);
+
     internal async Task<bool> SetSelectedEarbudNoiseCancellationAsync(bool enabled, CancellationToken token)
     {
-        if (!_audioOutputMenuOpen || IsAudioDeviceSwitchPending || IsEarbudSpatialAudioPending || _earbudCommand is not null ||
-            _audioRenderLifetime is not { } lifetime ||
-            SelectedAudioDevice is not { AccessoryDetails: { NoiseCancellation: not null },
-                Endpoint: { AccessoryDriver: { } driver, BluetoothContainer: Guid container } } selected)
+        token.ThrowIfCancellationRequested();
+        if (!CanSetSelectedEarbudNoiseCancellation(enabled) || _audioRenderLifetime is not { } lifetime ||
+            SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { } driver, BluetoothContainer: Guid container } } selected)
             return false;
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
@@ -353,10 +392,11 @@ public partial class MusicPageViewModel
             if (SelectedAudioDevice != selected || applied is not { } result)
                 return false;
 
-            selected.AccessoryDetails = selected.AccessoryDetails is { } known
-                ? known with { NoiseCancellation = result.NoiseCancellation }
-                : result;
-            return result.NoiseCancellation == enabled;
+            // The command connection obtains its own wear status. The user can remove a bud
+            // while the watch is handing over the transport, even after the initial UI check.
+            selected.AcceptAccessorySnapshot(result, Environment.TickCount64, BluetoothFreshnessMilliseconds);
+            return result.NoiseCancellation == enabled &&
+                (!enabled || GetEarbudNoiseWearRequirement(selected, result) == EarbudNoiseWearRequirement.None);
         }
         finally
         {
