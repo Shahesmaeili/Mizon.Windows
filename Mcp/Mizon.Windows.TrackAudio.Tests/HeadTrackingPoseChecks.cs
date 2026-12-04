@@ -22,6 +22,8 @@ internal static class HeadTrackingPoseChecks
         VerifyInterruptedBiasWindow();
         VerifyNaturalHold();
         VerifySparseDeadline();
+        VerifySettlingHold();
+        VerifyCorroboratedRadioGap();
         var pose = new HeadTrackingPose();
         var changes = 0;
         pose.SampleChanged += () => changes++;
@@ -147,8 +149,8 @@ internal static class HeadTrackingPoseChecks
         Send(0, 0);
         Hold(10, 6010, 40);
         Hold(6020, 12020, 70);
-        Hold(12800, 18800, 70);
-        Check(Math.Abs(ReadYaw(pose, 18800) - 70) < .05, "movement and missing packets must each restart the full hold");
+        Hold(13700, 19700, 70);
+        Check(Math.Abs(ReadYaw(pose, 19700) - 70) < .05, "movement and an actually stale sensor must each restart the full hold");
         pose.Pause();
         Hold(22000, 28000, 70);
         Check(Math.Abs(ReadYaw(pose, 28000) - 70) < .05, "paused time must not count towards recentering");
@@ -338,6 +340,56 @@ internal static class HeadTrackingPoseChecks
         for (var t = 16020; t <= 25000; t += 20) pose.Update(smallTurn, At(t));
         Check(Math.Abs(ReadYaw(pose, 25000)) < .05,
             "a new smaller held turn must also become the center after a completed large turn");
+    }
+
+    private static void VerifySettlingHold()
+    {
+        // A listener can relax several degrees toward their resting pose after the fast turn.
+        // Change both the direction and the sign of the settling so handedness or "inward"
+        // motion cannot substitute for recognizing a slowing trajectory.
+        foreach (var direction in new[] { -1f, 1f })
+        foreach (var settling in new[] { -1f, 1f })
+        {
+            var pose = new HeadTrackingPose(calibrateHeadingBias: true);
+            for (int t = 0; t <= 9000; t += 20) Send(t, 0);
+            for (int t = 9020; t <= 9400; t += 20)
+                Send(t, direction * 55 * (t - 9000) / 400);
+            float centerAtSeven = 0, afterTen = 0;
+            int firstChange = -1;
+            for (int t = 9420; t <= 19400; t += 20)
+            {
+                var elapsed = (t - 9400) * .001f;
+                var physical = direction * (55 + settling * 4 * (1 - MathF.Exp(-elapsed / 3.2f))
+                    + .15f * MathF.Sin(3.9f * elapsed));
+                Send(t, physical);
+                var audible = ReadYaw(pose, t);
+                float moved = Math.Abs(physical - audible);
+                if (moved > 1 && firstChange < 0) firstChange = t - 9400;
+                if (t == 16400) centerAtSeven = moved;
+                if (t == 19400) afterTen = audible;
+            }
+            Console.WriteLine($"Settling toward {direction * (55 + settling * 4)}°, first reference change >1° at {firstChange}ms, residual at 10s {afterTen:F2}°.");
+            Check(centerAtSeven < .20 && firstChange is >= 6970 and < 7300 && Math.Abs(afterTen) < 1.3,
+                "relaxing into a held direction must acquire center on the original seven-second deadline");
+            void Send(int time, float angle) => pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -angle * MathF.PI / 180), At(time));
+        }
+    }
+
+    private static void VerifyCorroboratedRadioGap()
+    {
+        foreach (bool changedWhileUnobserved in new[] { false, true })
+        {
+            var pose = new HeadTrackingPose();
+            pose.Update(Quaternion.Identity, At(0));
+            for (var t = 20; t <= 9000; t += 20)
+            {
+                if (t is > 4200 and < 5220) continue;
+                var heading = changedWhileUnobserved && t >= 5220 ? 46 : 57;
+                pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -heading * MathF.PI / 180), At(t));
+            }
+            Check(Math.Abs(ReadYaw(pose, 9000) - (changedWhileUnobserved ? 46 : 0)) < .05,
+                "matching reports around a one-second radio batch preserve a hold while different directions start a new one");
+        }
     }
 
     private static void VerifyInterruptedBiasWindow()

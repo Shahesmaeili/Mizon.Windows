@@ -9,6 +9,7 @@ namespace Mizon.Windows.Services;
 public sealed class HeadTrackingPose
 {
     private const double MaxHoldGapSeconds = .25;
+    private const double LivePacketHorizon = 1.5;
     internal HeadTrackingPose(bool calibrateHeadingBias = false) =>
         _calibration = calibrateHeadingBias ? new() : null;
 
@@ -137,7 +138,7 @@ public sealed class HeadTrackingPose
             orientation = _orientation;
             if (!_tracking) return false;
             var age = Math.Max(0, Stopwatch.GetElapsedTime(_sampleAt, timestamp).TotalSeconds);
-            if (age > 1.5) return false;
+            if (age > LivePacketHorizon) return false;
             var speed = _predictionVelocity.Length();
             if (age < .045 && predictionSeconds > 0 && speed > 0)
             {
@@ -159,13 +160,17 @@ public sealed class HeadTrackingPose
     {
         private const double HoldSeconds = 7;
         private const double TransitionSeconds = 1.5;
-        private const double MaxCorroboratedGapSeconds = .55;
+        private const double MaximumInterpolationSeconds = .55;
         // A person holding a direction still breathes, nods and shifts their head.
         // Use the uncompromised raw pose for sound; only the hold detector averages it.
         private static readonly float MaxPostureOffset = MathF.Pow(MathF.Sin(7 * MathF.PI / 360), 2);
         private static readonly float MaxSettledOffset = MathF.Pow(MathF.Sin(1.65f * MathF.PI / 360), 2);
         private static readonly float MaxStepOffset = MathF.Pow(MathF.Sin(3.5f * MathF.PI / 360), 2);
+        private static readonly float TurnDisplacement = MathF.Pow(MathF.Sin(30 * MathF.PI / 360), 2);
+        private static readonly float TurnSettlingCone = MathF.Pow(MathF.Sin(18 * MathF.PI / 360), 2);
         private Quaternion _anchor, _average, _recent, _previousPose, _from, _target;
+        private MotionTrend _earlyMotion, _lateMotion;
+        private bool _bigTurn;
         private double _trustedGap = MaxHoldGapSeconds;
         private long? _heldSince;
         private bool _shifting;
@@ -185,7 +190,7 @@ public sealed class HeadTrackingPose
             var trustedUntil = lastSample + (long)(_trustedGap * Stopwatch.Frequency);
             var renderTime = Math.Min(presentationTime, trustedUntil);
             if (!_shifting && _heldSince is long since && renderTime - since >= HoldSeconds * Stopwatch.Frequency &&
-                ForwardOffsetSquared(_anchor, _recent) <= MaxSettledOffset)
+                HasSettled())
                 StartGlide(since);
             if (_shifting)
                 Advance(renderTime);
@@ -201,23 +206,25 @@ public sealed class HeadTrackingPose
             {
                 _heldSince = verified;
                 _anchor = _average = _recent = pose;
+                _earlyMotion = _lateMotion = default;
             }
-            // Corroborating measurements on either side of a short radio batch
-            // preserve the candidate. A longer hole has no evidence of a hold.
+            // A Bluetooth batch can conceal a second of motion. A similar
+            // fresh endpoint corroborates a hold; a stale or changed pose cannot.
             var since = _heldSince.GetValueOrDefault(timestamp);
             var held = Stopwatch.GetElapsedTime(since, timestamp).TotalSeconds;
             // A distinct, fast step starts its own countdown even if the old
             // direction was just about to qualify. A latched center can also
             // reacquire a smaller new direction after its glide is complete.
-            var changed = interval <= .1 && ForwardOffsetSquared(_previousPose, pose) > MaxStepOffset;
+            var step = ForwardOffsetSquared(_previousPose, pose);
+            var settlingIntoTurn = _bigTurn && held >= .45;
+            var changed = interval <= .1 && step > MaxStepOffset && (!settlingIntoTurn || held >= HoldSeconds / 2);
+            var gap = interval > LivePacketHorizon || (interval > MaximumInterpolationSeconds && step > MaxStepOffset);
             _previousPose = pose;
-            var leftCenter = _shifting && _inverse == _target && ForwardOffsetSquared(_average, pose) > MaxSettledOffset;
-            if (_heldSince is null || interval > MaxCorroboratedGapSeconds || changed || leftCenter ||
-                ForwardOffsetSquared(_anchor, pose) > MaxPostureOffset)
+            var leftCenter = _shifting && _inverse == _target && ForwardOffsetSquared(Quaternion.Conjugate(_target), pose) > MaxSettledOffset;
+            if (_heldSince is null || gap || changed || leftCenter ||
+                ForwardOffsetSquared(_anchor, pose) > (settlingIntoTurn ? TurnSettlingCone : MaxPostureOffset))
             {
-                _heldSince = timestamp;
-                _anchor = _average = _recent = pose;
-                _shifting = false;
+                BeginHold(timestamp, pose);
                 _trustedGap = MaxHoldGapSeconds;
                 return;
             }
@@ -226,11 +233,15 @@ public sealed class HeadTrackingPose
             // clock can advance unaided. A sudden outage still freezes the reference.
             var unobservedTicks = (long)(Math.Max(0, interval - _trustedGap) * Stopwatch.Frequency);
             _trustedGap = Math.Clamp(Math.Max(_trustedGap - .03 * interval, interval + .025),
-                MaxHoldGapSeconds, MaxCorroboratedGapSeconds);
+                MaxHoldGapSeconds, MaximumInterpolationSeconds);
             if (!_shifting)
             {
                 if (interval > 0)
                 {
+                    var direction = Vector3.Transform(Vector3.UnitZ, pose);
+                    var observed = Math.Min(interval, MaxHoldGapSeconds);
+                    if (held <= 2.8) _earlyMotion.Observe(held, direction, observed);
+                    if (held >= 4) _lateMotion.Observe(held, direction, observed);
                     if (held <= 1.4)
                         _anchor = Quaternion.Lerp(_anchor, pose, (float)Math.Min(1, interval / held));
                     _recent = Quaternion.Lerp(_recent, pose, (float)(interval / (.9 + interval)));
@@ -239,10 +250,9 @@ public sealed class HeadTrackingPose
                 if (held < HoldSeconds) return;
                 // Compare early and late posture averages so a deliberate slow
                 // turn doesn't appear stationary merely because each step is small.
-                if (ForwardOffsetSquared(_anchor, _recent) > MaxSettledOffset)
+                if (!HasSettled())
                 {
-                    _heldSince = timestamp;
-                    _anchor = _average = _recent = pose;
+                    BeginHold(timestamp, pose);
                     return;
                 }
                 StartGlide(since);
@@ -256,6 +266,48 @@ public sealed class HeadTrackingPose
             Advance(timestamp);
         }
 
+        private void BeginHold(long timestamp, Quaternion pose)
+        {
+            _heldSince = timestamp;
+            _anchor = _average = _recent = pose;
+            _bigTurn = ForwardOffsetSquared(Quaternion.Conjugate(_inverse), pose) > TurnDisplacement;
+            _earlyMotion = _lateMotion = default;
+            _shifting = false;
+        }
+
+        private bool HasSettled()
+        {
+            if (ForwardOffsetSquared(_anchor, _recent) <= MaxSettledOffset) return true;
+            if (_earlyMotion.Weight < 1.5 || _lateMotion.Weight < 1.5) return false;
+            var direction = Vector3.Normalize(Vector3.Transform(Vector3.UnitZ, _recent) - Vector3.Transform(Vector3.UnitZ, _anchor));
+            const float degrees = 180 / MathF.PI;
+            var early = Vector3.Dot(_earlyMotion.Slope, direction) * degrees;
+            var late = Vector3.Dot(_lateMotion.Slope, direction) * degrees;
+            // After a large turn the neck can gently relax for several seconds.
+            // Distinguish settling from a sustained pan by estimating its two
+            // velocities independently, weighted by time rather than packet count.
+            return early > .58f && Math.Abs(late) < .9f && early - late > .22f && late < .8f * early;
+        }
+
+        private struct MotionTrend
+        {
+            internal double Weight;
+            private double _time, _variance;
+            private Vector3 _mean, _covariance;
+            internal readonly Vector3 Slope => _variance > 0 ? _covariance / (float)_variance : Vector3.Zero;
+
+            internal void Observe(double time, Vector3 direction, double weight)
+            {
+                var elapsed = time - _time;
+                Weight += weight;
+                var fraction = weight / Weight;
+                _time += fraction * elapsed;
+                _mean += (float)fraction * (direction - _mean);
+                _covariance += (float)(weight * elapsed) * (direction - _mean);
+                _variance += weight * elapsed * (time - _time);
+            }
+        }
+
         private static float ForwardOffsetSquared(Quaternion from, Quaternion to)
         {
             // For a relative unit quaternion this is sin²(θ/2) between its two
@@ -267,7 +319,7 @@ public sealed class HeadTrackingPose
         private void StartGlide(long since)
         {
             _from = _inverse;
-            _target = Quaternion.Conjugate(_average);
+            _target = Quaternion.Conjugate(ForwardOffsetSquared(_anchor, _recent) <= MaxSettledOffset ? _average : _recent);
             _glideStartedAt = since + (long)(HoldSeconds * Stopwatch.Frequency);
             _advancedAt = _glideStartedAt;
             _shifting = true;
