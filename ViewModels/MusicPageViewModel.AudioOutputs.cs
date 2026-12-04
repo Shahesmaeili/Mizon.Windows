@@ -27,8 +27,8 @@ public partial class MusicPageViewModel
     private int _caseUpdateQueued;
     internal bool IsAudioDeviceListReady { get => field; private set => SetField(ref field, value); }
     private long _nextBluetoothRead;
+    private long _nextSelectedBluetoothRead;
     private long _nextAccessoryRead;
-    private long _bluetoothExpiresAt;
     private CancellationTokenSource? _earbudCommand;
     private string? _preferredAudioDeviceId;
     private Guid? _preferredBluetoothContainer;
@@ -45,10 +45,17 @@ public partial class MusicPageViewModel
             if (field == value) return;
             if (field is { } previous)
             {
+                SamsungCaseChargeCache.Changed -= OnCaseChargeChanged;
                 previous.SetCaseWatch(false, Environment.TickCount64, BluetoothFreshnessMilliseconds);
                 previous.ClearAccessoryPlacement();
             }
-            value?.SetCaseWatch(_audioOutputMenuOpen, Environment.TickCount64, BluetoothFreshnessMilliseconds);
+            _earbudCommand?.Cancel();
+            if (value is { Endpoint.HasSeparateEarbudBatteries: true })
+            {
+                SamsungCaseChargeCache.Changed += OnCaseChargeChanged;
+                value.SetCaseWatch(true, Environment.TickCount64, BluetoothFreshnessMilliseconds);
+            }
+            _nextSelectedBluetoothRead = 0;
             SetField(ref field, value);
             CancelAccessoryWatch();
             RefreshHeadTrackingState();
@@ -118,7 +125,7 @@ public partial class MusicPageViewModel
         IsAudioDeviceListReady = false;
         _nextBluetoothRead = 0;
         _nextAccessoryRead = 0;
-        _bluetoothExpiresAt = 0;
+        _nextSelectedBluetoothRead = 0;
         SelectedAudioDevice = null;
         AudioDevices.Clear();
         _renderEndpoints.Clear();
@@ -202,23 +209,8 @@ public partial class MusicPageViewModel
     {
         if (_audioOutputMenuOpen == open) return;
         _audioOutputMenuOpen = open;
-        SelectedAudioDevice?.SetCaseWatch(open, Environment.TickCount64, BluetoothFreshnessMilliseconds);
-        if (open) SamsungCaseChargeCache.Changed += OnCaseChargeChanged;
-        else SamsungCaseChargeCache.Changed -= OnCaseChargeChanged;
         if (open)
             RefreshVisibleAudioOutputs();
-        else
-        {
-            _earbudCommand?.Cancel();
-            CancelAccessoryWatch();
-            if (SelectedAudioDevice is { } selected && !_audioPlayerService.OwnsHeadTrackingTransport(selected.Id))
-                selected.ClearAccessoryPlacement();
-            if (_bluetoothRead is { } pending)
-            {
-                _nextBluetoothRead = 0;
-                pending.Cancel();
-            }
-        }
     }
 
     private void OnCaseChargeChanged()
@@ -230,8 +222,7 @@ public partial class MusicPageViewModel
         if (!_dispatcherQueue.TryEnqueue(() =>
         {
             Volatile.Write(ref _caseUpdateQueued, 0);
-            if (_audioOutputMenuOpen)
-                SelectedAudioDevice?.RefreshCaseCharge(Environment.TickCount64, BluetoothFreshnessMilliseconds);
+            SelectedAudioDevice?.RefreshCaseCharge(Environment.TickCount64, BluetoothFreshnessMilliseconds);
         }))
             Volatile.Write(ref _caseUpdateQueued, 0);
     }
@@ -251,10 +242,9 @@ public partial class MusicPageViewModel
         RefreshAccessoryIfDue();
         var now = Environment.TickCount64;
         SelectedAudioDevice?.RefreshCaseCharge(now, BluetoothFreshnessMilliseconds);
-        if (_bluetoothExpiresAt != 0 && now >= _bluetoothExpiresAt)
-            ClearBluetoothReadings();
         foreach (var device in AudioDevices)
         {
+            device.ExpireBluetoothTelemetry(now, BluetoothFreshnessMilliseconds);
             if (device.AccessoryDetails.HasValue && device != PendingHeadsetDevice &&
                 now - device.AccessoryUpdatedAt >= BluetoothFreshnessMilliseconds)
                 device.AccessoryDetails = null;
@@ -262,13 +252,13 @@ public partial class MusicPageViewModel
         if (_audioOutputMenuOpen)
         {
             foreach (var device in AudioDevices) RefreshOutputVolume(device);
-            RefreshBluetoothIfDue();
         }
         else if (SelectedAudioDevice is { } selected)
         {
             // The mute/zero warning remains visible even when the picker is closed.
             RefreshOutputVolume(selected);
         }
+        RefreshBluetoothIfDue();
     }
 
     private void RefreshOutputVolume(AudioDeviceItemViewModel device)
@@ -280,26 +270,38 @@ public partial class MusicPageViewModel
 
     private void RefreshBluetoothIfDue()
     {
-        if (!_audioOutputMenuOpen || !IsAudioDeviceListReady || _bluetoothRead is not null ||
-            AudioDevices.Count == 0 || Environment.TickCount64 < _nextBluetoothRead)
+        if (!IsAudioDeviceListReady || _bluetoothRead is not null || _audioRenderLifetime is not { IsCancellationRequested: false } lifetime ||
+            AudioDevices.Count == 0)
             return;
+        var now = Environment.TickCount64;
+        var allVisible = _audioOutputMenuOpen;
+        if (now < (allVisible ? _nextBluetoothRead : _nextSelectedBluetoothRead)) return;
+        AudioDeviceItemViewModel[] devices;
+        if (allVisible)
+        {
+            devices = AudioDevices.ToArray();
+            _nextBluetoothRead = now + 15_000;
+        }
+        else if (SelectedAudioDevice is { Endpoint: { BluetoothContainer: not null, HasSeparateEarbudBatteries: false } } wireless)
+            devices = [wireless];
+        else return;
 
-        _nextBluetoothRead = Environment.TickCount64 + 15_000;
-        _bluetoothRead = new(TimeSpan.FromSeconds(8));
-        _ = RefreshBluetoothAsync(_bluetoothRead);
+        _nextSelectedBluetoothRead = now + 15_000;
+        _bluetoothRead = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        _bluetoothRead.CancelAfter(TimeSpan.FromSeconds(8));
+        _ = RefreshBluetoothAsync(_bluetoothRead, devices, allVisible);
     }
 
-    private async Task RefreshBluetoothAsync(CancellationTokenSource request)
+    private async Task RefreshBluetoothAsync(CancellationTokenSource request, AudioDeviceItemViewModel[] devices, bool includeSignal)
     {
-        var devices = AudioDevices.ToArray();
         var watcher = _audioRenderDeviceWatcher;
         try
         {
             var ids = Array.ConvertAll(devices, device => device.Id);
             var wirelessHeadsets = devices.Where(d => d.Endpoint.XboxModel is XboxHeadsetModel.Wireless1944 or XboxHeadsetModel.Wireless2065)
                 .Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var telemetry = await Task.Run(() => BluetoothBatteryReader.ReadAsync(ids, request.Token, wirelessHeadsets), request.Token);
-            if (!request.IsCancellationRequested && watcher == _audioRenderDeviceWatcher && _audioOutputMenuOpen)
+            var telemetry = await Task.Run(() => BluetoothBatteryReader.ReadAsync(ids, request.Token, wirelessHeadsets, includeSignal), request.Token);
+            if (!request.IsCancellationRequested && watcher == _audioRenderDeviceWatcher)
             {
                 var now = Environment.TickCount64;
                 foreach (var device in devices)
@@ -307,7 +309,6 @@ public partial class MusicPageViewModel
                     telemetry.TryGetValue(device.Id, out var reading);
                     if (AudioDevices.Contains(device)) device.UpdateBluetoothTelemetry(reading, now, BluetoothFreshnessMilliseconds);
                 }
-                _bluetoothExpiresAt = now + BluetoothFreshnessMilliseconds;
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -319,15 +320,14 @@ public partial class MusicPageViewModel
         {
             _bluetoothRead = null;
             request.Dispose();
-            // A close/reopen or a changed endpoint list can arrive during an outstanding GATT read.
-            if (_nextBluetoothRead == 0) RefreshBluetoothIfDue();
+            RefreshBluetoothIfDue();
         }
     }
 
     private void RefreshAccessoryIfDue()
     {
-        if (!_audioOutputMenuOpen || IsAudioDeviceSwitchPending || IsEarbudSpatialAudioPending || _accessoryRead is not null || _earbudCommand is not null ||
-            Environment.TickCount64 < _nextAccessoryRead || _audioRenderLifetime is not { } lifetime ||
+        if (IsAudioDeviceSwitchPending || IsEarbudSpatialAudioPending || _accessoryRead is not null || _earbudCommand is not null ||
+            Environment.TickCount64 < _nextAccessoryRead || _audioRenderLifetime is not { IsCancellationRequested: false } lifetime ||
             SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { HasSeparateEarbudBatteries: true } driver,
                 BluetoothContainer: Guid container } } selected || _audioPlayerService.OwnsHeadTrackingTransport(selected.Id))
             return;
@@ -342,8 +342,7 @@ public partial class MusicPageViewModel
         var token = request.Token;
         var progress = new Progress<PlaybackAccessorySnapshot>(snapshot =>
         {
-            if (_accessoryRead != request || token.IsCancellationRequested || SelectedAudioDevice != device ||
-                !_audioOutputMenuOpen)
+            if (_accessoryRead != request || token.IsCancellationRequested || SelectedAudioDevice != device)
                 return;
             device.AcceptAccessorySnapshot(snapshot, Environment.TickCount64, BluetoothFreshnessMilliseconds);
         });
@@ -361,13 +360,6 @@ public partial class MusicPageViewModel
                 _nextAccessoryRead = Environment.TickCount64 + 2_000;
             }
         }
-    }
-
-    private void ClearBluetoothReadings()
-    {
-        if (_bluetoothExpiresAt == 0) return;
-        _bluetoothExpiresAt = 0;
-        foreach (var device in AudioDevices) device.Telemetry = default;
     }
 
     internal EarbudNoiseWearRequirement SelectedEarbudNoiseWearRequirement

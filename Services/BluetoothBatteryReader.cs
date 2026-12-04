@@ -39,26 +39,39 @@ internal static class BluetoothBatteryReader
     private static readonly ConcurrentDictionary<string, byte> ActiveBatteryReads = new(StringComparer.OrdinalIgnoreCase);
 
     public static async Task<IReadOnlyDictionary<string, BluetoothAudioTelemetry>> ReadAsync(
-        IReadOnlyList<string> endpointIds, CancellationToken token, IReadOnlySet<string>? chargingEndpoints = null)
+        IReadOnlyList<string> endpointIds, CancellationToken token, IReadOnlySet<string>? chargingEndpoints = null,
+        bool includeSignal = true)
     {
         token.ThrowIfCancellationRequested();
         var output = new Dictionary<string, BluetoothAudioTelemetry>(StringComparer.OrdinalIgnoreCase);
         if (endpointIds.Count == 0)
             return output;
 
-        var renders = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), RenderProperties)
-            .AsTask(token).ConfigureAwait(false);
+        IReadOnlyList<DeviceInformation> renders;
+        if (!includeSignal && endpointIds.Count == 1)
+        {
+            var selected = await DeviceInformation.CreateFromIdAsync(endpointIds[0], RenderProperties, DeviceInformationKind.DeviceInterface)
+                .AsTask(token).ConfigureAwait(false);
+            if (selected is null) return output;
+            renders = [selected];
+        }
+        else
+            renders = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), RenderProperties)
+                .AsTask(token).ConfigureAwait(false);
         var requested = new HashSet<string>(endpointIds, StringComparer.OrdinalIgnoreCase);
         var groups = renders.Where(d => requested.Contains(d.Id) && ContainerId(d, Container).HasValue)
             .ToLookup(d => ContainerId(d, Container)!.Value);
         if (groups.Count == 0)
             return output;
 
-        var classicTask = EnumerateAsync(BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected),
+        Guid? singleContainer = !includeSignal && groups.Count == 1 ? groups.First().Key : null;
+        string WithinSelection(string selector, string property) => singleContainer is Guid id
+            ? $"({selector}) AND {property}:=\"{id:B}\"" : selector;
+        var classicTask = EnumerateAsync(WithinSelection(BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected), AepContainer),
             ClassicProperties, DeviceInformationKind.AssociationEndpoint, token);
-        var leTask = EnumerateAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
+        var leTask = EnumerateAsync(WithinSelection(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), AepContainer),
             LowEnergyProperties, DeviceInformationKind.AssociationEndpoint, token);
-        var servicesTask = EnumerateAsync(GattDeviceService.GetDeviceSelectorFromUuid(GattServiceUuids.Battery),
+        var servicesTask = EnumerateAsync(WithinSelection(GattDeviceService.GetDeviceSelectorFromUuid(GattServiceUuids.Battery), Container),
             ServiceProperties, DeviceInformationKind.DeviceInterface, token);
         await Task.WhenAll(classicTask, leTask, servicesTask).ConfigureAwait(false);
 
@@ -69,7 +82,7 @@ internal static class BluetoothBatteryReader
         var leAddresses = new Dictionary<BluetoothRadioAddress, Guid>();
         foreach (var device in leTask.Result)
         {
-            if (ContainerId(device, AepContainer) is { } id && groups.Contains(id) && connected.Contains(id)
+            if (includeSignal && ContainerId(device, AepContainer) is { } id && groups.Contains(id) && connected.Contains(id)
                 && device.Properties.TryGetValue(AepAddress, out var address)
                 && device.Properties.TryGetValue(AepAddressType, out var type)
                 && BluetoothRadioAddress.TryCreate(address, type, out var key))

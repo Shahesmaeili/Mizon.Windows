@@ -33,15 +33,16 @@ pending flags for output switching, volume writes and ANC. The ANC field
 remains the latest confirmed device value while a command is pending.
 Wear, charging and case updates come from the selected Galaxy Buds' live
 notification session. The case percentage carries a last-known flag when
-the latest status has no case reading. Reopening the picker immediately shows
-the same physical case's last measured percentage for up to 30 minutes in the
-current app process, explicitly marked last known until a valid new report.
+the latest status has no case reading. Opening and closing the picker preserve
+the current observation and its age for the selected output. A lost case
+reading stays available as last known for up to 30 minutes in the same process.
 The picker and MCP share this reading. `EarbudCaseIsCharging` reports the
 case's own power state independently of stored percentages and each bud's
 placement. `PlaybackDeviceIsCharging` reports the selected Xbox Wireless
 headset's own charging state when available. Both fields are nullable.
-Diagnostic replies cannot extend the lifetime of a reading. Closing the picker cancels its own
-watch. An enabled spatial playback session owns the headset watch until the
+Diagnostic replies cannot extend the lifetime of a case reading. Track details
+watches the selected Galaxy Buds while the page is active, including when the
+picker is closed. An enabled spatial playback session owns the headset watch until the
 player changes output or the user disables it. Voltage, temperature and raw signal strength remain optional diagnostics in the
 read contract. The visual shortcut shows earbud and case charge and earbud placement.
 Track read consent also exposes availability, pending state and enabled

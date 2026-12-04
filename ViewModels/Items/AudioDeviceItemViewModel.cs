@@ -11,6 +11,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     private bool _readingVolume;
     private long _leftBatteryReadAt;
     private long _rightBatteryReadAt;
+    private long? _bluetoothReadAt;
     private long? _caseWatchRevision;
     private int _failedVolumeReads;
 
@@ -92,6 +93,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
 
     internal void UpdateBluetoothTelemetry(BluetoothAudioTelemetry sample, long now, long freshnessMilliseconds)
     {
+        _bluetoothReadAt = now;
         var previous = Telemetry;
         sample = sample.WithKnownBatteryLayout(previous);
         if (sample.HasSeparateEarbudBatteries)
@@ -113,6 +115,13 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
             }
             return now - lastReadAt < freshnessMilliseconds ? previousValue : null;
         }
+    }
+
+    internal void ExpireBluetoothTelemetry(long now, long freshnessMilliseconds)
+    {
+        if (_bluetoothReadAt is not long observed || now - observed < freshnessMilliseconds) return;
+        _bluetoothReadAt = null;
+        Telemetry = default;
     }
 
     internal AudioEndpointVolumeState? OutputVolume { get => field; set => SetField(ref field, value); }

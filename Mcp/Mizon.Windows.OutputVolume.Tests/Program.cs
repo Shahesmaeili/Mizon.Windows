@@ -14,6 +14,12 @@ if (args.Contains("--popup-layout")) return;
 SamsungCasePowerTests.Run();
 if (args.Contains("--case-power")) return;
 
+if (args.Contains("--accessory-lifetime"))
+{
+    await CheckPersistentWatchAsync();
+    return;
+}
+
 await CheckCaseChargeShortcutAsync();
 if (args.Contains("--case-charge")) return;
 
@@ -56,19 +62,19 @@ try
             await CheckAccessoryCommandLifecycleAsync(page, selected);
 
             page.SetAudioOutputMenuOpen(false);
-            await BluetoothBatteryReader.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(1));
+            Check(!BluetoothBatteryReader.Cancelled.Task.IsCompleted, "closing keeps the bounded battery read in flight");
             Check(page.SelectedAudioDevice == selected && selected.OutputVolume.HasValue, "closing picker preserves selected volume");
             page.SetAudioOutputMenuOpen(true);
-            Check(BluetoothBatteryReader.Calls == 1, "rapid reopen coalesces old and new work");
+            Check(BluetoothBatteryReader.Calls == 1, "rapid reopen shares the existing read");
+            page.SetAudioOutputMenuOpen(false);
             BluetoothBatteryReader.FinishFirst.SetResult();
             var retry = Stopwatch.StartNew();
             while (selected.Telemetry.LeftBatteryPercent is null && retry.Elapsed < TimeSpan.FromSeconds(1))
                 await Task.Delay(5);
             Check(selected.Telemetry.LeftBatteryPercent == 43 && selected.Telemetry.RightBatteryPercent == 74,
-                "reopen refreshes immediately after previous read unwinds");
-            page.SetAudioOutputMenuOpen(false);
+                "in-flight readings are accepted while the picker is closed");
             page.SetAudioOutputMenuOpen(true);
-            Check(BluetoothBatteryReader.Calls == 2 && selected.Telemetry.LeftBatteryPercent == 43,
+            Check(BluetoothBatteryReader.Calls == 1 && selected.Telemetry.LeftBatteryPercent == 43,
                 "quick reopen reuses fresh sample");
             page.SetAudioOutputMenuOpen(false);
             page.ExpireBluetoothSample();
@@ -109,6 +115,107 @@ try
 }
 finally { await controller.ShutdownQueueAsync(); }
 Console.WriteLine("Output volume, lifecycle, stale reads and Bluetooth isolation passed.");
+
+static async Task CheckPersistentWatchAsync()
+{
+    var dispatcher = DispatcherQueueController.CreateOnDedicatedThread();
+    var queue = dispatcher.DispatcherQueue;
+    var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    try
+    {
+        if (!queue.TryEnqueue(async () =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new QueueContext(queue));
+            var page = new MusicPageViewModel(queue);
+            try
+            {
+                var buds = new AudioDeviceItemViewModel
+                {
+                    Id = "synthetic-buds3", Title = "Buds3", DeviceInformation = null!,
+                    Endpoint = AudioRenderEndpoint.FromParent(Guid.NewGuid(), @"BTHENUM\fixture_VID&00010075_PID&A013")
+                };
+                var xbox = new AudioDeviceItemViewModel
+                {
+                    Id = "synthetic-xbox", Title = "Xbox", DeviceInformation = null!,
+                    Endpoint = AudioRenderEndpoint.FromParent(Guid.NewGuid(), @"BTHENUM\fixture_VID&0001045E_PID&0B16")
+                };
+                page.StartSyntheticOutputLifetime();
+                page.AudioDevices.Add(buds);
+                page.AudioDevices.Add(xbox);
+                Check(await page.SelectAudioDeviceAsync(buds), "select synthetic Buds while the menu is closed");
+                await Until(() => buds.AccessoryDetails?.Left.Placement == EarbudPlacement.Wearing);
+                page.RefreshSyntheticOutputs();
+                Check(SamsungBudsReader.WatchStarts == 1 && BluetoothBatteryReader.Calls == 0,
+                    "the selected Samsung watch runs without a general Bluetooth scan");
+                page.SetAudioOutputMenuOpen(true);
+                await Until(() => BluetoothBatteryReader.Calls == 1);
+                page.SetAudioOutputMenuOpen(false);
+                Check(!page.CanSetSelectedEarbudNoiseCancellation(false) && !await page.SetEarbudSpatialAudioAsync(true, default),
+                    "hidden controls remain unavailable for both entry points");
+                SamsungBudsReader.Diagnostics.SetResult();
+                SamsungBudsReader.LiveUpdate.SetResult();
+                await Until(() => buds.AccessoryDetails?.Left.Placement == EarbudPlacement.Idle);
+                Check(buds.DisplayCaseCharge == (60, true), "missing case while closed is retained as last known");
+                var status = buds.AccessoryDetails!.Value;
+                var confirmedAt = buds.AccessoryUpdatedAt;
+                for (int i = 0; i < 5; i++)
+                {
+                    page.SetAudioOutputMenuOpen(true);
+                    Check(buds.AccessoryDetails == status && buds.AccessoryUpdatedAt == confirmedAt,
+                        "opening preserves the actual observation and timestamp");
+                    page.SetAudioOutputMenuOpen(false);
+                }
+                Check(SamsungBudsReader.WatchStarts == 1 && SamsungBudsReader.WatchStops == 0 &&
+                      !BluetoothBatteryReader.Cancelled.Task.IsCompleted, "five reopens keep both reads and wear state intact");
+                BluetoothBatteryReader.FinishFirst.SetResult();
+                await Until(() => buds.Telemetry.LeftBatteryPercent == 43);
+                page.SetAudioOutputMenuOpen(true);
+                Check(await page.SetEarbudSpatialAudioAsync(true, default), "the sensor takes ownership on enable");
+                await Until(() => SamsungBudsReader.WatchStops == 1);
+                page.SetAudioOutputMenuOpen(false);
+                await Task.Delay(20);
+                page.SetSpatialSample(status with { Right = new(55, EarbudPlacement.Wearing) });
+                page.RefreshSyntheticOutputs();
+                Check(buds.AccessoryDetails?.Right.Charge == 55 && page.IsEarbudSpatialAudioEnabled,
+                    "the closed panel consumes the playback owner's status");
+                page.SetAudioOutputMenuOpen(true);
+                Check(SamsungBudsReader.WatchStarts == 1 && buds.AccessoryDetails?.Right.Charge == 55,
+                    "reopening never races the running motion connection");
+                Check(await page.SetEarbudSpatialAudioAsync(false, default), "turning off tracking returns ownership");
+                await Until(() => SamsungBudsReader.WatchStarts == 2);
+                page.SetAudioOutputMenuOpen(false);
+                Check(await page.SelectAudioDeviceAsync(xbox), "switch output while closed");
+                page.RefreshSyntheticOutputs();
+                await Until(() => SamsungBudsReader.WatchStops == 2 && BluetoothBatteryReader.Calls == 2);
+                Check(!BluetoothBatteryReader.LastIncludeSignal && BluetoothBatteryReader.LastEndpointIds.SequenceEqual([xbox.Id]),
+                    "hidden standard telemetry targets only the selected Bluetooth endpoint and requests no signal scan");
+                Check(buds.AccessoryDetails is { Left.Placement: null, Right.Placement: null },
+                    "switching drops previous wear state and late notifications");
+                Check(await page.SelectAudioDeviceAsync(buds), "reselect Samsung before navigating away");
+                await Until(() => SamsungBudsReader.WatchStarts == 3);
+                page.StopAudioRenderWatching();
+                await Until(() => SamsungBudsReader.WatchStops == 3);
+                page.RefreshSyntheticOutputs();
+                Check(page.SelectedAudioDevice is null && page.AudioDevices.Count == 0, "page teardown releases its selection");
+                Check(SamsungBudsReader.WatchStarts == 3 && BluetoothBatteryReader.Calls == 2,
+                    "the stopped page cannot reopen the watch or start another standard read");
+                finished.TrySetResult();
+            }
+            catch (Exception error) { finished.TrySetException(error); }
+            finally { page.StopAudioRenderWatching(); }
+        })) throw new InvalidOperationException("Failed to start the synthetic output watcher.");
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+    finally { await dispatcher.ShutdownQueueAsync(); }
+    Console.WriteLine("Selected accessory, spatial ownership, hidden updates, reopen, device switch and teardown passed.");
+
+    static async Task Until(Func<bool> ready)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (!ready() && elapsed.Elapsed < TimeSpan.FromSeconds(2)) await Task.Delay(5);
+        Check(ready(), "expected synthetic device observation within two seconds");
+    }
+}
 
 static async Task CheckCaseChargeShortcutAsync()
 {
@@ -181,7 +288,7 @@ static async Task CheckCaseChargeShortcutAsync()
                 finished.TrySetResult();
             }
             catch (Exception ex) { finished.TrySetException(ex); }
-            finally { page.SetAudioOutputMenuOpen(false); }
+            finally { page.StopAudioRenderWatching(); }
         })) throw new InvalidOperationException("Failed to start the synthetic picker.");
         await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
@@ -280,9 +387,13 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
     Check(page.PendingHeadsetDevice == device && device.AccessoryDetails?.NoiseCancellation == false &&
           !await page.SetSelectedEarbudNoiseCancellationAsync(true, CancellationToken.None),
         "headset command retains the confirmed state and rejects a duplicate");
+    page.SetAudioOutputMenuOpen(false);
+    Check(page.PendingHeadsetDevice == device && !await page.SetSelectedEarbudNoiseCancellationAsync(false, default),
+        "closing preserves the submitted command while preventing new hidden actions");
     SamsungBudsReader.Confirmation.SetResult(true);
     Check(await enabling && page.PendingHeadsetDevice is null && device.AccessoryDetails?.NoiseCancellation == true,
         "confirmation clears pending state and updates the actual value");
+    page.SetAudioOutputMenuOpen(true);
 
     SamsungBudsReader.Confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
     device.AcceptAccessorySnapshot(device.AccessoryDetails!.Value with

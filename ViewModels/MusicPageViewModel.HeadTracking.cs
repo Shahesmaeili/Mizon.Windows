@@ -53,7 +53,7 @@ public partial class MusicPageViewModel
         var selected = SelectedAudioDevice;
         IsEarbudSpatialAudioEnabled = selected is not null && _audioPlayerService.OwnsHeadTrackingTransport(selected.Id) &&
             _audioPlayerService.IsHeadTrackingEnabled;
-        if (_audioOutputMenuOpen && selected is not null && _earbudCommand is null &&
+        if (selected is not null && _earbudCommand is null &&
             _audioPlayerService.ReadHeadTrackingAccessory(selected.Id) is { } sample && sample.Timestamp > selected.AccessoryUpdatedAt)
             selected.AcceptAccessorySnapshot(sample.Snapshot, sample.Timestamp, BluetoothFreshnessMilliseconds);
     }

@@ -23,8 +23,18 @@ namespace Mizon.Windows.ViewModels
         internal void ExpireBluetoothSample()
         {
             _nextBluetoothRead = Environment.TickCount64 - 1;
-            _bluetoothExpiresAt = Environment.TickCount64 - 1;
+            foreach (var item in AudioDevices)
+                item.ExpireBluetoothTelemetry(Environment.TickCount64 + BluetoothFreshnessMilliseconds, BluetoothFreshnessMilliseconds);
         }
+
+        internal void StartSyntheticOutputLifetime()
+        {
+            _audioRenderLifetime = new();
+            IsAudioDeviceListReady = true;
+        }
+        internal void RefreshSyntheticOutputs() => RefreshVisibleAudioOutputs();
+        internal void SetSpatialSample(PlaybackAccessorySnapshot snapshot) =>
+            _audioPlayerService.SpatialSample = new(snapshot, Environment.TickCount64);
 
         internal TaskCompletionSource DelayNextDeviceSwitch() =>
             _audioPlayerService.NextSwitch = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -40,7 +50,9 @@ namespace Mizon.Windows.Services
         public bool IsHeadTrackingEnabled { get; private set; }
         public bool CanRenderHeadTrackedAudio(string outputId) => outputId == "synthetic-buds3";
         public bool OwnsHeadTrackingTransport(string outputId) => IsHeadTrackingEnabled && outputId == "synthetic-buds3";
-        public HeadTrackingAccessorySample? ReadHeadTrackingAccessory(string outputId) => null;
+        public HeadTrackingAccessorySample? SpatialSample { get; set; }
+        public HeadTrackingAccessorySample? ReadHeadTrackingAccessory(string outputId) =>
+            OwnsHeadTrackingTransport(outputId) ? SpatialSample : null;
         public IDisposable? PauseHeadTrackingTransport(string outputId) => null;
         public Task<bool> SetHeadTrackedPlaybackAsync(string outputId, Guid container, IPlaybackAccessoryDriver driver, bool enabled,
             CancellationToken token)
@@ -67,6 +79,7 @@ namespace Mizon.Windows.Services
         internal static TaskCompletionSource<bool>? Confirmation { get; set; }
         internal static EarbudPlacement CommandPlacement { get; set; } = EarbudPlacement.Wearing;
         internal static int CommandCalls;
+        internal static int WatchStarts, WatchStops;
         private static bool _enabled;
 
         internal static async Task<PlaybackAccessorySnapshot?> ReadAsync(Guid container, bool? wanted, CancellationToken token,
@@ -90,6 +103,7 @@ namespace Mizon.Windows.Services
         internal static async Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token,
             HeadTrackingPose? pose = null)
         {
+            Interlocked.Increment(ref WatchStarts);
             try
             {
                 var snapshot = await ReadAsync(container, null, token, progress);
@@ -106,6 +120,7 @@ namespace Mizon.Windows.Services
             {
                 // This notification models a callback already queued during cancellation.
                 progress.Report(new(new(17, EarbudPlacement.Disconnected), default, null, false));
+                Interlocked.Increment(ref WatchStops);
                 WatchClosed.TrySetResult();
             }
         }
@@ -124,24 +139,24 @@ namespace Mizon.Windows.Services
         internal static readonly TaskCompletionSource Cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static readonly TaskCompletionSource FinishFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static int Calls;
+        internal static string[] LastEndpointIds = [];
+        internal static bool LastIncludeSignal;
 
         internal static async Task<IReadOnlyDictionary<string, BluetoothAudioTelemetry>> ReadAsync(
-            IReadOnlyList<string> endpointIds, CancellationToken token, IReadOnlySet<string>? chargingEndpoints = null)
+            IReadOnlyList<string> endpointIds, CancellationToken token, IReadOnlySet<string>? chargingEndpoints = null,
+            bool includeSignal = true)
         {
+            LastEndpointIds = endpointIds.ToArray();
+            LastIncludeSignal = includeSignal;
             var call = Interlocked.Increment(ref Calls);
-            if (call == 2)
-                return endpointIds.ToDictionary(id => id, _ => new BluetoothAudioTelemetry(null, 43, 74, -58, true));
-            if (call == 1) Started.SetResult();
-            try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
-            finally
+            if (call == 1)
             {
-                if (call == 1)
-                {
-                    Cancelled.SetResult();
-                    await FinishFirst.Task;
-                }
+                Started.SetResult();
+                using var registration = token.Register(() => Cancelled.TrySetResult());
+                await FinishFirst.Task.WaitAsync(token);
             }
-            throw new InvalidOperationException();
+            else await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return endpointIds.ToDictionary(id => id, _ => new BluetoothAudioTelemetry(null, 43, 74, -58, true));
         }
     }
 }
