@@ -32,7 +32,7 @@ internal static class SpatialStallChecks
         using var stop = new CancellationTokenSource();
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var capture = FixtureEarCapture.Start(ready, stop.Token);
-        double start = 0, end = 0;
+        double start = 0, end = 0, burstStart = 0, burstEnd = 0;
         List<EarPower> packets;
         try
         {
@@ -64,6 +64,17 @@ internal static class SpatialStallChecks
                 }
                 await Task.Delay(340);
             }
+            // A busy system can miss groups of quanta, recover briefly and
+            // miss again. Keep the listener still: routing jitter must not
+            // repeatedly pull the virtual stage to the center and back.
+            burstStart = FixtureEarCapture.ClockMs;
+            for (var i = 0; i < 9; i++)
+            {
+                lock (ProducerGate(renderer)) Thread.Sleep(58);
+                await Task.Delay(76);
+            }
+            burstEnd = FixtureEarCapture.ClockMs;
+            await Task.Delay(350);
             end = FixtureEarCapture.ClockMs;
             if (!playback.IsHeadTrackingEnabled || !renderer.HasAudioFrames)
                 throw new InvalidOperationException("The spatial route failed to recover after a missed callback.");
@@ -77,6 +88,30 @@ internal static class SpatialStallChecks
             finally { playback.SetHeadTracking(selected.Id, null); }
         }
         CheckClock(packets, start, end);
+        CheckBurstStability(packets, start, burstStart, burstEnd);
+    }
+
+    private static void CheckBurstStability(List<EarPower> packets, double start, double burstStart, double burstEnd)
+    {
+        static double Separation(EarPower p) => 10 * Math.Log10((p.Left + 1) / (p.Right + 1));
+        var baseline = packets.Where(p => p.StartMs >= start && p.StartMs < start + 850).Select(Separation).Order().ToArray();
+        if (baseline.Length < 50 || baseline[baseline.Length / 2] < 4)
+            throw new InvalidDataException("A measurable directional reference is required for the burst test.");
+        var wet = true;
+        int changes = 0;
+        foreach (var packet in packets.Where(p => p.StartMs >= burstStart && p.StartMs < burstEnd && p.Left + p.Right > 6))
+        {
+            double separation = Separation(packet);
+            if (wet ? separation > 1 : separation < 4) continue;
+            wet = !wet;
+            changes++;
+        }
+        Console.WriteLine($"Nine short bursts: stereo image crossed between dry and directional audio {changes} time(s).");
+        if (changes > 3) throw new InvalidDataException("Repeated short producer stalls made the headphones' stereo image flutter.");
+        var recovered = packets.Where(p => p.StartMs >= burstEnd + 210 && p.StartMs < burstEnd + 310)
+            .Select(Separation).Order().ToArray();
+        if (recovered.Length < 6 || recovered[recovered.Length / 2] < baseline[baseline.Length / 2] - 1)
+            throw new InvalidDataException("The selected directional mix did not return after the producer recovered.");
     }
 
     // Every 100 ms has a different carrier. A replayed 300 ms chunk can sound
@@ -127,7 +162,7 @@ internal static class SpatialStallChecks
         }
         longestQuiet = Math.Max(longestQuiet, end - lastAudible);
         longestWrong = Math.Max(longestWrong, end - lastOnTime);
-        Console.WriteLine($"Three 320 ms producer stalls (two with concurrent player contention): longest missing/quiet output {longestQuiet:F1} ms; longest wrong/missing source-clock tone {longestWrong:F1} ms.");
+        Console.WriteLine($"Three 320 ms producer stalls and nine short bursts: longest missing/quiet output {longestQuiet:F1} ms; longest wrong/missing source-clock tone {longestWrong:F1} ms.");
         if (longestQuiet >= 45 || longestWrong >= 80)
             throw new InvalidDataException("Spatial playback interrupted or replayed old music during a producer stall.");
     }

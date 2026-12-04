@@ -34,6 +34,8 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private bool _primed;
     private long _lostPairs;
     private int _starvations;
+    private long _lastStarvedAt;
+    private long _fallbackAt;
     private int _disposed;
     private int _failed;
     private double _routeGain;
@@ -95,11 +97,23 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         // The Bluetooth sensor and audio output have separate lifetimes. A
         // motion-report gap recenters gently on the same streaming timeline.
         bool moving = MoveListener(hasPose ? orientation : Quaternion.Identity);
-        var framesReady = HasAudioFrames;
-        var target = framesReady && !IsFailed ? 1d : 0d;
+        var framesReady = HasAudioFrames && !IsFailed;
+        // Isolated and clustered scheduling gaps both need an immediate dry
+        // route. After a gap, wait for a continuous run of healthy quanta
+        // before restoring direction. Switching on every brief recovery
+        // alternates two different decoder delays and audible stereo images.
+        if (!framesReady && (_routeGain > 0 || _fallbackAt != 0))
+            _fallbackAt = Stopwatch.GetTimestamp();
+        if (framesReady && _fallbackAt != 0)
+        {
+            long since = Math.Max(_fallbackAt, Volatile.Read(ref _lastStarvedAt));
+            framesReady = Stopwatch.GetElapsedTime(since) >= TimeSpan.FromMilliseconds(140);
+            if (framesReady) _fallbackAt = 0;
+        }
+        var target = framesReady ? 1d : 0d;
         // The native decoder is still running if the spatial frame pump falls
         // behind. Restore it as soon as the queued audio runs out.
-        var routeGain = framesReady ? _routeGain + Math.Clamp(target - _routeGain, -0.5, 0.5) : 0;
+        var routeGain = framesReady ? Math.Min(1, _routeGain + .5) : 0;
         if (_routeGain != routeGain) SetRouteGain(routeGain);
         return moving || routeGain != target;
     }
@@ -159,6 +173,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
             Volatile.Write(ref _queuedUntil, 0);
             Volatile.Write(ref _readyFrames, 0);
         }
+        _fallbackAt = 0;
         SetRouteGain(0);
     }
 
@@ -221,6 +236,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     private void ReportStarvation()
     {
         _primed = false;
+        Volatile.Write(ref _lastStarvedAt, Stopwatch.GetTimestamp());
         Volatile.Write(ref _readyFrames, 0);
         Interlocked.Increment(ref _starvations);
     }
