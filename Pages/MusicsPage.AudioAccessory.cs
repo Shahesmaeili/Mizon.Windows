@@ -50,7 +50,13 @@ public sealed partial class MusicsPage
             : Text("EarbudCaseWaiting");
         var caseHint = caseCharge is null ? Text("EarbudCaseRefreshHint")
             : lastKnown ? Text("EarbudCaseLastKnown") : null;
-        EarbudCaseReading.Update(BatterySymbol(caseCharge), model == GalaxyBudsModel.Buds ? null : caseLabel,
+        var caseCharging = device.DisplayCaseIsCharging == true;
+        if (caseCharging)
+        {
+            caseLabel = $"{(caseCharge.HasValue ? caseLabel : Text("EarbudsCase"))} · {Text("EarbudCharging")}";
+            if (!caseCharge.HasValue) caseHint = null;
+        }
+        EarbudCaseReading.Update(caseCharging ? Symbol.Flash : BatterySymbol(caseCharge), model == GalaxyBudsModel.Buds ? null : caseLabel,
             caseLabel, Localization.TextFontFamily, caseHint);
 
         EarbudNoiseCancellationButton.Visibility = pending || details?.NoiseCancellation.HasValue == true
@@ -102,7 +108,11 @@ public sealed partial class MusicsPage
         var telemetry = device.DisplayTelemetry;
         var chargeLabel = headset != XboxHeadsetModel.Stereo1984 && telemetry.BatteryPercent is byte charge
             ? Localization.Format("MusicDetails/AudioOutputBattery", charge) : null;
-        XboxHeadsetBattery.Update(BatterySymbol(telemetry.BatteryPercent), chargeLabel, chargeLabel ?? string.Empty, Localization.TextFontFamily);
+        var charging = headset != XboxHeadsetModel.Stereo1984 && telemetry.DeviceIsCharging == true;
+        if (charging)
+            chargeLabel = chargeLabel is null ? Text("EarbudCharging") : $"{chargeLabel} · {Text("EarbudCharging")}";
+        XboxHeadsetBattery.Update(charging ? Symbol.Flash : BatterySymbol(telemetry.BatteryPercent), chargeLabel,
+            chargeLabel ?? string.Empty, Localization.TextFontFamily);
     }
 
     private static void UpdateEarbudProductImage(Image image, string? uri)

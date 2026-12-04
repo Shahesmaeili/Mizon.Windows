@@ -34,6 +34,7 @@ public sealed record McpMusicDetailsState
     public bool PlaybackDeviceVolumeChangePending { get; init; }
     public bool PlaybackDeviceSwitchPending { get; init; }
     public byte? PlaybackDeviceBatteryPercent { get; init; }
+    public bool? PlaybackDeviceIsCharging { get; init; }
     public byte? PlaybackDeviceLeftBatteryPercent { get; init; }
     public byte? PlaybackDeviceRightBatteryPercent { get; init; }
     public bool PlaybackDeviceHasSeparateEarbudBatteries { get; init; }
@@ -41,6 +42,7 @@ public sealed record McpMusicDetailsState
     public McpEarbudStatus? LeftEarbud { get; init; }
     public McpEarbudStatus? RightEarbud { get; init; }
     public byte? EarbudCaseCharge { get; init; }
+    public bool? EarbudCaseIsCharging { get; init; }
     public bool EarbudCaseChargeLastKnown { get; init; }
     public bool? EarbudNoiseCancellation { get; init; }
     public bool EarbudNoiseCancellationPending { get; init; }

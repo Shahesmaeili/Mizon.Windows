@@ -36,8 +36,11 @@ notification session. The case percentage carries a last-known flag when
 the latest status has no case reading. Reopening the picker immediately shows
 the same physical case's last measured percentage for up to 30 minutes in the
 current app process, explicitly marked last known until a valid new report.
-The picker and MCP share this reading. Diagnostic replies cannot extend its
-lifetime. Closing the picker cancels its own
+The picker and MCP share this reading. `EarbudCaseIsCharging` reports the
+case's own power state independently of stored percentages and each bud's
+placement. `PlaybackDeviceIsCharging` reports the selected Xbox Wireless
+headset's own charging state when available. Both fields are nullable.
+Diagnostic replies cannot extend the lifetime of a reading. Closing the picker cancels its own
 watch. An enabled spatial playback session owns the headset watch until the
 player changes output or the user disables it. Voltage, temperature and raw signal strength remain optional diagnostics in the
 read contract. The visual shortcut shows earbud and case charge and earbud placement.

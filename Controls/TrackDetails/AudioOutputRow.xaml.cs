@@ -39,13 +39,20 @@ public sealed partial class AudioOutputRow : UserControl
             : telemetry.BatteryPercent is byte battery ? language.Format("MusicDetails/AudioOutputBattery", battery) : null;
         var rightLabel = hasSides
             ? FormatBud("AudioOutputRightBattery", "AudioOutputRightBatteryUnavailable", telemetry.RightBatteryPercent) : null;
+        var charging = device.Endpoint.XboxModel is XboxHeadsetModel.Wireless1944 or XboxHeadsetModel.Wireless2065
+            && telemetry.DeviceIsCharging == true;
+        if (charging)
+        {
+            var chargingLabel = language.GetString("MusicDetails/EarbudCharging");
+            batteryLabel = batteryLabel is null ? chargingLabel : $"{batteryLabel} · {chargingLabel}";
+        }
 
         VolumeIcon.Symbol = volume is { IsSilent: true } ? Symbol.SpeakerMute : Symbol.Speaker2;
         var leftOrWhole = hasSides ? telemetry.LeftBatteryPercent : telemetry.BatteryPercent;
-        BatteryIcon.Symbol = BatterySymbol(leftOrWhole);
+        BatteryIcon.Symbol = charging ? Symbol.Flash : BatterySymbol(leftOrWhole);
         RightBatteryIcon.Symbol = BatterySymbol(telemetry.RightBatteryPercent);
         VolumePercent.Text = FormatPercent(volume?.Percentage);
-        BatteryPercent.Text = FormatPercent(leftOrWhole);
+        BatteryPercent.Text = charging && !leftOrWhole.HasValue ? string.Empty : FormatPercent(leftOrWhole);
         RightBatteryPercent.Text = FormatPercent(telemetry.RightBatteryPercent);
         SetTag(VolumeTag, volumeLabel);
         SetTag(BatteryTag, batteryLabel);

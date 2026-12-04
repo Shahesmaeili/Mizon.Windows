@@ -22,7 +22,7 @@ internal static partial class Program
             var id = peer.Hello.Connection!.Id;
             Assert((await peer.Call("get_music_details")).Code == "approval_required", "Track details need in-app consent");
             await host.Approve(id, true, true, true, musicRead: true, musicControl: true, personRead: true);
-            Assert(!(await peer.Call("get_music_details")).Success && !(await peer.Call(open)).Success,
+            Assert((await peer.Call("get_music_details")) is { Success: false, MusicDetails: null } && !(await peer.Call(open)).Success,
                 "Authentication, music home and artist grants do not authorize track details");
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
@@ -58,8 +58,16 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { LeftEarbud: { Charge: 0, Placement: "InCase", Voltage: 4.3, TemperatureCelsius: 35.9 },
                     RightEarbud: { Placement: "Wearing", Voltage: null }, EarbudCaseCharge: 98, EarbudCaseChargeLastKnown: true, EarbudNoiseCancellation: false,
-                    PlaybackAccessoryModel: "Buds3", PlaybackAccessoryFinish: "Buds3White" },
+                    PlaybackAccessoryModel: "Buds3", PlaybackAccessoryFinish: "Buds3White", EarbudCaseIsCharging: null, PlaybackDeviceIsCharging: null },
                 "Accessory diagnostics and unknown measurements survive scoped readback");
+            await host.Ui(() => host.MusicDetailsPage.CaseChargeLastKnown = false);
+            foreach (var charging in new[] { true, false })
+            {
+                await host.Ui(() => host.MusicDetailsPage.CaseIsCharging = charging);
+                var state = (await peer.Call("get_music_details")).MusicDetails;
+                Assert(state is { EarbudCaseCharge: 98, EarbudCaseChargeLastKnown: false, PlaybackDeviceIsCharging: null }
+                    && state.EarbudCaseIsCharging == charging, "A fresh case power reading is independent of the earbud and headset batteries");
+            }
             await host.Ui(() => host.MusicDetailsPage.AudioCommandPending = true);
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { PlaybackDeviceSwitchPending: true, PlaybackDeviceVolumeChangePending: true,
@@ -69,10 +77,30 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { PlaybackDeviceSwitchPending: false, PlaybackDeviceVolumeChangePending: false,
                     EarbudNoiseCancellationPending: false }, "Completed audio commands clear pending state");
-            await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = false);
+            await host.Ui(() =>
+            {
+                host.MusicDetailsPage.HeadphonesAttached = false;
+                host.MusicDetailsPage.XboxAttached = true;
+            });
+            foreach (var charging in new bool?[] { true, false, null })
+            {
+                await host.Ui(() => host.MusicDetailsPage.DeviceIsCharging = charging);
+                var state = (await peer.Call("get_music_details")).MusicDetails;
+                Assert(state is { PlaybackDeviceBatteryPercent: 82, EarbudCaseCharge: null, EarbudCaseIsCharging: null }
+                    && state.PlaybackDeviceIsCharging == charging, "The selected headset reports charging, discharging or unknown independently of its percentage");
+            }
+            await host.Ui(() => host.MusicDetailsPage.DeviceIsCharging = true);
+            await host.Ui(() => host.MusicDetailsPage.Active = false);
+            Assert((await peer.Call("get_music_details")) is { Success: false, Code: "page_unavailable", MusicDetails: null },
+                "Closing track details stops access to charging telemetry");
+            await host.Ui(() =>
+            {
+                host.MusicDetailsPage.Active = true;
+                host.MusicDetailsPage.XboxAttached = false;
+            });
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { PlaybackDeviceHasSeparateEarbudBatteries: false, PlaybackDeviceLeftBatteryPercent: null, PlaybackDeviceRightBatteryPercent: null,
-                  PlaybackDeviceBatteryPercent: null, PlaybackDeviceSignalDbm: null },
+                  PlaybackDeviceBatteryPercent: null, PlaybackDeviceSignalDbm: null, EarbudCaseIsCharging: null, PlaybackDeviceIsCharging: null },
                 "Switching back to speakers exposes no previous headset measurements");
             Assert(!(await peer.Call(repeat)).Success && !host.MusicDetailsPage.RepeatEnabled, "Read cannot set repeat");
             Assert(!(await peer.Call(download)).Success && !host.MusicDetailsPage.Downloaded, "Track read consent cannot download or reveal local files");
@@ -125,7 +153,8 @@ internal static partial class Program
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
-            Assert(peer.Hello.Connection is { IsRemembered: true, AllowMusicDetailsRead: true, AllowMusicDetailsControl: false,
+            var connection = peer.Hello.Connection ?? throw new InvalidOperationException("The restarted MCP host did not return a connection.");
+            Assert(connection is { IsRemembered: true, AllowMusicDetailsRead: true, AllowMusicDetailsControl: false,
                     AllowHeadsetControl: true },
                 "Track permissions survive restart independently");
             Assert((await peer.Call(noise)).Code == "headset_unavailable", "A disconnected headset cannot confirm ANC");
@@ -156,9 +185,9 @@ internal static partial class Program
             catch (OperationCanceledException) { observedCancellation = true; }
             Assert(observedCancellation && host.MusicDetailsPage.NoiseCancellation,
                 "A cancelled headset command cannot change the confirmed state");
-            await host.Ui(() => host.Service.RevokeAsync(host.Item(peer.Hello.Connection!.Id)));
+            await host.Ui(() => host.Service.RevokeAsync(host.Item(connection.Id)));
             Assert(!(await peer.Call(noise)).Success, "Revocation blocks subsequent headset writes");
-            await host.Approve(peer.Hello.Connection.Id, false, false, false, spatialAudioControl: true);
+            await host.Approve(connection.Id, false, false, false, spatialAudioControl: true);
             Assert((await peer.Call(spatial with { MusicDetails = new() { SpatialAudio = true, NoiseCancellation = true } })).Code ==
                 "invalid_arguments", "A spatial action cannot also change ANC");
             Assert((await peer.Call(spatial)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.SpatialAudio,
@@ -179,7 +208,7 @@ internal static partial class Program
             {
                 Assert(host.MusicDetailsPage.SpatialAudio, "A cancelled request cannot change the confirmed spatial state");
             }
-            await host.Ui(() => host.Service.RevokeAsync(host.Item(peer.Hello.Connection.Id)));
+            await host.Ui(() => host.Service.RevokeAsync(host.Item(connection.Id)));
             Assert(!(await peer.Call(spatial)).Success, "Revoked spatial control cannot operate the headset");
         }
     }
@@ -291,6 +320,10 @@ internal static partial class Program
         public bool Loading { get; set; }
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
+        public bool XboxAttached { get; set; }
+        public bool? DeviceIsCharging { get; set; }
+        public bool? CaseIsCharging { get; set; }
+        public bool CaseChargeLastKnown { get; set; } = true;
         public bool NoiseCancellation { get; private set; }
         public string? NoiseWearRequirement { get; set; }
         public bool AudioCommandPending { get; set; }
@@ -322,12 +355,15 @@ internal static partial class Program
             Language = Language, PlaybackDeviceListReady = true, PlaybackDeviceCount = 2, PlaybackDeviceSelected = true,
             PlaybackDeviceVolume = 0, PlaybackDeviceSilent = true, MusicVideoAvailable = true,
             PlaybackDeviceLeftBatteryPercent = HeadphonesAttached ? (byte)0 : null,
+            PlaybackDeviceBatteryPercent = XboxAttached ? (byte)82 : null,
+            PlaybackDeviceIsCharging = XboxAttached ? DeviceIsCharging : null,
             PlaybackDeviceRightBatteryPercent = HeadphonesAttached && !RightBatteryUnavailable ? (byte)78 : null,
             PlaybackDeviceHasSeparateEarbudBatteries = HeadphonesAttached,
             LeftEarbud = HeadphonesAttached ? new(0, "InCase", 4.3, 35.9) : null,
             RightEarbud = HeadphonesAttached ? new(RightBatteryUnavailable ? null : (byte)78, "Wearing", null, null) : null,
             EarbudCaseCharge = HeadphonesAttached ? (byte)98 : null,
-            EarbudCaseChargeLastKnown = HeadphonesAttached,
+            EarbudCaseChargeLastKnown = HeadphonesAttached && CaseChargeLastKnown,
+            EarbudCaseIsCharging = HeadphonesAttached ? CaseIsCharging : null,
             EarbudNoiseCancellation = HeadphonesAttached ? NoiseCancellation : null,
             CanEnableEarbudNoiseCancellation = HeadphonesAttached && NoiseWearRequirement is null && !AudioCommandPending,
             EarbudNoiseCancellationWearRequirement = NoiseWearRequirement,

@@ -38,6 +38,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         PlaybackDeviceVolumeChangePending = ViewModel.PendingAudioOutputVolume.HasValue,
         PlaybackDeviceSwitchPending = ViewModel.IsAudioDeviceSwitchPending,
         PlaybackDeviceBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.BatteryPercent,
+        PlaybackDeviceIsCharging = ViewModel.SelectedAudioDevice is { Endpoint.XboxModel: XboxHeadsetModel.Wireless1944 or XboxHeadsetModel.Wireless2065 } headsetDevice
+            ? headsetDevice.DisplayTelemetry.DeviceIsCharging : null,
         PlaybackDeviceLeftBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.LeftBatteryPercent,
         PlaybackDeviceRightBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.RightBatteryPercent,
         PlaybackDeviceHasSeparateEarbudBatteries = ViewModel.SelectedAudioDevice?.DisplayTelemetry.HasSeparateEarbudBatteries == true,
@@ -45,6 +47,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         LeftEarbud = DescribeMcpEarbud(ViewModel.SelectedAudioDevice?.AccessoryDetails?.Left),
         RightEarbud = DescribeMcpEarbud(ViewModel.SelectedAudioDevice?.AccessoryDetails?.Right),
         EarbudCaseCharge = ViewModel.SelectedAudioDevice?.DisplayCaseCharge.Percent,
+        EarbudCaseIsCharging = ViewModel.SelectedAudioDevice?.DisplayCaseIsCharging,
         EarbudCaseChargeLastKnown = ViewModel.SelectedAudioDevice?.DisplayCaseCharge.LastKnown == true,
         EarbudNoiseCancellation = ViewModel.SelectedAudioDevice?.AccessoryDetails?.NoiseCancellation,
         CanEnableEarbudNoiseCancellation = ViewModel.CanEnableSelectedEarbudNoiseCancellation,

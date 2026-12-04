@@ -293,7 +293,8 @@ public sealed partial class MusicsPage
     {
         if (args.PropertyName is nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.IsVolumeUnavailable))
             SyncSelectedOutputVolume();
-        if (args.PropertyName is nameof(AudioDeviceItemViewModel.AccessoryDetails) or nameof(AudioDeviceItemViewModel.DisplayCaseCharge) or nameof(AudioDeviceItemViewModel.Telemetry)
+        if (args.PropertyName is nameof(AudioDeviceItemViewModel.AccessoryDetails) or nameof(AudioDeviceItemViewModel.DisplayCaseCharge)
+            or nameof(AudioDeviceItemViewModel.DisplayCaseIsCharging) or nameof(AudioDeviceItemViewModel.Telemetry)
             or nameof(AudioDeviceItemViewModel.OutputVolume))
             SyncAudioAccessory();
     }

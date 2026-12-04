@@ -53,3 +53,15 @@ container and labeled as last reported. Reopening or receiving diagnostics
 does not extend its original retention. The Release and win-x64 NativeAOT
 case tests checked two identical models, expired data and packet delivery
 before the rest of the diagnostics were available.
+
+The case badge now reflects the case's own charging bit in fresh Galaxy
+Buds status packets. The cached percentage can outlive that bit. Release
+and win-x64 NativeAOT tests cover independence from left/right charging,
+expiry and disconnection. A physical charging transition was unavailable
+during this run.
+
+A live Xbox Wireless Headset reported 50 percent battery. Windows supplied
+no charging property for its container and no BLE Battery Service was
+available. Its shortcut therefore showed no charging indicator. See the
+[Xbox telemetry checks](2026-12-04-xbox-charging.md) and the
+[playback picker placement checks](2026-12-04-audio-output-popup.md).
