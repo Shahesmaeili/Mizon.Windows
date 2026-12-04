@@ -33,7 +33,11 @@ pending flags for output switching, volume writes and ANC. The ANC field
 remains the latest confirmed device value while a command is pending.
 Wear, charging and case updates come from the selected Galaxy Buds' live
 notification session. The case percentage carries a last-known flag when
-the latest status has no case reading. Closing the picker cancels its own
+the latest status has no case reading. Reopening the picker immediately shows
+the same physical case's last measured percentage for up to 30 minutes in the
+current app process, explicitly marked last known until a valid new report.
+The picker and MCP share this reading. Diagnostic replies cannot extend its
+lifetime. Closing the picker cancels its own
 watch. An enabled spatial playback session owns the headset watch until the
 player changes output or the user disables it. Voltage, temperature and raw signal strength remain optional diagnostics in the
 read contract. The visual shortcut shows earbud and case charge and earbud placement.

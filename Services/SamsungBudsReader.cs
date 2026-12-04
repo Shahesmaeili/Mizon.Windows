@@ -80,6 +80,7 @@ internal static class SamsungBudsReader
 
                     if (SamsungBudsProtocol.ApplyStatus(command, payload, snapshot, hint, legacy) is { } current)
                     {
+                        SamsungCaseChargeCache.RecordStatus(container, current, Environment.TickCount64);
                         var initialize = snapshot is null;
                         snapshot = current;
                         if (setNoiseCancellation is bool wanted)

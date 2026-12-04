@@ -11,7 +11,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     private bool _readingVolume;
     private long _leftBatteryReadAt;
     private long _rightBatteryReadAt;
-    private long _caseReadAt;
+    private long? _caseWatchRevision;
     private int _failedVolumeReads;
 
     public required string Id { get; init; }
@@ -24,12 +24,8 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
 
     internal void AcceptAccessorySnapshot(PlaybackAccessorySnapshot snapshot, long now, long freshnessMilliseconds)
     {
-        if (snapshot.CaseCharge.HasValue && !snapshot.CaseChargeIsLastKnown)
-            _caseReadAt = now;
         if (AccessoryDetails is { } previous && now - AccessoryUpdatedAt < freshnessMilliseconds)
         {
-            if (!snapshot.CaseCharge.HasValue && previous.CaseCharge.HasValue && now - _caseReadAt < freshnessMilliseconds)
-                snapshot = snapshot with { CaseCharge = previous.CaseCharge, CaseChargeIsLastKnown = true };
             snapshot = snapshot with
             {
                 Left = snapshot.Left with { Temperature = snapshot.Left.Temperature ?? previous.Left.Temperature,
@@ -41,8 +37,23 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
         }
         AccessoryUpdatedAt = now;
         if (snapshot.Finish is { } finish) ReportedEarbudFinish = finish;
+        RefreshCaseCharge(now, freshnessMilliseconds);
         AccessoryDetails = snapshot;
     }
+    internal (byte? Percent, bool LastKnown) DisplayCaseCharge { get => field; private set => SetField(ref field, value); }
+
+    internal void SetCaseWatch(bool active, long now, long freshness)
+    {
+        _caseWatchRevision = active ? SamsungCaseChargeCache.Revision : null;
+        RefreshCaseCharge(now, freshness);
+    }
+
+    internal void RefreshCaseCharge(long now, long freshness)
+    {
+        DisplayCaseCharge = Endpoint is { HasSeparateEarbudBatteries: true, BluetoothContainer: Guid container }
+            ? SamsungCaseChargeCache.Read(container, _caseWatchRevision, now, freshness) : default;
+    }
+
     internal void ClearAccessoryPlacement()
     {
         if (AccessoryDetails is { } status)

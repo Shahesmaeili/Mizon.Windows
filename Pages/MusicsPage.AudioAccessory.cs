@@ -44,12 +44,12 @@ public sealed partial class MusicsPage
         UpdateEarbudBadges(right, details?.Right, batteries.RightBatteryPercent,
             RightEarbudCharge, RightEarbudPlacement);
         var model = details?.Model ?? device.ReportedEarbudFinish?.Model ?? GalaxyBudsModels.FromDeviceName(device.Title);
-        var caseCharge = details?.CaseCharge;
+        var (caseCharge, lastKnown) = device.DisplayCaseCharge;
         var caseLabel = caseCharge is byte percent
-            ? Localization.Format("MusicDetails/EarbudCasePercent", percent)
+            ? Localization.Format(lastKnown ? "MusicDetails/EarbudCaseLastPercent" : "MusicDetails/EarbudCasePercent", percent)
             : Text("EarbudCaseWaiting");
         var caseHint = caseCharge is null ? Text("EarbudCaseRefreshHint")
-            : details?.CaseChargeIsLastKnown == true ? Text("EarbudCaseLastKnown") : null;
+            : lastKnown ? Text("EarbudCaseLastKnown") : null;
         EarbudCaseReading.Update(BatterySymbol(caseCharge), model == GalaxyBudsModel.Buds ? null : caseLabel,
             caseLabel, Localization.TextFontFamily, caseHint);
 

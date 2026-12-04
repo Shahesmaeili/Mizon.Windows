@@ -12,7 +12,7 @@
     <Compile Include="../../Controls/MorphingGeometryTransition.cs;../../Services/MusicTransportMotion.cs;../../ViewModels/MusicPageViewModel.Transport.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/BluetoothAudioTelemetry.cs;../../Services/BluetoothAudioSignalReader.cs;../../Services/BluetoothBatteryReader.cs;../../Services/IPlaybackAccessoryDriver.cs;../../Services/GalaxyBudsModels.cs;../../Services/SamsungBudsProtocol.cs;../../Services/SamsungBudsReader.cs;../../Services/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/BluetoothAudioTelemetry.cs;../../Services/BluetoothAudioSignalReader.cs;../../Services/BluetoothBatteryReader.cs;../../Services/IPlaybackAccessoryDriver.cs;../../Services/GalaxyBudsModels.cs;../../Services/SamsungBudsProtocol.cs;../../Services/SamsungCaseChargeCache.cs;../../Services/SamsungBudsReader.cs;../../Services/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioTrackSources.cs" Link="Production/AudioTrackSources.cs" />
     <Compile Include="../../Services/HeadTrackingPose.cs;../../Services/HeadTrackedAudioRenderer.cs;../../Services/HeadTrackedPlaybackSession.cs;../../Services/SpatialStereoBuffer.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/SeekableStemFiles.cs" Link="Production/SeekableStemFiles.cs" />

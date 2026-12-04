@@ -8,6 +8,9 @@ using Windows.System;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
+await CheckCaseChargeShortcutAsync();
+if (args.Contains("--case-charge")) return;
+
 await CheckVolumeRacesAsync();
 CheckEarbudBatteryFreshness();
 CheckAccessoryPackets();
@@ -101,6 +104,85 @@ try
 finally { await controller.ShutdownQueueAsync(); }
 Console.WriteLine("Output volume, lifecycle, stale reads and Bluetooth isolation passed.");
 
+static async Task CheckCaseChargeShortcutAsync()
+{
+    var dispatcher = DispatcherQueueController.CreateOnDedicatedThread();
+    var queue = dispatcher.DispatcherQueue;
+    var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    try
+    {
+        if (!queue.TryEnqueue(async () =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new QueueContext(queue));
+            var page = new MusicPageViewModel(queue);
+            var first = Guid.NewGuid();
+            var other = Guid.NewGuid();
+            try
+            {
+                AudioDeviceItemViewModel Endpoint(Guid id) => new()
+                {
+                    Id = Guid.NewGuid().ToString(), Title = "Identical Buds3",
+                    DeviceInformation = null!, Endpoint = AudioRenderEndpoint.FromParent(id, @"BTHENUM\fixture_VID&00010075_PID&A013")
+                };
+                var selected = Endpoint(first);
+                page.AudioDevices.Add(selected);
+                await page.SelectAudioDeviceAsync(selected);
+                page.SetAudioOutputMenuOpen(true);
+                Check(selected.DisplayCaseCharge.Percent is null, "an unreported case starts unknown");
+
+                void Report(Guid id, byte wireCharge)
+                {
+                    // Both buds report idle outside the case. Charge comes from
+                    // the valid basic packet, independently of diagnostics/wear.
+                    var basic = SamsungBudsProtocol.ApplyStatus(SamsungBudsProtocol.LiveStatus,
+                        [0, 80, 90, 1, 0, 0x22, wireCharge, 0], null, GalaxyBudsModel.Buds3, false)!.Value;
+                    SamsungCaseChargeCache.RecordStatus(id, basic, Environment.TickCount64);
+                }
+
+                var displayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                selected.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(selected.DisplayCaseCharge) && selected.DisplayCaseCharge == (63, false))
+                        displayed.TrySetResult();
+                };
+                await Task.Run(() => Report(first, 63));
+                // No physical connection, dispatcher timer or diagnostic response.
+                await displayed.Task.WaitAsync(TimeSpan.FromSeconds(1));
+                Check(selected.AccessoryDetails is null, "the case arrives before a full accessory snapshot");
+                Report(first, 101);
+                selected.RefreshCaseCharge(Environment.TickCount64, 30_000);
+                Check(selected.DisplayCaseCharge == (63, true), "a missing reading immediately marks the measured percentage last known");
+                page.SetAudioOutputMenuOpen(false);
+                var replacement = Endpoint(first);
+                var unrelated = Endpoint(other);
+                page.AudioDevices.Add(replacement);
+                page.AudioDevices.Add(unrelated);
+                await page.SelectAudioDeviceAsync(replacement);
+                page.SetAudioOutputMenuOpen(true);
+                Check(replacement.DisplayCaseCharge == (63, true), "a recreated endpoint shows its last measured case immediately on open");
+                await page.SelectAudioDeviceAsync(unrelated);
+                Check(unrelated.DisplayCaseCharge.Percent is null, "the same model and title on a second physical device cannot reuse the first charge");
+                Report(other, 28);
+                Report(first, 57);
+                unrelated.RefreshCaseCharge(Environment.TickCount64, 30_000);
+                Check(unrelated.DisplayCaseCharge == (28, false), "only the selected physical case changes the active reading");
+                await page.SelectAudioDeviceAsync(replacement);
+                Check(replacement.DisplayCaseCharge == (57, true), "a later measurement from the original case replaced its saved value");
+                var end = Environment.TickCount64 + SamsungCaseChargeCache.RetentionMilliseconds + 1;
+                SamsungCaseChargeCache.RecordStatus(first, new(default, default, 57, null, CaseChargeIsLastKnown: true), end - 20);
+                replacement.RefreshCaseCharge(end, 30_000);
+                Check(replacement.DisplayCaseCharge.Percent is null, "stale or absent packets never extend the original measurement lifetime");
+                finished.TrySetResult();
+            }
+            catch (Exception ex) { finished.TrySetException(ex); }
+            finally { page.SetAudioOutputMenuOpen(false); }
+        })) throw new InvalidOperationException("Failed to start the synthetic picker.");
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+    finally { await dispatcher.ShutdownQueueAsync(); }
+    Console.WriteLine("Case charge: first live packet, missing/recovered case, early picker reopen, physical-device boundary and expired observations passed.");
+}
+
 static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, AudioDeviceItemViewModel selected)
 {
     var device = new AudioDeviceItemViewModel
@@ -128,7 +210,7 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
     await WaitForAsync(() => device.AccessoryDetails?.Left.Temperature == 35);
     SamsungBudsReader.LiveUpdate.SetResult();
     await WaitForAsync(() => device.AccessoryDetails?.Left.Placement == EarbudPlacement.Idle);
-    Check(device.AccessoryDetails is { Left.Temperature: 35, CaseCharge: 60, CaseChargeIsLastKnown: true },
+    Check(device.AccessoryDetails is { Left.Temperature: 35 } && device.DisplayCaseCharge == (60, true),
         "live wear notifications retain valid temperature and the last known case charge");
 
     var confirmed = new AudioEndpointVolumeState(58, false);
@@ -230,7 +312,7 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
         "switching output stops the spatial session");
     await SamsungBudsReader.WatchClosed.Task.WaitAsync(TimeSpan.FromSeconds(1));
     Check(device.AccessoryDetails?.Left.Charge != 17, "a notification queued during watch cancellation is ignored");
-    Check(device.AccessoryDetails is { Left.Placement: null, Right.Placement: null, CaseCharge: not null },
+    Check(device.AccessoryDetails is { Left.Placement: null, Right.Placement: null } && device.DisplayCaseCharge is { Percent: not null, LastKnown: true },
         "leaving an output drops its old wear reports and retains the case reading");
     page.AudioDevices.Remove(device);
     Console.WriteLine("Basic status is independent of diagnostics and the standard scan. Device selection and ANC pending lifecycles passed.");

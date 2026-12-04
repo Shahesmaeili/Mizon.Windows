@@ -81,6 +81,7 @@ namespace Mizon.Windows.Services
             }
 
             var status = new PlaybackAccessorySnapshot(new(81, EarbudPlacement.Wearing), new(80, EarbudPlacement.InCase), 60, _enabled, Model: GalaxyBudsModel.Buds3);
+            SamsungCaseChargeCache.RecordStatus(container, status, Environment.TickCount64);
             progress?.Report(status);
             await Diagnostics.Task.WaitAsync(token);
             return status with { Left = status.Left with { Temperature = 35 } };
@@ -96,7 +97,9 @@ namespace Mizon.Windows.Services
                 progress.Report(status);
                 pose?.Update(System.Numerics.Quaternion.Identity);
                 await LiveUpdate.Task.WaitAsync(token);
-                progress.Report(status with { Left = new(80, EarbudPlacement.Idle), CaseCharge = null });
+                var missingCase = status with { Left = new(80, EarbudPlacement.Idle), CaseCharge = null };
+                SamsungCaseChargeCache.RecordStatus(container, missingCase, Environment.TickCount64);
+                progress.Report(missingCase);
                 await Task.Delay(Timeout.InfiniteTimeSpan, token);
             }
             finally

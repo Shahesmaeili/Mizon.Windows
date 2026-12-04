@@ -76,8 +76,9 @@
   <data name="EarbudRight" xml:space="preserve"><value>گوشی راست</value></data>
   <data name="EarbudsCase" xml:space="preserve"><value>کیس</value></data>
   <data name="EarbudCasePercent" xml:space="preserve"><value>کیس · {0}٪</value></data>
+  <data name="EarbudCaseLastPercent" xml:space="preserve"><value>کیس · {0}٪ (آخرین گزارش)</value></data>
   <data name="EarbudCaseWaiting" xml:space="preserve"><value>کیس · منتظر درصد شارژ</value></data>
-  <data name="EarbudCaseRefreshHint" xml:space="preserve"><value>درِ کیس را با یکی از گوشی‌ها داخل آن باز کن تا درصد شارژ ارسال شود.</value></data>
+  <data name="EarbudCaseRefreshHint" xml:space="preserve"><value>با دریافت گزارش تازه از هدفون، درصد شارژ کیس به‌روز می‌شود.</value></data>
   <data name="EarbudCaseLastKnown" xml:space="preserve"><value>آخرین درصدی که کیس گزارش داده است.</value></data>
   <data name="EarbudWearing" xml:space="preserve"><value>در گوش</value></data>
   <data name="EarbudIdle" xml:space="preserve"><value>بیرون گوش</value></data>

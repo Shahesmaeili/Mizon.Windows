@@ -24,6 +24,7 @@ public partial class MusicPageViewModel
     private CancellationTokenSource? _bluetoothRead;
     private CancellationTokenSource? _accessoryRead;
     private bool _audioOutputMenuOpen;
+    private int _caseUpdateQueued;
     internal bool IsAudioDeviceListReady { get => field; private set => SetField(ref field, value); }
     private long _nextBluetoothRead;
     private long _nextAccessoryRead;
@@ -42,7 +43,12 @@ public partial class MusicPageViewModel
         private set
         {
             if (field == value) return;
-            if (field is { } previous) previous.ClearAccessoryPlacement();
+            if (field is { } previous)
+            {
+                previous.SetCaseWatch(false, Environment.TickCount64, BluetoothFreshnessMilliseconds);
+                previous.ClearAccessoryPlacement();
+            }
+            value?.SetCaseWatch(_audioOutputMenuOpen, Environment.TickCount64, BluetoothFreshnessMilliseconds);
             SetField(ref field, value);
             CancelAccessoryWatch();
             RefreshHeadTrackingState();
@@ -194,7 +200,11 @@ public partial class MusicPageViewModel
 
     internal void SetAudioOutputMenuOpen(bool open)
     {
+        if (_audioOutputMenuOpen == open) return;
         _audioOutputMenuOpen = open;
+        SelectedAudioDevice?.SetCaseWatch(open, Environment.TickCount64, BluetoothFreshnessMilliseconds);
+        if (open) SamsungCaseChargeCache.Changed += OnCaseChargeChanged;
+        else SamsungCaseChargeCache.Changed -= OnCaseChargeChanged;
         if (open)
             RefreshVisibleAudioOutputs();
         else
@@ -211,6 +221,21 @@ public partial class MusicPageViewModel
         }
     }
 
+    private void OnCaseChargeChanged()
+    {
+        // The player's motion session can own the Bluetooth connection even
+        // while the picker is open. Receive its case reports without a second
+        // connection or waiting for the one-second device refresh.
+        if (Interlocked.Exchange(ref _caseUpdateQueued, 1) != 0) return;
+        if (!_dispatcherQueue.TryEnqueue(() =>
+        {
+            Volatile.Write(ref _caseUpdateQueued, 0);
+            if (_audioOutputMenuOpen)
+                SelectedAudioDevice?.RefreshCaseCharge(Environment.TickCount64, BluetoothFreshnessMilliseconds);
+        }))
+            Volatile.Write(ref _caseUpdateQueued, 0);
+    }
+
     private void CancelAccessoryWatch()
     {
         _nextAccessoryRead = 0;
@@ -225,6 +250,7 @@ public partial class MusicPageViewModel
         RefreshHeadTrackingState();
         RefreshAccessoryIfDue();
         var now = Environment.TickCount64;
+        SelectedAudioDevice?.RefreshCaseCharge(now, BluetoothFreshnessMilliseconds);
         if (_bluetoothExpiresAt != 0 && now >= _bluetoothExpiresAt)
             ClearBluetoothReadings();
         foreach (var device in AudioDevices)

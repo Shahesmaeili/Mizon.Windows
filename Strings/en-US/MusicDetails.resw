@@ -76,8 +76,9 @@
   <data name="EarbudRight" xml:space="preserve"><value>Right earbud</value></data>
   <data name="EarbudsCase" xml:space="preserve"><value>Case</value></data>
   <data name="EarbudCasePercent" xml:space="preserve"><value>Case · {0}%</value></data>
+  <data name="EarbudCaseLastPercent" xml:space="preserve"><value>Case · {0}% (last known)</value></data>
   <data name="EarbudCaseWaiting" xml:space="preserve"><value>Case · Waiting for charge</value></data>
-  <data name="EarbudCaseRefreshHint" xml:space="preserve"><value>Open the case with an earbud inside so it can report its charge.</value></data>
+  <data name="EarbudCaseRefreshHint" xml:space="preserve"><value>The charge will update when the earbuds report the case battery.</value></data>
   <data name="EarbudCaseLastKnown" xml:space="preserve"><value>Last charge reported by this case.</value></data>
   <data name="EarbudWearing" xml:space="preserve"><value>Wearing</value></data>
   <data name="EarbudIdle" xml:space="preserve"><value>Not worn</value></data>
