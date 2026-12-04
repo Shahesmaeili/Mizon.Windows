@@ -133,3 +133,47 @@ Normal app battery, ANC, and spatial controls are pending the in-process radio
 transport and an end-to-end pass with stereo output active on the virtual radio.
 The published checkpoint contains the recovery entry point, packet codecs and
 verification fixture; it does not advertise any new AirPods controls via UI or MCP.
+
+## USB/IP stereo and shared player follow-up
+
+The hardware fixture now discovers the actual AirPods stereo endpoint under
+the temporary USB/IP controller before opening AAP. An accepted AVDTP START
+only establishes signaling, so the fixture requires measurable process-loopback
+PCM before it opens the accessory channel and starts the head-tracking check.
+
+The virtual-radio tests reproduced the following on the paired Pro 2 USB-C.
+
+- One ordered run opened the A2DP endpoint and decoded 2,036 physical
+  orientation samples, including 544 showing movement. Both buds supplied
+  exact charge and acknowledged the listening-mode request. The loopback
+  capture did not contain usable playback audio in that run.
+- A separate isolated Raw AudioGraph advanced its decoder for 4,020 ms and
+  produced 396 non-silent packets out of 399. The wearer confirmed hearing
+  the test signal. The production graph returned zero active PCM packets in
+  the equivalent loopback-only run even with Raw mode selected and a 48 kHz
+  graph. A repeat with a temporary file tap sometimes advanced briefly and
+  then stalled. The standalone Raw direct and submix graphs advanced steadily
+  on the same virtual endpoint, including prepared and initially muted inputs.
+- The native Windows driver remained a reference path. The shared player
+  rendered 1,505 ms of stereo with no missing or silent interval after the
+  original adapter driver was restored.
+- An attempt to select the inbox Bluetooth INF exclusively on the virtual
+  node did not yield a compatible generic driver. The experiment ended and
+  the tested radio was restored. The source checkpoint retains the ordinary
+  recovery mode.
+- Every run ended with the original Intel BTHUSB driver verified and the
+  temporary USB/IP packages removed. The short Bluetooth menu disappearances
+  coincided with driver takeover and restoration.
+
+The .NET 11 AAP session attaches to the exact selected device container in the
+existing playback accessory driver. Precise battery information, acknowledged
+listening modes, head-motion samples, and disconnect cleanup use the same
+driver operations as the picker and its existing scoped track-details MCP
+contracts. Tests cover a different device, exact partial battery, mode
+acknowledgment, motion, and disconnect. The scoped MCP dispatcher suite passed
+455 assertions. The shared stereo DSP and NativeAOT protocol fixtures passed.
+
+The advanced session still needs a release transport and a green continuous
+stereo run through the production graph on USB/IP. The private physical test
+used an external C# source fixture and the Microsoft-signed kernel driver.
+The checkpoint remains on the feature branch pending that end-to-end result.

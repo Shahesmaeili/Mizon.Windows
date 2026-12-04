@@ -19,6 +19,7 @@ internal readonly record struct PlaybackAccessorySnapshot(
     internal byte? ExtendedStatusRevision { get; init; }
     internal HeadsetListeningMode? ListeningMode { get; init; }
     internal long? CaseObservedAt { get; init; }
+    internal bool AirPodsMotionAvailable { get; init; }
 }
 
 internal readonly record struct EarbudProductImages(string? Left, string? Right, string? Pair = null);

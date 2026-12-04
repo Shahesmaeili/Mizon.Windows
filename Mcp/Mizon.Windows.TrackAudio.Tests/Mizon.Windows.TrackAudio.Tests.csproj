@@ -2,14 +2,14 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
-    <WindowsSdkPackageVersion>10.0.26100.75</WindowsSdkPackageVersion>
+    <WindowsSdkPackageVersion>10.0.26100.87</WindowsSdkPackageVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Services/AirPods/AirPodsHeadMotion.cs;../../Services/AirPods/AirPodsAapProtocol.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/AirPods/AirPodsHeadMotion.cs;../../Services/AirPods/AirPodsAapProtocol.cs;../../Services/AirPods/AirPodsAapSession.cs;../../Services/AudioEndpointVolumeReader.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Controls/MorphingGeometryTransition.cs;../../Services/MusicTransportMotion.cs;../../ViewModels/MusicPageViewModel.Transport.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />

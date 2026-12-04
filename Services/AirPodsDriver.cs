@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Mizon.Windows.Services.AirPods;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Devices.Bluetooth;
@@ -20,6 +21,42 @@ internal sealed class AirPodsDriver(AirPodsModel model) : IPlaybackAccessoryDriv
     private static readonly List<string> IdentityProperties = [ContainerProperty, AddressProperty, AddressTypeProperty];
     private static readonly AirPodsDriver[] Drivers = Array.ConvertAll(Enum.GetValues<AirPodsModel>(), value => new AirPodsDriver(value));
 
+    private static SessionBinding? _active;
+    private static readonly IReadOnlyList<HeadsetListeningMode> NoiseModes = Array.AsReadOnly(
+        new[] { HeadsetListeningMode.Off, HeadsetListeningMode.NoiseCancellation,
+            HeadsetListeningMode.Transparency, HeadsetListeningMode.Adaptive });
+
+    internal static IDisposable Bind(Guid container, AirPodsModel model, AirPodsAapSession session)
+    {
+        if (container == Guid.Empty || session.Completion.IsCompleted)
+            throw new InvalidOperationException("The selected AirPods accessory session is unavailable.");
+        var binding = new SessionBinding(container, model, session);
+        if (Interlocked.CompareExchange(ref _active, binding, null) is not null)
+            throw new InvalidOperationException("An AirPods accessory session is already bound.");
+        return binding;
+    }
+
+    private AirPodsAapSession? GetSession(Guid container) =>
+        Volatile.Read(ref _active) is { } binding && binding.Container == container && binding.Model == model &&
+        !binding.Session.Completion.IsCompleted ? binding.Session : null;
+
+    public IReadOnlyList<HeadsetListeningMode> ListeningModes =>
+        Volatile.Read(ref _active) is { } binding && binding.Model == model &&
+        binding.Session.Snapshot?.ListeningMode is not null ? NoiseModes : Array.Empty<HeadsetListeningMode>();
+
+    public bool CanTrackHeadMotion(PlaybackAccessorySnapshot? status, GalaxyBudsFinish? finish, string title) =>
+        model == AirPodsModel.AirPodsPro2UsbC && status is { AirPodsMotionAvailable: true };
+
+    public ValueTask<bool> SetListeningModeAsync(Guid container, HeadsetListeningMode mode, CancellationToken token) =>
+        GetSession(container) is { } session && mode is >= HeadsetListeningMode.Off and <= HeadsetListeningMode.Adaptive
+            ? session.SetModeAsync(mode, token)
+            : ValueTask.FromResult(false);
+
+    private PlaybackAccessorySnapshot? ConfirmedSnapshot(PlaybackAccessorySnapshot? reported) =>
+        reported is { } snapshot && model == AirPodsModel.AirPodsPro2UsbC
+            ? snapshot with { AirPodsMotionAvailable = true }
+            : reported;
+
     internal static AirPodsDriver ForModel(AirPodsModel model) => Drivers[(int)model];
     public bool Matches(string? hardwareId) => AirPodsModels.Identify(hardwareId, null) == model;
     public bool HasSeparateEarbudBatteries => !AirPodsModels.IsHeadphone(model);
@@ -29,6 +66,8 @@ internal sealed class AirPodsDriver(AirPodsModel model) : IPlaybackAccessoryDriv
         IProgress<PlaybackAccessorySnapshot>? progress = null)
     {
         token.ThrowIfCancellationRequested();
+        if (ConfirmedSnapshot(GetSession(container)?.Snapshot) is { } exact)
+            return ValueTask.FromResult<PlaybackAccessorySnapshot?>(exact);
         return ValueTask.FromResult<PlaybackAccessorySnapshot?>(standard == default ? null : new(
             new(standard.LeftBatteryPercent, null), new(standard.RightBatteryPercent, null), null, null,
             DeviceCharge: HasSeparateEarbudBatteries ? null : standard.BatteryPercent, DeviceIsCharging: standard.DeviceIsCharging));
@@ -37,6 +76,11 @@ internal sealed class AirPodsDriver(AirPodsModel model) : IPlaybackAccessoryDriv
     public async Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token,
         HeadTrackingPose? pose = null)
     {
+        if (GetSession(container) is { } session)
+        {
+            await WatchSessionAsync(session, progress, pose, token).ConfigureAwait(false);
+            return;
+        }
         if (!HasSeparateEarbudBatteries || pose is not null) return;
         var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Passive };
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -118,6 +162,39 @@ internal sealed class AirPodsDriver(AirPodsModel model) : IPlaybackAccessoryDriv
             if (startRequested && watcher.Status is BluetoothLEAdvertisementWatcherStatus.Started or BluetoothLEAdvertisementWatcherStatus.Created)
                 watcher.Stop();
         }
+    }
+
+    private async Task WatchSessionAsync(AirPodsAapSession session, IProgress<PlaybackAccessorySnapshot> progress,
+        HeadTrackingPose? pose, CancellationToken token)
+    {
+        var watchGate = new Lock();
+        void Changed(PlaybackAccessorySnapshot _)
+        {
+            lock (watchGate)
+                if (!token.IsCancellationRequested && ConfirmedSnapshot(session.Snapshot) is { } report) progress.Report(report);
+        }
+
+        session.Changed += Changed;
+        try
+        {
+            Changed(default);
+            if (pose is not null) await session.SetHeadTrackingAsync(pose, token).ConfigureAwait(false);
+            await session.Completion.WaitAsync(token).ConfigureAwait(false);
+        }
+        finally
+        {
+            session.Changed -= Changed;
+            if (pose is not null && !session.Completion.IsCompleted)
+            {
+                try { await session.SetHeadTrackingAsync(null, CancellationToken.None).ConfigureAwait(false); }
+                catch (Exception error) when (error is System.IO.IOException or OperationCanceledException) { }
+            }
+        }
+    }
+
+    private sealed record SessionBinding(Guid Container, AirPodsModel Model, AirPodsAapSession Session) : IDisposable
+    {
+        public void Dispose() => Interlocked.CompareExchange(ref _active, null, this);
     }
 
     private static async Task<DeviceInformationCollection> FindPairedAsync(string selector, CancellationToken token) =>

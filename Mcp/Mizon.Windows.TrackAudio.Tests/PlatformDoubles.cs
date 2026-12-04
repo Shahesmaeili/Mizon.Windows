@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 
 namespace Microsoft.UI.Dispatching
 {
@@ -11,7 +13,11 @@ namespace Microsoft.UI.Dispatching
         {
             _thread = new Thread(() =>
             {
-                foreach (var callback in _callbacks.GetConsumingEnumerable()) callback();
+                try
+                {
+                    foreach (var callback in _callbacks.GetConsumingEnumerable()) callback();
+                }
+                finally { Mizon.Windows.Services.WinRT.Interop.WindowNative.CloseThreadWindow(); }
             }) { IsBackground = true, Name = "Track audio test dispatcher" };
             _thread.Start();
         }
@@ -53,7 +59,33 @@ namespace Microsoft.UI.Xaml
 
 namespace Mizon.Windows.Services.WinRT.Interop
 {
-    internal static class WindowNative { internal static nint GetWindowHandle(object window) => 0; }
+    internal static partial class WindowNative
+    {
+        [ThreadStatic] private static nint _handle;
+
+        internal static nint GetWindowHandle(object window)
+        {
+            if (!SystemMediaTransportControlsInterop.UseDesktopInterop) return 0;
+            if (_handle != 0) return _handle;
+            _handle = CreateWindow(0, "STATIC", "Mizon audio fixture", 0x80000000, 0, 0, 1, 1, 0, 0, 0, 0);
+            if (_handle == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
+            return _handle;
+        }
+
+        internal static void CloseThreadWindow()
+        {
+            if (_handle == 0) return;
+            _ = DestroyWindow(_handle);
+            _handle = 0;
+        }
+
+        [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial nint CreateWindow(uint exStyle, string windowClass, string title, uint style, int x, int y, int width, int height,
+            nint parent, nint menu, nint instance, nint parameter);
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool DestroyWindow(nint hwnd);
+    }
 }
 namespace Mizon.Windows.Services
 {
@@ -65,9 +97,12 @@ namespace Mizon.Windows.Services
     }
     internal static class SystemMediaTransportControlsInterop
     {
-        private static readonly global::Windows.Media.Playback.MediaPlayer Player = new();
-        internal static global::Windows.Media.SystemMediaTransportControls GetForWindow(nint handle) => Player.SystemMediaTransportControls;
-        internal static void DisposePlayer() => Player.Dispose();
+        private static global::Windows.Media.Playback.MediaPlayer? _player;
+        internal static bool UseDesktopInterop { get; set; }
+        internal static global::Windows.Media.SystemMediaTransportControls GetForWindow(nint handle) => UseDesktopInterop
+            ? global::Windows.Media.SystemMediaTransportControlsInterop.GetForWindow(handle)
+            : (_player ??= new()).SystemMediaTransportControls;
+        internal static void DisposePlayer() => Interlocked.Exchange(ref _player, null)?.Dispose();
     }
     public enum TaskbarProgressState { Normal, Paused }
     public interface ITaskbarService

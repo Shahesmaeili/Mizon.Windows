@@ -38,7 +38,10 @@ how the selected device keeps reporting when the playback device menu closes.
 See the [AirPods and track contributors handoff](tasks/2026-12-04-windows-airpods.md)
 for the AirPods BLE reader, the verified exact-driver recovery after process
 termination, paired-headset AAP results and the remaining USB/IP stereo playback
-blocker. The normal playback picker continues to use the Windows BLE path.
+blocker. The shared AirPods accessory driver can consume an authenticated
+AAP session. Isolated Raw playback reached the headset through USB/IP; the
+full graph still stalled on the same endpoint. The fixture measures stereo
+PCM before exercising the scoped battery, listening-mode and motion operations.
 The track insights panel shows daily, monthly and yearly view history and
 uses the same aggregate endpoint for listening patterns and comment totals.
 Each card opens a native detail flyout. See the [track insight handoff](tasks/2026-12-04-track-insights.md).

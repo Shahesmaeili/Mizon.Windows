@@ -348,7 +348,9 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     {
         var settings = new AudioGraphSettings(AudioRenderCategory.Media)
         {
-            DesiredRenderDeviceAudioProcessing = AudioProcessing.Default
+            DesiredRenderDeviceAudioProcessing = device is not null && AudioRenderEndpoint.RequiresRawAudioGraph(device)
+                ? AudioProcessing.Raw
+                : AudioProcessing.Default
         };
         if (device is not null) settings.PrimaryRenderDevice = device;
         var opened = await AudioGraph.CreateAsync(settings);
@@ -780,7 +782,9 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             var currentDevice = _audioGraph?.PrimaryRenderDevice;
-            if (string.Equals(currentDevice?.Id, newDevice.Id, StringComparison.OrdinalIgnoreCase))
+            var sameDevice = string.Equals(currentDevice?.Id, newDevice.Id, StringComparison.OrdinalIgnoreCase);
+            if (sameDevice && (!AudioRenderEndpoint.RequiresRawAudioGraph(newDevice) ||
+                               _audioGraph?.RenderDeviceAudioProcessing == AudioProcessing.Raw))
             {
                 _renderDeviceIsBluetooth = isBluetooth;
                 return;
@@ -789,7 +793,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             await InitializeSmtcAsync();
             await _releaseRetired;
             var reopenTrack = _sources is not null;
-            if (isBluetooth && _renderDeviceIsBluetooth && currentDevice is not null)
+            if (isBluetooth && (_renderDeviceIsBluetooth || sameDevice) && currentDevice is not null)
                 await SwitchBluetoothOutputAsync(currentDevice, newDevice, reopenTrack);
             else
                 await InstallOutputGraphAsync(newDevice, reopenTrack);

@@ -8,7 +8,7 @@ namespace Mizon.Windows.Services;
 
 internal readonly partial record struct AudioRenderEndpoint(
     Guid? BluetoothContainer, bool IsHandsFree, string? ProductHardwareId = null, XboxHeadsetModel? XboxModel = null,
-    GalaxyBudsModel? GalaxyBudsName = null, AirPodsModel? AirPods = null)
+    GalaxyBudsModel? GalaxyBudsName = null, AirPodsModel? AirPods = null, bool UsesUsbIpRadio = false)
 {
     private const string ContainerProperty = "System.Devices.ContainerId";
     private const string InstanceProperty = "System.Devices.DeviceInstanceId";
@@ -40,7 +40,11 @@ internal readonly partial record struct AudioRenderEndpoint(
                 return identified;
 
         var terminator = parentId.IndexOf('\0');
-        return terminator > 0 ? FromParent(container, parentId[..terminator], endpoint.Name, model) : identified;
+        if (terminator <= 0) return identified;
+        var transport = FromParent(container, parentId[..terminator], endpoint.Name, model);
+        return transport.AirPods.HasValue && !transport.IsHandsFree && IsUsbIpRadio(parent)
+            ? transport with { UsesUsbIpRadio = true }
+            : transport;
     }
 
     internal static AudioRenderEndpoint FromParent(Guid container, ReadOnlySpan<char> deviceId, string? name = null, string? modelNumber = null)
@@ -62,6 +66,30 @@ internal readonly partial record struct AudioRenderEndpoint(
         return new(null, false, XboxModel: xbox);
     }
 
+    // usbip-win2 can expose the normal Windows A2DP profile while the
+    // default effects pipeline still opens an unusable stream. The inbox
+    // raw path keeps those virtual AirPods endpoints on working stereo PCM.
+    internal static bool RequiresRawAudioGraph(DeviceInformation endpoint) =>
+        Read(endpoint) is { UsesUsbIpRadio: true, IsHandsFree: false, AirPods: not null };
+
+    private static unsafe bool IsUsbIpRadio(uint node)
+    {
+        const uint serviceProperty = 5; // CM_DRP_SERVICE
+        Span<char> service = stackalloc char[64];
+        for (int depth = 0; depth < 8 && CM_Get_Parent(out node, node, 0) == 0; depth++)
+        {
+            uint length = (uint)(service.Length * sizeof(char));
+            fixed (char* buffer = service)
+            {
+                if (GetDevNodeProperty(node, serviceProperty, out var type, buffer, ref length, 0) != 0 ||
+                    type != 1 || length != ("usbip2_ude".Length + 1) * sizeof(char))
+                    continue;
+            }
+            if (service[.."usbip2_ude".Length].Equals("usbip2_ude", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
     private static string? ReadProductHardwareId(ReadOnlySpan<char> deviceId)
     {
         var vendor = deviceId.IndexOf("_VID&", StringComparison.OrdinalIgnoreCase);
@@ -79,6 +107,8 @@ internal readonly partial record struct AudioRenderEndpoint(
     [LibraryImport("cfgmgr32.dll")]
     private static partial uint CM_Get_Parent(out uint parent, uint node, uint flags);
 
+    [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_Registry_PropertyW")]
+    private static unsafe partial uint GetDevNodeProperty(uint node, uint property, out uint type, char* buffer, ref uint length, uint flags);
     [LibraryImport("cfgmgr32.dll", EntryPoint = "CM_Get_Device_IDW")]
     private static unsafe partial uint CM_Get_Device_ID(uint node, char* buffer, uint size, uint flags);
 }
