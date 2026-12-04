@@ -20,6 +20,8 @@ internal static class HeadTrackingPoseChecks
         VerifyRecenterBetweenRadioReports();
         VerifyGyroDrift();
         VerifyInterruptedBiasWindow();
+        VerifyNaturalHold();
+        VerifySparseDeadline();
         var pose = new HeadTrackingPose();
         var changes = 0;
         pose.SampleChanged += () => changes++;
@@ -242,6 +244,100 @@ internal static class HeadTrackingPoseChecks
         Check(pose.TryGetOrientation(At(time), out var head), "expected a live orientation");
         var forward = Vector3.Transform(Vector3.UnitZ, head);
         return MathF.Atan2(forward.X, forward.Z) * 180 / MathF.PI;
+    }
+
+    private static void VerifyNaturalHold()
+    {
+        foreach (var intervals in new[] { new[] { 17, 26, 13, 19, 42, 18 }, new[] { 81, 19, 337, 76, 35, 155, 44 } })
+        {
+            var pose = new HeadTrackingPose(calibrateHeadingBias: true);
+            long firstBlend = -1;
+            float previousReference = 0, largestStep = 0, finalYaw = 0;
+            // Same physical yaw, with breathing, tilt, roll and occasional radio batching.
+            // The first active pose establishes the origin; standing still to calibrate is optional.
+            pose.Update(Quaternion.Identity, At(0));
+            const int turnEnd = 300;
+            for (int time = 15; time <= turnEnd; time += 15)
+                pose.Update(Sensor(60f * time / turnEnd, 0, 0), At(time));
+            int packet = 0, next = turnEnd, lastPacket = turnEnd;
+            float lastMeasured = 60;
+            for (int t = turnEnd; t <= turnEnd + 10_000; t += 10)
+            {
+                if (t >= next)
+                {
+                    var seconds = (t - turnEnd) * .001f;
+                    var yaw = 60f + 1.65f * MathF.Sin(3.9f * seconds) + .55f * MathF.Sin(11.5f * seconds);
+                    var raw = Sensor(yaw, 2.7f * MathF.Sin(4.2f * seconds), 5f * MathF.Sin(1.05f * seconds));
+                    pose.Update(raw, At(t));
+                    lastPacket = t;
+                    lastMeasured = yaw;
+                    next += intervals[packet++ % intervals.Length];
+                }
+                var audible = ReadYaw(pose, t);
+                var reference = lastMeasured - audible;
+                if (reference > 1 && firstBlend < 0) firstBlend = t - turnEnd;
+                largestStep = Math.Max(largestStep, Math.Abs(reference - previousReference));
+                previousReference = reference;
+                finalYaw = audible;
+            }
+            Console.WriteLine($"Natural hold, max packet spacing {intervals.Max()}ms: first center change >1° at {firstBlend}ms, audible yaw at 10s {finalYaw:F2}°, maximum 10ms reference step {largestStep:F2}°.");
+            Check(firstBlend is >= 6950 and < 7440 && Math.Abs(finalYaw) < 3.2 && largestStep < 1.35,
+                "Natural tilt and brief radio batches must permit a smooth seven-second recenter");
+            pose.Update(Sensor(-22, 0, 0), At(lastPacket + 505));
+            Check(Math.Abs(ReadYaw(pose, lastPacket + 505) + 82) < 2,
+                "A new opposite turn immediately uses the held side as the center");
+        }
+
+        // A slow deliberate turn can contain the same breathing and radio jitter.
+        // Once the earbuds have measured the stationary gyro bias it must stay audible.
+        var turning = new HeadTrackingPose(calibrateHeadingBias: true);
+        for (int t = 0; t <= 3000; t += 20) turning.Update(Quaternion.Identity, At(t));
+        float maxReference = 0;
+        var random = new Random(530);
+        for (int t = 3020; t <= 32700; t += random.Next(17, 74))
+        {
+            var elapsed = (t - 3000) * .001f;
+            var actual = 35 + .35f * elapsed + .45f * MathF.Sin(3.9f * elapsed);
+            turning.Update(Sensor(actual, 1.5f * MathF.Sin(4.2f * elapsed), 3.3f * MathF.Sin(1.09f * elapsed)), At(t));
+            maxReference = Math.Max(maxReference, Math.Abs(ReadYaw(turning, t) - actual));
+        }
+        Console.WriteLine($"Held-direction gate during .35°/s intentional turn: maximum recenter error {maxReference:F2}°.");
+        Check(maxReference < .15f, "a sustained slow turn with natural tilt and radio jitter must not become a new center");
+
+        static Quaternion Sensor(float yaw, float pitch, float roll)
+        {
+            const float radians = MathF.PI / 180;
+            var listener = Quaternion.CreateFromYawPitchRoll(yaw * radians, pitch * radians, roll * radians);
+            return new(listener.Z, -listener.X, -listener.Y, listener.W);
+        }
+    }
+
+    private static void VerifySparseDeadline()
+    {
+        var pose = new HeadTrackingPose();
+        var heldSide = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 3);
+        pose.Update(Quaternion.Identity, At(0));
+        pose.Update(heldSide, At(300));
+        for (var t = 620; t < 7000; t += 320) pose.Update(heldSide, At(t));
+        pose.Update(heldSide, At(7020));
+        Check(Math.Abs(ReadYaw(pose, 7299) - 60) < .001 && Math.Abs(ReadYaw(pose, 7300) - 60) < .001,
+            "a known sparse stream must preserve the direction through seven seconds exactly");
+        var gliding = ReadYaw(pose, 7330);
+        Check(gliding is > 59.90f and < 59.96f,
+            "the center must start gliding at seven seconds even between measured sparse packets");
+        pose.Update(heldSide, At(7340));
+        pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4), At(7350));
+        var reversed = ReadYaw(pose, 7350);
+        for (var t = 7370; t <= 14320; t += 20)
+            pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4), At(t));
+        Check(Math.Abs(ReadYaw(pose, 14320) - reversed) < .001,
+            "a genuinely new direction always needs its own full hold before shifting the reference again");
+        for (var t = 14330; t <= 16010; t += 20)
+            pose.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4), At(t));
+        var smallTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 41 * MathF.PI / 180);
+        for (var t = 16020; t <= 25000; t += 20) pose.Update(smallTurn, At(t));
+        Check(Math.Abs(ReadYaw(pose, 25000)) < .05,
+            "a new smaller held turn must also become the center after a completed large turn");
     }
 
     private static void VerifyInterruptedBiasWindow()

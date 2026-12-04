@@ -159,8 +159,14 @@ public sealed class HeadTrackingPose
     {
         private const double HoldSeconds = 7;
         private const double TransitionSeconds = 1.5;
-        private static readonly float MinHoldDot = MathF.Cos(2f * MathF.PI / 360); // 2 degrees from the anchor
-        private Quaternion _anchor, _average, _from, _target;
+        private const double MaxCorroboratedGapSeconds = .55;
+        // A person holding a direction still breathes, nods and shifts their head.
+        // Use the uncompromised raw pose for sound; only the hold detector averages it.
+        private static readonly float MaxPostureOffset = MathF.Pow(MathF.Sin(7 * MathF.PI / 360), 2);
+        private static readonly float MaxSettledOffset = MathF.Pow(MathF.Sin(1.65f * MathF.PI / 360), 2);
+        private static readonly float MaxStepOffset = MathF.Pow(MathF.Sin(3.5f * MathF.PI / 360), 2);
+        private Quaternion _anchor, _average, _recent, _previousPose, _from, _target;
+        private double _trustedGap = MaxHoldGapSeconds;
         private long? _heldSince;
         private bool _shifting;
         private long _glideStartedAt;
@@ -171,15 +177,18 @@ public sealed class HeadTrackingPose
         {
             _heldSince = null;
             _shifting = false;
+            _trustedGap = MaxHoldGapSeconds;
         }
 
         internal Quaternion ReadInverse(long presentationTime, long lastSample)
         {
+            var trustedUntil = lastSample + (long)(_trustedGap * Stopwatch.Frequency);
+            var renderTime = Math.Min(presentationTime, trustedUntil);
+            if (!_shifting && _heldSince is long since && renderTime - since >= HoldSeconds * Stopwatch.Frequency &&
+                ForwardOffsetSquared(_anchor, _recent) <= MaxSettledOffset)
+                StartGlide(since);
             if (_shifting)
-            {
-                var trustedUntil = lastSample + (long)(MaxHoldGapSeconds * Stopwatch.Frequency);
-                Advance(Math.Min(presentationTime, trustedUntil));
-            }
+                Advance(renderTime);
             return _inverse;
         }
 
@@ -188,37 +197,80 @@ public sealed class HeadTrackingPose
             // The first bias estimate can explain motion which reset the
             // anchor during this very hold. Credit only the continuous samples
             // that actually match that rate, without moving the audible center.
-            if (stableSince is long verified && _heldSince > verified)
+            if (stableSince is long verified && !_shifting)
             {
                 _heldSince = verified;
-                _anchor = _average = pose;
-                _shifting = false;
+                _anchor = _average = _recent = pose;
             }
-            if (_heldSince is not { } since || interval > MaxHoldGapSeconds || MathF.Abs(Quaternion.Dot(_anchor, pose)) < MinHoldDot)
+            // Corroborating measurements on either side of a short radio batch
+            // preserve the candidate. A longer hole has no evidence of a hold.
+            var since = _heldSince.GetValueOrDefault(timestamp);
+            var held = Stopwatch.GetElapsedTime(since, timestamp).TotalSeconds;
+            // A distinct, fast step starts its own countdown even if the old
+            // direction was just about to qualify. A latched center can also
+            // reacquire a smaller new direction after its glide is complete.
+            var changed = interval <= .1 && ForwardOffsetSquared(_previousPose, pose) > MaxStepOffset;
+            _previousPose = pose;
+            var leftCenter = _shifting && _inverse == _target && ForwardOffsetSquared(_average, pose) > MaxSettledOffset;
+            if (_heldSince is null || interval > MaxCorroboratedGapSeconds || changed || leftCenter ||
+                ForwardOffsetSquared(_anchor, pose) > MaxPostureOffset)
             {
                 _heldSince = timestamp;
-                _anchor = _average = pose;
+                _anchor = _average = _recent = pose;
                 _shifting = false;
+                _trustedGap = MaxHoldGapSeconds;
                 return;
             }
 
-            var held = Stopwatch.GetElapsedTime(since, timestamp).TotalSeconds;
-            if (held <= HoldSeconds)
-            {
-                if (interval > 0)
-                    _average = Quaternion.Lerp(_average, pose, (float)(interval / held));
-                return;
-            }
-
+            // Only already corroborated spacing extends how far the presentation
+            // clock can advance unaided. A sudden outage still freezes the reference.
+            var unobservedTicks = (long)(Math.Max(0, interval - _trustedGap) * Stopwatch.Frequency);
+            _trustedGap = Math.Clamp(Math.Max(_trustedGap - .03 * interval, interval + .025),
+                MaxHoldGapSeconds, MaxCorroboratedGapSeconds);
             if (!_shifting)
             {
-                _from = _inverse;
-                _target = Quaternion.Conjugate(_average);
-                _glideStartedAt = since + (long)(HoldSeconds * Stopwatch.Frequency);
-                _advancedAt = _glideStartedAt;
-                _shifting = true;
+                if (interval > 0)
+                {
+                    if (held <= 1.4)
+                        _anchor = Quaternion.Lerp(_anchor, pose, (float)Math.Min(1, interval / held));
+                    _recent = Quaternion.Lerp(_recent, pose, (float)(interval / (.9 + interval)));
+                    _average = held <= .5 ? pose : Quaternion.Lerp(_average, pose, (float)Math.Min(1, interval / (held - .5)));
+                }
+                if (held < HoldSeconds) return;
+                // Compare early and late posture averages so a deliberate slow
+                // turn doesn't appear stationary merely because each step is small.
+                if (ForwardOffsetSquared(_anchor, _recent) > MaxSettledOffset)
+                {
+                    _heldSince = timestamp;
+                    _anchor = _average = _recent = pose;
+                    return;
+                }
+                StartGlide(since);
+            }
+            if (unobservedTicks > 0)
+            {
+                // Presentation only interpolated through the trusted part of a gap.
+                // Continue from there on the first new packet without catching up in one frame.
+                _glideStartedAt += Math.Min(unobservedTicks, Math.Max(0, timestamp - _glideStartedAt));
             }
             Advance(timestamp);
+        }
+
+        private static float ForwardOffsetSquared(Quaternion from, Quaternion to)
+        {
+            // For a relative unit quaternion this is sin²(θ/2) between its two
+            // forward vectors. Roll about the direction of gaze leaves it unchanged.
+            var delta = Quaternion.Conjugate(from) * to;
+            return delta.X * delta.X + delta.Y * delta.Y;
+        }
+
+        private void StartGlide(long since)
+        {
+            _from = _inverse;
+            _target = Quaternion.Conjugate(_average);
+            _glideStartedAt = since + (long)(HoldSeconds * Stopwatch.Frequency);
+            _advancedAt = _glideStartedAt;
+            _shifting = true;
         }
 
         private void Advance(long timestamp)
