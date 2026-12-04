@@ -94,11 +94,23 @@ try
     var spatialRecenter = args.Contains("--spatial-recenter");
     var spatialSoak = spatialOutput && args.Contains("--soak");
     var liveHold = spatialOutput && args.Contains("--live-hold");
-    Signal.Write(main, true, true, repetitions: spatialSoak ? 4 : liveHold ? 2 : 1, steadyProbe: spatialOutput || spatialRecenter);
+    var airPodsPlayback = Array.IndexOf(args, "--airpods-spatial-render");
+    Signal.Write(main, true, true, repetitions: spatialSoak || airPodsPlayback >= 0 ? 4 : liveHold ? 2 : 1, steadyProbe: spatialOutput || spatialRecenter || airPodsPlayback >= 0 || args.Contains("--airpods-native-baseline"));
     Signal.Write(vocal, true, false);
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (args.Contains("--airpods-native-baseline"))
+    {
+        await AirPodsPlaybackChecks.VerifyNativeStereoAsync(player, main);
+        return;
+    }
+    if (airPodsPlayback >= 0)
+    {
+        if (airPodsPlayback + 1 >= args.Length) throw new ArgumentException("Missing the test pipe ID.");
+        await AirPodsPlaybackChecks.Run(player, main, args[airPodsPlayback + 1]);
+        return;
+    }
     if (spatialRecenter)
     {
         await SpatialRecenteringChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--uneven-hold"));

@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Mizon.Windows.Services;
+using Mizon.Windows.Services.AirPods;
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -25,6 +26,7 @@ internal static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length != 0 && args[0] == AirPodsRadioRecovery.Switch) return AirPodsRadioRecovery.Run(args);
         WinRT.ComWrappersSupport.InitializeComWrappers();
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
         _instance = AppInstance.FindOrRegisterForKey("Mizon.MainWindow");

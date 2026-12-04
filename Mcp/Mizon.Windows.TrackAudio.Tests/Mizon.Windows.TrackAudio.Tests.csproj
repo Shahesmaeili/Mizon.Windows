@@ -9,6 +9,7 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Services/AirPods/AirPodsHeadMotion.cs;../../Services/AirPods/AirPodsAapProtocol.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Controls/MorphingGeometryTransition.cs;../../Services/MusicTransportMotion.cs;../../ViewModels/MusicPageViewModel.Transport.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />

@@ -81,3 +81,50 @@ The app's release path still requires a design for radio ownership and
 recovery. The modified radio depends on the relay process while it is bound
 to WinUSB. Exiting that process removes the virtual radio, and a process
 that terminates unexpectedly cannot restore its own device binding.
+
+## Mizon entry point and process-termination recovery
+
+The Mizon executable handles its scoped AirPods recovery mode before single-instance
+registration and WinUI initialization. The mode binds a recovery lease to a live
+instance of the same executable, the same Windows session, and the original
+process creation time. Before acknowledging readiness, it identifies the exact
+physical Intel 8087:0026 adapter and snapshots the installed Bluetooth INF. Its
+recovery path runs on owner-process exit (including forced termination) or an
+orderly release. Restore selects the original INF and checks the resulting
+driver, Bluetooth setup class, and started state. It runs with administrator
+rights, and does not install a user-mode Windows service. No app startup path
+enables takeover automatically.
+
+The .NET 11 NativeAOT recovery fixture compiled the production recovery and PnP
+sources. It rebound the selected Intel adapter to WinUSB, forcibly terminated
+only its owner process, and verified restoration to BTHUSB with the original INF
+and a healthy device. The installed Mizon session was left running. The worktree
+had insufficient space for a full build on D:, so the WinUI Debug x64 build was
+verified in an isolated checkout on C:.
+
+## AirPods Pro 2 USB-C and player verification
+
+- The codec fixture checks exact left/right/case charge, truncation,
+  preservation of the case observation time, and listening-mode acknowledgments.
+  The existing stereo DSP fixture passed as well.
+- The live USB/IP fixture received 853 decoded orientations (71 with movement)
+  and confirmed a listening-mode change. Both earbuds reported exact charge.
+  A live case percentage was available in the prior open-case run.
+- A player check linked the production Mizon AudioPlayerService and delivered
+  live motion frames from the paired AirPods to its fixture. On the first run,
+  starting the AudioGraph failed with AUDCLNT_E_RESOURCES_INVALIDATED
+  (0x88890026). The retry, which selected the stereo endpoint after the first
+  motion reading, could not obtain a usable AirPods stereo endpoint in time.
+- The same Mizon player rendered to those AirPods on the original Windows
+  driver. The process-loopback capture measured 1,505 ms of stereo playback
+  with no silent or missing PCM interval on the native path.
+- After each temporary test, the original Intel driver was verified and the
+  temporary USB/IP packages were removed. The live test transport used
+  upstream C# sources in a private fixture outside the repository. No WPods
+  Windows service, test-signing, unpairing, or removal of hidden Bluetooth audio
+  endpoints was used.
+
+Normal app battery, ANC, and spatial controls are pending the in-process radio
+transport and an end-to-end pass with stereo output active on the virtual radio.
+The published checkpoint contains the recovery entry point, packet codecs and
+verification fixture; it does not advertise any new AirPods controls via UI or MCP.

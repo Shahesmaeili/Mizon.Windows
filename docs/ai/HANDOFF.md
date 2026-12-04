@@ -36,7 +36,9 @@ for seven-second recentering with uneven motion reports. The
 [selected headset watch](tasks/2026-12-04-selected-headset-watch.md) describes
 how the selected device keeps reporting when the playback device menu closes.
 See the [AirPods and track contributors handoff](tasks/2026-12-04-windows-airpods.md)
-for the .NET-only AirPods BLE reader, supported telemetry and the Windows AAP boundary.
+for the AirPods BLE reader, the verified exact-driver recovery after process
+termination, paired-headset AAP results and the remaining USB/IP stereo playback
+blocker. The normal playback picker continues to use the Windows BLE path.
 The track insights panel shows daily, monthly and yearly view history and
 uses the same aggregate endpoint for listening patterns and comment totals.
 Each card opens a native detail flyout. See the [track insight handoff](tasks/2026-12-04-track-insights.md).

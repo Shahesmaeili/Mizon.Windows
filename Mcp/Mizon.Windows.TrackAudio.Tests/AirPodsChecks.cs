@@ -1,3 +1,4 @@
+using Mizon.Windows.Services.AirPods;
 using Mizon.Windows.Services;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
@@ -53,7 +54,31 @@ internal static class AirPodsChecks
         AirPodsDriver.AddIdentity(addresses, known, id);
         Require(!AirPodsDriver.IsSelected(addresses, known, id) &&
             !AirPodsDriver.IsSelected(addresses, known, Guid.Empty), "conflicting endpoint identity fails closed");
-        Console.WriteLine("AirPods model and art, BLE readings, absent data, exact paired identity and unavailable controls passed.");
+        CheckAap();
+        Console.WriteLine("AirPods model, BLE identity, exact AAP readings, case age, mode reports and unavailable controls passed.");
+    }
+
+    private static void CheckAap()
+    {
+        PlaybackAccessorySnapshot state = default;
+        ReadOnlySpan<byte> battery = [4, 0, 4, 0, 4, 0, 3, 2, 1, 84, 2, 1, 4, 1, 97, 0, 1, 8, 1, 43, 1, 1];
+        Require(AirPodsAapProtocol.TryReadStatus(battery, ref state, 123) &&
+            state is { Left.Charge: 97, Right.Charge: 84, CaseCharge: 43, CaseIsCharging: true, CaseObservedAt: 123 },
+            "AAP decodes exact and independently sourced left, right and charging case values");
+        var previous = state;
+        Require(!AirPodsAapProtocol.TryReadStatus(battery[..^2], ref state, 321) && state == previous,
+            "a truncated packet cannot change the confirmed headset state");
+        Require(AirPodsAapProtocol.TryReadStatus([4, 0, 4, 0, 4, 0, 1, 8, 1, 0, 4, 1], ref state, 321) &&
+            state is { CaseCharge: 43, CaseChargeIsLastKnown: true, CaseIsCharging: null, CaseObservedAt: 123 },
+            "an absent case cannot replace the saved percentage or its observation time");
+        var enabled = AirPodsAapProtocol.SetMode(HeadsetListeningMode.NoiseCancellation);
+        Require(enabled.AsSpan().SequenceEqual((ReadOnlySpan<byte>)[4, 0, 4, 0, 9, 0, 13, 2, 0, 0, 0]) &&
+            AirPodsAapProtocol.TryReadStatus(enabled, ref state, 456) &&
+            state is { ListeningMode: HeadsetListeningMode.NoiseCancellation, NoiseCancellation: true },
+            "ANC capability is confirmed by the matching AAP state shape");
+        Require(!AirPodsAapProtocol.TryReadStatus([4, 0, 4, 0, 9, 0, 13, 0xff], ref state, 456) &&
+            state.ListeningMode == HeadsetListeningMode.NoiseCancellation,
+            "an unknown mode cannot overwrite the last confirmed mode");
     }
 
     internal static async Task ReadLiveAsync()
