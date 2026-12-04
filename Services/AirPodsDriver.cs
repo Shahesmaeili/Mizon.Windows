@@ -40,9 +40,8 @@ internal sealed class AirPodsDriver(AirPodsModel model) : IPlaybackAccessoryDriv
         Volatile.Read(ref _active) is { } binding && binding.Container == container && binding.Model == model &&
         !binding.Session.Completion.IsCompleted ? binding.Session : null;
 
-    public IReadOnlyList<HeadsetListeningMode> ListeningModes =>
-        Volatile.Read(ref _active) is { } binding && binding.Model == model &&
-        binding.Session.Snapshot?.ListeningMode is not null ? NoiseModes : Array.Empty<HeadsetListeningMode>();
+    public IReadOnlyList<HeadsetListeningMode> GetListeningModes(Guid container) =>
+        GetSession(container)?.Snapshot?.ListeningMode is not null ? NoiseModes : Array.Empty<HeadsetListeningMode>();
 
     public bool CanTrackHeadMotion(PlaybackAccessorySnapshot? status, GalaxyBudsFinish? finish, string title) =>
         model == AirPodsModel.AirPodsPro2UsbC && status is { AirPodsMotionAvailable: true };

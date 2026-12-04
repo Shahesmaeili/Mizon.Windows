@@ -146,6 +146,7 @@ internal static class MizonAuthSchemas
             "allowDeviceSessionsRead" => "Independent consent to read aggregate signed-in device session status.",
             "allowHeadsetControl" => "Independent consent to change ANC on the connected headset selected in the open playback device picker.",
             "allowSpatialAudioControl" => "Independent consent to enable or disable head-tracked playback for the headset selected in the open device picker.",
+            "airPodsControlsConnection" => "Selected AirPods controls: available, connecting or connected. Driver setup requires confirmation on the Windows device.",
             "earbudSpatialAudioAvailable" => "The selected headset and the current application audio route support head tracking.",
             "earbudSpatialAudioEnabled" => "Mizon accepted the sensor and enabled its head-tracked renderer for this output.",
             "earbudSpatialAudioPending" => "The playback picker is waiting for its first valid head-motion sample.",

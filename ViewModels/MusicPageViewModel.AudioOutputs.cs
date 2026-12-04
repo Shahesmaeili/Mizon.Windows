@@ -33,6 +33,7 @@ public partial class MusicPageViewModel
     private CancellationTokenSource? _earbudCommand;
     private string? _preferredAudioDeviceId;
     private Guid? _preferredBluetoothContainer;
+    private AudioDeviceItemViewModel? _preparingAirPodsOutput;
     private (AudioDeviceItemViewModel Device, int Percentage)? _pendingEndpointVolume;
     private (AudioDeviceItemViewModel Device, int Percentage)? _writingEndpointVolume;
 
@@ -127,6 +128,7 @@ public partial class MusicPageViewModel
         _nextBluetoothRead = 0;
         _nextAccessoryRead = 0;
         _nextSelectedBluetoothRead = 0;
+        _preparingAirPodsOutput = null;
         SelectedAudioDevice = null;
         AudioDevices.Clear();
         _renderEndpoints.Clear();
@@ -173,7 +175,9 @@ public partial class MusicPageViewModel
     {
         var visible = _renderEndpoints.Values.Where(device => device.DeviceInformation.IsEnabled)
             .GroupBy(device => (device.Endpoint.BluetoothContainer, StandaloneId: device.Endpoint.BluetoothContainer is null ? device.Id : null))
-            .Select(group => group.FirstOrDefault(device => !device.Endpoint.IsHandsFree) ?? group.First())
+            .Select(group => group.FirstOrDefault(device => device == _preparingAirPodsOutput) ??
+                (IsPreparingAirPodsRoute ? group.FirstOrDefault(device => device.Endpoint is { UsesUsbIpRadio: true, IsHandsFree: false }) : null)
+                ?? group.FirstOrDefault(device => !device.Endpoint.IsHandsFree) ?? group.First())
             .ToHashSet();
         var changed = false;
         foreach (var device in AudioDevices.ToArray())
@@ -376,7 +380,7 @@ public partial class MusicPageViewModel
         {
             if (SelectedAudioDevice is not { AccessoryDetails: { NoiseCancellation: not null } status } device)
                 return EarbudNoiseWearRequirement.None;
-            if (device.Endpoint.AccessoryDriver?.ListeningModes.Count > 0) return EarbudNoiseWearRequirement.None;
+            if (device.ListeningModes.Count > 0) return EarbudNoiseWearRequirement.None;
             if (Environment.TickCount64 - device.AccessoryUpdatedAt >= BluetoothFreshnessMilliseconds)
                 return EarbudNoiseWearRequirement.WaitingForStatus;
             return GetEarbudNoiseWearRequirement(device, status);
@@ -405,7 +409,7 @@ public partial class MusicPageViewModel
     internal async Task<bool> SetSelectedEarbudNoiseCancellationAsync(bool enabled, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (SelectedAudioDevice?.Endpoint.AccessoryDriver?.ListeningModes.Count > 0)
+        if (SelectedAudioDevice?.ListeningModes.Count > 0)
             return await SetSelectedListeningModeAsync(enabled ? HeadsetListeningMode.NoiseCancellation : HeadsetListeningMode.Off, token);
         if (!CanSetSelectedEarbudNoiseCancellation(enabled) || _audioRenderLifetime is not { } lifetime ||
             SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { } driver, BluetoothContainer: Guid container } } selected)
@@ -445,7 +449,7 @@ public partial class MusicPageViewModel
             _earbudCommand is not null || _audioRenderLifetime is not { } lifetime ||
             SelectedAudioDevice is not { AccessoryDetails.ListeningMode: not null,
                 Endpoint: { BluetoothContainer: Guid container, AccessoryDriver: { } driver } } selected ||
-            !driver.ListeningModes.Contains(mode))
+            !selected.ListeningModes.Contains(mode))
             return false;
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
@@ -465,24 +469,58 @@ public partial class MusicPageViewModel
         }
     }
 
+    internal bool IsPreparingAirPodsRoute { get; set; }
+
+    internal async Task<bool> SelectPreparedAirPodsAsync(DeviceInformation output, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!IsPreparingAirPodsRoute || _audioRenderDeviceWatcher is null ||
+            AudioRenderEndpoint.Read(output) is not { UsesUsbIpRadio: true, IsHandsFree: false, AirPods: not null, BluetoothContainer: not null } endpoint)
+            return false;
+        if (!_renderEndpoints.TryGetValue(output.Id, out var item) || item.Endpoint != endpoint || !item.DeviceInformation.IsEnabled)
+        {
+            item = new() { Id = output.Id, Title = output.Name, DeviceInformation = output, Endpoint = endpoint };
+            _renderEndpoints[output.Id] = item;
+        }
+
+        _preparingAirPodsOutput = item;
+        try
+        {
+            ReconcileAudioDevices();
+            return await SelectAudioDeviceAsync(item, verifyGraph: true, token);
+        }
+        finally { _preparingAirPodsOutput = null; }
+    }
+
+    internal void RefreshAirPodsRoute()
+    {
+        IsPreparingAirPodsRoute = false;
+        CancelAccessoryWatch();
+        if (SelectedAudioDevice is null) SelectDefaultAudioDevice();
+        RefreshAccessoryIfDue();
+    }
+
     private void SelectDefaultAudioDevice()
     {
-        if (IsAudioDeviceSwitchPending || AudioDevices.Count == 0) return;
+        if (IsPreparingAirPodsRoute || IsAudioDeviceSwitchPending || AudioDevices.Count == 0) return;
         var device = FindAudioDevice(_preferredAudioDeviceId, _preferredBluetoothContainer);
         device ??= FindAudioDevice(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default)) ?? AudioDevices[0];
         _ = SelectAudioDeviceAsync(device);
     }
 
-    internal async Task<bool> SelectAudioDeviceAsync(AudioDeviceItemViewModel device)
+    internal async Task<bool> SelectAudioDeviceAsync(AudioDeviceItemViewModel device, bool verifyGraph = false,
+        CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         if (IsAudioDeviceSwitchPending || !AudioDevices.Contains(device)) return false;
-        if (SelectedAudioDevice == device) return true;
+        if (SelectedAudioDevice == device && !verifyGraph) return true;
         var watcher = _audioRenderDeviceWatcher;
         PendingAudioDevice = device;
         try
         {
             _earbudCommand?.Cancel();
             await _audioPlayerService.ChangeOutputDeviceAsync(device.DeviceInformation, device.Endpoint.BluetoothContainer.HasValue);
+            token.ThrowIfCancellationRequested();
             if (watcher != _audioRenderDeviceWatcher || !AudioDevices.Contains(device)) return false;
             _preferredAudioDeviceId = device.Id;
             _preferredBluetoothContainer = device.Endpoint.BluetoothContainer;
@@ -490,7 +528,7 @@ public partial class MusicPageViewModel
             RefreshOutputVolume(device);
             return true;
         }
-        catch (Exception error)
+        catch (Exception error) when (!token.IsCancellationRequested)
         {
             AppLog.Error("Unable to switch audio output from the music page.", error);
             return false;

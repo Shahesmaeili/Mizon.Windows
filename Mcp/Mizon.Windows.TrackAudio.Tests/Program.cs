@@ -14,6 +14,12 @@ if (args.Contains("--airpods-protocol"))
     return;
 }
 
+if (args.Contains("--render-clock"))
+{
+    await AirPodsPlaybackChecks.VerifyRenderClockAsync();
+    return;
+}
+
 if (args.Contains("--airpods-live"))
 {
     await AirPodsChecks.ReadLiveAsync();
@@ -435,7 +441,7 @@ try
         Signal.Write(silent, false, false);
         player.Volume = .6;
         await player.PlayAsync(silent);
-        var output = TestCapture.DeviceOutput(player);
+        var output = TestCapture.VolumeNode(player);
         Check(output.OutgoingGain < .15, "new playback starts near silence");
         await Task.Delay(150);
         Check(output.OutgoingGain is > 0 and < .6, "playback gain increases gradually");

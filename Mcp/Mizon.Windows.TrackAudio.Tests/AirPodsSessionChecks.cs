@@ -45,6 +45,10 @@ internal static class AirPodsSessionChecks
         transport.Input.Writer.TryWrite(AirPodsAapProtocol.SetMode(HeadsetListeningMode.NoiseCancellation));
         Check(await enable && session.Snapshot?.NoiseCancellation == true, "confirm ANC using the headset reply");
 
+        Check(driver.GetListeningModes(container).Contains(HeadsetListeningMode.NoiseCancellation) &&
+            driver.GetListeningModes(Guid.NewGuid()).Count == 0,
+            "a second pair of the same model never advertises the first pair's controls");
+
         var pose = new HeadTrackingPose();
         using var watchStop = CancellationTokenSource.CreateLinkedTokenSource(limit.Token);
         var watch = driver.WatchAsync(container, new Progress<PlaybackAccessorySnapshot>(), watchStop.Token, pose);
@@ -63,7 +67,7 @@ internal static class AirPodsSessionChecks
         await transport.Output.Reader.ReadAsync(limit.Token);
         transport.Input.Writer.TryComplete();
         Check(!await disable && session.Snapshot is null &&
-            await driver.ReadAsync(container, default, limit.Token) is null && driver.ListeningModes.Count == 0,
+            await driver.ReadAsync(container, default, limit.Token) is null && driver.GetListeningModes(container).Count == 0,
             "disconnect clears the app's accessory state and rejects an unconfirmed mutation");
         Console.WriteLine("AirPods session handshake, battery, confirmed ANC, physical-pose pipeline and disconnect checks passed.");
     }

@@ -177,3 +177,33 @@ The advanced session still needs a release transport and a green continuous
 stereo run through the production graph on USB/IP. The private physical test
 used an external C# source fixture and the Microsoft-signed kernel driver.
 The checkpoint remains on the feature branch pending that end-to-end result.
+
+## In-app radio evaluation
+
+The opt-in .NET 11 Debug build uses the same WinUI executable for its
+interactive radio lease and elevated recovery mode. It stages the pinned
+Microsoft-signed USB/IP packages and creates one temporary controller. Ordinary
+output selection, state reads and MCP calls do not request elevation. The
+normal release build keeps this opt-in path inactive. The private overlay is
+generated locally from the pinned GPL-3.0 WPods source. No upstream C# files
+from the overlay are distributed in this branch.
+
+The paired headset reached its virtual Windows A2DP endpoint in both packaged
+WinUI attempts. The first attempt failed during output selection, before AAP.
+The second connected the headset controls to the selected player output.
+The in-app playback measurement was interrupted. Continuous stereo, exact
+case charge, confirmed ANC changes and live head tracking in the same WinUI
+playback interval remain unverified. The first-run picker now prioritizes the
+exact prepared stereo endpoint ahead of other profiles in its device
+container. The Raw graph checks for clock progress before starting the track
+and reopens a stalled candidate. Existing observed quanta, stereo, seeking,
+fade and routing fixture results apply to the production-source tests.
+
+Read-only inspection of installed WPods 0.4.5 on the same host found
+`WPodsService` running under LocalSystem with an automatic start. The
+[upstream installer](https://github.com/FPNDev/wpods/blob/06671c10a2beb8c8179cb21a697dad31a618c5e8/installer/WPods.iss)
+requests administrative rights once. The service keeps the virtual radio
+alive independently of the visible app. The experimental Mizon path uses an
+interactive lease instead. It rejects a controller already present before
+provisioning any temporary drivers and does not register a persistent
+service. Installing both radio owners on one adapter is outside this test.

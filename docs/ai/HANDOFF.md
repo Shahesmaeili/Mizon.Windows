@@ -2,6 +2,15 @@
 
 Updated: 2026-12-04. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## AirPods USB/IP playback evaluation
+
+The private .NET 11 WinUI build can create a scoped USB/IP radio session,
+select the paired Pro 2 USB-C stereo endpoint and connect the AAP controls.
+The [hardware evaluation](tasks/2026-12-04-windows-airpods.md#in-app-radio-evaluation)
+records the two connection attempts, the stereo-selection fix and the remaining
+playback and installation checks. WPods and Mizon cannot share ownership of the
+same physical adapter.
+
 ## Track details audio
 
 Track details uses the native decoder clock for ordinary playback. Mixer stems

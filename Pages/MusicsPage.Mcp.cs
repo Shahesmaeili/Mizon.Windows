@@ -63,11 +63,15 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         EarbudSpatialAudioAvailable = ViewModel.IsEarbudSpatialAudioAvailable,
         EarbudSpatialAudioEnabled = ViewModel.IsEarbudSpatialAudioEnabled,
         EarbudSpatialAudioPending = ViewModel.IsEarbudSpatialAudioPending,
+        AirPodsControlsConnection = ViewModel.IsPreparingAirPodsRoute ? "connecting"
+            : Services.AirPods.AirPodsPlaybackRoute.IsConnectedOutput(ViewModel.SelectedAudioDevice?.Id) ? "connected"
+            : Services.AirPods.AirPodsPlaybackRoute.Available && ViewModel.SelectedAudioDevice?.Endpoint is
+                { AirPods: AirPodsModel.AirPodsPro2UsbC, UsesUsbIpRadio: false, IsHandsFree: false } ? "available" : null,
         PlaybackAccessoryModel = ViewModel.SelectedAudioDevice is { } accessory
             ? (accessory.ReportedEarbudFinish?.Model ?? accessory.AccessoryDetails?.Model)?.ToString() ??
                 (accessory.Endpoint.AirPods is { } apple ? AirPodsModels.Name(apple) : accessory.Endpoint.XboxModel?.ToString()) : null,
         HeadsetListeningMode = ViewModel.SelectedAudioDevice?.AccessoryDetails?.ListeningMode is { } currentMode ? DescribeListeningMode(currentMode) : null,
-        HeadsetListeningModes = ViewModel.SelectedAudioDevice?.Endpoint.AccessoryDriver?.ListeningModes.Select(DescribeListeningMode).ToArray() ?? [],
+        HeadsetListeningModes = ViewModel.SelectedAudioDevice?.ListeningModes.Select(DescribeListeningMode).ToArray() ?? [],
         PlaybackAccessoryFinish = ViewModel.SelectedAudioDevice is { Endpoint.AirPods: { } appleModel }
             ? AirPodsModels.KnownFinish(appleModel) : ViewModel.SelectedAudioDevice?.ReportedEarbudFinish?.ImageName,
         PlaybackDeviceListReady = ViewModel.IsAudioDeviceListReady,

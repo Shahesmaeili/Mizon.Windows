@@ -25,7 +25,7 @@ internal static partial class Program
     private static volatile bool _exiting;
 
     [STAThread]
-    public static int Main(string[] args) => args.Length != 0 && args[0] == AirPodsRadioRecovery.Switch
+    public static int Main(string[] args) => args.Length != 0 && args[0] is AirPodsRadioRecovery.Switch or AirPodsRadioRecovery.AcquireSwitch
         ? AirPodsRadioRecovery.Run(args)
         : RunShell(args);
 

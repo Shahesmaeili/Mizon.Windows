@@ -14,17 +14,21 @@ namespace Mizon.Windows.Services.AirPods;
 internal static class AirPodsRadioRecovery
 {
     internal const string Switch = "--airpods-radio-watch";
+    internal const string AcquireSwitch = "--airpods-radio-acquire";
     private const int InvalidArguments = 2;
     private const int RecoveryFailed = 3;
 
     internal static int Run(string[] args)
     {
-        if (args is not [Switch, var ownerText, var startedText, var leaseText, var deviceId] ||
+        if (args is not [Switch or AcquireSwitch, var ownerText, var startedText, var leaseText, var deviceId] ||
             !int.TryParse(ownerText, NumberStyles.None, CultureInfo.InvariantCulture, out var ownerId) || ownerId <= 0 ||
             !long.TryParse(startedText, NumberStyles.None, CultureInfo.InvariantCulture, out var started) ||
             !Guid.TryParseExact(leaseText, "N", out var lease) || lease == Guid.Empty ||
             !AirPodsRadioBinding.IsSupportedInstance(deviceId))
             return InvalidArguments;
+#if !MIZON_PRIVATE_AIRPODS_RADIO
+        if (args[0] == AcquireSwitch) return InvalidArguments;
+#endif
 
         try
         {
@@ -44,11 +48,24 @@ internal static class AirPodsRadioRecovery
             if (!TryAcquire(exclusive)) return InvalidArguments;
             try
             {
+                if (owner.HasExited || release.WaitOne(0)) return InvalidArguments;
                 var radio = AirPodsRadioBinding.Capture(deviceId);
                 using var ownerExited = new ProcessWaitHandle(owner.SafeHandle);
+#if MIZON_PRIVATE_AIRPODS_RADIO
+                using var provisioned = args[0] == AcquireSwitch ? PrepareController() : null;
+#endif
                 try
                 {
-                    if (owner.HasExited) return InvalidArguments;
+                    if (owner.HasExited || release.WaitOne(0)) return InvalidArguments;
+                    if (args[0] == AcquireSwitch)
+                    {
+                        using var prepared = EventWaitHandle.OpenExisting(PreparedName(lease));
+                        using var proceed = EventWaitHandle.OpenExisting(ProceedName(lease));
+                        prepared.Set();
+                        if (WaitHandle.WaitAny([ownerExited, release, proceed], TimeSpan.FromSeconds(30)) != 2) return 0;
+                        radio.UseWinUsb();
+                        if (owner.HasExited || release.WaitOne(0)) return 0;
+                    }
                     ready.Set();
                     WaitHandle.WaitAny([ownerExited, release]);
                 }
@@ -64,12 +81,12 @@ internal static class AirPodsRadioRecovery
         catch (Exception error) when (error is Win32Exception or InvalidOperationException or ArgumentException or
                                       IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
         {
-            AppLog.Information($"AirPods driver recovery ended ({error.GetType().Name}, 0x{error.HResult:X8}).");
+            Trace.TraceError($"AirPods driver recovery ended ({error.GetType().Name}, 0x{error.HResult:X8}).");
             return RecoveryFailed;
         }
     }
 
-    private sealed class ProcessWaitHandle : WaitHandle
+    internal sealed class ProcessWaitHandle : WaitHandle
     {
         internal ProcessWaitHandle(SafeProcessHandle process) =>
             SafeWaitHandle = new(process.DangerousGetHandle(), ownsHandle: false);
@@ -81,6 +98,12 @@ internal static class AirPodsRadioRecovery
         catch (AbandonedMutexException) { return true; }
     }
 
+#if MIZON_PRIVATE_AIRPODS_RADIO
+    private static IDisposable? PrepareController() =>
+        AirPodsDriverProvisioning.TryPrepare(out var cleanup) ? cleanup : throw new IOException("USB/IP driver preparation failed.");
+#endif
+    internal static string PreparedName(Guid lease) => $@"Local\Mizon.AirPods.Prepared.{lease:N}";
+    internal static string ProceedName(Guid lease) => $@"Local\Mizon.AirPods.Proceed.{lease:N}";
     internal static string ReadyName(Guid lease) => $@"Local\Mizon.AirPods.Ready.{lease:N}";
     internal static string ReleaseName(Guid lease) => $@"Local\Mizon.AirPods.Release.{lease:N}";
 }

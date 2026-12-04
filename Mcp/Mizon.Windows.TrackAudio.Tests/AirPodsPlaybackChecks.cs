@@ -13,6 +13,42 @@ using Windows.Storage;
 
 internal static partial class AirPodsPlaybackChecks
 {
+    internal static async Task VerifyRenderClockAsync()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var result = await AudioGraph.CreateAsync(new AudioGraphSettings(AudioRenderCategory.Media)
+            { DesiredRenderDeviceAudioProcessing = AudioProcessing.Raw });
+        if (result.Status != AudioGraphCreationStatus.Success)
+            throw new InvalidOperationException($"Raw graph creation failed: {result.Status}.", result.ExtendedError);
+        using var graph = result.Graph;
+        var rendered = await graph.CreateDeviceOutputNodeAsync();
+        if (rendered.Status != AudioDeviceNodeCreationStatus.Success)
+            throw new InvalidOperationException($"Raw output creation failed: {rendered.Status}.", rendered.ExtendedError);
+        using var output = rendered.DeviceOutputNode;
+        using var bus = graph.CreateSubmixNode();
+        bus.AddOutgoingConnection(output);
+
+        graph.Start();
+        var stalled = AudioPlayerService.IsRenderClockRunningAsync(graph, limit.Token);
+        await Task.Delay(TimeSpan.FromMilliseconds(450), limit.Token);
+        graph.Stop();
+        if (await stalled) throw new InvalidOperationException("A stalled decoder clock was marked ready.");
+
+        graph.Start();
+        if (!await AudioPlayerService.IsRenderClockRunningAsync(graph, limit.Token))
+            throw new InvalidOperationException("The live silent render clock was not recognized.");
+        graph.Stop();
+
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        try { await AudioPlayerService.IsRenderClockRunningAsync(graph, cancel.Token); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            Console.WriteLine("PASS silent render-clock readiness, mid-start stall, and cancellation on a real Raw graph.");
+            return;
+        }
+        throw new InvalidOperationException("Render-clock readiness ignored cancellation.");
+    }
+
     internal static async Task VerifyNativeStereoAsync(AudioPlayerService player, string track)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -275,7 +311,11 @@ internal static partial class AirPodsPlaybackChecks
             await Task.Delay(TimeSpan.FromSeconds(4), token);
             end = FixtureEarCapture.ClockMs;
             Console.WriteLine($"Player clock advanced {(player.Position - position).TotalMilliseconds:F0} ms, " +
-                $"render gain {TestCapture.DeviceOutput(player).OutgoingGain:F3}, graph rate {TestCapture.Graph(player).EncodingProperties.SampleRate}.");
+                $"completed quanta {TestCapture.Graph(player).CompletedQuantumCount}, endpoint gain {TestCapture.DeviceOutput(player).OutgoingGain:F3}, " +
+                $"graph rate {TestCapture.Graph(player).EncodingProperties.SampleRate}.");
+            if (Math.Abs(TestCapture.VolumeNode(player).OutgoingGain - player.Volume) > .001 ||
+                TestCapture.DeviceOutput(player).OutgoingGain != 1)
+                throw new InvalidDataException("Raw stereo did not apply volume on the playback bus.");
         }
         finally { stop.Cancel(); }
 

@@ -31,7 +31,7 @@ internal interface IPlaybackAccessoryDriver
     bool UsesLiveAccessoryStatus => HasSeparateEarbudBatteries;
     bool UsesSamsungCaseCache => false;
     bool CanTrackHeadMotion(PlaybackAccessorySnapshot? status, GalaxyBudsFinish? finish, string title) => false;
-    IReadOnlyList<HeadsetListeningMode> ListeningModes => Array.Empty<HeadsetListeningMode>();
+    IReadOnlyList<HeadsetListeningMode> GetListeningModes(Guid container) => Array.Empty<HeadsetListeningMode>();
     EarbudProductImages? GetProductImages(GalaxyBudsFinish? finish) => null;
     ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
         IProgress<PlaybackAccessorySnapshot>? progress = null);

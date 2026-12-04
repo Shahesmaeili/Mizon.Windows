@@ -556,6 +556,15 @@
                                                                 <ProgressRing x:Name="AudioOutputDiscoveryProgress" Width="18" Height="18" Margin="6"
                                                                               IsActive="False" Visibility="Collapsed"
                                                                               AutomationProperties.Name="{x:Bind Text('AudioOutputDiscovering', Localization.Revision), Mode=OneWay}"/>
+                                                                <Button x:Name="AirPodsRouteButton" Click="AirPodsRouteButton_Click" Visibility="Collapsed"
+                                                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                                        FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                        <ProgressRing x:Name="AirPodsRouteProgress" Width="16" Height="16" IsActive="False"
+                                                                                      Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw"/>
+                                                                        <TextBlock x:Name="AirPodsRouteLabel" VerticalAlignment="Center"/>
+                                                                    </StackPanel>
+                                                                </Button>
                                                                 <Grid x:Name="AudioOutputVolumeSection" Visibility="Collapsed" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Padding="8,6"
                                                                       BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
                                                                     <TextBlock Text="{x:Bind Text('AudioOutputVolumeLabel', Localization.Revision), Mode=OneWay}" FontSize="12" VerticalAlignment="Center"

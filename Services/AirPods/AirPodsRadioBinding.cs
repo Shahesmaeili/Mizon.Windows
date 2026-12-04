@@ -47,6 +47,26 @@ internal sealed unsafe partial class AirPodsRadioBinding
         return instance.Length > SupportedPrefix.Length;
     }
 
+    internal static string? FindPhysicalRadio(string endpointInstance)
+    {
+        if (LocateNode(out var node, endpointInstance, 0) != 0) return null;
+        Span<char> buffer = stackalloc char[200]; // MAX_DEVICE_ID_LEN
+        for (int depth = 0; depth < 12 && GetParent(out node, node, 0) == 0; depth++)
+        {
+            fixed (char* id = buffer)
+                if (GetDeviceId(node, id, (uint)buffer.Length, 0) != 0) return null;
+            int end = buffer.IndexOf('\0');
+            if (end < 0) return null;
+            if (!buffer[..end].StartsWith(SupportedPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var instance = new string(buffer[..end]);
+            // Virtual Bluetooth adapters with the same VID/PID have a different
+            // parent. Capture also verifies the native driver and healthy state.
+            _ = Capture(instance);
+            return instance;
+        }
+        return null;
+    }
+
     internal static AirPodsRadioBinding Capture(string instance)
     {
         if (!IsSupportedInstance(instance)) throw new ArgumentException("Unsupported Bluetooth adapter.");
@@ -68,7 +88,7 @@ internal sealed unsafe partial class AirPodsRadioBinding
     internal void UseWinUsb()
     {
         if (!IsOriginal()) throw new IOException("The adapter changed before WinUSB takeover.");
-        if (ApplyDriver("winusb.inf", UsbDeviceClass, DriverListClass) || NeedsActivation())
+        if (ApplyDriver(_instance, "winusb.inf", UsbDeviceClass, DriverListClass) || NeedsActivation())
             RestartPhysicalPort();
 
         var node = Locate(_instance);
@@ -87,7 +107,7 @@ internal sealed unsafe partial class AirPodsRadioBinding
             !string.Equals(current, NativeService, StringComparison.OrdinalIgnoreCase))
             throw new IOException("The adapter is using an unexpected driver.");
 
-        if (ApplyDriver(_originalInf, BluetoothClass, DriverListCompatible) || NeedsActivation())
+        if (ApplyDriver(_instance, _originalInf, BluetoothClass, DriverListCompatible) || NeedsActivation())
             RestartPhysicalPort();
         for (var attempt = 0; attempt < 20; attempt++)
         {
@@ -105,12 +125,12 @@ internal sealed unsafe partial class AirPodsRadioBinding
             string.Equals(GetString(node, DriverInf), _originalInf, StringComparison.OrdinalIgnoreCase);
     }
 
-    private bool ApplyDriver(string inf, Guid setupClass, uint listType)
+    private static bool ApplyDriver(string instance, string inf, Guid setupClass, uint listType)
     {
         using var devices = CreateDeviceInfoList(0, 0);
         Ensure(!devices.IsInvalid);
         var device = new DeviceInfo { Size = (uint)sizeof(DeviceInfo) };
-        Ensure(OpenDeviceInfo(devices, _instance, 0, 0, ref device));
+        Ensure(OpenDeviceInfo(devices, instance, 0, 0, ref device));
         var settings = new DeviceInstallParams { Size = (uint)sizeof(DeviceInstallParams) };
         Ensure(GetInstallParams(devices, ref device, ref settings));
         settings.Flags |= EnumerateSingleInf;

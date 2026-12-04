@@ -14,6 +14,9 @@ internal static class TestCapture
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_deviceOutputNode")]
     internal static extern ref AudioDeviceOutputNode DeviceOutput(AudioPlayerService player);
 
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_volumeNode")]
+    internal static extern ref IAudioNode VolumeNode(AudioPlayerService player);
+
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_spatialRenderer")]
     internal static extern ref HeadTrackedAudioRenderer? SpatialRenderer(AudioPlayerService player);
 

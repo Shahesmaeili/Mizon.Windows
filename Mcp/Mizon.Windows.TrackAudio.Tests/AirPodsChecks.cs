@@ -11,7 +11,7 @@ internal static class AirPodsChecks
         var id = Guid.NewGuid();
         var apple = AudioRenderEndpoint.FromParent(id, @"BTHENUM\device_VID&0001004C_PID&2024\example");
         Require(apple.AirPods == AirPodsModel.AirPodsPro2UsbC &&
-            apple.AccessoryDriver is { HasSeparateEarbudBatteries: true, ListeningModes.Count: 0 },
+            apple.AccessoryDriver is { HasSeparateEarbudBatteries: true } identified && identified.GetListeningModes(id).Count == 0,
             "USB-C Pro 2 identification without unavailable mode controls");
         var driver = apple.AccessoryDriver!;
         Require(!driver.CanTrackHeadMotion(default, null, "AirPods") &&

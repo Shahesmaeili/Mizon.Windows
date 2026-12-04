@@ -1,0 +1,27 @@
+<Project>
+  <!-- Optional local Debug evaluation of the pinned managed radio transport. -->
+  <PropertyGroup Condition="'$(MizonPrivateAirPodsSources)' != ''">
+    <DefineConstants>$(DefineConstants);MIZON_PRIVATE_AIRPODS_RADIO</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MizonPrivateAirPodsSources)' != ''">
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/HandsFreeAg.cs" Expected="23A95F3BA625586308CFBAEFDADF7F099B32E1FB06ECEC410A9ED6FC6BAA70A9" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/HciProxy.Avdtp.cs" Expected="F10BF04C169A1D0423C0CE118C0880BEB5BB3A80CA471CDF0EF6FDCA833BDB10" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/HciProxy.cs" Expected="B61C558C4D99CF7B7C59749706341CE4F1F46A424AB50D4AEC7DA7EF93B80C55" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/HciProxy.Voice.cs" Expected="2736CB39E2CE859CD824ACE1C91E4D0A161C7D46EF2D3F497C5112B81C9BF0CA" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/Protocol.cs" Expected="DE6984DE9951AD2AEA1B9CE6AB77A84FE3E474254C76945AC6064E9C4B3E3218" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/RadioLink.cs" Expected="27B98344ABE7C2C72E4A51C3EB738657B600097170290EE4F4DB1E8C548D890C" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/Rfcomm.cs" Expected="CCCDD79011293DE1B48FCB144C6C919319E15A9A2B8949F0AE93108BF8226098" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/UsbIp.cs" Expected="B0B562EAE88B97F9E0C6B222BF9A245777E0ABEFADDC54CBA603EE0694DA318E" />
+    <_PrivateRadioSource Include="$(MizonPrivateAirPodsSources)/WinUsb.cs" Expected="7268CCF142D6D0BB35064D71B7C5DA705FE5917893F58AD8CF33614628D8FBED" />
+    <Compile Include="@(_PrivateRadioSource)" Link="PrivateAirPods/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="VerifyPrivateAirPodsRadio" BeforeTargets="CoreCompile" Condition="'$(MizonPrivateAirPodsSources)' != ''">
+    <Error Condition="'$(Configuration)' != 'Debug' Or '$(GenerateAppxPackageOnBuild)' == 'true'"
+           Text="The AirPods hardware-evaluation build supports local unpackaged/loose Debug execution only." />
+    <GetFileHash Files="@(_PrivateRadioSource)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_CheckedRadioSource" />
+    </GetFileHash>
+    <Error Condition="'%(_CheckedRadioSource.FileHash)' != '%(_CheckedRadioSource.Expected)'"
+           Text="Unexpected private radio source %(_CheckedRadioSource.Filename). Run PreparePrivateRadio.ps1 with the pinned WPods checkout." />
+  </Target>
+</Project>

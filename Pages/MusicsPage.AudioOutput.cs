@@ -394,6 +394,10 @@ public sealed partial class MusicsPage
         }
 
         var musicId = MusicPublicId;
+        _airPodsRouteSetup?.Cancel();
+        if (!await Services.AirPods.AirPodsPlaybackRoute.StopForUserSelectionAsync(device.Id))
+            await ShowRadioRestoreFailureAsync();
+        if (!IsMusicDetailsActive || MusicPublicId != musicId) return;
         if (!await ViewModel.SelectAudioDeviceAsync(device) && IsMusicDetailsActive && MusicPublicId == musicId &&
             ViewModel.AudioDevices.Contains(device))
             ((App)Application.Current).Services.GetRequiredService<TeachingTipService>()

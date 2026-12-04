@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.Devices.Enumeration;
 using Windows.Media.Devices;
 
@@ -71,6 +73,26 @@ internal readonly partial record struct AudioRenderEndpoint(
     // raw path keeps those virtual AirPods endpoints on working stereo PCM.
     internal static bool RequiresRawAudioGraph(DeviceInformation endpoint) =>
         Read(endpoint) is { UsesUsbIpRadio: true, IsHandsFree: false, AirPods: not null };
+
+    internal static async Task<DeviceInformation?> GetDefaultUsbIpOutputAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            var id = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default);
+            if (string.IsNullOrEmpty(id)) return null;
+            var endpoint = await DeviceInformation.CreateFromIdAsync(id, EndpointProperties).AsTask(token);
+            return endpoint is not null && RequiresRawAudioGraph(endpoint) ? endpoint : null;
+        }
+        catch (Exception error) when (error is COMException or UnauthorizedAccessException or ArgumentException or
+                                      InvalidOperationException or System.IO.IOException)
+        {
+            // Metadata can disappear or be inaccessible while the default is
+            // changing. The native graph can still resolve the current default.
+            token.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
 
     private static unsafe bool IsUsbIpRadio(uint node)
     {

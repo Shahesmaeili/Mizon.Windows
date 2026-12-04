@@ -304,6 +304,7 @@ public partial class App : Application
     private void MainWindow_Closed(object sender, WindowEventArgs args)
     {
         _closing = true;
+        _ = global::Mizon.Windows.Services.AirPods.AirPodsPlaybackRoute.StopAsync();
         CancelResultActivation("unavailable", "The app has closed.");
         _deepLinkResults?.Dispose();
         _deepLinkResults = null;

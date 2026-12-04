@@ -55,6 +55,7 @@ public sealed record McpMusicDetailsState
     public bool EarbudSpatialAudioAvailable { get; init; }
     public bool EarbudSpatialAudioEnabled { get; init; }
     public bool EarbudSpatialAudioPending { get; init; }
+    public string? AirPodsControlsConnection { get; init; }
     public string? PlaybackAccessoryModel { get; init; }
     public string? PlaybackAccessoryFinish { get; init; }
     public bool PlaybackDeviceListReady { get; init; }

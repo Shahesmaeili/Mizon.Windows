@@ -187,6 +187,7 @@ namespace Mizon.Windows.Pages
 
         protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs args)
         {
+            _airPodsRouteSetup?.Cancel();
             TrackInsights.Detach();
             CancelCommentNavigation();
             ResetCoverPreview();

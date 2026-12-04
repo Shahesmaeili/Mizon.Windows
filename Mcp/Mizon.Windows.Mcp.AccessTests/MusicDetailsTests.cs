@@ -36,7 +36,11 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails is { MixerAvailable: true, MixerEnabled: true,
                 MixerActive: true, MixerLoading: false, MixerBalance: 100, WaveformCommentCount: 1 },
                 "The existing track read grant exposes the active mix and confirmed comment count");
-            await host.Ui(() => host.MusicDetailsPage.Loading = true);
+            await host.Ui(() => host.MusicDetailsPage.AirPodsConnected = true);
+            Assert((await peer.Call("get_music_details")).MusicDetails?.AirPodsControlsConnection == "connected",
+                "The approved track reader can observe an existing accessory connection");
+            Assert(!(await peer.Call("start_airpods_radio")).Success, "An MCP read grant cannot request Windows driver takeover");
+            await host.Ui(() => { host.MusicDetailsPage.AirPodsConnected = false; host.MusicDetailsPage.Loading = true; });
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { MetadataLoading: true, WaveformLoading: true, WaveformCommentsLoading: true, MetadataLoadFailed: false },
                 "Approved readers can distinguish pending track, waveform and comment data");
@@ -355,6 +359,7 @@ internal static partial class Program
         public bool Loading { get; set; }
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
+        public bool AirPodsConnected { get; set; }
         public bool XboxAttached { get; set; }
         public bool? DeviceIsCharging { get; set; }
         public bool? CaseIsCharging { get; set; }
@@ -404,6 +409,7 @@ internal static partial class Program
             EarbudNoiseCancellationWearRequirement = NoiseWearRequirement,
             EarbudNoiseCancellationPending = AudioCommandPending,
             EarbudSpatialAudioAvailable = HeadphonesAttached,
+            AirPodsControlsConnection = AirPodsConnected ? "connected" : null,
             EarbudSpatialAudioEnabled = SpatialAudio,
             PlaybackAccessoryModel = HeadphonesAttached ? "Buds3" : null,
             PlaybackAccessoryFinish = HeadphonesAttached ? "Buds3White" : null,
