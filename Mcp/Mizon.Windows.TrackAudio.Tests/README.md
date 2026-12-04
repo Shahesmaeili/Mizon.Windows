@@ -41,10 +41,20 @@ acoustic latency at the wearer's ears require separate hardware measurement.
 Run `--spatial-recenter` to measure the seven-second hold, the audible
 transition, continued center stability and a turn relative to the new center.
 Add `--buds-output` to run it specifically on the connected earbuds.
+Add `--uneven-hold` for small heading, pitch and roll changes with intermittent
+320 ms gaps in motion reports. To test the wearer's actual motion instead,
+run `--spatial-output-pcm --buds-output --live-hold` with the wearer's agreement
+and the sensor available. After the probe starts playing, let it establish a
+baseline for at least one second, turn to one side and hold through the end.
+It compares the energy at each ear before the turn, during it and after the
+seven-second hold and smooth return. This procedure applies to measurement;
+ordinary playback establishes its reference automatically at any heading.
 `--spatial-fidelity --buds-output` compares centered stereo with ordinary
 playback on each channel and at four test frequencies.
 `--spatial-headroom --buds-output` checks small and wide turns, tilt,
 direction changes near the thresholds and peak levels at a low fixture volume.
 `--spatial-stall --buds-output` withholds spatial frames for 320 ms three
-times, twice during contention for the player lock. A changing test tone
-identifies both silence and replay of stale audio.
+times, twice during contention for the player lock, and then injects nine
+short interruptions separated by brief recoveries. A changing test tone
+detects both silence and replay of stale audio. The balance between channels
+also identifies repeated switches between the fallback and directional sound.

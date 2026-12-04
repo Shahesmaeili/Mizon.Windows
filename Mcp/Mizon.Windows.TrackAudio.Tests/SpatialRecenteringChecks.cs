@@ -3,7 +3,7 @@ using Mizon.Windows.Services;
 
 internal static class SpatialRecenteringChecks
 {
-    internal static async Task Run(AudioPlayerService player, string track, bool useBuds)
+    internal static async Task Run(AudioPlayerService player, string track, bool useBuds, bool unevenHold)
     {
         var device = await SpatialEarChecks.SelectOutput(useBuds);
         await player.ChangeOutputDeviceAsync(device, useBuds);
@@ -26,7 +26,7 @@ internal static class SpatialRecenteringChecks
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
             player.Volume = .06;
             started = await Hold(pose, 35, 1000);
-            turned = await Hold(pose, 95, 12500);
+            turned = await Hold(pose, 95, 12500, unevenHold);
             returned = await Hold(pose, 35, 800);
             ended = FixtureEarCapture.ClockMs;
             await Task.Delay(150);
@@ -70,7 +70,7 @@ internal static class SpatialRecenteringChecks
         SpatialEarChecks.CheckContinuity(packets, started + 450, ended - 30);
     }
 
-    private static double Balance(List<EarPower> packets, double start, double end)
+    internal static double Balance(List<EarPower> packets, double start, double end)
     {
         var window = packets.Where(p => p.StartMs >= start && p.StartMs + p.DurationMs <= end).ToArray();
         if (window.Sum(p => p.DurationMs) < (end - start) * .65)
@@ -81,14 +81,32 @@ internal static class SpatialRecenteringChecks
         return 10 * Math.Log10(left / right);
     }
 
-    private static async Task<double> Hold(HeadTrackingPose pose, float degrees, int durationMs)
+    private static async Task<double> Hold(HeadTrackingPose pose, float degrees, int durationMs, bool uneven = false)
     {
         var sensor = SensorAt(degrees);
         var start = FixtureEarCapture.ClockMs;
+        var nextBurst = 1600d;
         do
         {
+            var elapsed = FixtureEarCapture.ClockMs - start;
+            if (uneven)
+            {
+                // Keep facing right while breathing and shifting the earbud
+                // orientation. All three axes carry motion throughout the hold.
+                const float rad = MathF.PI / 180;
+                var heading = degrees + .55f * (float)Math.Sin(elapsed * .006);
+                var tilt = Quaternion.CreateFromYawPitchRoll(
+                    3.2f * rad * (float)Math.Sin(elapsed * .0033),
+                    2.8f * rad * (float)Math.Sin(elapsed * .0045), 0);
+                sensor = SensorAt(heading) * tilt;
+            }
             pose.Update(sensor);
-            await Task.Delay(10);
+            if (uneven && elapsed >= nextBurst)
+            {
+                nextBurst += 1600;
+                await Task.Delay(320);
+            }
+            else await Task.Delay(10);
         } while (FixtureEarCapture.ClockMs - start < durationMs);
         return start;
     }

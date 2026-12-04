@@ -81,14 +81,15 @@ try
     var spatialOutput = args.Contains("--spatial-output-pcm");
     var spatialRecenter = args.Contains("--spatial-recenter");
     var spatialSoak = spatialOutput && args.Contains("--soak");
-    Signal.Write(main, true, true, repetitions: spatialSoak ? 4 : 1, steadyProbe: spatialOutput || spatialRecenter);
+    var liveHold = spatialOutput && args.Contains("--live-hold");
+    Signal.Write(main, true, true, repetitions: spatialSoak ? 4 : liveHold ? 2 : 1, steadyProbe: spatialOutput || spatialRecenter);
     Signal.Write(vocal, true, false);
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
     if (spatialRecenter)
     {
-        await SpatialRecenteringChecks.Run(player, main, args.Contains("--buds-output"));
+        await SpatialRecenteringChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--uneven-hold"));
         return;
     }
     if (args.Contains("--spatial-stall"))
@@ -108,7 +109,7 @@ try
     }
     if (spatialOutput)
     {
-        await SpatialEarChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--live-sensor"), spatialSoak);
+        await SpatialEarChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--live-sensor") || liveHold, spatialSoak, liveHold);
         return;
     }
     if (args.Contains("--head-tracked-audio") || args.Contains("--buds-head-tracking"))

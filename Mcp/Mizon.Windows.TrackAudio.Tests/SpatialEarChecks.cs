@@ -209,7 +209,7 @@ internal static class SpatialEarChecks
     private readonly record struct PoseInterval(float Degrees, double Start, double End);
     private static readonly Quaternion BudMount = Quaternion.CreateFromYawPitchRoll(.57f, -.72f, 1.21f);
 
-    internal static async Task Run(AudioPlayerService player, string track, bool useBuds, bool useLiveSensor, bool soak)
+    internal static async Task Run(AudioPlayerService player, string track, bool useBuds, bool useLiveSensor, bool soak, bool liveHold)
     {
         var selected = await SelectOutput(useBuds || useLiveSensor);
 
@@ -235,6 +235,7 @@ internal static class SpatialEarChecks
         var recording = FixtureEarCapture.Start(ready, stop.Token);
         List<PoseInterval> holds = [];
         List<EarPower> packets;
+        double? wearerTurn = null;
         double start, end;
         try
         {
@@ -242,7 +243,12 @@ internal static class SpatialEarChecks
             // Low, fixed fixture gain; the synthetic WAV has about -20 dBFS RMS.
             player.Volume = 0.06;
             start = FixtureEarCapture.ClockMs;
-            if (useLiveSensor)
+            if (liveHold)
+            {
+                var activePose = TestCapture.ActivePose(player) ?? throw new InvalidOperationException("Missing live head pose.");
+                wearerTurn = await ObserveWearerHold(activePose, start);
+            }
+            else if (useLiveSensor)
             {
                 var activePose = TestCapture.ActivePose(player) ?? throw new InvalidOperationException("Missing live head pose.");
                 int fresh = 0, polls = 0;
@@ -269,7 +275,37 @@ internal static class SpatialEarChecks
             finally { playback.SetHeadTracking(selected.Id, null); }
         }
         CheckContinuity(packets, start + 300, end - 20);
+        if (wearerTurn is double turned)
+        {
+            var baseline = SpatialRecenteringChecks.Balance(packets, start + 200, turned - 100);
+            var turnedLevel = SpatialRecenteringChecks.Balance(packets, turned + 1500, turned + 5500);
+            var centered = SpatialRecenteringChecks.Balance(packets, turned + 9500, end - 30);
+            Console.WriteLine($"Wearer's L/R balance: initial {baseline:F2}, turned {turnedLevel:F2}, held {centered:F2} dB.");
+            if (Math.Abs(turnedLevel - baseline) < 1.5 || Math.Abs(centered - baseline) > 1)
+                throw new InvalidDataException("The wearer's output did not move to the side and return to center during the hold.");
+        }
         if (!useLiveSensor) CheckDirection(packets, holds);
+    }
+
+    private static async Task<double> ObserveWearerHold(HeadTrackingPose pose, double start)
+    {
+        double? turn = null;
+        var polls = 0;
+        var fresh = 0;
+        while (FixtureEarCapture.ClockMs < (turn ?? start) + (turn.HasValue ? 12000 : 17000))
+        {
+            await Task.Delay(100);
+            polls++;
+            if (!pose.TryGetOrientation(out var q)) continue;
+            fresh++;
+            var front = Vector3.Transform(Vector3.UnitZ, q);
+            var yaw = MathF.Atan2(front.X, front.Z) * 180 / MathF.PI;
+            if (Math.Abs(yaw) > 20) turn ??= FixtureEarCapture.ClockMs;
+        }
+        Console.WriteLine($"Live orientation present in {fresh}/{polls} intervals.");
+        if (!turn.HasValue || turn.Value - start < 600 || fresh < .95 * polls)
+            throw new InvalidDataException("Need a forward reference followed by a sustained turn with live sensor reports.");
+        return turn.Value;
     }
 
     internal static async Task<DeviceInformation> SelectOutput(bool useBuds)

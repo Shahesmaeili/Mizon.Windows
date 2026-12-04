@@ -31,6 +31,10 @@ and recovery when spatial frames arrive late.
 The [turn fidelity and interruption report](tasks/2026-12-04-buds-turn-playback.md)
 supersedes the angle-based route switching and records the one-stream renderer,
 the contended playback tests, and wear-aware headset controls.
+See the [real Buds3 hold and playback checks](tasks/2026-12-04-spatial-uneven-hold.md)
+for seven-second recentering with uneven motion reports. The
+[selected headset watch](tasks/2026-12-04-selected-headset-watch.md) describes
+how the selected device keeps reporting when the playback device menu closes.
 
 ## Inline music video stage
 
