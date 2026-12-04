@@ -11,7 +11,8 @@ internal readonly record struct EarbudStatus(byte? Charge, EarbudPlacement? Plac
 
 internal readonly record struct PlaybackAccessorySnapshot(
     EarbudStatus Left, EarbudStatus Right, byte? CaseCharge, bool? NoiseCancellation,
-    byte? DeviceCharge = null, GalaxyBudsModel? Model = null, GalaxyBudsFinish? Finish = null, bool CaseChargeIsLastKnown = false);
+    byte? DeviceCharge = null, GalaxyBudsModel? Model = null, GalaxyBudsFinish? Finish = null, bool CaseChargeIsLastKnown = false,
+    bool? NoiseControlsWithOneEarbud = null);
 
 internal readonly record struct EarbudProductImages(string? Left, string? Right, string? Pair = null);
 
@@ -25,6 +26,8 @@ internal interface IPlaybackAccessoryDriver
     Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token,
         HeadTrackingPose? pose = null) =>
         Task.CompletedTask;
+    // Returns the actual device state, including fresh placement when a wear
+    // requirement prevents activation. A configured mode alone cannot confirm ANC.
     ValueTask<PlaybackAccessorySnapshot?> SetNoiseCancellationAsync(Guid container, bool enabled, CancellationToken token) =>
         ValueTask.FromResult<PlaybackAccessorySnapshot?>(null);
 }

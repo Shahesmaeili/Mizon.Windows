@@ -84,6 +84,11 @@ internal static class SamsungBudsReader
                         snapshot = current;
                         if (setNoiseCancellation is bool wanted)
                         {
+                            // Wait for this connection's full status before a write.
+                            // A later placement notification can invalidate the pending
+                            // request even when firmware keeps the configured mode on.
+                            if ((noiseSent || command == SamsungBudsProtocol.Status) &&
+                                !SamsungBudsProtocol.AllowsNoiseCommand(current, wanted)) return current;
                             if (command != SamsungBudsProtocol.Status) continue;
                             if (current.NoiseCancellation == wanted) return current;
                             if (current.NoiseCancellation is null) return null;
@@ -127,17 +132,15 @@ internal static class SamsungBudsReader
                         if (!watch) return snapshot;
                         progress?.Report(snapshot.Value);
                     }
-                    else if (NoiseConfirmation(command, payload, status.Model) is bool confirmed)
+                    else if (SamsungBudsProtocol.ApplyNoiseConfirmation(command, payload, status) is { } confirmed)
                     {
+                        snapshot = confirmed;
                         if (setNoiseCancellation is bool wanted)
                         {
-                            if (noiseSent && confirmed == wanted) return status with { NoiseCancellation = confirmed };
+                            if (noiseSent && (confirmed.NoiseCancellation == wanted ||
+                                !SamsungBudsProtocol.AllowsNoiseCommand(confirmed, wanted))) return confirmed;
                         }
-                        else
-                        {
-                            snapshot = status with { NoiseCancellation = confirmed };
-                            progress?.Report(snapshot.Value);
-                        }
+                        else progress?.Report(confirmed);
                     }
                 }
             }
@@ -192,17 +195,6 @@ internal static class SamsungBudsReader
         }
         catch (OperationCanceledException) { session.Cancel(); }
         catch (Exception error) when (BluetoothBatteryReader.IsDeviceError(error)) { session.Cancel(); }
-    }
-
-    private static bool? NoiseConfirmation(byte command, ReadOnlySpan<byte> payload, GalaxyBudsModel? model)
-    {
-        var live = model == GalaxyBudsModel.BudsLive;
-        var request = live ? SamsungBudsProtocol.LiveNoiseReduction : SamsungBudsProtocol.NoiseMode;
-        var update = live ? SamsungBudsProtocol.LiveNoiseReductionUpdate : SamsungBudsProtocol.NoiseModeUpdate;
-        byte? mode = command == update && !payload.IsEmpty ? payload[0] :
-            command == SamsungBudsProtocol.Acknowledgment && payload.Length >= 2 && payload[0] == request ? payload[1] : null;
-        if (mode is not byte value || (live && value > 1)) return null;
-        return SamsungBudsProtocol.ReadNoiseMode(value);
     }
 
     private static async Task<(RfcommDeviceService? Service, bool Legacy)> FindServiceAsync(BluetoothDevice headset, CancellationToken token)

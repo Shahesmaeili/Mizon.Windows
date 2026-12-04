@@ -86,8 +86,46 @@ internal static class SamsungBudsProtocol
             _ => ReadNoiseMode(payload[12])
         };
         // A zero case value is also used when the case is not reporting.
-        return new(left, right, payload[7] is > 0 and <= 100 ? payload[7] : null, noise, Model: model, Finish: finish);
+        return new(left, right, payload[7] is > 0 and <= 100 ? payload[7] : null, noise, Model: model, Finish: finish,
+            NoiseControlsWithOneEarbud: ReadSingleEarNoisePreference(model, payload));
     }
+
+    private static bool? ReadSingleEarNoisePreference(GalaxyBudsModel? model, ReadOnlySpan<byte> payload)
+    {
+        int offset = model switch
+        {
+            GalaxyBudsModel.BudsPro when payload[0] >= 8 => 32,
+            GalaxyBudsModel.Buds2 when payload[0] >= 3 => 28,
+            GalaxyBudsModel.Buds2Pro or GalaxyBudsModel.BudsFe or GalaxyBudsModel.BudsCore or
+                GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro or GalaxyBudsModel.Buds3Fe or
+                GalaxyBudsModel.Buds4 or GalaxyBudsModel.Buds4Pro => 28,
+            _ => -1
+        };
+        if (offset < 0 || offset >= payload.Length) return null;
+        return payload[offset] switch { 0 => false, 1 => true, _ => null };
+    }
+
+    internal static bool CanEnableNoiseCancellation(GalaxyBudsModel? model, EarbudPlacement? left,
+        EarbudPlacement? right, bool? noiseControlsWithOneEarbud)
+    {
+        if (model is null) return true;
+        bool leftWorn = left == EarbudPlacement.Wearing, rightWorn = right == EarbudPlacement.Wearing;
+        if (leftWorn && rightWorn) return true;
+        // These models report bilateral wear. Wait for a positive sensor
+        // reading before claiming activation, including after reconnect.
+        if (model is GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro)
+            return (leftWorn || rightWorn) && noiseControlsWithOneEarbud != false;
+
+        // Older firmware can omit placement or the accessibility preference.
+        // Reject a known unmet requirement and defer ambiguous cases to the device.
+        if (noiseControlsWithOneEarbud == false)
+            return (leftWorn || left is null) && (rightWorn || right is null);
+        return leftWorn || rightWorn || left is null || right is null;
+    }
+
+    internal static bool AllowsNoiseCommand(PlaybackAccessorySnapshot status, bool enabled) =>
+        !enabled || CanEnableNoiseCancellation(status.Model, status.Left.Placement, status.Right.Placement,
+            status.NoiseControlsWithOneEarbud);
 
     internal static PlaybackAccessorySnapshot? ApplyStatus(byte command, ReadOnlySpan<byte> payload,
         PlaybackAccessorySnapshot? previous, GalaxyBudsModel? hint, bool legacy)
@@ -107,6 +145,9 @@ internal static class SamsungBudsProtocol
             CaseCharge = current.CaseCharge ?? last.CaseCharge,
             CaseChargeIsLastKnown = current.CaseCharge is null && last.CaseCharge.HasValue,
             NoiseCancellation = current.NoiseCancellation ?? last.NoiseCancellation,
+            // Only a full status includes the setting. Do not retain an old
+            // value across an unrecognized or truncated full status packet.
+            NoiseControlsWithOneEarbud = command == LiveStatus ? last.NoiseControlsWithOneEarbud : current.NoiseControlsWithOneEarbud,
             Model = current.Model ?? last.Model,
             Finish = current.Finish ?? last.Finish
         };
@@ -178,6 +219,30 @@ internal static class SamsungBudsProtocol
     }
 
     internal static bool? ReadNoiseMode(byte mode) => mode <= 3 ? mode == 1 : null;
+
+    internal static PlaybackAccessorySnapshot? ApplyNoiseConfirmation(byte command, ReadOnlySpan<byte> payload,
+        PlaybackAccessorySnapshot status)
+    {
+        bool live = status.Model == GalaxyBudsModel.BudsLive;
+        var request = live ? LiveNoiseReduction : NoiseMode;
+        var update = live ? LiveNoiseReductionUpdate : NoiseModeUpdate;
+        byte? mode = command == update && !payload.IsEmpty ? payload[0] :
+            command == Acknowledgment && payload.Length >= 2 && payload[0] == request ? payload[1] : null;
+        if (mode is not byte value || (live && value > 1) || ReadNoiseMode(value) is not bool active) return null;
+        status = status with { NoiseCancellation = active };
+        // NOISE_CONTROLS_UPDATE can carry a newer wear bitmask alongside the
+        // mode. An ACK contains only the setting and cannot supersede placement.
+        if (command != NoiseModeUpdate || payload.Length < 2 || (payload[1] & ~0x11) != 0) return status;
+        return status with
+        {
+            Left = UpdateWear(status.Left, (payload[1] & 0x10) != 0),
+            Right = UpdateWear(status.Right, (payload[1] & 1) != 0)
+        };
+
+        static EarbudStatus UpdateWear(EarbudStatus bud, bool worn) => worn
+            ? bud with { Placement = EarbudPlacement.Wearing }
+            : bud.Placement is null or EarbudPlacement.Wearing ? bud with { Placement = EarbudPlacement.Idle } : bud;
+    }
 
     private static double? Temperature(ReadOnlySpan<byte> data)
     {
