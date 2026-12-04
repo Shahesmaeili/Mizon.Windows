@@ -53,7 +53,7 @@ internal static class BluetoothBatteryReader
             var selected = await DeviceInformation.CreateFromIdAsync(endpointIds[0], RenderProperties, DeviceInformationKind.DeviceInterface)
                 .AsTask(token).ConfigureAwait(false);
             if (selected is null) return output;
-            renders = [selected];
+            renders = new[] { selected };
         }
         else
             renders = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), RenderProperties)
