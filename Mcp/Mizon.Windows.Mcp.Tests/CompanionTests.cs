@@ -69,8 +69,14 @@ internal static class CompanionTests
         }
 
         var detailsTool = tools.Single(tool => tool.Name == "mizon_set_music_details").ProtocolTool;
-        Check.That(detailsTool.InputSchema.GetProperty("oneOf").GetArrayLength() == 5,
-            "Track details must advertise mutually exclusive repeat, cover, audience, waveform comment and download options.");
+        var detailsActions = detailsTool.InputSchema.GetProperty("oneOf").EnumerateArray()
+            .Select(rule => rule.GetProperty("required")[0].GetString()).ToHashSet();
+        Check.That(detailsActions.SetEquals(["repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction",
+            "contributorPublicId", "insightPanel", "insightPeriod"]),
+            "Track details advertises only the supported mutually exclusive actions.");
+        var periods = detailsTool.InputSchema.GetProperty("properties").GetProperty("insightPeriod").GetProperty("enum")
+            .EnumerateArray().Select(value => value.GetString());
+        Check.That(periods.SequenceEqual(["daily", "monthly", "yearly"]), "The view chart exposes its three supported periods.");
         var audienceModes = detailsTool.InputSchema.GetProperty("properties").GetProperty("audience").GetProperty("enum")
             .EnumerateArray().Select(value => value.GetString());
         Check.That(audienceModes.SequenceEqual(new[] { "live", "views", "closed" }),
@@ -80,6 +86,9 @@ internal static class CompanionTests
         var noiseTool = tools.Single(tool => tool.Name == "mizon_set_headset_noise_cancellation").ProtocolTool;
         Check.That(noiseTool.InputSchema.GetProperty("properties").GetProperty("enabled").GetProperty("type").GetString() == "boolean",
             "The headset control requires an explicit desired state.");
+        var modes = noiseTool.InputSchema.GetProperty("properties").GetProperty("mode").GetProperty("enum")
+            .EnumerateArray().Select(value => value.GetString());
+        Check.That(modes.SequenceEqual(["off", "noise_cancellation", "transparency", "adaptive"]), "AirPods modes are explicit.");
         var malformedNoiseRequest = await client.CallToolAsync(new CallToolRequestParams
         {
             Name = noiseTool.Name,

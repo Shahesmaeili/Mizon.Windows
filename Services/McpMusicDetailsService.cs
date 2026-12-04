@@ -16,6 +16,8 @@ internal interface IMcpMusicDetailsPage
     Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
     Task<bool> SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
     bool OpenContributor(Guid id) => false;
+    bool SetInsightPanel(string panel) => false;
+    bool SetInsightPeriod(string period) => false;
     Task<bool> SetHeadsetListeningModeAsync(string mode, CancellationToken token) => Task.FromResult(false);
     McpMusicDiscussionState? ReadDiscussion() => null;
     Task<McpResponse> ExecuteDiscussionAsync(McpMusicDiscussionRequest request, CancellationToken token) =>
@@ -60,6 +62,7 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         token.ThrowIfCancellationRequested();
         if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
             request.MusicDetails is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, ContributorPublicId: null,
+                InsightPeriod: null, InsightPanel: null,
                 DownloadAction: "download" or "show_in_folder" } command)
             return Invalid();
         if (getPage() is not { } page)
@@ -81,7 +84,8 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
     {
         token.ThrowIfCancellationRequested();
         if (HasUnrelatedArguments(request) || request.MusicDetails is not
-            { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null, ContributorPublicId: null } action)
+            { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null, ContributorPublicId: null,
+                InsightPeriod: null, InsightPanel: null } action)
             return Invalid();
         var spatial = request.Operation == "set_headset_spatial_audio";
         if (!spatial && action is { NoiseCancellation: null, SpatialAudio: null, ListeningMode: "off" or "noise_cancellation" or "transparency" or "adaptive" })
@@ -125,11 +129,28 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         if (request.MusicDetails is { ContributorPublicId: Guid contributor } contributorAction)
         {
             if (request.Operation != "set_music_details" || contributor == Guid.Empty ||
-                contributorAction is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null })
+                contributorAction is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, InsightPeriod: null, InsightPanel: null })
                 return Invalid();
             return page.OpenContributor(contributor)
                 ? new() { Success = true, Code = "ok", Message = "Opened the contributor's profile." }
                 : new() { Code = "contributor_unavailable", Message = "This contributor is unavailable on the active track." };
+        }
+
+        if (request.MusicDetails is { InsightPanel: not null } or { InsightPeriod: not null })
+        {
+            if (request.Operation != "set_music_details" ||
+                request.MusicDetails is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null } insight)
+                return Invalid();
+            var applied = insight switch
+            {
+                { InsightPanel: "pulse" or "comments" or "views" or "listening" or "closed", InsightPeriod: null } => page.SetInsightPanel(insight.InsightPanel),
+                { InsightPeriod: "daily" or "monthly" or "yearly", InsightPanel: null } => page.SetInsightPeriod(insight.InsightPeriod),
+                _ => (bool?)null
+            };
+            if (applied is null) return Invalid();
+            return applied.Value
+                ? new() { Success = true, Code = "ok", Message = "Updated track insights.", MusicDetails = page.ReadState() }
+                : new() { Code = "insights_unavailable", Message = "The active track insights are unavailable." };
         }
 
         switch (request.Operation, request.MusicDetails)

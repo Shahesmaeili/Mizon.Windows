@@ -894,7 +894,7 @@ public partial class MusicPageViewModel : MainViewModel
             _ = GetMusicContributorsAsync(musicPublicId, cancellationToken);
             _ = GetMusicReactionsAsync(musicPublicId, cancellationToken);
             _ = GetMusicStoriesAsync(musicPublicId, cancellationToken);
-            _ = ViewAsync(musicPublicId, cancellationToken);
+            _viewRecording = (musicPublicId, ViewAsync(musicPublicId, cancellationToken));
 
             await GetMusicFileAsync(musicPublicId, cancellationToken);
             if (!IsCurrentMusicLoad(musicPublicId, cancellationToken))

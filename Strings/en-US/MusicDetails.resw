@@ -58,6 +58,20 @@
   <data name="SampleSatisfaction" xml:space="preserve"><value>79 percent</value></data>
   <data name="SampleComments" xml:space="preserve"><value>747 comments</value></data>
   <data name="PulseTrend" xml:space="preserve"><value>Heart rate trend</value></data>
+  <data name="ViewsTrend" xml:space="preserve"><value>Track views</value></data>
+  <data name="ViewsPeriod" xml:space="preserve"><value>View trend period</value></data>
+  <data name="ViewsDaily" xml:space="preserve"><value>Daily</value></data>
+  <data name="ViewsMonthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="ViewsYearly" xml:space="preserve"><value>Yearly</value></data>
+  <data name="ListeningPattern" xml:space="preserve"><value>Listening patterns</value></data>
+  <data name="InsightsLoading" xml:space="preserve"><value>Loading track insights</value></data>
+  <data name="InsightsUnavailable" xml:space="preserve"><value>Track insights unavailable</value></data>
+  <data name="InsightsNoHeartRate" xml:space="preserve"><value>No heart rate measurements are available for this track.</value></data>
+  <data name="InsightViewTotal" xml:space="preserve"><value>{0:N0} views in this period</value></data>
+  <data name="InsightPlayTotal" xml:space="preserve"><value>{0:N0} plays in this period</value></data>
+  <data name="InsightCommentTotal" xml:space="preserve"><value>{0:N0} comments in this period</value></data>
+  <data name="InsightBucket" xml:space="preserve"><value>{0} · {1:N0} views</value></data>
+  <data name="InsightMore" xml:space="preserve"><value>More about {0}</value></data>
   <data name="AiSummary" xml:space="preserve"><value>AI summary</value></data>
   <data name="Waveform" xml:space="preserve"><value>Playback waveform</value></data>
   <data name="WaveformControls" xml:space="preserve"><value>Use Page Up or the left trigger to go back five seconds, or Page Down or the right trigger to go forward five seconds. Press A or Enter to comment at the center of the visible waveform.</value></data>

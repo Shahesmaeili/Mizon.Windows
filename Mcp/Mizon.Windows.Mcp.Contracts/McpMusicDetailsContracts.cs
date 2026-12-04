@@ -11,6 +11,8 @@ public sealed record McpMusicDetailsRequest
     public bool? SpatialAudio { get; init; }
     public Guid? ContributorPublicId { get; init; }
     public string? ListeningMode { get; init; }
+    public string? InsightPanel { get; init; }
+    public string? InsightPeriod { get; init; }
 }
 
 public sealed record McpMusicDetailsState
@@ -75,6 +77,10 @@ public sealed record McpMusicDetailsState
     public Guid[] ContributorPublicIds { get; init; } = [];
     public string? HeadsetListeningMode { get; init; }
     public string[] HeadsetListeningModes { get; init; } = [];
+    public McpMusicInsights? Insights { get; init; }
 }
 
 public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius);
+public sealed record McpMusicInsights(string Period, string? OpenPanel, bool Loading, bool Failed, long? TotalViews,
+    long? Plays, long? Comments, McpMusicViewBucket[] Buckets);
+public sealed record McpMusicViewBucket(DateTimeOffset StartUtc, long Views);

@@ -187,6 +187,7 @@ namespace Mizon.Windows.Pages
 
         protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs args)
         {
+            TrackInsights.Detach();
             CancelCommentNavigation();
             ResetCoverPreview();
             ClearCoverTransition();

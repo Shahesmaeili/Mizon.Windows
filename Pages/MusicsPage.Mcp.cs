@@ -87,11 +87,21 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         CoverOpen = _isCoverPreviewOpen,
         ContributorCount = ViewModel.Contributors.Count,
         ContributorsWithPortrait = ViewModel.Contributors.Count(credit => credit.Portrait is not null),
-        ContributorPublicIds = ViewModel.Contributors.Select(credit => credit.PersonPublicId).Where(id => id != Guid.Empty).Distinct().Take(64).ToArray()
+        ContributorPublicIds = ViewModel.Contributors.Select(credit => credit.PersonPublicId).Where(id => id != Guid.Empty).Distinct().Take(64).ToArray(),
+        Insights = ReadMusicInsights()
     };
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
     bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);
+    bool IMcpMusicDetailsPage.SetInsightPanel(string panel) => IsMusicDetailsActive && TrackInsights.ShowPanel(panel);
+    bool IMcpMusicDetailsPage.SetInsightPeriod(string period) => IsMusicDetailsActive && TrackInsights.SetPeriod(period);
+
+    private McpMusicInsights ReadMusicInsights()
+    {
+        var series = TrackInsights.Series;
+        return new(TrackInsights.Period, TrackInsights.OpenPanel, TrackInsights.IsLoading, TrackInsights.HasFailed,
+            series?.Total, series?.Plays, series?.Comments, series?.Buckets.Select(bucket => new McpMusicViewBucket(bucket.StartUtc, bucket.Views)).ToArray() ?? []);
+    }
 
     private static McpEarbudStatus? DescribeMcpEarbud(EarbudStatus? side) =>
         side is { } value ? new(value.Charge, value.Placement?.ToString(), value.Voltage, value.Temperature) : null;

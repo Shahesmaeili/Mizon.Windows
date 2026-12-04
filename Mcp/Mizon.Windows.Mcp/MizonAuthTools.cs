@@ -28,7 +28,7 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
         Define("mizon_manage_music_discussion", "Operate track discussion", "Load, sort or page through comments, open a thread or exact comment, look up tags, play from a comment, or apply an explicit vote or post. Publishing and voting require the user's request. Requires separate discussion control consent. Data is returned only with discussion read consent. Never repeat an interrupted post automatically.", DiscussionSchema, idempotent: false, openWorld: true),
         Define("mizon_get_music_details", "Track details state", "Read active-track metadata, app language, playback, selected playback-device volume and mute, optional battery percentages (device, left and right) and Bluetooth signal in dBm when observed, cover, contributor and waveform comment counts, up to 64 loaded contributor IDs, supported and last confirmed listening modes, up to 64 loaded waveform comment IDs, the open waveform comment ID, download status, and mixer state. Mixer balance ranges from -100 (accompaniment only) to 100 (vocals only). Requires independent Track details read consent.", EmptySchema, readOnly: true),
         Define("mizon_set_music_details", "Set track details state", "Set repeat, cover or comment previews, and audience panels, open a loaded contributor profile, or download or reveal the active track. Supply exactly one setting or action. Requires Track details control. State readback requires Track details read consent.",
-            """{"type":"object","properties":{"repeatEnabled":{"type":"boolean","description":"Desired repeat-one state."},"coverOpen":{"type":"boolean","description":"Whether the cover preview should be open."},"audience":{"type":"string","enum":["live","views","closed"],"description":"Desired state of the audience panel."},"waveformComment":{"description":"Public ID from the current track's waveformCommentPublicIds, or closed.","oneOf":[{"type":"string","format":"uuid"},{"const":"closed"}]},"contributorPublicId":{"type":"string","format":"uuid","description":"A loaded contributor ID from track details."},"downloadAction":{"type":"string","enum":["download","show_in_folder"],"description":"Download the active track or reveal its completed file in File Explorer."}},"oneOf":[{"required":["repeatEnabled"]},{"required":["coverOpen"]},{"required":["audience"]},{"required":["waveformComment"]},{"required":["downloadAction"]},{"required":["contributorPublicId"]}],"additionalProperties":false}"""),
+            """{"type":"object","properties":{"repeatEnabled":{"type":"boolean","description":"Desired repeat-one state."},"coverOpen":{"type":"boolean","description":"Whether the cover preview should be open."},"audience":{"type":"string","enum":["live","views","closed"],"description":"Desired state of the audience panel."},"waveformComment":{"description":"Public ID from the current track's waveformCommentPublicIds, or closed.","oneOf":[{"type":"string","format":"uuid"},{"const":"closed"}]},"contributorPublicId":{"type":"string","format":"uuid","description":"A loaded contributor ID from track details."},"insightPanel":{"type":"string","enum":["pulse","comments","views","listening","closed"]},"insightPeriod":{"type":"string","enum":["daily","monthly","yearly"]},"downloadAction":{"type":"string","enum":["download","show_in_folder"],"description":"Download the active track or reveal its completed file in File Explorer."}},"oneOf":[{"required":["repeatEnabled"]},{"required":["coverOpen"]},{"required":["audience"]},{"required":["waveformComment"]},{"required":["downloadAction"]},{"required":["contributorPublicId"]},{"required":["insightPanel"]},{"required":["insightPeriod"]}],"additionalProperties":false}"""),
         Define("mizon_set_headset_noise_cancellation", "Set headset noise cancellation",
             "Set ANC or select a supported listening mode on the headset selected in the open playback device picker. Requires separate Headset control consent and returns success only after device confirmation.",
             """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired active noise cancellation state."},"mode":{"type":"string","enum":["off","noise_cancellation","transparency","adaptive"]}},"oneOf":[{"required":["enabled"]},{"required":["mode"]}],"additionalProperties":false}""",
@@ -124,8 +124,20 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
                 CheckKeys(args);
                 return new() { Operation = "get_music_details" };
             case "mizon_set_music_details":
-                CheckKeys(args, "repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction", "contributorPublicId");
+                CheckKeys(args, "repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction", "contributorPublicId", "insightPanel", "insightPeriod");
                 if (args is null || args.Count != 1) throw new ArgumentException();
+                if (args.TryGetValue("insightPanel", out var panel))
+                {
+                    if (panel.ValueKind != JsonValueKind.String || panel.GetString() is not ("pulse" or "comments" or "views" or "listening" or "closed"))
+                        throw new ArgumentException();
+                    return new() { Operation = "set_music_details", MusicDetails = new() { InsightPanel = panel.GetString() } };
+                }
+                if (args.TryGetValue("insightPeriod", out var period))
+                {
+                    if (period.ValueKind != JsonValueKind.String || period.GetString() is not ("daily" or "monthly" or "yearly"))
+                        throw new ArgumentException();
+                    return new() { Operation = "set_music_details", MusicDetails = new() { InsightPeriod = period.GetString() } };
+                }
                 if (args.TryGetValue("contributorPublicId", out var contributor))
                 {
                     if (contributor.ValueKind != JsonValueKind.String ||

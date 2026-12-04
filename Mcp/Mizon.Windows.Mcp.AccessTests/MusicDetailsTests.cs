@@ -18,6 +18,8 @@ internal static partial class Program
         var spatial = new McpRequest { Operation = "set_headset_spatial_audio", MusicDetails = new() { SpatialAudio = true } };
         var adaptive = noise with { MusicDetails = new() { ListeningMode = "adaptive" } };
         var contributor = open with { MusicDetails = new() { ContributorPublicId = SyntheticMusicDetails.ContributorId } };
+        var insights = open with { MusicDetails = new() { InsightPanel = "views" } };
+        var period = open with { MusicDetails = new() { InsightPeriod = "yearly" } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
@@ -109,6 +111,9 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorPublicIds: [var contributorId] } &&
                 contributorId == SyntheticMusicDetails.ContributorId && !(await peer.Call(contributor)).Success,
                 "Track read discovers contributor IDs without authorizing navigation");
+            Assert((await peer.Call("get_music_details")).MusicDetails?.Insights is { Period: "monthly", TotalViews: 3 } &&
+                !(await peer.Call(insights)).Success && !(await peer.Call(period)).Success,
+                "Track read sees chart results without panel or period control");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
             Assert((await peer.Call("get_music_details")).MusicDetails is { WaveformCommentPublicIds: [var loadedId], WaveformCommentPreviewPublicId: null } &&
                 loadedId == SyntheticMusicDetails.CommentId && !(await peer.Call(marker)).Success,
@@ -123,6 +128,13 @@ internal static partial class Program
                 "Track control rejects headset modes, unknown contributors and combined commands");
             Assert((await peer.Call(contributor)) is { Success: true, MusicDetails: null } &&
                 host.MusicDetailsPage.OpenedContributor == SyntheticMusicDetails.ContributorId, "Track control opens the requested loaded contributor");
+            Assert((await peer.Call(insights)) is { Success: true, MusicDetails: null } &&
+                (await peer.Call(period)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.ReadState().Insights is { OpenPanel: "views", Period: "yearly" },
+                "Track control opens chart details and selects a period without readback");
+            Assert((await peer.Call(period with { MusicDetails = new() { InsightPeriod = "all" } })).Code == "invalid_arguments" &&
+                (await peer.Call(period with { MusicDetails = new() { InsightPeriod = "monthly", InsightPanel = "closed" } })).Code == "invalid_arguments",
+                "Only one supported insight change is accepted");
             Assert((await peer.Call(reveal)).Code == "download_unavailable", "A missing download cannot open an unrelated folder");
             Assert((await peer.Call(download with { MusicDetails = new() { DownloadAction = "download", RepeatEnabled = true } })).Code
                 == "invalid_arguments", "A download cannot be bundled with another state change");
@@ -155,6 +167,7 @@ internal static partial class Program
             Assert((await peer.Call(open)).Code == "page_unavailable", "Control stops when the track page leaves");
             Assert((await peer.Call(marker)).Code == "page_unavailable", "An inactive page cannot open a waveform comment.");
             Assert((await peer.Call(contributor)).Code == "page_unavailable", "An inactive track cannot open a contributor");
+            Assert((await peer.Call(insights)).Code == "page_unavailable", "An inactive track cannot open a detail panel");
             Assert((await peer.Call(reveal)).Code == "page_unavailable", "A closed track page cannot reveal a cached track");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             Assert(!(await peer.Call(repeat)).Success && !(await peer.Call(live)).Success && !(await peer.Call(marker)).Success,
@@ -330,6 +343,8 @@ internal static partial class Program
         internal static readonly Guid ContributorId = Guid.Parse("da15f7a4-d68e-4e75-9432-89a40981338e");
         internal Guid? OpenedContributor { get; private set; }
         private string? _mode;
+        private string _period = "monthly";
+        private string? _insightPanel;
         public static readonly Guid CommentId = Guid.NewGuid();
         private readonly Guid _id = Guid.NewGuid();
         public bool Active { get; set; } = true;
@@ -398,6 +413,7 @@ internal static partial class Program
             TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
             ContributorCount = 2, ContributorsWithPortrait = 1, ContributorPublicIds = [ContributorId], HeadsetListeningMode = _mode,
+            Insights = new(_period, _insightPanel, false, false, 3, 8, 2, [new(DateTimeOffset.UnixEpoch, 3)]),
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
             WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview
         };
@@ -410,6 +426,17 @@ internal static partial class Program
         }
 
         public void SetRepeatEnabled(bool enabled) => RepeatEnabled = enabled;
+        public bool SetInsightPanel(string panel)
+        {
+            _insightPanel = panel == "closed" ? null : panel;
+            return true;
+        }
+
+        public bool SetInsightPeriod(string period)
+        {
+            _period = period;
+            return true;
+        }
         public bool OpenContributor(Guid id)
         {
             if (id != ContributorId) return false;
