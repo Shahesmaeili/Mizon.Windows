@@ -185,6 +185,10 @@
   <data name="EarbudNoiseWaitingForPlacement" xml:space="preserve"><value>Waiting for earbud placement…</value></data>
   <data name="EarbudNoiseOn" xml:space="preserve"><value>On</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>Off</value></data>
+  <data name="HeadsetListeningMode" xml:space="preserve"><value>Listening mode</value></data>
+  <data name="HeadsetListeningModeUnavailable" xml:space="preserve"><value>Headset controls unavailable</value></data>
+  <data name="HeadsetTransparency" xml:space="preserve"><value>Transparency</value></data>
+  <data name="HeadsetAdaptive" xml:space="preserve"><value>Adaptive Audio</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>360 Audio</value></data>
   <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>Unavailable on this output</value></data>
   <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>Turn your head to hear the music stay in place. Look in one direction for more than 7 seconds and the sound will gently center there.</value></data>

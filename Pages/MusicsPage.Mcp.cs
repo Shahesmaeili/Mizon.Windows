@@ -38,7 +38,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         PlaybackDeviceVolumeChangePending = ViewModel.PendingAudioOutputVolume.HasValue,
         PlaybackDeviceSwitchPending = ViewModel.IsAudioDeviceSwitchPending,
         PlaybackDeviceBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.BatteryPercent,
-        PlaybackDeviceIsCharging = ViewModel.SelectedAudioDevice is { Endpoint.XboxModel: XboxHeadsetModel.Wireless1944 or XboxHeadsetModel.Wireless2065 } headsetDevice
+        PlaybackDeviceIsCharging = ViewModel.SelectedAudioDevice is { } headsetDevice &&
+            (headsetDevice.Endpoint.XboxModel is XboxHeadsetModel.Wireless1944 or XboxHeadsetModel.Wireless2065 || headsetDevice.Endpoint.AirPods.HasValue)
             ? headsetDevice.DisplayTelemetry.DeviceIsCharging : null,
         PlaybackDeviceLeftBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.LeftBatteryPercent,
         PlaybackDeviceRightBatteryPercent = ViewModel.SelectedAudioDevice?.DisplayTelemetry.RightBatteryPercent,
@@ -64,8 +65,11 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         EarbudSpatialAudioPending = ViewModel.IsEarbudSpatialAudioPending,
         PlaybackAccessoryModel = ViewModel.SelectedAudioDevice is { } accessory
             ? (accessory.ReportedEarbudFinish?.Model ?? accessory.AccessoryDetails?.Model)?.ToString() ??
-                accessory.Endpoint.XboxModel?.ToString() : null,
-        PlaybackAccessoryFinish = ViewModel.SelectedAudioDevice?.ReportedEarbudFinish?.ImageName,
+                (accessory.Endpoint.AirPods is { } apple ? AirPodsModels.Name(apple) : accessory.Endpoint.XboxModel?.ToString()) : null,
+        HeadsetListeningMode = ViewModel.SelectedAudioDevice?.AccessoryDetails?.ListeningMode is { } currentMode ? DescribeListeningMode(currentMode) : null,
+        HeadsetListeningModes = ViewModel.SelectedAudioDevice?.Endpoint.AccessoryDriver?.ListeningModes.Select(DescribeListeningMode).ToArray() ?? [],
+        PlaybackAccessoryFinish = ViewModel.SelectedAudioDevice is { Endpoint.AirPods: { } appleModel }
+            ? AirPodsModels.KnownFinish(appleModel) : ViewModel.SelectedAudioDevice?.ReportedEarbudFinish?.ImageName,
         PlaybackDeviceListReady = ViewModel.IsAudioDeviceListReady,
         PlaybackDeviceCount = ViewModel.AudioDevices.Count,
         PlaybackDeviceSelected = ViewModel.SelectedAudioDevice is not null,
@@ -82,10 +86,12 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         CoverAvailable = !string.IsNullOrWhiteSpace(ViewModel.CoverImagePath),
         CoverOpen = _isCoverPreviewOpen,
         ContributorCount = ViewModel.Contributors.Count,
-        ContributorsWithPortrait = ViewModel.Contributors.Count(credit => credit.Portrait is not null)
+        ContributorsWithPortrait = ViewModel.Contributors.Count(credit => credit.Portrait is not null),
+        ContributorPublicIds = ViewModel.Contributors.Select(credit => credit.PersonPublicId).Where(id => id != Guid.Empty).Distinct().Take(64).ToArray()
     };
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
+    bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);
 
     private static McpEarbudStatus? DescribeMcpEarbud(EarbudStatus? side) =>
         side is { } value ? new(value.Charge, value.Placement?.ToString(), value.Voltage, value.Temperature) : null;
@@ -94,6 +100,24 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     Task<bool> IMcpMusicDetailsPage.SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) =>
         ViewModel.SetSelectedEarbudNoiseCancellationAsync(enabled, token);
+
+    Task<bool> IMcpMusicDetailsPage.SetHeadsetListeningModeAsync(string mode, CancellationToken token) =>
+        mode switch
+        {
+            "off" => ViewModel.SetSelectedListeningModeAsync(HeadsetListeningMode.Off, token),
+            "noise_cancellation" => ViewModel.SetSelectedListeningModeAsync(HeadsetListeningMode.NoiseCancellation, token),
+            "transparency" => ViewModel.SetSelectedListeningModeAsync(HeadsetListeningMode.Transparency, token),
+            "adaptive" => ViewModel.SetSelectedListeningModeAsync(HeadsetListeningMode.Adaptive, token),
+            _ => Task.FromResult(false)
+        };
+
+    private static string DescribeListeningMode(HeadsetListeningMode mode) => mode switch
+    {
+        HeadsetListeningMode.Off => "off",
+        HeadsetListeningMode.NoiseCancellation => "noise_cancellation",
+        HeadsetListeningMode.Transparency => "transparency",
+        _ => "adaptive"
+    };
 
     Task<bool> IMcpMusicDetailsPage.SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token) =>
         ViewModel.SetEarbudSpatialAudioAsync(enabled, token);

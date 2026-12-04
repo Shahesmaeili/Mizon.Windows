@@ -50,7 +50,7 @@ public partial class MusicPageViewModel
                 previous.ClearAccessoryPlacement();
             }
             _earbudCommand?.Cancel();
-            if (value is { Endpoint.HasSeparateEarbudBatteries: true })
+            if (value is { Endpoint.AccessoryDriver.UsesSamsungCaseCache: true })
             {
                 SamsungCaseChargeCache.Changed += OnCaseChargeChanged;
                 value.SetCaseWatch(true, Environment.TickCount64, BluetoothFreshnessMilliseconds);
@@ -245,7 +245,7 @@ public partial class MusicPageViewModel
         foreach (var device in AudioDevices)
         {
             device.ExpireBluetoothTelemetry(now, BluetoothFreshnessMilliseconds);
-            if (device.AccessoryDetails.HasValue && device != PendingHeadsetDevice &&
+            if (!device.Endpoint.AirPods.HasValue && device.AccessoryDetails.HasValue && device != PendingHeadsetDevice &&
                 now - device.AccessoryUpdatedAt >= BluetoothFreshnessMilliseconds)
                 device.AccessoryDetails = null;
         }
@@ -282,7 +282,8 @@ public partial class MusicPageViewModel
             devices = AudioDevices.ToArray();
             _nextBluetoothRead = now + 15_000;
         }
-        else if (SelectedAudioDevice is { Endpoint: { BluetoothContainer: not null, HasSeparateEarbudBatteries: false } } wireless)
+        else if (SelectedAudioDevice is { Endpoint.BluetoothContainer: not null } wireless &&
+            (!wireless.Endpoint.HasSeparateEarbudBatteries || wireless.Endpoint.AirPods.HasValue))
             devices = [wireless];
         else return;
 
@@ -328,7 +329,7 @@ public partial class MusicPageViewModel
     {
         if (IsAudioDeviceSwitchPending || IsEarbudSpatialAudioPending || _accessoryRead is not null || _earbudCommand is not null ||
             Environment.TickCount64 < _nextAccessoryRead || _audioRenderLifetime is not { IsCancellationRequested: false } lifetime ||
-            SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { HasSeparateEarbudBatteries: true } driver,
+            SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { UsesLiveAccessoryStatus: true } driver,
                 BluetoothContainer: Guid container } } selected || _audioPlayerService.OwnsHeadTrackingTransport(selected.Id))
             return;
 
@@ -356,8 +357,12 @@ public partial class MusicPageViewModel
             if (token.IsCancellationRequested) RefreshAccessoryIfDue();
             else
             {
-                if (SelectedAudioDevice == device) device.ClearAccessoryPlacement();
-                _nextAccessoryRead = Environment.TickCount64 + 2_000;
+                if (SelectedAudioDevice == device)
+                {
+                    if (device.Endpoint.AirPods.HasValue) device.AccessoryDetails = null;
+                    else device.ClearAccessoryPlacement();
+                }
+                _nextAccessoryRead = Environment.TickCount64 + (device.Endpoint.AirPods.HasValue ? 15_000 : 2_000);
             }
         }
     }
@@ -368,6 +373,7 @@ public partial class MusicPageViewModel
         {
             if (SelectedAudioDevice is not { AccessoryDetails: { NoiseCancellation: not null } status } device)
                 return EarbudNoiseWearRequirement.None;
+            if (device.Endpoint.AccessoryDriver?.ListeningModes.Count > 0) return EarbudNoiseWearRequirement.None;
             if (Environment.TickCount64 - device.AccessoryUpdatedAt >= BluetoothFreshnessMilliseconds)
                 return EarbudNoiseWearRequirement.WaitingForStatus;
             return GetEarbudNoiseWearRequirement(device, status);
@@ -396,6 +402,8 @@ public partial class MusicPageViewModel
     internal async Task<bool> SetSelectedEarbudNoiseCancellationAsync(bool enabled, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (SelectedAudioDevice?.Endpoint.AccessoryDriver?.ListeningModes.Count > 0)
+            return await SetSelectedListeningModeAsync(enabled ? HeadsetListeningMode.NoiseCancellation : HeadsetListeningMode.Off, token);
         if (!CanSetSelectedEarbudNoiseCancellation(enabled) || _audioRenderLifetime is not { } lifetime ||
             SelectedAudioDevice is not { Endpoint: { AccessoryDriver: { } driver, BluetoothContainer: Guid container } } selected)
             return false;
@@ -423,6 +431,33 @@ public partial class MusicPageViewModel
             _earbudCommand = null;
             PendingHeadsetDevice = null;
             _nextAccessoryRead = 0;
+            RefreshAccessoryIfDue();
+        }
+    }
+
+    internal async Task<bool> SetSelectedListeningModeAsync(HeadsetListeningMode mode, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!_audioOutputMenuOpen || IsAudioDeviceSwitchPending || IsEarbudSpatialAudioPending ||
+            _earbudCommand is not null || _audioRenderLifetime is not { } lifetime ||
+            SelectedAudioDevice is not { AccessoryDetails.ListeningMode: not null,
+                Endpoint: { BluetoothContainer: Guid container, AccessoryDriver: { } driver } } selected ||
+            !driver.ListeningModes.Contains(mode))
+            return false;
+
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, token);
+        _earbudCommand = request;
+        PendingHeadsetDevice = selected;
+        try
+        {
+            return await driver.SetListeningModeAsync(container, mode, request.Token) &&
+                !request.IsCancellationRequested && ReferenceEquals(selected, SelectedAudioDevice);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return false; }
+        finally
+        {
+            _earbudCommand = null;
+            PendingHeadsetDevice = null;
             RefreshAccessoryIfDue();
         }
     }

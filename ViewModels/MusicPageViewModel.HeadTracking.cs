@@ -8,8 +8,7 @@ namespace Mizon.Windows.ViewModels;
 public partial class MusicPageViewModel
 {
     internal bool IsEarbudSpatialAudioAvailable => SelectedAudioDevice is { } device &&
-        SamsungBudsProtocol.SupportsHeadTracking(device.AccessoryDetails?.Model ?? device.ReportedEarbudFinish?.Model ??
-            GalaxyBudsModels.FromDeviceName(device.Title)) &&
+        device.Endpoint.AccessoryDriver?.CanTrackHeadMotion(device.AccessoryDetails, device.ReportedEarbudFinish, device.Title) == true &&
         _audioPlayerService.CanRenderHeadTrackedAudio(device.Id);
 
     internal bool IsEarbudSpatialAudioEnabled { get => field; private set => SetField(ref field, value); }

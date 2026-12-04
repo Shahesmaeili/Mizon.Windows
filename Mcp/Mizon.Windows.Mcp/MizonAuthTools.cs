@@ -26,12 +26,12 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
     [
         Define("mizon_get_music_discussion", "Track discussion state", "Read at most 25 loaded comments, their public links, vote counts, tags, reply counts and optional playback positions on the active track. Requires separate discussion read consent.", EmptySchema, readOnly: true),
         Define("mizon_manage_music_discussion", "Operate track discussion", "Load, sort or page through comments, open a thread or exact comment, look up tags, play from a comment, or apply an explicit vote or post. Publishing and voting require the user's request. Requires separate discussion control consent. Data is returned only with discussion read consent. Never repeat an interrupted post automatically.", DiscussionSchema, idempotent: false, openWorld: true),
-        Define("mizon_get_music_details", "Track details state", "Read active-track metadata, app language, playback, selected playback-device volume and mute, optional battery percentages (device, left and right) and Bluetooth signal in dBm when observed, cover, contributor and waveform comment counts, up to 64 loaded waveform comment IDs, the open waveform comment ID, download status, and mixer state. Mixer balance ranges from -100 (accompaniment only) to 100 (vocals only). Requires independent Track details read consent.", EmptySchema, readOnly: true),
-        Define("mizon_set_music_details", "Set track details state", "Set repeat, cover or comment previews, and audience panels, or download or reveal the active track. Supply exactly one setting or action. Requires Track details control. State readback requires Track details read consent.",
-            """{"type":"object","properties":{"repeatEnabled":{"type":"boolean","description":"Desired repeat-one state."},"coverOpen":{"type":"boolean","description":"Whether the cover preview should be open."},"audience":{"type":"string","enum":["live","views","closed"],"description":"Desired state of the audience panel."},"waveformComment":{"description":"Public ID from the current track's waveformCommentPublicIds, or closed.","oneOf":[{"type":"string","format":"uuid"},{"const":"closed"}]},"downloadAction":{"type":"string","enum":["download","show_in_folder"],"description":"Download the active track or reveal its completed file in File Explorer."}},"oneOf":[{"required":["repeatEnabled"]},{"required":["coverOpen"]},{"required":["audience"]},{"required":["waveformComment"]},{"required":["downloadAction"]}],"additionalProperties":false}"""),
+        Define("mizon_get_music_details", "Track details state", "Read active-track metadata, app language, playback, selected playback-device volume and mute, optional battery percentages (device, left and right) and Bluetooth signal in dBm when observed, cover, contributor and waveform comment counts, up to 64 loaded contributor IDs, supported and last confirmed listening modes, up to 64 loaded waveform comment IDs, the open waveform comment ID, download status, and mixer state. Mixer balance ranges from -100 (accompaniment only) to 100 (vocals only). Requires independent Track details read consent.", EmptySchema, readOnly: true),
+        Define("mizon_set_music_details", "Set track details state", "Set repeat, cover or comment previews, and audience panels, open a loaded contributor profile, or download or reveal the active track. Supply exactly one setting or action. Requires Track details control. State readback requires Track details read consent.",
+            """{"type":"object","properties":{"repeatEnabled":{"type":"boolean","description":"Desired repeat-one state."},"coverOpen":{"type":"boolean","description":"Whether the cover preview should be open."},"audience":{"type":"string","enum":["live","views","closed"],"description":"Desired state of the audience panel."},"waveformComment":{"description":"Public ID from the current track's waveformCommentPublicIds, or closed.","oneOf":[{"type":"string","format":"uuid"},{"const":"closed"}]},"contributorPublicId":{"type":"string","format":"uuid","description":"A loaded contributor ID from track details."},"downloadAction":{"type":"string","enum":["download","show_in_folder"],"description":"Download the active track or reveal its completed file in File Explorer."}},"oneOf":[{"required":["repeatEnabled"]},{"required":["coverOpen"]},{"required":["audience"]},{"required":["waveformComment"]},{"required":["downloadAction"]},{"required":["contributorPublicId"]}],"additionalProperties":false}"""),
         Define("mizon_set_headset_noise_cancellation", "Set headset noise cancellation",
-            "Set ANC on the supported headset selected in the open playback device picker. Requires separate Headset control consent and returns success only after device confirmation.",
-            """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired active noise cancellation state."}},"required":["enabled"],"additionalProperties":false}""",
+            "Set ANC or select a supported listening mode on the headset selected in the open playback device picker. Requires separate Headset control consent and returns success only after device confirmation.",
+            """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired active noise cancellation state."},"mode":{"type":"string","enum":["off","noise_cancellation","transparency","adaptive"]}},"oneOf":[{"required":["enabled"]},{"required":["mode"]}],"additionalProperties":false}""",
             openWorld: true),
         Define("mizon_set_headset_spatial_audio", "Set 360 Audio with head tracking",
             "Change head-tracked playback for the supported headset selected in the open playback device picker. Tracking starts from the wearer's current direction. Holding a direction for over seven seconds gradually centers the sound there. Requires separate Spatial audio control consent. State readback requires Track details read consent. Motion samples stay on the device.",
@@ -124,8 +124,15 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
                 CheckKeys(args);
                 return new() { Operation = "get_music_details" };
             case "mizon_set_music_details":
-                CheckKeys(args, "repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction");
+                CheckKeys(args, "repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction", "contributorPublicId");
                 if (args is null || args.Count != 1) throw new ArgumentException();
+                if (args.TryGetValue("contributorPublicId", out var contributor))
+                {
+                    if (contributor.ValueKind != JsonValueKind.String ||
+                        !Guid.TryParseExact(contributor.GetString(), "D", out var id) || id == Guid.Empty)
+                        throw new ArgumentException();
+                    return new() { Operation = "set_music_details", MusicDetails = new() { ContributorPublicId = id } };
+                }
                 if (args.TryGetValue("downloadAction", out var download))
                 {
                     if (download.ValueKind != JsonValueKind.String || download.GetString() is not ("download" or "show_in_folder"))
@@ -156,8 +163,15 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
                         : new() { CoverOpen = detailValue.GetBoolean() }
                 };
             case "mizon_set_headset_noise_cancellation":
-                CheckKeys(args, "enabled");
-                if (args is null || !args.TryGetValue("enabled", out var ancEnabled)
+                CheckKeys(args, "enabled", "mode");
+                if (args is null || args.Count != 1) throw new ArgumentException();
+                if (args.TryGetValue("mode", out var mode))
+                {
+                    if (mode.ValueKind != JsonValueKind.String || mode.GetString() is not ("off" or "noise_cancellation" or "transparency" or "adaptive"))
+                        throw new ArgumentException();
+                    return new() { Operation = "set_headset_noise_cancellation", MusicDetails = new() { ListeningMode = mode.GetString() } };
+                }
+                if (!args.TryGetValue("enabled", out var ancEnabled)
                     || ancEnabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw new ArgumentException();
                 return new() { Operation = "set_headset_noise_cancellation", MusicDetails = new() { NoiseCancellation = ancEnabled.GetBoolean() } };
             case "mizon_set_headset_spatial_audio":

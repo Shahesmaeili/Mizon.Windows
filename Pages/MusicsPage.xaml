@@ -603,7 +603,9 @@
                                                                     </StackPanel>
                                                                 </Grid>
                                                                 <StackPanel x:Name="AudioAccessoryPanel" Visibility="Collapsed" Spacing="8">
-                                                                    <Grid Padding="8" ColumnDefinitions="*,1.12*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
+                                                                    <TextBlock x:Name="AppleEarbudsModelLabel" Visibility="Collapsed" HorizontalAlignment="Center"
+                                                                               FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
+                                                                    <Grid x:Name="EarbudMetricsLayout" Padding="8" ColumnDefinitions="*,1.12*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
                                                                         <StackPanel Spacing="4" VerticalAlignment="Center">
                                                                             <TextBlock Text="{x:Bind Text('EarbudLeft', Localization.Revision), Mode=OneWay}"
                                                                                        FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
@@ -625,6 +627,17 @@
                                                                         </StackPanel>
                                                                         <trackControls:HeadsetMetricBadge x:Name="EarbudCaseReading" Grid.Row="1" Grid.ColumnSpan="3"
                                                                                                           HorizontalAlignment="Center"/>
+                                                                    </Grid>
+                                                                    <trackControls:HeadsetMetricBadge x:Name="EarbudCombinedCharge" HorizontalAlignment="Center"/>
+                                                                    <Grid x:Name="HeadsetListeningModesPanel" Visibility="Collapsed" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                        <ComboBox x:Name="HeadsetListeningModePicker" HorizontalAlignment="Stretch"
+                                                                                  Header="{x:Bind Text('HeadsetListeningMode', Localization.Revision), Mode=OneWay}"
+                                                                                  PlaceholderText="{x:Bind Text('HeadsetListeningModeUnavailable', Localization.Revision), Mode=OneWay}"
+                                                                                  FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                                                                  SelectionChanged="HeadsetListeningMode_SelectionChanged"/>
+                                                                        <ProgressRing x:Name="HeadsetListeningModeProgress" Grid.Column="1" Width="18" Height="18"
+                                                                                      VerticalAlignment="Bottom" Margin="4,0,4,10" Visibility="Collapsed"
+                                                                                      AutomationProperties.Name="{x:Bind Text('EarbudApplyingNoiseCancellation', Localization.Revision), Mode=OneWay}"/>
                                                                     </Grid>
                                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                                                         <ToggleButton x:Name="EarbudNoiseCancellationButton" Visibility="Collapsed" AllowFocusWhenDisabled="True" CornerRadius="10"
@@ -743,10 +756,12 @@
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate x:DataType="viewmodelsItems:MusicContributorItemViewModel">
                                                     <Button common:CursorExtensions.Cursor="Hand" Padding="4,2,6,2" CornerRadius="14"
+                                                            Tag="{x:Bind PersonPublicId}"
+                                                            CommandParameter="{Binding ElementName=ContributorPortrait}"
                                                             Click="ContributorProfile_Click" AutomationProperties.Name="{x:Bind FullName}"
                                                             AutomationProperties.HelpText="{x:Bind ContributorTypeDisplayName(Localization.Revision), Mode=OneWay}">
                                                         <StackPanel Orientation="Horizontal" Spacing="6">
-                                                            <PersonPicture Width="24" Height="24" DisplayName="{x:Bind FullName}"
+                                                            <PersonPicture x:Name="ContributorPortrait" Width="24" Height="24" DisplayName="{x:Bind FullName}"
                                                                            ProfilePicture="{x:Bind Portrait, Mode=OneWay}"
                                                                            AutomationProperties.AccessibilityView="Raw"/>
                                                             <TextBlock VerticalAlignment="Center" Text="{x:Bind FullName}" FontSize="12"/>

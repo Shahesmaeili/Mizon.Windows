@@ -23,7 +23,7 @@ internal static class SpatialStallChecks
             List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
             var outputs = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
             selected = outputs.First(device => device.IsEnabled && AudioRenderEndpoint.Read(device) is
-                { IsHandsFree: false, HasSeparateEarbudBatteries: true });
+                { IsHandsFree: false, AccessoryDriver.UsesSamsungCaseCache: true });
         }
         else selected = await DeviceInformation.CreateFromIdAsync(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default));
         await player.ChangeOutputDeviceAsync(selected, useBuds);

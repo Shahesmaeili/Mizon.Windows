@@ -185,6 +185,10 @@
   <data name="EarbudNoiseWaitingForPlacement" xml:space="preserve"><value>در انتظار وضعیت قرارگیری گوشی‌ها…</value></data>
   <data name="EarbudNoiseOn" xml:space="preserve"><value>روشن</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>خاموش</value></data>
+  <data name="HeadsetListeningMode" xml:space="preserve"><value>حالت شنیدن</value></data>
+  <data name="HeadsetListeningModeUnavailable" xml:space="preserve"><value>کنترل هدفون در دسترس نیست</value></data>
+  <data name="HeadsetTransparency" xml:space="preserve"><value>شنیدن صدای محیط</value></data>
+  <data name="HeadsetAdaptive" xml:space="preserve"><value>صدای تطبیقی</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>صدای ۳۶۰</value></data>
   <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>روی این خروجی در دسترس نیست</value></data>
   <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>با چرخاندن سر، موسیقی در جای خودش می‌ماند. اگر بیش از ۷ ثانیه به یک سمت نگاه کنی، مرکز صدا به‌آرامی به همان سمت می‌آید.</value></data>

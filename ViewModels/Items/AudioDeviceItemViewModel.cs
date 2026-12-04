@@ -13,6 +13,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     private long _rightBatteryReadAt;
     private long? _bluetoothReadAt;
     private long? _caseWatchRevision;
+    private (byte Percent, long At)? _lastCaseReading;
     private int _failedVolumeReads;
 
     public required string Id { get; init; }
@@ -38,8 +39,10 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
         }
         AccessoryUpdatedAt = now;
         if (snapshot.Finish is { } finish) ReportedEarbudFinish = finish;
-        RefreshCaseCharge(now, freshnessMilliseconds);
+        if (snapshot is { CaseCharge: byte percent, CaseObservedAt: long observed })
+            _lastCaseReading = (percent, observed);
         AccessoryDetails = snapshot;
+        RefreshCaseCharge(now, freshnessMilliseconds);
     }
     internal (byte? Percent, bool LastKnown) DisplayCaseCharge { get => field; private set => SetField(ref field, value); }
 
@@ -53,7 +56,15 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
 
     internal void RefreshCaseCharge(long now, long freshness)
     {
-        var reading = Endpoint is { HasSeparateEarbudBatteries: true, BluetoothContainer: Guid container }
+        if (Endpoint.AccessoryDriver is { UsesSamsungCaseCache: false, HasSeparateEarbudBatteries: true })
+        {
+            var observed = AccessoryDetails is { CaseObservedAt: long time } && now - time < freshness;
+            DisplayCaseIsCharging = observed ? AccessoryDetails?.CaseIsCharging : null;
+            DisplayCaseCharge = observed && AccessoryDetails?.CaseCharge is byte percent ? (percent, false)
+                : _lastCaseReading is { } stored && now - stored.At < 30 * 60 * 1000 ? (stored.Percent, true) : default;
+            return;
+        }
+        var reading = Endpoint is { AccessoryDriver.UsesSamsungCaseCache: true, BluetoothContainer: Guid container }
             ? SamsungCaseChargeCache.Read(container, _caseWatchRevision, now, freshness) : default;
         DisplayCaseCharge = (reading.Percent, reading.LastKnown);
         DisplayCaseIsCharging = reading.IsCharging;
@@ -78,7 +89,9 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
             return sample with
             {
                 LeftBatteryPercent = details.Left.Charge ?? sample.LeftBatteryPercent,
-                RightBatteryPercent = details.Right.Charge ?? sample.RightBatteryPercent
+                RightBatteryPercent = details.Right.Charge ?? sample.RightBatteryPercent,
+                BatteryPercent = details.DeviceCharge ?? sample.BatteryPercent,
+                DeviceIsCharging = details.DeviceIsCharging ?? sample.DeviceIsCharging
             };
         }
     }
@@ -95,6 +108,8 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     {
         _bluetoothReadAt = now;
         var previous = Telemetry;
+        if (Endpoint.AirPods.HasValue && Endpoint.HasSeparateEarbudBatteries)
+            sample = sample with { HasSeparateEarbudBatteries = true };
         sample = sample.WithKnownBatteryLayout(previous);
         if (sample.HasSeparateEarbudBatteries)
         {

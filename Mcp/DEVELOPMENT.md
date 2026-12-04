@@ -31,6 +31,11 @@ The operation takes the desired state and succeeds after device confirmation.
 Track details read exposes the identified accessory model and finish, with
 pending flags for output switching, volume writes and ANC. The ANC field
 remains the latest confirmed device value while a command is pending.
+The same tool accepts either its existing `enabled` flag or an explicit
+`mode` drawn from the reported listening modes. These writes still require
+Headset control and return success only after confirmation by the headset.
+Track details read returns up to 64 loaded contributor IDs.
+Track details control can open one of those IDs with `contributorPublicId`.
 Wear, charging and case updates come from the selected Galaxy Buds' live
 notification session. The case percentage carries a last-known flag when
 the latest status has no case reading. Opening and closing the picker preserve

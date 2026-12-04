@@ -8,13 +8,13 @@ namespace Mizon.Windows.Services;
 
 internal readonly partial record struct AudioRenderEndpoint(
     Guid? BluetoothContainer, bool IsHandsFree, string? ProductHardwareId = null, XboxHeadsetModel? XboxModel = null,
-    GalaxyBudsModel? GalaxyBudsName = null)
+    GalaxyBudsModel? GalaxyBudsName = null, AirPodsModel? AirPods = null)
 {
     private const string ContainerProperty = "System.Devices.ContainerId";
     private const string InstanceProperty = "System.Devices.DeviceInstanceId";
     private const string ModelProperty = "System.Devices.ModelNumber";
     private static readonly List<string> EndpointProperties = [ContainerProperty, InstanceProperty, ModelProperty];
-    internal IPlaybackAccessoryDriver? AccessoryDriver => PlaybackAccessoryDrivers.Find(ProductHardwareId, GalaxyBudsName.HasValue);
+    internal IPlaybackAccessoryDriver? AccessoryDriver => PlaybackAccessoryDrivers.Find(ProductHardwareId, GalaxyBudsName.HasValue, AirPods);
     internal bool HasSeparateEarbudBatteries => AccessoryDriver?.HasSeparateEarbudBatteries == true;
 
     internal static DeviceWatcher CreateWatcher() =>
@@ -48,15 +48,16 @@ internal readonly partial record struct AudioRenderEndpoint(
         var hardwareId = ReadProductHardwareId(deviceId);
         var xbox = XboxHeadsetModels.Identify(hardwareId, name, modelNumber);
         var galaxy = name is null ? null : GalaxyBudsModels.FromDeviceName(name);
+        var airPods = AirPodsModels.Identify(hardwareId, modelNumber);
         if (deviceId.StartsWith(@"BTHHF", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHENUM\{0000111E-", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHENUM\{00001108-", StringComparison.OrdinalIgnoreCase))
-            return new(container, true, hardwareId, xbox, galaxy);
+            return new(container, true, hardwareId, xbox, galaxy, airPods);
 
         if (deviceId.StartsWith(@"BTHENUM\", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHLEDEVICE\", StringComparison.OrdinalIgnoreCase) ||
             deviceId.StartsWith(@"BTHLEAUDIO\", StringComparison.OrdinalIgnoreCase))
-            return new(container, false, hardwareId, xbox, galaxy);
+            return new(container, false, hardwareId, xbox, galaxy, airPods);
 
         return new(null, false, XboxModel: xbox);
     }

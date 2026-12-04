@@ -314,7 +314,7 @@ internal static class SpatialEarChecks
         List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
         var endpoints = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
         return endpoints.First(device => device.IsEnabled && AudioRenderEndpoint.Read(device) is
-            { IsHandsFree: false, HasSeparateEarbudBatteries: true });
+            { IsHandsFree: false, AccessoryDriver.UsesSamsungCaseCache: true });
     }
 
     private static async Task ExerciseTurns(HeadTrackingPose pose, List<PoseInterval> holds, bool soak)

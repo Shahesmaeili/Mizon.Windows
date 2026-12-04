@@ -24,3 +24,11 @@ Official transparent Xbox Stereo Headset product image from the Microsoft Store.
 https://cdn-dynmedia-1.microsoft.com/is/image/microsoftcorp/300350_Image-Buy-Box-0_2000x2000?wid=320&fmt=png-alpha
 
 Xbox product imagery and marks belong to Microsoft. Vendor art identifies the hardware.
+
+AirPods/*-left.png and AirPods/*-right.png
+Apple product images from LibrePods' res-apple drawable assets, copied
+without modification or charging cases. AirPods is an Apple trademark.
+Source: https://github.com/librepods-org/librepods/tree/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/res-apple/drawable
+AirPods/AirPodsMax.png
+Representative Apple product render from the official comparison page.
+https://www.apple.com/v/airpods/compare/k/images/overview/airpods_max_midnight__gbjhmammlc2m_small_2x.png

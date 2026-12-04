@@ -11,7 +11,7 @@
   <ItemGroup>
     <Compile Include="../../Services/AudioOutputPopupPlacement.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AudioEndpointVolumeReader.cs;../../Services/AudioRenderEndpoint.cs;../../Services/BluetoothAudioTelemetry.cs;../../ViewModels/ViewModelBase.cs;../../ViewModels/Items/AudioDeviceItemViewModel.cs;../../ViewModels/MusicPageViewModel.AudioOutputs.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/IPlaybackAccessoryDriver.cs;../../Services/GalaxyBudsModels.cs;../../Services/SamsungBudsProtocol.cs;../../Services/SamsungCaseChargeCache.cs;../../Services/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/IPlaybackAccessoryDriver.cs;../../Services/AirPodsModels.cs;../../Services/AirPodsStatus.cs;../../Services/AirPodsDriver.cs;../../Services/AirPodsHeadMotion.cs;../../Services/WPodsAapConnection.cs;../../Services/GalaxyBudsModels.cs;../../Services/SamsungBudsProtocol.cs;../../Services/SamsungCaseChargeCache.cs;../../Services/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Services/HeadTrackingPose.cs;../../Services/HeadTrackedPlaybackSession.cs;../../ViewModels/MusicPageViewModel.HeadTracking.cs" Link="Production/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

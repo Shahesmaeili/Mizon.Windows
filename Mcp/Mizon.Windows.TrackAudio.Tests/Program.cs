@@ -7,6 +7,18 @@ using Windows.Media.Devices;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
+if (args.Contains("--airpods-protocol"))
+{
+    AirPodsChecks.Run();
+    return;
+}
+
+if (args.Contains("--airpods-live"))
+{
+    await AirPodsChecks.ReadLiveAsync();
+    return;
+}
+
 if (args.Contains("--spatial-stereo-dsp"))
 {
     StereoFidelityChecks.Run();
@@ -35,7 +47,7 @@ if (args.Contains("--read-accessories") || watchAccessories)
         if (device is null || endpoint is not { AccessoryDriver: { } driver, BluetoothContainer: Guid container }) continue;
         if (watchAccessories)
         {
-            if (!driver.HasSeparateEarbudBatteries) continue;
+            if (!driver.UsesSamsungCaseCache) continue;
             tested++;
             var received = 0;
             var watchProgress = new Progress<PlaybackAccessorySnapshot>(snapshot =>
@@ -124,7 +136,7 @@ try
             List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];
             var outputs = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector(), properties);
             var selected = outputs.Select(device => (Device: device, Endpoint: AudioRenderEndpoint.Read(device)))
-                .First(item => item.Device.IsEnabled && !item.Endpoint.IsHandsFree && item.Endpoint.HasSeparateEarbudBatteries);
+                .First(item => item.Device.IsEnabled && !item.Endpoint.IsHandsFree && item.Endpoint.AccessoryDriver?.UsesSamsungCaseCache == true);
             container = selected.Endpoint.BluetoothContainer;
             driver = selected.Endpoint.AccessoryDriver;
             await player.ChangeOutputDeviceAsync(selected.Device, isBluetooth: true);

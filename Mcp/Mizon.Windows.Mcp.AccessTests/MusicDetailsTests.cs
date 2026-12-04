@@ -16,6 +16,8 @@ internal static partial class Program
         var reveal = download with { MusicDetails = new() { DownloadAction = "show_in_folder" } };
         var noise = new McpRequest { Operation = "set_headset_noise_cancellation", MusicDetails = new() { NoiseCancellation = true } };
         var spatial = new McpRequest { Operation = "set_headset_spatial_audio", MusicDetails = new() { SpatialAudio = true } };
+        var adaptive = noise with { MusicDetails = new() { ListeningMode = "adaptive" } };
+        var contributor = open with { MusicDetails = new() { ContributorPublicId = SyntheticMusicDetails.ContributorId } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
@@ -104,6 +106,9 @@ internal static partial class Program
                 "Switching back to speakers exposes no previous headset measurements");
             Assert(!(await peer.Call(repeat)).Success && !host.MusicDetailsPage.RepeatEnabled, "Read cannot set repeat");
             Assert(!(await peer.Call(download)).Success && !host.MusicDetailsPage.Downloaded, "Track read consent cannot download or reveal local files");
+            Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorPublicIds: [var contributorId] } &&
+                contributorId == SyntheticMusicDetails.ContributorId && !(await peer.Call(contributor)).Success,
+                "Track read discovers contributor IDs without authorizing navigation");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
             Assert((await peer.Call("get_music_details")).MusicDetails is { WaveformCommentPublicIds: [var loadedId], WaveformCommentPreviewPublicId: null } &&
                 loadedId == SyntheticMusicDetails.CommentId && !(await peer.Call(marker)).Success,
@@ -112,6 +117,12 @@ internal static partial class Program
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
             Assert(!(await peer.Call(noise)).Success, "An existing track control grant cannot change the hardware setting");
+            Assert(!(await peer.Call(adaptive)).Success &&
+                (await peer.Call(contributor with { MusicDetails = new() { ContributorPublicId = Guid.NewGuid() } })).Code == "contributor_unavailable" &&
+                (await peer.Call(contributor with { MusicDetails = contributor.MusicDetails! with { CoverOpen = true } })).Code == "invalid_arguments",
+                "Track control rejects headset modes, unknown contributors and combined commands");
+            Assert((await peer.Call(contributor)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.OpenedContributor == SyntheticMusicDetails.ContributorId, "Track control opens the requested loaded contributor");
             Assert((await peer.Call(reveal)).Code == "download_unavailable", "A missing download cannot open an unrelated folder");
             Assert((await peer.Call(download with { MusicDetails = new() { DownloadAction = "download", RepeatEnabled = true } })).Code
                 == "invalid_arguments", "A download cannot be bundled with another state change");
@@ -143,6 +154,7 @@ internal static partial class Program
             await host.Ui(() => host.MusicDetailsPage.Active = false);
             Assert((await peer.Call(open)).Code == "page_unavailable", "Control stops when the track page leaves");
             Assert((await peer.Call(marker)).Code == "page_unavailable", "An inactive page cannot open a waveform comment.");
+            Assert((await peer.Call(contributor)).Code == "page_unavailable", "An inactive track cannot open a contributor");
             Assert((await peer.Call(reveal)).Code == "page_unavailable", "A closed track page cannot reveal a cached track");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             Assert(!(await peer.Call(repeat)).Success && !(await peer.Call(live)).Success && !(await peer.Call(marker)).Success,
@@ -158,7 +170,12 @@ internal static partial class Program
                     AllowHeadsetControl: true },
                 "Track permissions survive restart independently");
             Assert((await peer.Call(noise)).Code == "headset_unavailable", "A disconnected headset cannot confirm ANC");
+            Assert((await peer.Call(adaptive)).Code == "headset_unavailable", "A disconnected headset cannot confirm a listening mode");
             await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = true);
+            Assert((await peer.Call(adaptive with { MusicDetails = new() { ListeningMode = "custom" } })).Code == "invalid_arguments" &&
+                (await peer.Call(adaptive)) is { Success: true, MusicDetails: null } &&
+                (await peer.Call("get_music_details")).MusicDetails is { HeadsetListeningMode: "adaptive" },
+                "Headset consent changes a supported mode and track read returns the confirmed mode");
             await host.Ui(() => host.MusicDetailsPage.NoiseWearRequirement = "wear_one");
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { CanEnableEarbudNoiseCancellation: false, EarbudNoiseCancellationWearRequirement: "wear_one" }
@@ -186,7 +203,7 @@ internal static partial class Program
             Assert(observedCancellation && host.MusicDetailsPage.NoiseCancellation,
                 "A cancelled headset command cannot change the confirmed state");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(connection.Id)));
-            Assert(!(await peer.Call(noise)).Success, "Revocation blocks subsequent headset writes");
+            Assert(!(await peer.Call(noise)).Success && !(await peer.Call(adaptive)).Success, "Revocation blocks subsequent headset writes");
             await host.Approve(connection.Id, false, false, false, spatialAudioControl: true);
             Assert((await peer.Call(spatial with { MusicDetails = new() { SpatialAudio = true, NoiseCancellation = true } })).Code ==
                 "invalid_arguments", "A spatial action cannot also change ANC");
@@ -310,6 +327,9 @@ internal static partial class Program
 
     private sealed class SyntheticMusicDetails : IMcpMusicDetailsPage
     {
+        internal static readonly Guid ContributorId = Guid.Parse("da15f7a4-d68e-4e75-9432-89a40981338e");
+        internal Guid? OpenedContributor { get; private set; }
+        private string? _mode;
         public static readonly Guid CommentId = Guid.NewGuid();
         private readonly Guid _id = Guid.NewGuid();
         public bool Active { get; set; } = true;
@@ -377,7 +397,7 @@ internal static partial class Program
             PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
             TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
-            ContributorCount = 2, ContributorsWithPortrait = 1,
+            ContributorCount = 2, ContributorsWithPortrait = 1, ContributorPublicIds = [ContributorId], HeadsetListeningMode = _mode,
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
             WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview
         };
@@ -390,6 +410,20 @@ internal static partial class Program
         }
 
         public void SetRepeatEnabled(bool enabled) => RepeatEnabled = enabled;
+        public bool OpenContributor(Guid id)
+        {
+            if (id != ContributorId) return false;
+            OpenedContributor = id;
+            return true;
+        }
+
+        public Task<bool> SetHeadsetListeningModeAsync(string mode, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!HeadphonesAttached) return Task.FromResult(false);
+            _mode = mode;
+            return Task.FromResult(true);
+        }
         public Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();

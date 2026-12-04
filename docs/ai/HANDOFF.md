@@ -35,6 +35,8 @@ See the [real Buds3 hold and playback checks](tasks/2026-12-04-spatial-uneven-ho
 for seven-second recentering with uneven motion reports. The
 [selected headset watch](tasks/2026-12-04-selected-headset-watch.md) describes
 how the selected device keeps reporting when the playback device menu closes.
+See the [AirPods and track contributors handoff](tasks/2026-12-04-windows-airpods.md)
+for the optional Windows AAP transport, tested model and available controls.
 
 ## Inline music video stage
 

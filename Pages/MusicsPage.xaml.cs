@@ -14,6 +14,7 @@ using Mizon.Windows.ViewModels.Items;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -331,9 +332,17 @@ namespace Mizon.Windows.Pages
 
         private void ContributorProfile_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is FrameworkElement { DataContext: MusicContributorItemViewModel person })
-                ViewModel.NavigationService.OpenPersonProfile(person.PersonPublicId,
-                    sender is Button { Content: StackPanel content } && content.Children[0] is PersonPicture portrait ? portrait : null);
+            if (sender is Button { Tag: Guid id } button)
+                OpenTrackContributor(id, button.CommandParameter as PersonPicture ??
+                    (button.Content as StackPanel)?.Children.OfType<PersonPicture>().FirstOrDefault());
+        }
+
+        private bool OpenTrackContributor(Guid id, PersonPicture? portrait = null)
+        {
+            if (!IsMusicDetailsActive || id == Guid.Empty || !ViewModel.Contributors.Any(person => person.PersonPublicId == id))
+                return false;
+            ViewModel.NavigationService.OpenPersonProfile(id, portrait);
+            return true;
         }
 
         private void MusicDetailsMusicCard_Click(object sender, RoutedEventArgs e)

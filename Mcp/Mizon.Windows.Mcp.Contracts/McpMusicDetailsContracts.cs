@@ -9,6 +9,8 @@ public sealed record McpMusicDetailsRequest
     public string? DownloadAction { get; init; }
     public bool? NoiseCancellation { get; init; }
     public bool? SpatialAudio { get; init; }
+    public Guid? ContributorPublicId { get; init; }
+    public string? ListeningMode { get; init; }
 }
 
 public sealed record McpMusicDetailsState
@@ -70,6 +72,9 @@ public sealed record McpMusicDetailsState
     public bool CoverOpen { get; init; }
     public int ContributorCount { get; init; }
     public int ContributorsWithPortrait { get; init; }
+    public Guid[] ContributorPublicIds { get; init; } = [];
+    public string? HeadsetListeningMode { get; init; }
+    public string[] HeadsetListeningModes { get; init; } = [];
 }
 
 public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius);
