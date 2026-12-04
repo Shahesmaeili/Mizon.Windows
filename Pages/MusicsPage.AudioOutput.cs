@@ -13,6 +13,8 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using Windows.Foundation;
+using Windows.System;
 using Symbol = FluentIcons.Common.Symbol;
 
 namespace Mizon.Windows.Pages;
@@ -25,29 +27,71 @@ public sealed partial class MusicsPage
     private bool _audioOutputMenuOpen;
     private bool _audioOutputFocusPending;
     private XamlRoot? _audioOutputRoot;
+    private bool _restoreAudioOutputFocus;
 
-    private void AudioRenderMenuFlyout_Opening(object sender, object args)
+    private void AudioOutputExpansionRequested(object? sender, bool expand)
     {
-        if (_audioOutputMenuOpen || !IsMusicDetailsActive) return;
+        if (!expand)
+        {
+            _restoreAudioOutputFocus = true;
+            AudioOutputPopup.IsOpen = false;
+            return;
+        }
+        if (_audioOutputMenuOpen || !IsMusicDetailsActive || AudioOutputButton.XamlRoot is not { } root) return;
 
         _audioOutputMenuOpen = true;
-        _audioOutputRoot = XamlRoot;
-        if (_audioOutputRoot is not null) _audioOutputRoot.Changed += AudioOutputRoot_Changed;
+        _audioOutputRoot = AudioOutputPopup.XamlRoot = root;
+        _restoreAudioOutputFocus = false;
+        root.Changed += AudioOutputRoot_Changed;
+        AudioOutputButton.LayoutUpdated += AudioOutputAnchor_LayoutUpdated;
+        AudioOutputButton.ActualThemeChanged += AudioOutputAnchor_ThemeChanged;
+        DetailsScroller.ViewChanged += AudioOutputScroller_ViewChanged;
         ViewModel.AudioDevices.CollectionChanged += AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed += AudioOutputVolumeChangeFailed;
-        ViewModel.SetAudioOutputMenuOpen(true);
-        SyncAudioOutputMenu();
-        SyncSelectedOutputVolume();
-        SyncAudioAccessory();
+        try
+        {
+            AudioOutputPresenter.RequestedTheme = AudioOutputButton.ActualTheme;
+            AudioOutputPresenter.FlowDirection = AudioOutputButton.FlowDirection;
+            ViewModel.SetAudioOutputMenuOpen(true);
+            SyncAudioOutputMenu();
+            SyncSelectedOutputVolume();
+            SyncAudioAccessory();
+            PositionAudioOutputPopup();
+            AudioOutputPopup.IsOpen = true;
+            AudioOutputButton.SetExpanded(AudioOutputPopup.IsOpen);
+        }
+        finally
+        {
+            if (!AudioOutputPopup.IsOpen) CloseAudioOutputMenu();
+        }
     }
 
-    private void AudioRenderMenuFlyout_Closed(object sender, object args) => CloseAudioOutputMenu();
+    private void AudioOutputPopup_Closed(object sender, object args)
+    {
+        if (AudioOutputPopup.IsOpen) return;
+        var restoreFocus = _restoreAudioOutputFocus;
+        CloseAudioOutputMenu();
+        if (restoreFocus && IsMusicDetailsActive && AudioOutputButton.IsLoaded)
+            AudioOutputButton.Focus(FocusState.Programmatic);
+    }
 
-    private void AudioRenderMenuFlyout_Opened(object sender, object args)
+    private void AudioOutputPopup_Opened(object sender, object args)
     {
         if (!_audioOutputMenuOpen) return;
+        // FlyoutBase normally forwards the styled presenter's acrylic after it
+        // enters the tree. The standalone windowed Popup needs the same step.
+        AudioOutputPopup.SystemBackdrop = AudioOutputPresenter.SystemBackdrop;
+        PositionAudioOutputPopup();
         _audioOutputFocusPending = true;
         FocusAvailableAudioOutput();
+        if (_audioOutputFocusPending) AudioOutputPresenter.Focus(FocusState.Programmatic);
+    }
+
+    private void AudioOutputPresenter_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.OriginalKey is not (VirtualKey.Escape or VirtualKey.GamepadB or VirtualKey.NavigationCancel)) return;
+        args.Handled = true;
+        if (!args.KeyStatus.WasKeyDown) AudioOutputExpansionRequested(this, false);
     }
 
     private void FocusAvailableAudioOutput()
@@ -74,6 +118,11 @@ public sealed partial class MusicsPage
         _audioOutputMenuOpen = false;
         _earbudSpatialAction++;
         _audioOutputFocusPending = false;
+        _restoreAudioOutputFocus = false;
+        AudioOutputButton.SetExpanded(false);
+        AudioOutputButton.LayoutUpdated -= AudioOutputAnchor_LayoutUpdated;
+        AudioOutputButton.ActualThemeChanged -= AudioOutputAnchor_ThemeChanged;
+        DetailsScroller.ViewChanged -= AudioOutputScroller_ViewChanged;
         if (_audioOutputRoot is not null) _audioOutputRoot.Changed -= AudioOutputRoot_Changed;
         _audioOutputRoot = null;
         ViewModel.SetAudioOutputMenuOpen(false);
@@ -162,12 +211,37 @@ public sealed partial class MusicsPage
         FocusAvailableAudioOutput();
     }
 
-    private void AudioOutputRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => ResizeAudioOutputMenu();
+    private void AudioOutputRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        if (!sender.IsHostVisible) { AudioOutputPopup.IsOpen = false; return; }
+        ResizeAudioOutputMenu();
+        PositionAudioOutputPopup();
+    }
+
+    private void AudioOutputAnchor_LayoutUpdated(object? sender, object args) => PositionAudioOutputPopup();
+    private void AudioOutputAnchor_ThemeChanged(FrameworkElement sender, object args) =>
+        AudioOutputPresenter.RequestedTheme = sender.ActualTheme;
+    private void AudioOutputScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args) => PositionAudioOutputPopup();
+    private void AudioOutputPresenter_SizeChanged(object sender, SizeChangedEventArgs args) => PositionAudioOutputPopup();
+
+    private void PositionAudioOutputPopup()
+    {
+        if (_audioOutputRoot is not { } root || AudioOutputButton.XamlRoot != root) return;
+        var bounds = AudioOutputButton.TransformToVisual(null).TransformBounds(
+            new Rect(0, 0, AudioOutputButton.ActualWidth, AudioOutputButton.ActualHeight));
+        if (!AudioOutputPopup.IsOpen)
+            AudioOutputPresenter.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var width = AudioOutputPopup.IsOpen && AudioOutputPresenter.ActualWidth > 0
+            ? AudioOutputPresenter.ActualWidth : AudioOutputPresenter.DesiredSize.Width;
+        var (x, y) = AudioOutputPopupPlacement.Below(bounds.X, bounds.Bottom, bounds.Width, width, root.Size.Width);
+        if (AudioOutputPopup.HorizontalOffset != x) AudioOutputPopup.HorizontalOffset = x;
+        if (AudioOutputPopup.VerticalOffset != y) AudioOutputPopup.VerticalOffset = y;
+    }
 
     private void ResizeAudioOutputMenu()
     {
         var minContentWidth = ViewModel.SelectedAudioDevice?.Endpoint.HasSeparateEarbudBatteries == true ? 328d : 252d;
-        // Reserve room for the radio indicator, scrollbar, padding and switch progress.
+        // Reserve room for the radio indicator, padding and switch progress.
         const double rowChrome = 110;
         var titleWidth = _audioOutputItems.Values.Select(item => ((AudioOutputRow)item.Content).MeasureTitleWidth())
             .DefaultIfEmpty(0).Max();

@@ -14,6 +14,12 @@ if (args.Contains("--case-charge")) return;
 await CheckVolumeRacesAsync();
 CheckEarbudBatteryFreshness();
 CheckAccessoryPackets();
+Check(AudioOutputPopupPlacement.Below(60, 332, 112, 328, 340) == (0, 336) &&
+      AudioOutputPopupPlacement.Below(500, 300, 112, 328, 630) == (302, 304),
+    "device menu stays below the trigger next to the window bottom and clamps only its horizontal position");
+Check(AudioOutputPopupPlacement.Below(420, 100.25, 100, 320, 1000) == (310, 104.25) &&
+      AudioOutputPopupPlacement.Below(420, 40.25, 100, 420, 1000) == (260, 44.25),
+    "scrolling the trigger and changing menu width preserve centered alignment and the DIP gap");
 
 var controller = DispatcherQueueController.CreateOnDedicatedThread();
 var queue = controller.DispatcherQueue;

@@ -477,7 +477,7 @@ namespace Mizon.Windows.Pages
             StopTrackLoadMotion();
             ResetDiscussionComposer();
             _createPlaylistDialog?.Hide();
-            if (_audioOutputMenuOpen) AudioRenderMenuFlyout.Hide();
+            if (_audioOutputMenuOpen) AudioOutputPopup.IsOpen = false;
             CloseAudioOutputMenu();
             UnobserveSelectedAudioOutput();
             ViewModel.StopAudioRenderWatching();
@@ -682,6 +682,12 @@ namespace Mizon.Windows.Pages
         {
             var gamepadBack = e.OriginalKey == VirtualKey.GamepadB;
             if (!gamepadBack && e.Key != VirtualKey.Escape) return;
+            if (AudioOutputPopup.IsOpen)
+            {
+                e.Handled = true;
+                if (!e.KeyStatus.WasKeyDown) AudioOutputExpansionRequested(this, false);
+                return;
+            }
             if (e.KeyStatus.WasKeyDown)
             {
                 // A held B can close the preview or go back, but must not do both.
