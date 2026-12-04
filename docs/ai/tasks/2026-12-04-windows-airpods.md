@@ -305,3 +305,22 @@ endpoint. Shared WASAPI, Default and Raw AudioGraph all produced
 A restart of just the selected MMDevice completed but did not recover
 the endpoint. Restarting its A2DP profile returned 3010 (reboot required).
 The user approved one reboot for recovery and physical verification.
+
+### Post-reboot recovery check
+
+The protected NativeAOT service started automatically after the approved
+reboot and WPods stayed disabled. The AirPods Raw endpoint initially opened
+with stereo at 48 kHz and advanced 132 quanta in 1.3 seconds. The failure
+subsequently returned both in WinUI and in a new independent WASAPI process.
+The user approved removing and pairing only the AirPods. Windows confirmed
+the new pairing and exposed its stereo profile, but that profile still
+returned 0x8889000F. The same WinUI picker successfully switched between
+the laptop speakers and Buds3, and Buds3 was restored as the active output.
+The development API again answered HTTPS on port 5128.
+
+The real accessory transport reported charge and case state, but no confirmed
+wear or primary-role frame was observed during the sampled physical transitions.
+A separate hardware probe received the device's ANC state but did not receive
+an acknowledgment for Off. The recorded PCM continuity is specific to the
+earlier stable route and does not verify end-to-end playback after the
+recurring Windows stereo endpoint failure.
