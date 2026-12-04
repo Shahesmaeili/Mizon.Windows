@@ -1105,7 +1105,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
-            AppLog.Error("Unable to start the HRTF audio route.", error);
+            AppLog.Error("Unable to start head-tracked stereo playback.", error);
             return false;
         }
     }
@@ -1169,11 +1169,10 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             try { _playbackBus?.RemoveOutgoingConnection(renderer.Tap); }
             finally { renderer.Dispose(); }
-            if (_deviceOutputNode is { } output) output.Listener.Orientation = System.Numerics.Quaternion.Identity;
         }
         catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            AppLog.Error("Unable to release the HRTF audio route.", error);
+            AppLog.Error("Unable to release the head-tracked stereo output.", error);
         }
     }
 

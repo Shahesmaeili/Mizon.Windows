@@ -39,10 +39,12 @@ The digital latency ends at WASAPI. Wireless transport, sensors and
 acoustic latency at the wearer's ears require separate hardware measurement.
 
 Run `--spatial-recenter` to measure the seven-second hold, the audible
-transition and a turn relative to the new center on the default output.
+transition, continued center stability and a turn relative to the new center.
+Add `--buds-output` to run it specifically on the connected earbuds.
 `--spatial-fidelity --buds-output` compares centered stereo with ordinary
 playback on each channel and at four test frequencies.
 `--spatial-headroom --buds-output` checks small and wide turns, tilt,
 direction changes near the thresholds and peak levels at a low fixture volume.
 `--spatial-stall --buds-output` withholds spatial frames for 320 ms three
-times. A changing test tone identifies both silence and replay of stale audio.
+times, twice during contention for the player lock. A changing test tone
+identifies both silence and replay of stale audio.

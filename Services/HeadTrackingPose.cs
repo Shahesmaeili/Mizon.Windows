@@ -163,6 +163,7 @@ public sealed class HeadTrackingPose
         private Quaternion _anchor, _average, _from, _target;
         private long? _heldSince;
         private bool _shifting;
+        private long _glideStartedAt;
         private long _advancedAt;
         private Quaternion _inverse = Quaternion.Identity;
 
@@ -213,7 +214,8 @@ public sealed class HeadTrackingPose
             {
                 _from = _inverse;
                 _target = Quaternion.Conjugate(_average);
-                _advancedAt = since;
+                _glideStartedAt = since + (long)(HoldSeconds * Stopwatch.Frequency);
+                _advancedAt = _glideStartedAt;
                 _shifting = true;
             }
             Advance(timestamp);
@@ -223,7 +225,7 @@ public sealed class HeadTrackingPose
         {
             if (timestamp <= _advancedAt || _inverse == _target) return;
             _advancedAt = timestamp;
-            var elapsed = Stopwatch.GetElapsedTime(_heldSince!.Value, timestamp).TotalSeconds - HoldSeconds;
+            var elapsed = Stopwatch.GetElapsedTime(_glideStartedAt, timestamp).TotalSeconds;
             if (elapsed >= TransitionSeconds)
             {
                 _inverse = _target;

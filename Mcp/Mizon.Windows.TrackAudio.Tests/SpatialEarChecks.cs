@@ -272,7 +272,7 @@ internal static class SpatialEarChecks
         if (!useLiveSensor) CheckDirection(packets, holds);
     }
 
-    private static async Task<DeviceInformation> SelectOutput(bool useBuds)
+    internal static async Task<DeviceInformation> SelectOutput(bool useBuds)
     {
         if (!useBuds) return await DeviceInformation.CreateFromIdAsync(MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default));
         List<string> properties = ["System.Devices.ContainerId", "System.Devices.DeviceInstanceId"];

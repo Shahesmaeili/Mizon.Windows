@@ -1,21 +1,19 @@
 using System.Numerics;
 using Mizon.Windows.Services;
-using Windows.Devices.Enumeration;
-using Windows.Media.Devices;
 
 internal static class SpatialRecenteringChecks
 {
-    internal static async Task Run(AudioPlayerService player, string track)
+    internal static async Task Run(AudioPlayerService player, string track, bool useBuds)
     {
-        var id = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default);
-        await player.ChangeOutputDeviceAsync(await DeviceInformation.CreateFromIdAsync(id));
+        var device = await SpatialEarChecks.SelectOutput(useBuds);
+        await player.ChangeOutputDeviceAsync(device, useBuds);
         player.Volume = 0;
         await player.PlayAsync(track);
         var pose = new HeadTrackingPose(calibrateHeadingBias: true);
         var playback = (IAudioPlayerService)player;
         // Start at an arbitrary physical heading, then turn right relative to it.
         pose.Update(SensorAt(35));
-        if (!playback.SetHeadTracking(id, pose))
+        if (!playback.SetHeadTracking(device.Id, pose))
             throw new InvalidOperationException("The selected output could not start head-tracked playback.");
 
         using var stop = new CancellationTokenSource();
@@ -28,7 +26,7 @@ internal static class SpatialRecenteringChecks
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(8));
             player.Volume = .06;
             started = await Hold(pose, 35, 1000);
-            turned = await Hold(pose, 95, 9250);
+            turned = await Hold(pose, 95, 12500);
             returned = await Hold(pose, 35, 800);
             ended = FixtureEarCapture.ClockMs;
             await Task.Delay(150);
@@ -38,7 +36,7 @@ internal static class SpatialRecenteringChecks
             player.Volume = 0;
             stop.Cancel();
             try { packets = await capture; }
-            finally { playback.SetHeadTracking(id, null); }
+            finally { playback.SetHeadTracking(device.Id, null); }
         }
 
         var baseline = Balance(packets, started + 450, turned - 50);
@@ -64,6 +62,11 @@ internal static class SpatialRecenteringChecks
         if (early < 0 || late - early < 3 || maxBinStep > .35)
             throw new InvalidDataException("The audible center changed abruptly.");
 
+        for (var from = turned + 8800; from + 100 < returned; from += 100)
+        {
+            if (Math.Abs(Balance(packets, from, from + 100) - baseline) > .5)
+                throw new InvalidDataException("The stereo balance left the new center while the same pose was still held.");
+        }
         SpatialEarChecks.CheckContinuity(packets, started + 450, ended - 30);
     }
 

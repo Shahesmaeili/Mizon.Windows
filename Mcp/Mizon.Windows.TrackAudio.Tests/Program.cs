@@ -82,7 +82,7 @@ try
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
     if (spatialRecenter)
     {
-        await SpatialRecenteringChecks.Run(player, main);
+        await SpatialRecenteringChecks.Run(player, main, args.Contains("--buds-output"));
         return;
     }
     if (args.Contains("--spatial-stall"))
