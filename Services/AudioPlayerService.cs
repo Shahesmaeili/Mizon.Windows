@@ -127,6 +127,9 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     // Synchronous UI/transport commands and clock reads must never touch a released node.
     // No managed code takes this lock on the audio processing thread.
     private readonly Lock _graphLock = new();
+    // The deadline worker must be able to restore the native decoder while a UI
+    // or transport command holds _graphLock. Serialize only its renderer access.
+    private readonly Lock _spatialControlLock = new();
     private int _positionNotificationFailureLogged;
     private int _disposed;
     private double _stemMixBalance;
@@ -505,7 +508,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 {
                     balance = double.IsFinite(balance) ? Math.Clamp(balance, -1d, 1d) : 0;
                     prepared.Activate(position, balance);
-                    _spatialRenderer?.Reset();
+                    ResetSpatialRenderer();
                     previous?.Stop();
                     if (!wasPlaying && !preservePlayback)
                         ApplyOutputLevel(0);
@@ -727,7 +730,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     {
         if (_sources is null) return;
         _audioGraph?.Stop();
-        _spatialRenderer?.Reset();
+        ResetSpatialRenderer();
         _outputFadeVersion++;
         _outputLevel = 0;
         var sources = _sources;
@@ -958,7 +961,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         if (playing) graph.Stop();
         try
         {
-            _spatialRenderer?.Reset();
+            ResetSpatialRenderer();
             _sources!.Seek(position);
             _heldPosition = position;
         }
@@ -1081,7 +1084,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         if (!ReferenceEquals(_headTracking, pose))
         {
             _spatialUpdates?.Dispose();
-            _headTracking = pose;
+            lock (_spatialControlLock) _headTracking = pose;
             _spatialUpdates = new(pose, UpdateHeadTracking, _playState == AudioPlayerState.Playing);
         }
         _headTrackingOutputId = outputId;
@@ -1097,7 +1100,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             var renderer = new HeadTrackedAudioRenderer(_audioGraph!, _deviceOutputNode!, input.OutgoingConnections[0]);
             try { input.AddOutgoingConnection(renderer.Tap); }
             catch { renderer.Dispose(); throw; }
-            _spatialRenderer = renderer;
+            lock (_spatialControlLock) _spatialRenderer = renderer;
             return true;
         }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
@@ -1109,21 +1112,36 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
     private bool UpdateHeadTracking(HeadTrackingPose pose)
     {
-        if (_playState != AudioPlayerState.Playing) return false;
-        if (!_graphLock.TryEnter()) return true;
-        try
+        HeadTrackedAudioRenderer renderer;
+        Exception? failure = null;
+        lock (_spatialControlLock)
         {
-            if (_spatialRenderer is not { } renderer || !ReferenceEquals(_headTracking, pose)) return false;
-            if (renderer.IsFailed) StopHeadTracking();
-            else return renderer.Apply(pose);
+            if (_playState != AudioPlayerState.Playing || Volatile.Read(ref _disposed) != 0 ||
+                _spatialRenderer is not { } current || !ReferenceEquals(_headTracking, pose)) return false;
+            renderer = current;
+            try
+            {
+                if (!renderer.IsFailed) return renderer.Apply(pose);
+            }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+            {
+                failure = error;
+            }
         }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        // A replacement may have been installed while we were leaving the
+        // control lock. Only the player that still owns this failure can retire it.
+        lock (_graphLock)
         {
-            StopHeadTracking();
-            AppLog.Error("Unable to update head-tracked playback.", error);
+            if (ReferenceEquals(_spatialRenderer, renderer) && ReferenceEquals(_headTracking, pose))
+                StopHeadTracking();
         }
-        finally { _graphLock.Exit(); }
+        if (failure is not null) AppLog.Error("Unable to update head-tracked playback.", failure);
         return false;
+    }
+
+    private void ResetSpatialRenderer()
+    {
+        lock (_spatialControlLock) _spatialRenderer?.Reset();
     }
 
     private void StopHeadTracking()
@@ -1132,7 +1150,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         _headTrackingSession = null;
         session?.Dispose();
         _headTrackingOutputId = null;
-        _headTracking = null;
+        lock (_spatialControlLock) _headTracking = null;
         _spatialUpdates?.Dispose();
         _spatialUpdates = null;
         ReleaseSpatialRenderer();
@@ -1140,8 +1158,13 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
     private void ReleaseSpatialRenderer()
     {
-        if (_spatialRenderer is not { } renderer) return;
-        _spatialRenderer = null;
+        HeadTrackedAudioRenderer renderer;
+        lock (_spatialControlLock)
+        {
+            if (_spatialRenderer is not { } current) return;
+            renderer = current;
+            _spatialRenderer = null;
+        }
         try
         {
             try { _playbackBus?.RemoveOutgoingConnection(renderer.Tap); }

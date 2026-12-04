@@ -6,10 +6,13 @@ using Windows.Media.Devices;
 
 internal static class SpatialStallChecks
 {
-    // Hold only the spatial producer's gate. AudioGraph's decoder, device, sensor
-    // and capture clocks continue to run even when the frame callback misses deadlines.
+    // Both gates are managed. AudioGraph's decoder, device and capture clocks
+    // keep running while the test delays the producer and player independently.
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_callbackGate")]
     private static extern ref Lock ProducerGate(HeadTrackedAudioRenderer renderer);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_graphLock")]
+    private static extern ref Lock PlayerGate(AudioPlayerService player);
 
     internal static async Task Run(AudioPlayerService player, string track, bool useBuds)
     {
@@ -48,7 +51,17 @@ internal static class SpatialStallChecks
             await Task.Delay(1050);
             for (var attempt = 0; attempt < 3; attempt++)
             {
-                lock (ProducerGate(renderer)) Thread.Sleep(320);
+                // A slow player/transport operation can overlap a producer stall.
+                // Keep the native decoder and its graph running throughout.
+                if (attempt == 0)
+                {
+                    lock (ProducerGate(renderer)) Thread.Sleep(320);
+                }
+                else
+                {
+                    lock (PlayerGate(player))
+                    lock (ProducerGate(renderer)) Thread.Sleep(320);
+                }
                 await Task.Delay(340);
             }
             end = FixtureEarCapture.ClockMs;
@@ -114,7 +127,7 @@ internal static class SpatialStallChecks
         }
         longestQuiet = Math.Max(longestQuiet, end - lastAudible);
         longestWrong = Math.Max(longestWrong, end - lastOnTime);
-        Console.WriteLine($"Three 320 ms producer stalls: longest missing/quiet output {longestQuiet:F1} ms; longest wrong/missing source-clock tone {longestWrong:F1} ms.");
+        Console.WriteLine($"Three 320 ms producer stalls (two with concurrent player contention): longest missing/quiet output {longestQuiet:F1} ms; longest wrong/missing source-clock tone {longestWrong:F1} ms.");
         if (longestQuiet >= 45 || longestWrong >= 80)
             throw new InvalidDataException("Spatial playback interrupted or replayed old music during a producer stall.");
     }
