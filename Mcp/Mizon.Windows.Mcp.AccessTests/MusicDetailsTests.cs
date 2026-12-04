@@ -256,6 +256,12 @@ internal static partial class Program
             "Fast forward and backward hover maps directly to its current bar across gaps and edges");
         Assert(MusicWaveformTimeline.GetBarIndex(42, 0) == -1,
             "Hover cannot target a waveform while it is being replaced");
+        var playbackBars = new[] { 0d, 0.125d, 0.25d, .4375d, .0625d, 1d, 1.5d, -.3d, double.NaN }
+            .Select(ratio => MusicWaveformTimeline.GetPlaybackBar(ratio, 4));
+        Assert(playbackBars.SequenceEqual(new (int, double)[]
+            { (0, 0), (0, .5), (1, 0), (1, .75), (0, .25), (3, 1), (3, 1), (0, 0), (-1, 0) }) &&
+            MusicWaveformTimeline.GetPlaybackBar(.5, 0) == (-1, 0),
+            "The decoder clock fills only the current bar between boundaries, including reverse seek, track end, and an empty waveform");
         Assert(new[] { -0.01d, 0d, 1.99d, 2d, 6d, 7.99d, 8d, 528.01d, 7.99d, 1495.99d, 1496d, 1500d, 1500.01d }
                 .Select(x => MusicWaveformTimeline.GetHoverBarIndex(x, 250))
                 .SequenceEqual(new[] { -1, -1, -1, 0, 0, 0, 1, 87, 0, 248, 249, 249, -1 }),

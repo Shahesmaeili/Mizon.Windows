@@ -387,6 +387,9 @@ public partial class MusicPageViewModel : MainViewModel
     }
 
     private int _paintedPlayedBar = -1;
+    private double _playedBarFraction;
+    private bool _animateWaveformProgress;
+    private SolidColorBrush? _currentBarBrush;
     private int _paintedHoverBar = -1;
     private int _paintedBottomHoverBar = -1;
     private int _lastPositionSecond = -1;
@@ -427,20 +430,7 @@ public partial class MusicPageViewModel : MainViewModel
             UpdateLyricPlaybackState(positionMilliseconds);
         }
 
-        var duration = _audioPlayerService.TrackDuration;
-        var playedBar = -1;
-        if (duration > TimeSpan.Zero)
-        {
-            var ratio = Math.Clamp((double)position.Ticks / duration.Ticks, 0d, 1d);
-            playedBar = MusicWaveformTimeline.GetBarIndex(ratio * WaveformContentWidth, Bars.Count);
-        }
-        else if (_waveforms is { Count: > 0 } waveform && Bars.Count != 0)
-        {
-            var frame = FindWaveformIndex(waveform, positionMilliseconds);
-            playedBar = (int)((long)frame * Bars.Count / waveform.Count);
-        }
-
-        UpdatePlayedPosition(playedBar);
+        UpdatePlayedPosition(position);
         var second = (int)position.TotalSeconds;
         if (_lastPositionSecond != second)
         {
@@ -575,14 +565,12 @@ public partial class MusicPageViewModel : MainViewModel
     private const int MaxHeight = 70;
     private const int MinHeight = 7;
 
-    private static readonly SolidColorBrush NormalBrush =
-       new(Color.FromArgb(120, 255, 255, 255));
-
-    private static readonly SolidColorBrush PlayedBrush =
-        new(Color.FromArgb(255, 0, 180, 255)); // آبی ملایم
-
-    private static readonly SolidColorBrush PausedBrush =
-    new(Color.FromArgb(180, 230, 255, 13)); // آبی ملایم
+    private static readonly Color NormalColor = Color.FromArgb(120, 255, 255, 255);
+    private static readonly SolidColorBrush NormalBrush = new(NormalColor);
+    private static readonly Color PlayedColor = Color.FromArgb(255, 0, 180, 255);
+    private static readonly Color PausedColor = Color.FromArgb(180, 230, 255, 13);
+    private readonly SolidColorBrush _playedWaveformBrush = new(PausedColor);
+    private Color _playedWaveformColor = PausedColor;
 
     private static readonly SolidColorBrush HoverBrush =
         new(Color.FromArgb(180, 30, 144, 255));  // آبی پررنگ‌تر
@@ -650,18 +638,30 @@ public partial class MusicPageViewModel : MainViewModel
                 BottomColor = BottomNormalBrush
             });
         }
+        if (HasCurrentTrackSource) UpdatePlayedPosition(_audioPlayerService.Position);
     }
 
 
-    private void UpdateColors()
+    // The transport icon supplies its actual eased morph position. All completed
+    // bars share this brush, including when a second command reverses the morph.
+    internal void SetWaveformTransportProgress(double value)
     {
-        for (var index = 0; index < Bars.Count; index++)
-            RefreshBarColor(index);
+        var color = MixWaveformColor(PausedColor, PlayedColor, Math.Clamp(value, 0, 1));
+        if (_playedWaveformColor == color) return;
+        _playedWaveformColor = color;
+        _playedWaveformBrush.Color = color;
+        UpdateCurrentBarBrush();
     }
 
     private void RefreshBarColor(int index) =>
-        Bars[index].TopColor = index <= _paintedHoverBar ? HoverBrush : index > _paintedPlayedBar ? NormalBrush
-            : PlayType == PlayState.Playing ? PlayedBrush : PausedBrush;
+        Bars[index].TopColor = index <= _paintedHoverBar ? HoverBrush :
+            index > _paintedPlayedBar ? NormalBrush :
+            index == _paintedPlayedBar && _currentBarBrush is not null ? _currentBarBrush : _playedWaveformBrush;
+
+    private static Color MixWaveformColor(Color from, Color to, double value) => Color.FromArgb(
+        Mix(from.A, to.A, value), Mix(from.R, to.R, value), Mix(from.G, to.G, value), Mix(from.B, to.B, value));
+
+    private static byte Mix(byte from, byte to, double value) => (byte)Math.Round(from + (to - from) * value);
 
     private void RefreshChangedBars(int previous, int current)
     {
@@ -774,16 +774,64 @@ public partial class MusicPageViewModel : MainViewModel
         UpdatePlaybackPosition(_audioPlayerService.Position);
     }
 
-    private void UpdatePlayedPosition(int index)
+    private void UpdatePlayedPosition(TimeSpan position)
     {
+        var duration = _audioPlayerService.TrackDuration;
+        if (duration <= TimeSpan.Zero) duration = _musicDuration;
+        double trackFraction;
+        if (duration > TimeSpan.Zero) trackFraction = (double)position.Ticks / duration.Ticks;
+        else if (_waveforms is { Count: > 0 } samples)
+        {
+            var milliseconds = Math.Max(0, position.TotalMilliseconds);
+            int frame = FindWaveformIndex(samples, (int)milliseconds);
+            var start = samples[frame].OffsetInMilliseconds;
+            var interval = frame + 1 < samples.Count ? samples[frame + 1].OffsetInMilliseconds - start :
+                frame > 0 ? start - samples[frame - 1].OffsetInMilliseconds : 0;
+            var withinFrame = interval > 0 ? Math.Clamp((milliseconds - start) / interval, 0, 1) : 0;
+            trackFraction = (frame + withinFrame) / samples.Count;
+        }
+        else trackFraction = double.NaN;
+
         var oldIndex = _paintedPlayedBar;
-        _paintedPlayedBar = index;
-        RefreshChangedBars(oldIndex, index);
+        (_paintedPlayedBar, _playedBarFraction) = MusicWaveformTimeline.GetPlaybackBar(trackFraction, Bars.Count);
+        if (_paintedPlayedBar == oldIndex)
+        {
+            UpdateCurrentBarBrush();
+            return;
+        }
+        // A previous brush may still be fading out after a pointer exit or a
+        // seek. Give the new bar its own brush once, never once per clock tick.
+        SetCurrentBarBrush();
+        int first = Math.Max(0, Math.Min(oldIndex, _paintedPlayedBar));
+        for (int i = first; i <= Math.Max(oldIndex, _paintedPlayedBar); i++) RefreshBarColor(i);
+    }
+
+    internal void SetWaveformProgressMotion(bool animate)
+    {
+        if (_animateWaveformProgress == animate) return;
+        _animateWaveformProgress = animate;
+        SetCurrentBarBrush();
+        if (_paintedPlayedBar >= 0) RefreshBarColor(_paintedPlayedBar);
+    }
+
+    private void SetCurrentBarBrush()
+    {
+        _currentBarBrush = _animateWaveformProgress && _paintedPlayedBar >= 0
+            ? new(MixWaveformColor(NormalColor, _playedWaveformColor, _playedBarFraction)) : null;
+    }
+
+    private void UpdateCurrentBarBrush()
+    {
+        if (_currentBarBrush is not { } brush) return;
+        var color = MixWaveformColor(NormalColor, _playedWaveformColor, _playedBarFraction);
+        if (brush.Color != color) brush.Color = color;
     }
 
     private void ClearWaveformBars()
     {
         _paintedPlayedBar = _paintedHoverBar = _paintedBottomHoverBar = -1;
+        _currentBarBrush = null;
+        _playedBarFraction = 0;
         Bars.Clear();
     }
 
@@ -2131,7 +2179,7 @@ public partial class MusicPageViewModel : MainViewModel
                     BottomColor = BottomNormalBrush
                 });
             }
-
+            if (HasCurrentTrackSource) UpdatePlayedPosition(_audioPlayerService.Position);
             return;
         }
 

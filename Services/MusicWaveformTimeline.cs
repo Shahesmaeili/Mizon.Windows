@@ -16,6 +16,14 @@ internal static class MusicWaveformTimeline
             ? -1
             : Math.Min(barCount - 1, (int)(contentX * barCount / Width));
 
+    internal static (int Index, double Fraction) GetPlaybackBar(double trackFraction, int barCount)
+    {
+        if (barCount <= 0 || !double.IsFinite(trackFraction)) return (-1, 0);
+        var position = Math.Clamp(trackFraction, 0d, 1d) * barCount;
+        var index = Math.Min((int)position, barCount - 1);
+        return (index, position - index);
+    }
+
     internal static int GetHoverBarIndex(double contentX, int barCount)
     {
         if (barCount <= 0 || contentX > Width) return -1;

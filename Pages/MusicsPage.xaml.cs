@@ -487,6 +487,7 @@ namespace Mizon.Windows.Pages
             ViewModel.CancelDiscussionLoad();
             ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
             _waveformAnimations.AnimationsEnabledChanged -= WaveformMotionChanged;
+            ViewModel.SetWaveformProgressMotion(false);
             ViewModel.ClearWaveformHover();
             ClearWaveformCommentEmphasis();
             ClearCoverTransition();

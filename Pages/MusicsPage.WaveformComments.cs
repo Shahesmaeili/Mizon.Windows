@@ -133,6 +133,7 @@ public sealed partial class MusicsPage
     private void RefreshWaveformMotion()
     {
         var animate = _waveformAnimations.AnimationsEnabled;
+        ViewModel.SetWaveformProgressMotion(animate);
         for (var index = 0; index < ViewModel.Bars.Count; index++)
             SetWaveformBarMotion(WaveformBars.TryGetElement(index), animate);
     }
