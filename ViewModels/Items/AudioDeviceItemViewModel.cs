@@ -42,6 +42,8 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     }
     internal (byte? Percent, bool LastKnown) DisplayCaseCharge { get => field; private set => SetField(ref field, value); }
 
+    internal bool? DisplayCaseIsCharging { get => field; private set => SetField(ref field, value); }
+
     internal void SetCaseWatch(bool active, long now, long freshness)
     {
         _caseWatchRevision = active ? SamsungCaseChargeCache.Revision : null;
@@ -50,8 +52,10 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
 
     internal void RefreshCaseCharge(long now, long freshness)
     {
-        DisplayCaseCharge = Endpoint is { HasSeparateEarbudBatteries: true, BluetoothContainer: Guid container }
+        var reading = Endpoint is { HasSeparateEarbudBatteries: true, BluetoothContainer: Guid container }
             ? SamsungCaseChargeCache.Read(container, _caseWatchRevision, now, freshness) : default;
+        DisplayCaseCharge = (reading.Percent, reading.LastKnown);
+        DisplayCaseIsCharging = reading.IsCharging;
     }
 
     internal void ClearAccessoryPlacement()

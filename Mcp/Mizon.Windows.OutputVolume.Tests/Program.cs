@@ -8,6 +8,9 @@ using Windows.System;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
+SamsungCasePowerTests.Run();
+if (args.Contains("--case-power")) return;
+
 await CheckCaseChargeShortcutAsync();
 if (args.Contains("--case-charge")) return;
 

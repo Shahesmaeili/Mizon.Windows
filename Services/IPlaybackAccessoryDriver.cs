@@ -12,7 +12,10 @@ internal readonly record struct EarbudStatus(byte? Charge, EarbudPlacement? Plac
 internal readonly record struct PlaybackAccessorySnapshot(
     EarbudStatus Left, EarbudStatus Right, byte? CaseCharge, bool? NoiseCancellation,
     byte? DeviceCharge = null, GalaxyBudsModel? Model = null, GalaxyBudsFinish? Finish = null, bool CaseChargeIsLastKnown = false,
-    bool? NoiseControlsWithOneEarbud = null);
+    bool? NoiseControlsWithOneEarbud = null, bool? CaseIsCharging = null, bool? DeviceIsCharging = null)
+{
+    internal byte? ExtendedStatusRevision { get; init; }
+}
 
 internal readonly record struct EarbudProductImages(string? Left, string? Right, string? Pair = null);
 
@@ -75,7 +78,8 @@ internal static class PlaybackAccessoryDrivers
             IProgress<PlaybackAccessorySnapshot>? progress = null)
         {
             token.ThrowIfCancellationRequested();
-            return ValueTask.FromResult<PlaybackAccessorySnapshot?>(new(default, default, null, null, standard.BatteryPercent));
+            return ValueTask.FromResult<PlaybackAccessorySnapshot?>(new(default, default, null, null, standard.BatteryPercent,
+                DeviceIsCharging: standard.DeviceIsCharging));
         }
     }
 }

@@ -173,7 +173,11 @@ internal static class SamsungBudsReader
         }
         finally
         {
-            if (acquired) Channel.Release();
+            if (acquired)
+            {
+                try { SamsungCaseChargeCache.EndReporting(container); }
+                finally { Channel.Release(); }
+            }
         }
         return setNoiseCancellation is null ? snapshot : null;
     }

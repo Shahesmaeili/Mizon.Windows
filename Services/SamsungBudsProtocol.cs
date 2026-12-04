@@ -86,8 +86,21 @@ internal static class SamsungBudsProtocol
             _ => ReadNoiseMode(payload[12])
         };
         // A zero case value is also used when the case is not reporting.
-        return new(left, right, payload[7] is > 0 and <= 100 ? payload[7] : null, noise, Model: model, Finish: finish,
-            NoiseControlsWithOneEarbud: ReadSingleEarNoisePreference(model, payload));
+        byte? caseCharge = payload[7] is > 0 and <= 100 ? payload[7] : null;
+        var flagsOffset = model switch
+        {
+            GalaxyBudsModel.Buds2 when payload[0] >= 10 => 36,
+            GalaxyBudsModel.Buds2Pro when payload[0] >= 11 => 43,
+            GalaxyBudsModel.BudsFe or GalaxyBudsModel.Buds4 or GalaxyBudsModel.Buds4Pro => 43,
+            GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro => 42,
+            // Buds Core/3 FE extended-tail layouts are unverified upstream.
+            // Their basic status still carries the model-supported charging field.
+            _ => -1
+        };
+        return new(left, right, caseCharge, noise, Model: model, Finish: finish,
+            NoiseControlsWithOneEarbud: ReadSingleEarNoisePreference(model, payload),
+            CaseIsCharging: ReadCasePower(payload, flagsOffset, caseCharge))
+        { ExtendedStatusRevision = payload[0] };
     }
 
     private static bool? ReadSingleEarNoisePreference(GalaxyBudsModel? model, ReadOnlySpan<byte> payload)
@@ -133,7 +146,7 @@ internal static class SamsungBudsProtocol
         var update = command switch
         {
             Status => ReadStatus(payload, previous?.Model ?? hint, legacy),
-            LiveStatus => ReadLiveStatus(payload, previous?.Model ?? hint, legacy),
+            LiveStatus => ReadLiveStatus(payload, previous?.Model ?? hint, legacy, previous?.ExtendedStatusRevision),
             _ => null
         };
         if (previous is not { } last || update is not { } current) return update;
@@ -153,7 +166,8 @@ internal static class SamsungBudsProtocol
         };
     }
 
-    private static PlaybackAccessorySnapshot? ReadLiveStatus(ReadOnlySpan<byte> payload, GalaxyBudsModel? model, bool legacy)
+    private static PlaybackAccessorySnapshot? ReadLiveStatus(ReadOnlySpan<byte> payload, GalaxyBudsModel? model, bool legacy,
+        byte? extendedRevision)
     {
         if (payload.Length < (legacy ? 6 : 7)) return null;
         var placement = payload[5];
@@ -166,8 +180,28 @@ internal static class SamsungBudsProtocol
             if ((payload[7] & 16) != 0) left = EarbudPlacement.Charging;
             if ((payload[7] & 4) != 0) right = EarbudPlacement.Charging;
         }
+        byte? caseCharge = !legacy && payload[6] is > 0 and <= 100 ? payload[6] : null;
+        var supportsCharging = model switch
+        {
+            GalaxyBudsModel.Buds2 => extendedRevision >= 10,
+            GalaxyBudsModel.Buds2Pro => payload[0] >= 1 && (extendedRevision is null or >= 11),
+            GalaxyBudsModel.BudsFe or GalaxyBudsModel.BudsCore or GalaxyBudsModel.Buds3 or GalaxyBudsModel.Buds3Pro or
+                GalaxyBudsModel.Buds3Fe or GalaxyBudsModel.Buds4 or GalaxyBudsModel.Buds4Pro => true,
+            _ => false
+        };
         return new(new(Percent(payload[1]), left), new(Percent(payload[2]), right),
-            !legacy && payload[6] is > 0 and <= 100 ? payload[6] : null, null, Model: model);
+            caseCharge, null, Model: model, CaseIsCharging: ReadCasePower(payload, supportsCharging && !legacy ? 7 : -1, caseCharge))
+        { ExtendedStatusRevision = extendedRevision };
+    }
+
+    private static bool? ReadCasePower(ReadOnlySpan<byte> payload, int offset, byte? caseCharge)
+    {
+        // Missing case telemetry cannot establish that the case stopped charging.
+        // On a reporting case, bit 0 represents the case itself. Bits 4 and 2
+        // refer to the earbuds and are independent of case power.
+        if (caseCharge is null || offset < 0 || offset >= payload.Length) return null;
+        var flags = payload[offset];
+        return (flags & ~0x15) == 0 ? (flags & 1) != 0 : null;
     }
 
     private static GalaxyBudsFinish? ReadFinish(ReadOnlySpan<byte> payload, int offset, bool budsPlus)
@@ -188,6 +222,9 @@ internal static class SamsungBudsProtocol
 
     internal static PlaybackAccessorySnapshot WithDiagnostics(PlaybackAccessorySnapshot snapshot, ReadOnlySpan<byte> payload)
     {
+        // Diagnostics contain no case power measurement. Only basic/extended
+        // status packets can renew the display cache.
+        snapshot = snapshot with { CaseIsCharging = null };
         if (snapshot.Model is not { } model) return snapshot;
         if (model == GalaxyBudsModel.Buds)
         {
@@ -229,7 +266,7 @@ internal static class SamsungBudsProtocol
         byte? mode = command == update && !payload.IsEmpty ? payload[0] :
             command == Acknowledgment && payload.Length >= 2 && payload[0] == request ? payload[1] : null;
         if (mode is not byte value || (live && value > 1) || ReadNoiseMode(value) is not bool active) return null;
-        status = status with { NoiseCancellation = active };
+        status = status with { NoiseCancellation = active, CaseIsCharging = null };
         // NOISE_CONTROLS_UPDATE can carry a newer wear bitmask alongside the
         // mode. An ACK contains only the setting and cannot supersede placement.
         if (command != NoiseModeUpdate || payload.Length < 2 || (payload[1] & ~0x11) != 0) return status;
