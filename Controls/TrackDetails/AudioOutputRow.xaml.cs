@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml.Controls;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels.Items;
 using System.Text;
-using Windows.Foundation;
 using Symbol = FluentIcons.Common.Symbol;
 
 namespace Mizon.Windows.Controls.TrackDetails;
@@ -16,12 +15,6 @@ public sealed partial class AudioOutputRow : UserControl
     {
         SwitchProgress.IsActive = pending;
         SwitchProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    internal double MeasureTitleWidth()
-    {
-        DeviceTitle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return DeviceTitle.DesiredSize.Width;
     }
 
     internal string UpdateLabels(AudioDeviceItemViewModel device, LocalizationService language)

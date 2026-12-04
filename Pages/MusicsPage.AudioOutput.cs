@@ -27,6 +27,7 @@ public sealed partial class MusicsPage
     private bool _audioOutputMenuOpen;
     private bool _audioOutputFocusPending;
     private XamlRoot? _audioOutputRoot;
+    private AudioOutputPopupPlacement? _audioOutputPlacement;
     private bool _restoreAudioOutputFocus;
 
     private void AudioOutputExpansionRequested(object? sender, bool expand)
@@ -41,6 +42,7 @@ public sealed partial class MusicsPage
 
         _audioOutputMenuOpen = true;
         _audioOutputRoot = AudioOutputPopup.XamlRoot = root;
+        _audioOutputPlacement = new(action => DispatcherQueue.TryEnqueue(action.Invoke), UpdateOpenAudioOutputLayout);
         _restoreAudioOutputFocus = false;
         root.Changed += AudioOutputRoot_Changed;
         AudioOutputButton.LayoutUpdated += AudioOutputAnchor_LayoutUpdated;
@@ -56,7 +58,8 @@ public sealed partial class MusicsPage
             SyncAudioOutputMenu();
             SyncSelectedOutputVolume();
             SyncAudioAccessory();
-            PositionAudioOutputPopup();
+            SetAudioOutputWidthBounds(root);
+            ApplyAudioOutputPosition(root);
             AudioOutputPopup.IsOpen = true;
             AudioOutputButton.SetExpanded(AudioOutputPopup.IsOpen);
         }
@@ -81,7 +84,7 @@ public sealed partial class MusicsPage
         // FlyoutBase normally forwards the styled presenter's acrylic after it
         // enters the tree. The standalone windowed Popup needs the same step.
         AudioOutputPopup.SystemBackdrop = AudioOutputPresenter.SystemBackdrop;
-        PositionAudioOutputPopup();
+        _audioOutputPlacement?.RequestUpdate();
         _audioOutputFocusPending = true;
         FocusAvailableAudioOutput();
         if (_audioOutputFocusPending) AudioOutputPresenter.Focus(FocusState.Programmatic);
@@ -116,6 +119,8 @@ public sealed partial class MusicsPage
         if (!_audioOutputMenuOpen) return;
 
         _audioOutputMenuOpen = false;
+        _audioOutputPlacement?.Close();
+        _audioOutputPlacement = null;
         _earbudSpatialAction++;
         _audioOutputFocusPending = false;
         _restoreAudioOutputFocus = false;
@@ -155,10 +160,7 @@ public sealed partial class MusicsPage
             return;
 
         if (sender is AudioDeviceItemViewModel device && _audioOutputItems.TryGetValue(device, out var item))
-        {
             UpdateAudioOutputItem(device, item);
-            if (args.PropertyName == nameof(AudioDeviceItemViewModel.Title)) ResizeAudioOutputMenu();
-        }
     }
 
     private void SyncAudioOutputMenu()
@@ -207,47 +209,61 @@ public sealed partial class MusicsPage
             }
             UpdateAudioOutputItem(device, item);
         }
-        ResizeAudioOutputMenu();
+        _audioOutputPlacement?.RequestUpdate();
         FocusAvailableAudioOutput();
     }
 
     private void AudioOutputRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
     {
         if (!sender.IsHostVisible) { AudioOutputPopup.IsOpen = false; return; }
-        ResizeAudioOutputMenu();
-        PositionAudioOutputPopup();
+        _audioOutputPlacement?.RequestUpdate();
     }
 
-    private void AudioOutputAnchor_LayoutUpdated(object? sender, object args) => PositionAudioOutputPopup();
+    private void AudioOutputAnchor_LayoutUpdated(object? sender, object args)
+    {
+        // The layout notification is global. Read the anchor here to detect
+        // moves without a resize, but never mutate popup layout in this pass.
+        if (!AudioOutputPopup.IsOpen || _audioOutputRoot is not { } root || AudioOutputButton.XamlRoot != root) return;
+        var (x, y) = GetAudioOutputPosition(root);
+        if (!AudioOutputPopupPlacement.SamePixel(x, AudioOutputPopup.HorizontalOffset, root.RasterizationScale) ||
+            !AudioOutputPopupPlacement.SamePixel(y, AudioOutputPopup.VerticalOffset, root.RasterizationScale))
+            _audioOutputPlacement?.RequestUpdate();
+    }
     private void AudioOutputAnchor_ThemeChanged(FrameworkElement sender, object args) =>
         AudioOutputPresenter.RequestedTheme = sender.ActualTheme;
-    private void AudioOutputScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args) => PositionAudioOutputPopup();
-    private void AudioOutputPresenter_SizeChanged(object sender, SizeChangedEventArgs args) => PositionAudioOutputPopup();
+    private void AudioOutputScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args) => _audioOutputPlacement?.RequestUpdate();
+    private void AudioOutputPresenter_SizeChanged(object sender, SizeChangedEventArgs args) => _audioOutputPlacement?.RequestUpdate();
 
-    private void PositionAudioOutputPopup()
+    private void UpdateOpenAudioOutputLayout()
     {
-        if (_audioOutputRoot is not { } root || AudioOutputButton.XamlRoot != root) return;
-        var bounds = AudioOutputButton.TransformToVisual(null).TransformBounds(
-            new Rect(0, 0, AudioOutputButton.ActualWidth, AudioOutputButton.ActualHeight));
-        if (!AudioOutputPopup.IsOpen)
-            AudioOutputPresenter.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var width = AudioOutputPopup.IsOpen && AudioOutputPresenter.ActualWidth > 0
-            ? AudioOutputPresenter.ActualWidth : AudioOutputPresenter.DesiredSize.Width;
-        var (x, y) = AudioOutputPopupPlacement.Below(bounds.X, bounds.Bottom, bounds.Width, width, root.Size.Width);
-        if (AudioOutputPopup.HorizontalOffset != x) AudioOutputPopup.HorizontalOffset = x;
-        if (AudioOutputPopup.VerticalOffset != y) AudioOutputPopup.VerticalOffset = y;
+        if (!AudioOutputPopup.IsOpen || _audioOutputRoot is not { } root || AudioOutputButton.XamlRoot != root) return;
+        SetAudioOutputWidthBounds(root);
+        ApplyAudioOutputPosition(root);
     }
 
-    private void ResizeAudioOutputMenu()
+    private (double X, double Y) GetAudioOutputPosition(XamlRoot root)
     {
-        var minContentWidth = ViewModel.SelectedAudioDevice?.Endpoint.HasSeparateEarbudBatteries == true ? 328d : 252d;
-        // Reserve room for the radio indicator, padding and switch progress.
-        const double rowChrome = 110;
-        var titleWidth = _audioOutputItems.Values.Select(item => ((AudioOutputRow)item.Content).MeasureTitleWidth())
-            .DefaultIfEmpty(0).Max();
-        var viewportWidth = _audioOutputRoot?.Size.Width is double width && width > 0 ? width : 680;
-        var availableWidth = Math.Clamp(viewportWidth - 40, 0, 640);
-        AudioOutputMenuPanel.Width = Math.Min(availableWidth, Math.Max(minContentWidth, Math.Ceiling(titleWidth + rowChrome)));
+        var bounds = AudioOutputButton.TransformToVisual(null).TransformBounds(
+            new Rect(0, 0, AudioOutputButton.ActualWidth, AudioOutputButton.ActualHeight));
+        var width = AudioOutputPresenter.ActualWidth > 0 ? AudioOutputPresenter.ActualWidth : AudioOutputMenuPanel.MinWidth;
+        return AudioOutputPopupPlacement.Below(bounds.X, bounds.Bottom, bounds.Width, width, root.Size.Width, root.RasterizationScale);
+    }
+
+    private void ApplyAudioOutputPosition(XamlRoot root)
+    {
+        var (x, y) = GetAudioOutputPosition(root);
+        if (!AudioOutputPopupPlacement.SamePixel(x, AudioOutputPopup.HorizontalOffset, root.RasterizationScale))
+            AudioOutputPopup.HorizontalOffset = x;
+        if (!AudioOutputPopupPlacement.SamePixel(y, AudioOutputPopup.VerticalOffset, root.RasterizationScale))
+            AudioOutputPopup.VerticalOffset = y;
+    }
+
+    private void SetAudioOutputWidthBounds(XamlRoot root)
+    {
+        var maximum = Math.Clamp(root.Size.Width - 40, 0, 640);
+        var minimum = Math.Min(maximum, ViewModel.SelectedAudioDevice?.Endpoint.HasSeparateEarbudBatteries == true ? 328 : 252);
+        if (AudioOutputMenuPanel.MinWidth != minimum) AudioOutputMenuPanel.MinWidth = minimum;
+        if (AudioOutputMenuPanel.MaxWidth != maximum) AudioOutputMenuPanel.MaxWidth = maximum;
     }
 
     private void ApplyAudioMenuLanguage(Control item)

@@ -546,7 +546,7 @@
                                                             </ControlTemplate>
                                                         </controls:MenuContentHost.Template>
                                                         <controls:MenuContentHost.Tag>
-                                                            <StackPanel x:Name="AudioOutputMenuPanel" Width="252" Padding="16,8" Spacing="8" XYFocusKeyboardNavigation="Enabled"
+                                                            <StackPanel x:Name="AudioOutputMenuPanel" MinWidth="252" MaxWidth="640" Padding="16,8" Spacing="8" XYFocusKeyboardNavigation="Enabled"
                                                                         FlowDirection="LeftToRight"
                                                                         Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
                                                                 <StackPanel x:Name="AudioOutputItemsPanel"/>
