@@ -85,7 +85,12 @@ that terminates unexpectedly cannot restore its own device binding.
 ## Mizon entry point and process-termination recovery
 
 The Mizon executable handles its scoped AirPods recovery mode before single-instance
-registration and WinUI initialization. The mode binds a recovery lease to a live
+registration and WinUI initialization. The Windows App SDK generated bootstrap,
+deployment, registration-free WinRT and compatibility helpers run in their
+existing order from the normal graphical entry point. This lets the recovery
+command work even before package activation. The built Mizon.exe returned the
+expected argument-validation exit code from an unpackaged launch.
+The mode binds a recovery lease to a live
 instance of the same executable, the same Windows session, and the original
 process creation time. Before acknowledging readiness, it identifies the exact
 physical Intel 8087:0026 adapter and snapshots the installed Bluetooth INF. Its

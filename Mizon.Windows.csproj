@@ -3,6 +3,8 @@
 		<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
 		<ApplicationIcon>Assets\AppIcon\Mizon.ico</ApplicationIcon>
 		<DefaultLanguage>fa-IR</DefaultLanguage>
+		<!-- The recovery command executes before any Windows App SDK activation. -->
+		<WindowsAppSdkAutoInitialize>false</WindowsAppSdkAutoInitialize>
 		<DefaultItemExcludes>$(DefaultItemExcludes);Mcp\**\*.resw</DefaultItemExcludes>
 	</PropertyGroup>
 	<ItemGroup>
@@ -416,4 +418,12 @@
 	  </Page>
 	</ItemGroup>
   <Import Project="Build\TaskbarPreviewXaml.targets" />
+	<Target Name="SelectDeferredWindowsAppSdkInitializers" BeforeTargets="BeforeCompile">
+		<PropertyGroup>
+			<DefineConstants Condition="'$(WindowsAppSdkBootstrapInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_BOOTSTRAP</DefineConstants>
+			<DefineConstants Condition="'$(WindowsAppSdkDeploymentManagerInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_DEPLOYMENTMANAGER</DefineConstants>
+			<DefineConstants Condition="'$(WindowsAppSdkUndockedRegFreeWinRTInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_UNDOCKEDREGFREEWINRT</DefineConstants>
+			<DefineConstants Condition="'$(WindowsAppSdkCompatibilityInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_COMPATIBILITY</DefineConstants>
+		</PropertyGroup>
+	</Target>
 </Project>
