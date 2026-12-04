@@ -211,6 +211,7 @@
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>Headset battery unavailable</value></data>
   <data name="AirPodsLink" xml:space="preserve"><value>Connect AirPods controls</value></data>
   <data name="AirPodsRestore" xml:space="preserve"><value>Restore Windows Bluetooth</value></data>
+  <data name="AirPodsDisconnect" xml:space="preserve"><value>Disconnect AirPods controls</value></data>
   <data name="AirPodsConnecting" xml:space="preserve"><value>Preparing AirPods…</value></data>
   <data name="AirPodsConfirmTitle" xml:space="preserve"><value>Connecting AirPods controls</value></data>
   <data name="AirPodsConfirmBody" xml:space="preserve"><value>Windows will request administrator approval. Bluetooth devices on this adapter will disconnect briefly. If the AirPods do not reconnect automatically, select Connect in Windows Bluetooth settings. Closing Mizon restores the Windows driver.</value></data>

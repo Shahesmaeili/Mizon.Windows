@@ -5,31 +5,8 @@ using System.Threading.Tasks;
 
 namespace Mizon.Windows.Services.AirPods;
 
-// Assigned to one authenticated Classic L2CAP session. Each receive returns
-// exactly one AAP message. The transport owns its framing and device identity.
-internal interface IAirPodsAapPackets : IAsyncDisposable
-{
-    ValueTask<int> ReceiveAsync(Memory<byte> packet, CancellationToken token);
-    ValueTask SendAsync(ReadOnlyMemory<byte> packet, CancellationToken token);
-}
-
 internal sealed class AirPodsAapSession : IAsyncDisposable
 {
-    private static readonly byte[][] Handshake =
-    [
-        [0, 0, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [4, 0, 0, 0, 1, 0, 0],
-        [0, 0, 4, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [4, 0, 4, 0, 1, 0, 0],
-        [0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    ];
-    private static readonly byte[] Capabilities = [4, 0, 4, 0, 0x4d, 0, 0xd7, 0, 0, 0, 0, 0, 0, 0];
-    private static readonly byte[] Notifications = [4, 0, 4, 0, 0x0f, 0, 0xff, 0xff, 0xff, 0xff];
-    private static readonly byte[] StartTracking =
-        [4, 0, 4, 0, 0x17, 0, 0, 0, 0x10, 0, 0x0f, 0, 8, 0x73, 0x42, 0x0b, 8, 0x10, 0x10, 2, 0x1a, 5, 1, 0x40, 0x9c, 0, 0];
-    private static readonly byte[] StopTracking =
-        [4, 0, 4, 0, 0x17, 0, 0, 0, 0x10, 0, 0x0f, 0, 8, 0x75, 0x42, 0x0b, 8, 0x10, 0x10, 2, 0x1a, 5, 1, 0, 0, 0, 0];
-
     private readonly IAirPodsAapPackets _packets;
     private readonly SemaphoreSlim _command = new(1, 1);
     private readonly CancellationTokenSource _stop = new();
@@ -63,15 +40,15 @@ internal sealed class AirPodsAapSession : IAsyncDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
-            foreach (var command in Handshake)
+            foreach (var command in AirPodsAapCommands.Handshake)
                 await packets.SendAsync(command, timeout.Token).ConfigureAwait(false);
             byte[] response = new byte[1024];
             var bytes = await packets.ReceiveAsync(response, timeout.Token).ConfigureAwait(false);
             if (bytes < 4 || !(response[0] == 4 && response[1] == 0))
                 throw new IOException("AirPods did not acknowledge the accessory handshake.");
 
-            await packets.SendAsync(Capabilities, timeout.Token).ConfigureAwait(false);
-            await packets.SendAsync(Notifications, timeout.Token).ConfigureAwait(false);
+            await packets.SendAsync(AirPodsAapCommands.Capabilities, timeout.Token).ConfigureAwait(false);
+            await packets.SendAsync(AirPodsAapCommands.Notifications, timeout.Token).ConfigureAwait(false);
             return new(packets);
         }
         catch
@@ -122,7 +99,7 @@ internal sealed class AirPodsAapSession : IAsyncDisposable
             try
             {
                 if (prior is null || next is null)
-                    await _packets.SendAsync(next is null ? StopTracking : StartTracking, limit.Token).ConfigureAwait(false);
+                    await _packets.SendAsync(next is null ? AirPodsAapCommands.StopTracking : AirPodsAapCommands.StartTracking, limit.Token).ConfigureAwait(false);
             }
             catch
             {

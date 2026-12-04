@@ -211,6 +211,7 @@
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>شارژ هدفون در دسترس نیست</value></data>
   <data name="AirPodsLink" xml:space="preserve"><value>اتصال کنترل‌های ایرپاد</value></data>
   <data name="AirPodsRestore" xml:space="preserve"><value>بازگرداندن بلوتوث ویندوز</value></data>
+  <data name="AirPodsDisconnect" xml:space="preserve"><value>قطع اتصال کنترل‌های ایرپاد</value></data>
   <data name="AirPodsConnecting" xml:space="preserve"><value>در حال آماده‌سازی ایرپاد…</value></data>
   <data name="AirPodsConfirmTitle" xml:space="preserve"><value>اتصال کنترل‌های ایرپاد</value></data>
   <data name="AirPodsConfirmBody" xml:space="preserve"><value>ویندوز تأیید مدیر را می‌خواهد. دستگاه‌های بلوتوث این آداپتور برای مدت کوتاهی قطع می‌شوند. اگر ایرپاد دوباره وصل نشد، در تنظیمات بلوتوث ویندوز «اتصال» را بزن. با بستن میزون، درایور اصلی برمی‌گردد.</value></data>

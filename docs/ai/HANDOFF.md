@@ -11,6 +11,11 @@ records the two connection attempts, the stereo-selection fix and the remaining
 playback and installation checks. WPods and Mizon cannot share ownership of the
 same physical adapter.
 
+The separate [AirPods Windows service](../../AirPodsService/README.md)
+builds as a .NET 11 NativeAOT executable and lets WinUI connect under normal
+user permissions. Installation, boot and physical playback of the service
+are pending removal of the other installed Bluetooth radio owner.
+
 ## Track details audio
 
 Track details uses the native decoder clock for ordinary playback. Mixer stems

@@ -20,11 +20,11 @@ public sealed partial class MusicsPage
     {
         bool active = AirPodsPlaybackRoute.IsActive;
         bool pending = _airPodsRouteSetup is not null;
-        bool supported = _observedAudioOutput?.Endpoint is
-            { AirPods: AirPodsModel.AirPodsPro2UsbC, IsHandsFree: false, UsesUsbIpRadio: false };
+        bool supported = _observedAudioOutput?.Endpoint is { } output && AirPodsPlaybackRoute.SupportsOutput(output);
         AirPodsRouteButton.Visibility = AirPodsPlaybackRoute.Available && (active || supported || pending)
             ? Visibility.Visible : Visibility.Collapsed;
-        AirPodsRouteLabel.Text = Text(pending ? "AirPodsCancel" : active ? "AirPodsRestore" : "AirPodsLink");
+        AirPodsRouteLabel.Text = Text(pending ? "AirPodsCancel" : !active ? "AirPodsLink" :
+            AirPodsServiceWire.IsRunning() ? "AirPodsDisconnect" : "AirPodsRestore");
         AirPodsRouteProgress.IsActive = pending;
         AirPodsRouteProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         AirPodsRouteButton.IsEnabled = pending || !ViewModel.IsAudioDeviceSwitchPending;
@@ -60,8 +60,13 @@ public sealed partial class MusicsPage
                     await ShowRadioRestoreFailureAsync();
                 return;
             }
-            if (_observedAudioOutput is not { Endpoint: { AirPods: AirPodsModel.AirPodsPro2UsbC, IsHandsFree: false,
-                    UsesUsbIpRadio: false } } selected || !ReferenceEquals(selected, viewModel.SelectedAudioDevice)) return;
+            if (_observedAudioOutput is not { } selected || !AirPodsPlaybackRoute.SupportsOutput(selected.Endpoint) ||
+                !ReferenceEquals(selected, viewModel.SelectedAudioDevice)) return;
+            if (selected.Endpoint.UsesUsbIpRadio)
+            {
+                await AirPodsPlaybackRoute.StartAsync(selected.DeviceInformation, SelectOnDispatcherAsync, request.Token);
+                return;
+            }
 
             _restoreAudioOutputFocus = false;
             AudioOutputPopup.IsOpen = false;

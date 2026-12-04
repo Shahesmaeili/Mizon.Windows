@@ -22,6 +22,7 @@
 		     compiled into the WinUI application. -->
 		<Compile Remove="WindowsSearch\**\*.cs" />
 		<Compile Remove="Mcp\**\*.cs" />
+		<Compile Remove="AirPodsService\**\*.cs" />
 		<!-- Headless localization fixtures/output belong to their test executable,
 		     not to MRT's automatic recursive .resw discovery for the application. -->
 		<PRIResource Remove="Mcp\**\*" />

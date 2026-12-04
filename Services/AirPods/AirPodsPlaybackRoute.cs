@@ -27,7 +27,10 @@ internal sealed class AirPodsPlaybackRoute
     private string? _virtualOutput;
     private bool _restoring;
 
-    internal static bool Available => AirPodsUsbIpTransport.IsAvailable;
+    internal static bool Available => AirPodsUsbIpTransport.IsAvailable || AirPodsServiceWire.IsRunning();
+    internal static bool SupportsOutput(AudioRenderEndpoint endpoint) =>
+        endpoint is { AirPods: AirPodsModel.AirPodsPro2UsbC, IsHandsFree: false } &&
+        (endpoint.UsesUsbIpRadio ? AirPodsServiceWire.IsRunning() : AirPodsUsbIpTransport.IsAvailable);
     internal static bool IsActive { get { lock (Gate) return _active is not null; } }
 
     internal static bool IsConnectedOutput(string? id)
@@ -79,12 +82,20 @@ internal sealed class AirPodsPlaybackRoute
             timeout.CancelAfter(TimeSpan.FromMinutes(3));
             var token = timeout.Token;
             var endpoint = AudioRenderEndpoint.Read(selected);
-            if (endpoint is not { AirPods: AirPodsModel.AirPodsPro2UsbC, IsHandsFree: false, UsesUsbIpRadio: false,
-                    BluetoothContainer: Guid before } || !selected.IsEnabled ||
-                selected.Properties.GetValueOrDefault(Instance) is not string instance)
-                throw new IOException("The selected output is not the supported physical AirPods stereo endpoint.");
+            if (!SupportsOutput(endpoint) || endpoint.BluetoothContainer is not Guid before || !selected.IsEnabled)
+                throw new IOException("The selected output is not a supported AirPods stereo endpoint.");
 
             var address = await FindAddressAsync(before, token).ConfigureAwait(false);
+            if (endpoint.UsesUsbIpRadio)
+            {
+                stage = "connecting to the installed AirPods service";
+                var service = await AirPodsServicePackets.ConnectAsync(address, token).ConfigureAwait(false);
+                await BindAndWaitAsync(service, selected, before).ConfigureAwait(false);
+                return;
+            }
+
+            if (selected.Properties.GetValueOrDefault(Instance) is not string instance)
+                throw new IOException("The physical Bluetooth adapter could not be located.");
             var physical = AirPodsRadioBinding.FindPhysicalRadio(instance)
                 ?? throw new IOException("The selected headset is not on the supported physical Bluetooth adapter.");
             stage = "preparing USB/IP and the recovery lease";
@@ -106,19 +117,28 @@ internal sealed class AirPodsPlaybackRoute
 
             stage = "starting the local radio transport";
             var packets = await AirPodsUsbIpTransport.ConnectAsync(physical, address, recovery.Controller, PrepareStereoAsync, token).ConfigureAwait(false);
-            stage = "confirming the headset session";
-            await using var session = await AirPodsAapSession.ConnectAsync(packets, token).ConfigureAwait(false);
-            if (device is null || container == Guid.Empty) throw new IOException("Stereo preparation did not complete.");
-            using var binding = AirPodsDriver.Bind(container, AirPodsModel.AirPodsPro2UsbC, session);
-            lock (Gate) _virtualOutput = device.Id;
-            token.ThrowIfCancellationRequested();
-            stage = "maintaining the selected AirPods session";
-            AppLog.Information("AirPods accessory controls connected to the selected player output.");
-            _connected.TrySetResult(device);
-            try { await session.Completion.WaitAsync(_stop.Token).ConfigureAwait(false); }
-            finally
+            if (device is null || container == Guid.Empty)
             {
-                lock (Gate) { _virtualOutput = null; _restoring = true; }
+                await packets.DisposeAsync().ConfigureAwait(false);
+                throw new IOException("Stereo preparation did not complete.");
+            }
+            await BindAndWaitAsync(packets, device, container).ConfigureAwait(false);
+
+            async Task BindAndWaitAsync(IAirPodsAapPackets transport, DeviceInformation output, Guid group)
+            {
+                stage = "confirming the headset session";
+                await using var session = await AirPodsAapSession.ConnectAsync(transport, token).ConfigureAwait(false);
+                using var binding = AirPodsDriver.Bind(group, AirPodsModel.AirPodsPro2UsbC, session);
+                lock (Gate) _virtualOutput = output.Id;
+                token.ThrowIfCancellationRequested();
+                stage = "maintaining the selected AirPods session";
+                AppLog.Information("AirPods accessory controls connected to the selected player output.");
+                _connected.TrySetResult(output);
+                try { await session.Completion.WaitAsync(_stop.Token).ConfigureAwait(false); }
+                finally
+                {
+                    lock (Gate) { _virtualOutput = null; _restoring = true; }
+                }
             }
         }
         catch (Exception error)

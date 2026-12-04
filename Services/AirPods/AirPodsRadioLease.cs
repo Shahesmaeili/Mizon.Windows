@@ -20,7 +20,7 @@ internal sealed class AirPodsRadioLease : IAsyncDisposable
     private AirPodsRadioLease(EventWaitHandle release, Process watch, AirPodsUsbIpController controller)
         => (_release, _watch, Controller) = (release, watch, controller);
 
-    internal static async Task<AirPodsRadioLease> TakeAsync(string instance, CancellationToken token)
+    internal static async Task<AirPodsRadioLease> TakeAsync(string instance, CancellationToken token, bool isService = false)
     {
         token.ThrowIfCancellationRequested();
         if (!AirPodsRadioBinding.IsSupportedInstance(instance)) throw new ArgumentException("Unsupported physical radio.");
@@ -37,8 +37,8 @@ internal sealed class AirPodsRadioLease : IAsyncDisposable
             if (!newReady || !newRelease || !newPrepared || !newProceed) throw new IOException("The radio lease could not be created.");
             var launch = new ProcessStartInfo(Environment.ProcessPath ?? throw new IOException("Mizon executable not found."))
             {
-                UseShellExecute = true,
-                Verb = "runas",
+                UseShellExecute = !isService,
+                Verb = isService ? "" : "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
             };
             launch.ArgumentList.Add(AirPodsRadioRecovery.AcquireSwitch);
