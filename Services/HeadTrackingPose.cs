@@ -148,14 +148,13 @@ public sealed class HeadTrackingPose
                 var angle = Math.Min(speed * horizon, MathF.PI / 30) * confidence;
                 orientation = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(_predictionVelocity / speed, angle) * orientation);
             }
-            orientation = _center.Inverse * orientation;
+            orientation = _center.ReadInverse(timestamp, _sampleAt) * orientation;
             return true;
         }
     }
 
-    // Sample time, not UI timers, determines both the uninterrupted hold and
-    // its transition. Predictions always use measured motion, never the moving
-    // center itself. A real turn interrupts a transition at its current value.
+    // Radio reports establish the hold. Once verified, the playback clock
+    // can interpolate its reference between those reports.
     private sealed class HeldDirectionCenter
     {
         private const double HoldSeconds = 7;
@@ -164,9 +163,24 @@ public sealed class HeadTrackingPose
         private Quaternion _anchor, _average, _from, _target;
         private long? _heldSince;
         private bool _shifting;
-        internal Quaternion Inverse { get; private set; } = Quaternion.Identity;
+        private long _advancedAt;
+        private Quaternion _inverse = Quaternion.Identity;
 
-        internal void ResetHold() => _heldSince = null;
+        internal void ResetHold()
+        {
+            _heldSince = null;
+            _shifting = false;
+        }
+
+        internal Quaternion ReadInverse(long presentationTime, long lastSample)
+        {
+            if (_shifting)
+            {
+                var trustedUntil = lastSample + (long)(MaxHoldGapSeconds * Stopwatch.Frequency);
+                Advance(Math.Min(presentationTime, trustedUntil));
+            }
+            return _inverse;
+        }
 
         internal void Update(Quaternion pose, long timestamp, double interval, long? stableSince)
         {
@@ -197,17 +211,26 @@ public sealed class HeadTrackingPose
 
             if (!_shifting)
             {
-                _from = Inverse;
+                _from = _inverse;
                 _target = Quaternion.Conjugate(_average);
+                _advancedAt = since;
                 _shifting = true;
             }
-            if (held >= HoldSeconds + TransitionSeconds)
+            Advance(timestamp);
+        }
+
+        private void Advance(long timestamp)
+        {
+            if (timestamp <= _advancedAt || _inverse == _target) return;
+            _advancedAt = timestamp;
+            var elapsed = Stopwatch.GetElapsedTime(_heldSince!.Value, timestamp).TotalSeconds - HoldSeconds;
+            if (elapsed >= TransitionSeconds)
             {
-                Inverse = _target;
+                _inverse = _target;
                 return;
             }
-            var t = (float)((held - HoldSeconds) / TransitionSeconds);
-            Inverse = Quaternion.Slerp(_from, _target, t * t * (3 - 2 * t));
+            var t = (float)(elapsed / TransitionSeconds);
+            _inverse = Quaternion.Slerp(_from, _target, t * t * (3 - 2 * t));
         }
     }
 

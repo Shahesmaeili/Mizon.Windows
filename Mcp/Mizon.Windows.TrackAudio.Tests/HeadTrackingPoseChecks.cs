@@ -17,6 +17,7 @@ internal static class HeadTrackingPoseChecks
             "a right turn must decode as negative earth Z");
         VerifyAutomaticCenter();
         VerifyHeldDirectionInterruptions();
+        VerifyRecenterBetweenRadioReports();
         VerifyGyroDrift();
         VerifyInterruptedBiasWindow();
         var pose = new HeadTrackingPose();
@@ -163,6 +164,34 @@ internal static class HeadTrackingPoseChecks
         for (var t = 10; t <= 8600; t += 10)
             wrapped.Update(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (t % 20 == 0 ? 179.7f : -179.7f) * MathF.PI / 180), At(t));
         Check(Math.Abs(ReadYaw(wrapped, 8600)) < .5f, "a stable heading across the ±180° seam must recenter");
+    }
+
+    private static void VerifyRecenterBetweenRadioReports()
+    {
+        var pose = new HeadTrackingPose();
+        var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 3);
+        pose.Update(Quaternion.Identity, At(0));
+        for (var t = 10; t <= 7700; t += 10) pose.Update(turned, At(t));
+
+        // The reference is already moving. Bluetooth can batch packets even
+        // when the audio device keeps rendering every ten milliseconds.
+        var last = ReadYaw(pose, 7700);
+        for (var t = 7710; t <= 7900; t += 10)
+        {
+            var current = ReadYaw(pose, t);
+            Check(last - current is > .3f and < .75f,
+                "the audible reference must keep gliding between fresh radio reports");
+            last = current;
+        }
+        pose.Update(turned, At(7900));
+        Check(Math.Abs(last - ReadYaw(pose, 7900)) < .01, "a batched report must not advance the center twice");
+
+        var frozen = ReadYaw(pose, 8170);
+        Check(Math.Abs(frozen - ReadYaw(pose, 8700)) < .01,
+            "a long gap must stop the reference once its measured pose is too old");
+        pose.Update(turned, At(8700));
+        Check(Math.Abs(frozen - ReadYaw(pose, 8700)) < .01,
+            "the first packet after silence must preserve the last audible center");
     }
 
     private static void VerifyGyroDrift()
