@@ -18,7 +18,7 @@ internal static class StereoFidelityChecks
             double power = 0;
             // Each block has an integer number of tone cycles. Measure the held
             // pose after both the gain ramp and interpolation history settle.
-            for (var block = 0; block < 2; block++)
+            for (var block = 0; block < 10; block++)
             {
                 Array.Clear(samples);
                 for (var i = 0; i < 480; i++)
@@ -62,5 +62,86 @@ internal static class StereoFidelityChecks
             !Enumerable.Range(0, tilted.Length / 2).Any(i => Math.Abs(tilted[2 * i] - tilted[2 * i + 1]) > .01))
             throw new InvalidDataException("Elevation, roll or front/back cues disappeared.");
         Console.WriteLine($"Held turns: 204 isolated-channel measurements, 100 Hz to 20 kHz; worst magnitude error {worstDb:F4} dB after intended attenuation, zero inactive-channel samples. Elevation, roll and rear impulse cues passed.");
+        CheckSingleReportReversals();
+    }
+
+    private static void CheckSingleReportReversals()
+    {
+        const int packet = 480;
+        var probe = new float[packet];
+        var random = new Random(7155948);
+        var filtered = 0f;
+        for (var i = 0; i < probe.Length; i++)
+            probe[i] = filtered = .6f * filtered + .4f * (float)(random.NextDouble() * 2 - 1);
+
+        var renderer = new SpatialStereoBuffer(packet);
+        int[] chunkSizes = [17, 799, 92, 3, 960, 257, 480];
+        var chunk = new float[2 * chunkSizes.Max()];
+        var capture = new float[2 * packet * 52];
+        foreach (var direction in new[] { -1, 1 })
+        {
+            renderer.Clear();
+            var position = 0;
+            var chunkIndex = 0;
+            // Deliver exactly one abrupt report after a hold. Break the stream
+            // into variable quantum sizes independent of either the radio or
+            // the 10 ms output measurement, including a three-frame callback.
+            foreach (var (end, sign) in new[] { (packet * 18 + 137, -direction), (capture.Length / 2, direction) })
+            {
+                var target = SpatialStereoBuffer.GetEarCues(
+                    Quaternion.CreateFromAxisAngle(Vector3.UnitY, sign * 65 * MathF.PI / 180));
+                while (position < end)
+                {
+                    int frames = Math.Min(end - position, chunkSizes[chunkIndex++ % chunkSizes.Length]);
+                    for (int i = 0; i < frames; i++)
+                        chunk[2 * i] = chunk[2 * i + 1] = probe[(position + i) % packet];
+                    var block = chunk.AsSpan(0, frames * 2);
+                    renderer.ApplyEarCues(block, target);
+                    block.CopyTo(capture.AsSpan(position * 2));
+                    position += frames;
+                }
+            }
+
+            var worstStep = 0d;
+            var fewestBands = 5;
+            foreach (var offset in new[] { 0, 61, 197, 313, 473 })
+            for (var ear = 0; ear < 2; ear++)
+            {
+                var levels = new double[35];
+                for (int i = 0; i < levels.Length; i++)
+                {
+                    var first = (15 + i) * packet + offset;
+                    var power = 0d;
+                    for (var j = 0; j < packet; j++)
+                    {
+                        var v = capture[(first + j) * 2 + ear];
+                        power += v * v;
+                    }
+                    levels[i] = 10 * Math.Log10(power / packet);
+                }
+                var span = levels[^1] - levels[0];
+                if (Math.Abs(span) < 8 || Math.Abs(levels[^5] - levels[^1]) > .05)
+                    throw new InvalidDataException("A single reversed heading failed to settle within 250 ms.");
+                worstStep = Math.Max(worstStep, levels.Zip(levels.Skip(1), (a, b) => Math.Abs(b - a)).Max());
+                var bands = levels.Select(db => (db - levels[0]) / span)
+                    .Where(progress => progress is >= .1 and <= .9).Select(progress => (int)(progress * 5)).Distinct().Count();
+                fewestBands = Math.Min(fewestBands, bands);
+            }
+            Console.WriteLine($"Single irregular report to {direction * 65} deg: worst 10 ms step {worstStep:F2} dB; minimum {fewestBands} intermediate bands across both ears.");
+            if (worstStep > 2 || fewestBands < 4)
+                throw new InvalidDataException("The audio-frame envelope depends on radio or callback timing.");
+        }
+
+        // An ordinary one-degree update still starts on the first rendered
+        // sample and completes within its original 10 ms block.
+        renderer.Clear();
+        var small = SpatialStereoBuffer.GetEarCues(Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 180));
+        var mono = chunk.AsSpan(0, packet * 2);
+        mono.Fill(.5f);
+        renderer.ApplyEarCues(mono, default);
+        mono.Fill(.5f);
+        renderer.ApplyEarCues(mono, small);
+        if (mono[1] >= .5f || Math.Abs(mono[^1] - .5f * (1 - .68f * small.X)) > .00001f)
+            throw new InvalidDataException("A small tracking adjustment was unnecessarily delayed.");
     }
 }

@@ -15,6 +15,10 @@ internal sealed class SpatialStereoBuffer(int capacity)
     private const int Taps = 32;
     private const int Center = Taps / 2 - 1;
     private const int Phases = 512;
+    private const float EarAttenuation = .68f;
+    // 1.3 dB per 10 ms at 48 kHz, expressed as a relative change in amplitude
+    // per output sample. Only a large unrendered pose change reaches this limit.
+    private const float MaxRelativeGainStep = .000312f;
     private static readonly float[] DelayKernel;
     private readonly float[] _leftHistory = new float[HistoryLength * 2];
     private readonly float[] _rightHistory = new float[HistoryLength * 2];
@@ -98,6 +102,7 @@ internal sealed class SpatialStereoBuffer(int capacity)
         if (program.IsEmpty) return;
         var frames = program.Length / 2;
         var step = (target - _cues) / frames;
+        var pan = _cues.X;
         for (var frame = 0; frame < frames; frame++)
         {
             var cues = _cues + step * (frame + 1);
@@ -108,10 +113,15 @@ internal sealed class SpatialStereoBuffer(int capacity)
             _rightHistory[position] = _rightHistory[_write] = program[2 * frame + 1];
             var left = _leftHistory[_write + Center];
             var right = _rightHistory[_write + Center];
-            var lateral = MathF.Abs(cues.X);
-            var gain = 1 - .68f * lateral;
-            if (cues.X > 0) right = ReadDelayed(_rightHistory, lateral) * gain;
-            else if (cues.X < 0) left = ReadDelayed(_leftHistory, lateral) * gain;
+            // The control thread can publish several turns between two audio
+            // callbacks. Bound what each ear actually hears in sample time;
+            // both arrival-time and level cues use the same audible position.
+            var maxPanStep = (1 - EarAttenuation * MathF.Abs(pan)) * (MaxRelativeGainStep / EarAttenuation);
+            pan += Math.Clamp(cues.X - pan, -maxPanStep, maxPanStep);
+            var lateral = MathF.Abs(pan);
+            var gain = 1 - EarAttenuation * lateral;
+            if (pan > 0) right = ReadDelayed(_rightHistory, lateral) * gain;
+            else if (pan < 0) left = ReadDelayed(_leftHistory, lateral) * gain;
 
             var at = (_write & 15) * 2;
             _pinnaHistory[at] = left;
@@ -120,6 +130,7 @@ internal sealed class SpatialStereoBuffer(int capacity)
             program[2 * frame + 1] = ApplyPinna(right, at + 1, cues.Z, cues.W);
         }
         _cues = target;
+        _cues.X = pan;
     }
 
     private float ReadDelayed(float[] history, float lateral)
