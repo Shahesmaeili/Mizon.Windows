@@ -26,6 +26,7 @@ public sealed partial class MusicsPage
     private bool _syncingOutputSlider;
     private bool _audioOutputMenuOpen;
     private bool _audioOutputFocusPending;
+    private bool _observingAudioOutputList;
     private XamlRoot? _audioOutputRoot;
     private AudioOutputPopupPlacement? _audioOutputPlacement;
     private bool _restoreAudioOutputFocus;
@@ -48,7 +49,11 @@ public sealed partial class MusicsPage
         AudioOutputButton.LayoutUpdated += AudioOutputAnchor_LayoutUpdated;
         AudioOutputButton.ActualThemeChanged += AudioOutputAnchor_ThemeChanged;
         DetailsScroller.ViewChanged += AudioOutputScroller_ViewChanged;
-        ViewModel.AudioDevices.CollectionChanged += AudioDevices_CollectionChanged;
+        if (!_observingAudioOutputList)
+        {
+            ViewModel.AudioDevices.CollectionChanged += AudioDevices_CollectionChanged;
+            _observingAudioOutputList = true;
+        }
         ViewModel.OutputVolumeChangeFailed += AudioOutputVolumeChangeFailed;
         try
         {
@@ -108,14 +113,19 @@ public sealed partial class MusicsPage
             _audioOutputFocusPending = false;
     }
 
-    private void AudioOutputItem_Loaded(object sender, RoutedEventArgs args)
-    {
-        ((RadioButton)sender).Loaded -= AudioOutputItem_Loaded;
-        FocusAvailableAudioOutput();
-    }
+    private void AudioOutputItem_Loaded(object sender, RoutedEventArgs args) => FocusAvailableAudioOutput();
 
     private void CloseAudioOutputMenu()
     {
+        // A dismissed popup keeps its existing controls. The cached track page
+        // releases endpoint references and handlers when it leaves the window.
+        if (!_pageActive && _observingAudioOutputList)
+        {
+            ViewModel.AudioDevices.CollectionChanged -= AudioDevices_CollectionChanged;
+            _observingAudioOutputList = false;
+            foreach (var device in _audioOutputItems.Keys.ToArray())
+                RemoveAudioOutputRow(device);
+        }
         if (!_audioOutputMenuOpen) return;
 
         _audioOutputMenuOpen = false;
@@ -137,24 +147,34 @@ public sealed partial class MusicsPage
         EarbudCommandProgress.IsActive = false;
         EarbudSpatialProgress.IsActive = false;
         EarbudActionHint.Visibility = Visibility.Collapsed;
-        ViewModel.AudioDevices.CollectionChanged -= AudioDevices_CollectionChanged;
         ViewModel.OutputVolumeChangeFailed -= AudioOutputVolumeChangeFailed;
-        foreach (var pair in _audioOutputItems)
-        {
-            pair.Key.PropertyChanged -= AudioDevice_PropertyChanged;
-            pair.Value.Click -= AudioOutputItem_Click;
-            pair.Value.Loaded -= AudioOutputItem_Loaded;
-            ((AudioOutputRow)pair.Value.Content).ShowSwitchProgress(false);
-        }
-        _audioOutputItems.Clear();
-        AudioOutputItemsPanel.Children.Clear();
+        foreach (var item in _audioOutputItems.Values)
+            ((AudioOutputRow)item.Content).ShowSwitchProgress(false);
     }
 
-    private void AudioDevices_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs args) => SyncAudioOutputMenu();
+    private void AudioDevices_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        if (args.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Replace or NotifyCollectionChangedAction.Reset)
+            foreach (var device in _audioOutputItems.Keys.Where(device => !ViewModel.AudioDevices.Contains(device)).ToArray())
+                RemoveAudioOutputRow(device);
+        SyncAudioOutputMenu();
+    }
+
+    private void RemoveAudioOutputRow(AudioDeviceItemViewModel device)
+    {
+        if (!_audioOutputItems.Remove(device, out var item)) return;
+        device.PropertyChanged -= AudioDevice_PropertyChanged;
+        item.Click -= AudioOutputItem_Click;
+        item.Loaded -= AudioOutputItem_Loaded;
+        ((AudioOutputRow)item.Content).ShowSwitchProgress(false);
+        if (_pageActive && _audioOutputMenuOpen && item.XamlRoot is { } root && ReferenceEquals(FocusManager.GetFocusedElement(root), item))
+            _audioOutputFocusPending = true;
+        AudioOutputItemsPanel.Children.Remove(item);
+    }
 
     private void AudioDevice_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is not (nameof(AudioDeviceItemViewModel.Title) or
+        if (!_audioOutputMenuOpen || args.PropertyName is not (nameof(AudioDeviceItemViewModel.Title) or
             nameof(AudioDeviceItemViewModel.OutputVolume) or nameof(AudioDeviceItemViewModel.Telemetry) or
             nameof(AudioDeviceItemViewModel.AccessoryDetails)))
             return;
@@ -168,18 +188,6 @@ public sealed partial class MusicsPage
         if (!_audioOutputMenuOpen) return;
 
         var menu = AudioOutputItemsPanel.Children;
-        foreach (var device in _audioOutputItems.Keys.Where(device => !ViewModel.AudioDevices.Contains(device)).ToArray())
-        {
-            device.PropertyChanged -= AudioDevice_PropertyChanged;
-            _audioOutputItems.Remove(device, out var item);
-            item!.Click -= AudioOutputItem_Click;
-            item.Loaded -= AudioOutputItem_Loaded;
-            ((AudioOutputRow)item.Content).ShowSwitchProgress(false);
-            if (item.XamlRoot is { } root && ReferenceEquals(FocusManager.GetFocusedElement(root), item))
-                _audioOutputFocusPending = true;
-            menu.Remove(item);
-        }
-
         var empty = ViewModel.AudioDevices.Count == 0;
         var discovering = empty && !ViewModel.IsAudioDeviceListReady;
         AudioOutputDiscoveryProgress.IsActive = discovering;
