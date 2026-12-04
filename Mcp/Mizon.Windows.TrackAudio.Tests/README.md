@@ -20,6 +20,9 @@ endpoint is available. It does not change Windows volume or the default device.
 
 ## Head-tracked stereo output
 
+Run `--spatial-stereo-dsp` for the device-independent channel separation,
+spectral response and directional impulse checks on the production DSP.
+
 Run `--spatial-output-pcm` to play a low-level synthetic stereo signal on the
 default endpoint. Add `--buds-output` to select the connected Buds stereo
 endpoint and `--soak` for a 65-second moving scene. The fixture injects known

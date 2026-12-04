@@ -7,6 +7,12 @@ using Windows.Media.Devices;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
+if (args.Contains("--spatial-stereo-dsp"))
+{
+    StereoFidelityChecks.Run();
+    return;
+}
+
 var watchAccessories = args.Contains("--watch-accessories");
 if (args.Contains("--read-accessories") || watchAccessories)
 {
@@ -127,28 +133,35 @@ try
         var pose = new HeadTrackingPose();
         try
         {
-            Check(playback.CanRenderHeadTrackedAudio(outputId), "the endpoint graph supports 48 kHz stereo HRTF");
+            Check(playback.CanRenderHeadTrackedAudio(outputId), "the endpoint graph supports 48 kHz head-tracked stereo");
             if (container is Guid bluetooth && driver is not null)
                 Check(await playback.SetHeadTrackedPlaybackAsync(outputId, bluetooth, driver, true, default),
                     "the player owns the real Buds orientation session");
             else
             {
                 pose.Update(Quaternion.Identity);
-                Check(playback.SetHeadTracking(outputId, pose), "the decoded stereo program connected to two spatial emitters");
+                Check(playback.SetHeadTracking(outputId, pose), "the decoded stereo program connected to the spatial output");
                 await Turn(-MathF.PI / 2);
             }
             await Task.Delay(370);
             var renderer = TestCapture.SpatialRenderer(player) ?? throw new InvalidOperationException("The graph has no spatial renderer.");
             Check(playback.IsHeadTrackingEnabled && renderer.FrameCount >= 8,
-                "live PCM reached both native HRTF emitters repeatedly and recycled their audio frames");
+                "the stereo output received and recycled spatial audio frames");
             if (!physical)
             {
-                var orientation = TestCapture.DeviceOutput(player).Listener.Orientation;
-                Check(orientation.Y > 0.1f, "a rightward head turn rotated the actual output listener");
+                Check(TestCapture.RenderedPan(renderer) > 0.1f, "the stereo renderer received the rightward head turn");
                 await Turn(MathF.PI / 2);
                 await Task.Delay(80);
-                Check(TestCapture.DeviceOutput(player).Listener.Orientation.Y < -0.3f,
-                    "a leftward head turn rotated the actual output listener the opposite way");
+                Check(TestCapture.RenderedPan(renderer) < -0.3f,
+                    "the stereo renderer received the change to a leftward head turn");
+                pose.Pause();
+                await Task.Delay(250);
+                Check(Math.Abs(TestCapture.RenderedPan(renderer)) < .01f && TestCapture.StereoOutput(renderer).OutgoingGain == 1,
+                    "an unavailable motion sensor glides to center without switching audio timelines");
+                await Turn(-MathF.PI / 2);
+                await Task.Delay(120);
+                Check(TestCapture.RenderedPan(renderer) > .3f && TestCapture.StereoOutput(renderer).OutgoingGain == 1,
+                    "motion resumes on the same playing stereo output");
             }
             var framesBefore = renderer.FrameCount;
             await Task.Delay(1800);
@@ -197,17 +210,13 @@ try
             Check(buffer.Append([1, -1, 2, -2]) == 0, "PCM burst starts with two pairs");
             buffer.Advance(1);
             Check(buffer.Append([3, -3, 4, -4, 5, -5]) == 0, "a partial read leaves chronological PCM across a wrapped burst");
-            Span<float> left = stackalloc float[4];
-            Span<float> right = stackalloc float[4];
             Span<float> stereo = stackalloc float[8];
-            buffer.CopyTo(stereo, left, right);
-            Check(left.SequenceEqual([2, 3, 4, 5]) && right.SequenceEqual([-2, -3, -4, -5])
-                && stereo.SequenceEqual([2, -2, 3, -3, 4, -4, 5, -5]), "the bypass and both emitters retain identical source positions");
+            buffer.CopyTo(stereo);
+            Check(stereo.SequenceEqual([2, -2, 3, -3, 4, -4, 5, -5]), "stereo pairs retain their source positions across the wrap");
             Check(buffer.Append([6, -6, 7, -7, 8, -8, 9, -9, 10, -10]) == 5,
                 "oversized input reports every discarded source pair");
-            buffer.CopyTo(stereo, left, right);
-            Check(left.SequenceEqual([7, 8, 9, 10]) && right.SequenceEqual([-7, -8, -9, -10])
-                && stereo.SequenceEqual([7, -7, 8, -8, 9, -9, 10, -10]),
+            buffer.CopyTo(stereo);
+            Check(stereo.SequenceEqual([7, -7, 8, -8, 9, -9, 10, -10]),
                 "bounded overflow retains the newest synchronized stereo pairs");
         }
     }

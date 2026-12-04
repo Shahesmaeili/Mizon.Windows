@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 namespace Mizon.Windows.Services;
 
@@ -8,10 +9,42 @@ internal sealed class SpatialStereoBuffer(int capacity)
 {
     private readonly float[] _samples = new float[2 * capacity];
     private int _readAt;
-    // At 48 kHz, the maximum contralateral delay (0.6 ms) fits 32 frames.
-    private readonly float[] _earHistory = new float[32 * 2];
-    private int _earWrite;
-    private float _pan;
+    // A mirrored pair of 64-frame histories holds the 0.6 ms maximum
+    // interaural delay plus the symmetric interpolation kernel at 48 kHz.
+    private const int HistoryLength = 64;
+    private const int Taps = 32;
+    private const int Center = Taps / 2 - 1;
+    private const int Phases = 512;
+    private static readonly float[] DelayKernel;
+    private readonly float[] _leftHistory = new float[HistoryLength * 2];
+    private readonly float[] _rightHistory = new float[HistoryLength * 2];
+    private readonly float[] _pinnaHistory = new float[16 * 2];
+    private int _write;
+    private Vector4 _cues;
+
+    static SpatialStereoBuffer()
+    {
+        // Prepare the band-limited delay on the creating thread, before the
+        // first quantum. Linear interpolation audibly rolls off high frequencies
+        // as a head turn traverses fractional sample positions.
+        DelayKernel = new float[Phases * Taps];
+        for (var phase = 1; phase < Phases; phase++)
+        {
+            var sum = 0d;
+            var kernel = DelayKernel.AsSpan(phase * Taps, Taps);
+            for (var tap = 0; tap < Taps; tap++)
+            {
+                var x = tap - Center - (double)phase / Phases;
+                var angle = 2 * Math.PI * tap / (Taps - 1);
+                var window = .42 - .5 * Math.Cos(angle) + .08 * Math.Cos(2 * angle);
+                var value = window * Math.Sin(Math.PI * x) / (Math.PI * x);
+                kernel[tap] = (float)value;
+                sum += value;
+            }
+            for (var tap = 0; tap < Taps; tap++) kernel[tap] /= (float)sum;
+        }
+    }
+
     internal int Count { get; private set; }
 
     internal int Append(ReadOnlySpan<float> samples)
@@ -35,16 +68,11 @@ internal sealed class SpatialStereoBuffer(int capacity)
         return drop;
     }
 
-    internal void CopyTo(Span<float> program, Span<float> left, Span<float> right)
+    internal void CopyTo(Span<float> program)
     {
-        var firstPart = 2 * Math.Min(left.Length, capacity - _readAt);
+        var firstPart = Math.Min(program.Length, 2 * (capacity - _readAt));
         _samples.AsSpan(2 * _readAt, firstPart).CopyTo(program);
         _samples.AsSpan(0, program.Length - firstPart).CopyTo(program[firstPart..]);
-        for (var index = 0; index < left.Length; index++)
-        {
-            left[index] = program[2 * index];
-            right[index] = program[2 * index + 1];
-        }
     }
 
     internal void Advance(int count)
@@ -53,38 +81,78 @@ internal sealed class SpatialStereoBuffer(int capacity)
         Count -= count;
     }
 
-    internal void ApplyEarCues(Span<float> program, float targetPan)
+    // X is the lateral displacement of the stage, Y/Z are the elevations of
+    // its original +/-30 degree speakers, W is the rear hemisphere weight.
+    internal static Vector4 GetEarCues(Quaternion listener)
+    {
+        var worldToHead = Quaternion.Conjugate(listener);
+        var forward = Vector3.Transform(Vector3.UnitZ, worldToHead);
+        var side = Vector3.Transform(Vector3.UnitX, worldToHead);
+        return new(Math.Clamp(-forward.X, -1, 1),
+            .8660254f * forward.Y - .5f * side.Y, .8660254f * forward.Y + .5f * side.Y,
+            Math.Max(0, -forward.Z));
+    }
+
+    internal void ApplyEarCues(Span<float> program, Vector4 target)
     {
         if (program.IsEmpty) return;
         var frames = program.Length / 2;
-        var step = (targetPan - _pan) / frames;
-        for (int i = 0; i < frames; i++)
+        var step = (target - _cues) / frames;
+        for (var frame = 0; frame < frames; frame++)
         {
-            _earHistory[2 * _earWrite] = program[2 * i];
-            _earHistory[2 * _earWrite + 1] = program[2 * i + 1];
-            var pan = _pan + step * (i + 1);
-            var turn = MathF.Abs(pan);
-            if (turn > 0)
-            {
-                var far = pan > 0 ? 1 : 0;
-                var delay = 28.8f * turn;
-                var whole = (int)delay;
-                var at = (_earWrite - whole) & 31;
-                var a = _earHistory[2 * at + far];
-                var b = _earHistory[2 * ((at - 1) & 31) + far];
-                // Interpolate the small arrival-time difference within the far
-                // ear only; there is no duplicate signal at a different phase.
-                program[2 * i + far] = (a + (delay - whole) * (b - a)) * (1 - .8f * turn);
-            }
-            _earWrite = (_earWrite + 1) & 31;
+            var cues = _cues + step * (frame + 1);
+            // Write backwards so each delayed read is a contiguous dot product.
+            _write = (_write - 1) & (HistoryLength - 1);
+            var position = _write + HistoryLength;
+            _leftHistory[position] = _leftHistory[_write] = program[2 * frame];
+            _rightHistory[position] = _rightHistory[_write] = program[2 * frame + 1];
+            var left = _leftHistory[_write + Center];
+            var right = _rightHistory[_write + Center];
+            var lateral = MathF.Abs(cues.X);
+            var gain = 1 - .68f * lateral;
+            if (cues.X > 0) right = ReadDelayed(_rightHistory, lateral) * gain;
+            else if (cues.X < 0) left = ReadDelayed(_leftHistory, lateral) * gain;
+
+            var at = (_write & 15) * 2;
+            _pinnaHistory[at] = left;
+            _pinnaHistory[at + 1] = right;
+            program[2 * frame] = ApplyPinna(left, at, cues.Y, cues.W);
+            program[2 * frame + 1] = ApplyPinna(right, at + 1, cues.Z, cues.W);
         }
-        _pan = targetPan;
+        _cues = target;
+    }
+
+    private float ReadDelayed(float[] history, float lateral)
+    {
+        var delay = (int)MathF.Round(28.8f * Phases * lateral);
+        var whole = delay / Phases;
+        var phase = delay % Phases;
+        if (phase == 0) return history[_write + whole + Center];
+        var first = _write + whole;
+        var kernel = phase * Taps;
+        var sum = 0f;
+        for (var tap = 0; tap < Taps; tap++)
+            sum += history[first + tap] * DelayKernel[kernel + tap];
+        return sum;
+    }
+
+    // Subtle, short outer-ear reflection cues distinguish elevation, roll and
+    // front/back even with the same lateral position. Never mix the music's
+    // two channels together. These weights are zero at the reference pose.
+    private float ApplyPinna(float value, int at, float elevation, float rear)
+    {
+        var heightReflection = _pinnaHistory[(at + (elevation >= 0 ? 6 : 16)) & 31];
+        var rearReflection = _pinnaHistory[(at + 22) & 31];
+        return value + .08f * MathF.Abs(elevation) * (heightReflection - value)
+                     + .05f * rear * (rearReflection - value);
     }
 
     internal void Clear()
     {
-        _readAt = Count = _earWrite = 0;
-        _pan = 0;
-        Array.Clear(_earHistory);
+        _readAt = Count = _write = 0;
+        _cues = default;
+        Array.Clear(_leftHistory);
+        Array.Clear(_rightHistory);
+        Array.Clear(_pinnaHistory);
     }
 }

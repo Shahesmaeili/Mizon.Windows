@@ -65,8 +65,6 @@ internal static class SpatialEarChecks
         {
             var baseline = Read(group.First().From, group.First().To);
             if (baseline.PeakL < 20 || baseline.PeakR < 20) throw new InvalidDataException("No measurable stereo probe.");
-            var wideWindow = group.Single(w => w.Pose.Yaw == 25);
-            var wide = Read(wideWindow.From, wideWindow.To);
             foreach (var window in group)
             {
                 var data = Read(window.From, window.To);
@@ -81,13 +79,13 @@ internal static class SpatialEarChecks
                     throw new InvalidDataException("The small-turn path colored the near ear or nulled the far ear.");
                 if (group.Key == "impulse" && (point.Roll != 0 || point.Pitch != 0) &&
                     Math.Abs(data.AtL - baseline.AtL) < 3 && Math.Abs(data.AtR - baseline.AtR) < 3 &&
-                    Math.Abs(left) < .15 && Math.Abs(right) < .15)
-                    throw new InvalidDataException("A tilted head did not engage the native spatial response.");
+                    Math.Abs(left) < .03 && Math.Abs(right) < .03)
+                    throw new InvalidDataException("A tilted head did not produce the elevation or roll cue.");
                 if (group.Key == "impulse" && point.Yaw is 15 or 23)
                 {
-                    // Repeated reports cross the same boundary. The near-ear
-                    // impulse must stay on the selected path throughout the hold.
-                    var reference = point.Yaw == 15 ? baseline.AtL : wide.AtL;
+                    // Wobble around the former mode switches. The near-ear
+                    // impulse should keep its original stereo arrival time.
+                    var reference = baseline.AtL;
                     foreach (var p in packets.Where(p => p.StartMs >= window.From && p.StartMs + p.DurationMs < window.To))
                     {
                         var offset = Math.Abs(p.PeakFrameLeft - reference);

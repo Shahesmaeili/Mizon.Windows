@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using Mizon.Windows.Services;
 using Windows.Media.Audio;
@@ -18,6 +19,20 @@ internal static class TestCapture
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_headTracking")]
     internal static extern ref HeadTrackingPose? ActivePose(AudioPlayerService player);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_callbackGate")]
+    private static extern ref Lock RenderGate(HeadTrackedAudioRenderer renderer);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lastReadCues")]
+    private static extern ref Vector4 AppliedCues(HeadTrackedAudioRenderer renderer);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_program")]
+    internal static extern ref AudioFrameInputNode StereoOutput(HeadTrackedAudioRenderer renderer);
+
+    internal static float RenderedPan(HeadTrackedAudioRenderer renderer)
+    {
+        lock (RenderGate(renderer)) return AppliedCues(renderer).X;
+    }
 
     // The fixture separates the two channels before they enter the real
     // service. The PCM sink sees the same mixed samples as its speaker connection.
