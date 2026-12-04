@@ -16,21 +16,7 @@ internal static class AirPodsModels
         if (hardwareId is not null && hardwareId.StartsWith("0001004C:", StringComparison.OrdinalIgnoreCase) &&
             ushort.TryParse(hardwareId.AsSpan(9), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var product))
         {
-            var model = product switch
-            {
-                0x2002 => AirPodsModel.AirPods1,
-                0x200f => AirPodsModel.AirPods2,
-                0x2013 => AirPodsModel.AirPods3,
-                0x2019 => AirPodsModel.AirPods4,
-                0x201b => AirPodsModel.AirPods4Anc,
-                0x2030 or 0x2036 => AirPodsModel.AirPods5,
-                0x200e => AirPodsModel.AirPodsPro1,
-                0x2014 => AirPodsModel.AirPodsPro2Lightning,
-                0x2024 => AirPodsModel.AirPodsPro2UsbC,
-                0x2027 => AirPodsModel.AirPodsPro3,
-                0x200a or 0x201f => AirPodsModel.AirPodsMax1,
-                _ => (AirPodsModel?)null
-            };
+            var model = FromProductId(product);
             if (model.HasValue) return model;
         }
 
@@ -51,6 +37,22 @@ internal static class AirPodsModels
             _ => null
         };
     }
+
+    internal static AirPodsModel? FromProductId(ushort product) => product switch
+    {
+        0x2002 => AirPodsModel.AirPods1,
+        0x200f => AirPodsModel.AirPods2,
+        0x2013 => AirPodsModel.AirPods3,
+        0x2019 => AirPodsModel.AirPods4,
+        0x201b => AirPodsModel.AirPods4Anc,
+        0x2030 or 0x2036 => AirPodsModel.AirPods5,
+        0x200e => AirPodsModel.AirPodsPro1,
+        0x2014 => AirPodsModel.AirPodsPro2Lightning,
+        0x2024 => AirPodsModel.AirPodsPro2UsbC,
+        0x2027 => AirPodsModel.AirPodsPro3,
+        0x200a or 0x201f => AirPodsModel.AirPodsMax1,
+        _ => null
+    };
 
     internal static bool IsHeadphone(AirPodsModel model) => model is AirPodsModel.AirPodsMax1 or AirPodsModel.AirPodsMax2;
 
@@ -81,10 +83,4 @@ internal static class AirPodsModels
             ? "AirPodsPro2" : model.ToString();
         return new($"{ImageRoot}{stem}-left.png", $"{ImageRoot}{stem}-right.png");
     }
-
-    internal static bool SupportsListeningModes(AirPodsModel model) =>
-        model is not (AirPodsModel.AirPods1 or AirPodsModel.AirPods2 or AirPodsModel.AirPods3 or AirPodsModel.AirPods4);
-
-    internal static bool SupportsAdaptive(AirPodsModel model) => model is AirPodsModel.AirPods4Anc or AirPodsModel.AirPods5 or
-        AirPodsModel.AirPodsPro2Lightning or AirPodsModel.AirPodsPro2UsbC or AirPodsModel.AirPodsPro3 or AirPodsModel.AirPodsMax2;
 }

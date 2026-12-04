@@ -25,6 +25,7 @@ if (args.Contains("--case-charge")) return;
 
 await CheckVolumeRacesAsync();
 CheckEarbudBatteryFreshness();
+CheckAirPodsBatteryFreshness();
 CheckAccessoryPackets();
 
 var controller = DispatcherQueueController.CreateOnDedicatedThread();
@@ -441,6 +442,23 @@ static async Task CheckAccessoryCommandLifecycleAsync(MusicPageViewModel page, A
             await Task.Delay(5);
         Check(ready(), "timely accessory update");
     }
+}
+
+static void CheckAirPodsBatteryFreshness()
+{
+    var endpoint = AudioRenderEndpoint.FromParent(Guid.NewGuid(), @"BTHENUM\device_VID&0001004C_PID&2024\example");
+    var device = new AudioDeviceItemViewModel { Id = "airpods", Title = "AirPods Pro", DeviceInformation = null!, Endpoint = endpoint };
+    var sample = new PlaybackAccessorySnapshot(new(40, EarbudPlacement.Wearing), new(70, EarbudPlacement.Charging),
+        60, null, CaseIsCharging: true) { CaseObservedAt = 1_000 };
+    device.AcceptAccessorySnapshot(sample, 1_000, 30_000);
+    Check(device.DisplayTelemetry is { LeftBatteryPercent: 40, RightBatteryPercent: 70, BatteryPercent: null } &&
+          device.DisplayCaseCharge == (60, false) && device.DisplayCaseIsCharging == true,
+        "AirPods detail and its case use the matching BLE observation");
+    device.AcceptAccessorySnapshot(sample with { CaseCharge = null, CaseObservedAt = null, CaseIsCharging = null }, 1_500, 30_000);
+    Check(device.DisplayCaseCharge == (60, true) && device.DisplayCaseIsCharging is null,
+        "a missing AirPods case reading only preserves the last-known percentage");
+    device.RefreshCaseCharge(1_802_000, 30_000);
+    Check(device.DisplayCaseCharge == default && device.DisplayCaseIsCharging is null, "the historical case reading expires");
 }
 
 static void CheckEarbudBatteryFreshness()

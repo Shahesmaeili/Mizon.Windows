@@ -17,6 +17,7 @@ internal enum EarbudNoiseWearRequirement { None, WaitingForStatus, WearOne, Wear
 public partial class MusicPageViewModel
 {
     private const long BluetoothFreshnessMilliseconds = 30_000;
+    private const long BluetoothReadIntervalMilliseconds = 15_000;
     private readonly DispatcherQueueTimer _audioDeviceDetailsTimer;
     private readonly Dictionary<string, AudioDeviceItemViewModel> _renderEndpoints = new(StringComparer.OrdinalIgnoreCase);
     private DeviceWatcher? _audioRenderDeviceWatcher;
@@ -245,7 +246,7 @@ public partial class MusicPageViewModel
         foreach (var device in AudioDevices)
         {
             device.ExpireBluetoothTelemetry(now, BluetoothFreshnessMilliseconds);
-            if (!device.Endpoint.AirPods.HasValue && device.AccessoryDetails.HasValue && device != PendingHeadsetDevice &&
+            if (device.AccessoryDetails.HasValue && device != PendingHeadsetDevice &&
                 now - device.AccessoryUpdatedAt >= BluetoothFreshnessMilliseconds)
                 device.AccessoryDetails = null;
         }
@@ -280,14 +281,14 @@ public partial class MusicPageViewModel
         if (allVisible)
         {
             devices = AudioDevices.ToArray();
-            _nextBluetoothRead = now + 15_000;
+            _nextBluetoothRead = now + BluetoothReadIntervalMilliseconds;
         }
         else if (SelectedAudioDevice is { Endpoint.BluetoothContainer: not null } wireless &&
             (!wireless.Endpoint.HasSeparateEarbudBatteries || wireless.Endpoint.AirPods.HasValue))
             devices = [wireless];
         else return;
 
-        _nextSelectedBluetoothRead = now + 15_000;
+        _nextSelectedBluetoothRead = now + BluetoothReadIntervalMilliseconds;
         _bluetoothRead = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         _bluetoothRead.CancelAfter(TimeSpan.FromSeconds(8));
         _ = RefreshBluetoothAsync(_bluetoothRead, devices, allVisible);
@@ -308,7 +309,9 @@ public partial class MusicPageViewModel
                 foreach (var device in devices)
                 {
                     telemetry.TryGetValue(device.Id, out var reading);
-                    if (AudioDevices.Contains(device)) device.UpdateBluetoothTelemetry(reading, now, BluetoothFreshnessMilliseconds);
+                    if (!AudioDevices.Contains(device)) continue;
+                    device.UpdateBluetoothTelemetry(reading, now, BluetoothFreshnessMilliseconds);
+                    if (device == SelectedAudioDevice) _nextSelectedBluetoothRead = now + BluetoothReadIntervalMilliseconds;
                 }
             }
         }

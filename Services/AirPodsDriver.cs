@@ -1,167 +1,170 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.IO;
-using System.IO.Pipes;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Devices.Bluetooth;
+using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Devices.Enumeration;
+using Windows.Security.Cryptography;
+using Windows.Storage.Streams;
 
 namespace Mizon.Windows.Services;
 
-internal sealed class AirPodsDriver : IPlaybackAccessoryDriver
+internal sealed class AirPodsDriver(AirPodsModel model) : IPlaybackAccessoryDriver
 {
+    private const ushort AppleCompanyId = 0x004c;
+    private const int ProximityPacketLength = 27;
     private const string ContainerProperty = "System.Devices.Aep.ContainerId";
-    private static readonly List<string> Properties = [ContainerProperty];
-    private static readonly HeadsetListeningMode[] StandardModes = [HeadsetListeningMode.Off, HeadsetListeningMode.NoiseCancellation, HeadsetListeningMode.Transparency];
-    private static readonly HeadsetListeningMode[] AdaptiveModes = [.. StandardModes, HeadsetListeningMode.Adaptive];
-    private static readonly AirPodsDriver[] Drivers = Array.ConvertAll(Enum.GetValues<AirPodsModel>(), model => new AirPodsDriver(model));
-    private static readonly SemaphoreSlim Transport = new(1, 1);
-    private static readonly byte[] Handshake = [0, 0, 4, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    private static readonly byte[] Features = [4, 0, 4, 0, 0x4d, 0, 0xff, 0, 0, 0, 0, 0, 0, 0];
-    private static readonly byte[] Notifications = [4, 0, 4, 0, 0x0f, 0, 0xff, 0xff, 0xff, 0xff];
-    private readonly AirPodsModel _model;
-    private readonly ConcurrentDictionary<Guid, Session> _sessions = new();
+    private const string AddressProperty = "System.Devices.Aep.DeviceAddress";
+    private const string AddressTypeProperty = "System.Devices.Aep.Bluetooth.Le.AddressType";
+    private static readonly List<string> IdentityProperties = [ContainerProperty, AddressProperty, AddressTypeProperty];
+    private static readonly AirPodsDriver[] Drivers = Array.ConvertAll(Enum.GetValues<AirPodsModel>(), value => new AirPodsDriver(value));
 
-    private AirPodsDriver(AirPodsModel model) => _model = model;
     internal static AirPodsDriver ForModel(AirPodsModel model) => Drivers[(int)model];
-    public bool Matches(string? hardwareId) => AirPodsModels.Identify(hardwareId, null) == _model;
-    public bool HasSeparateEarbudBatteries => !AirPodsModels.IsHeadphone(_model);
-    public bool UsesLiveAccessoryStatus => true;
-    public bool CanTrackHeadMotion(PlaybackAccessorySnapshot? status, GalaxyBudsFinish? finish, string title) =>
-        status.HasValue && _model is AirPodsModel.AirPodsPro2Lightning or AirPodsModel.AirPodsPro2UsbC;
-    public IReadOnlyList<HeadsetListeningMode> ListeningModes => !AirPodsModels.SupportsListeningModes(_model)
-        ? Array.Empty<HeadsetListeningMode>() : AirPodsModels.SupportsAdaptive(_model) ? AdaptiveModes : StandardModes;
-    public EarbudProductImages? GetProductImages(GalaxyBudsFinish? finish) => AirPodsModels.Images(_model);
+    public bool Matches(string? hardwareId) => AirPodsModels.Identify(hardwareId, null) == model;
+    public bool HasSeparateEarbudBatteries => !AirPodsModels.IsHeadphone(model);
+    public EarbudProductImages? GetProductImages(GalaxyBudsFinish? finish) => AirPodsModels.Images(model);
 
     public ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
         IProgress<PlaybackAccessorySnapshot>? progress = null)
     {
         token.ThrowIfCancellationRequested();
-        return ValueTask.FromResult<PlaybackAccessorySnapshot?>(_sessions.TryGetValue(container, out var session)
-            ? session.Latest : null);
+        return ValueTask.FromResult<PlaybackAccessorySnapshot?>(standard == default ? null : new(
+            new(standard.LeftBatteryPercent, null), new(standard.RightBatteryPercent, null), null, null,
+            DeviceCharge: HasSeparateEarbudBatteries ? null : standard.BatteryPercent, DeviceIsCharging: standard.DeviceIsCharging));
     }
 
     public async Task WatchAsync(Guid container, IProgress<PlaybackAccessorySnapshot> progress, CancellationToken token,
         HeadTrackingPose? pose = null)
     {
-        if (!WPodsAapConnection.IsAvailable) return;
-        using var setup = CancellationTokenSource.CreateLinkedTokenSource(token);
-        setup.CancelAfter(TimeSpan.FromSeconds(7));
-        var acquired = false;
+        if (!HasSeparateEarbudBatteries || pose is not null) return;
+        var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Passive };
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new Lock();
+        var addresses = new Dictionary<BluetoothRadioAddress, Guid>();
+        PlaybackAccessorySnapshot? last = null;
+        long lastReport = 0;
+        DateTimeOffset started = default;
+        bool closed = false;
+        bool startRequested = false;
+
+        void Received(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
+        {
+            if (args.IsAnonymous || !BluetoothAudioSignalReader.IsFreshSample(args.RawSignalStrengthInDBm, args.Timestamp, started) ||
+                !IsSelected(addresses, new(args.BluetoothAddress, args.BluetoothAddressType), container)) return;
+
+            try
+            {
+                Span<byte> packet = stackalloc byte[ProximityPacketLength];
+                foreach (var section in args.Advertisement.ManufacturerData)
+                {
+                    if (section.CompanyId != AppleCompanyId || section.Data is not { Length: ProximityPacketLength } data) continue;
+                    using var reader = DataReader.FromBuffer(data);
+                    for (var index = 0; index < packet.Length; index++) packet[index] = reader.ReadByte();
+                    if (!TryReadProximityPacket(packet, model, out var snapshot)) continue;
+
+                    lock (gate)
+                    {
+                        if (closed || token.IsCancellationRequested) return;
+                        var now = Environment.TickCount64;
+                        if (last == snapshot && now - lastReport < 5_000) return;
+                        last = snapshot;
+                        lastReport = now;
+                        progress.Report(snapshot with { CaseObservedAt = snapshot.CaseCharge.HasValue ? now : null });
+                    }
+                    return;
+                }
+            }
+            catch (Exception error) when (BluetoothBatteryReader.IsDeviceError(error)) { }
+        }
+
+        void Stopped(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementWatcherStoppedEventArgs args) => stopped.TrySetResult();
+
         try
         {
-            await Transport.WaitAsync(setup.Token).ConfigureAwait(false);
-            acquired = true;
-            var selector = BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected);
-            var items = await DeviceInformation.FindAllAsync(selector, Properties, DeviceInformationKind.AssociationEndpoint)
-                .AsTask(setup.Token).ConfigureAwait(false);
-            var match = items.FirstOrDefault(device =>
-                device.Properties.TryGetValue(ContainerProperty, out var value) && value is Guid id && id == container);
-            if (match is null) return;
-            using var device = await BluetoothDevice.FromIdAsync(match.Id).AsTask(setup.Token).ConfigureAwait(false);
-            if (device is null) return;
-            await using var pipe = await WPodsAapConnection.ConnectAsync(device.BluetoothAddress, setup.Token).ConfigureAwait(false);
-            if (pipe is null) return;
-            var buffer = new byte[2048];
-            var session = new Session(pipe);
-            await pipe.WriteAsync(Handshake, setup.Token).ConfigureAwait(false);
-            if (await WPodsAapConnection.ReadMessageAsync(pipe, buffer, setup.Token).ConfigureAwait(false) <= 1 || buffer[0] != 0)
-                return;
-            await Task.Delay(TimeSpan.FromMilliseconds(100), setup.Token).ConfigureAwait(false);
-            await pipe.WriteAsync(Features, setup.Token).ConfigureAwait(false);
-            await pipe.WriteAsync(Notifications, setup.Token).ConfigureAwait(false);
-            if (!_sessions.TryAdd(container, session)) return;
-            try
-            {
-                if (pose is not null) await pipe.WriteAsync(AirPodsHeadMotion.Start, token).ConfigureAwait(false);
-                await session.ReadAsync(buffer, progress, pose, token).ConfigureAwait(false);
-            }
-            finally { _sessions.TryRemove(container, out _); }
+            var adapter = await BluetoothAdapter.GetDefaultAsync().AsTask(token).ConfigureAwait(false);
+            if (adapter is null || !adapter.IsLowEnergySupported) return;
+            using var setup = CancellationTokenSource.CreateLinkedTokenSource(token);
+            setup.CancelAfter(TimeSpan.FromSeconds(4));
+            var classic = FindPairedAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true), setup.Token);
+            var lowEnergy = FindPairedAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), setup.Token);
+            await Task.WhenAll(classic, lowEnergy).WaitAsync(setup.Token).ConfigureAwait(false);
+            AddAddresses(addresses, classic.Result, lowEnergy: false);
+            AddAddresses(addresses, lowEnergy.Result, lowEnergy: true);
+            if (!addresses.ContainsValue(container)) return;
+
+            var filter = new BluetoothLEAdvertisementFilter();
+            filter.BytePatterns.Add(new BluetoothLEAdvertisementBytePattern(BluetoothLEAdvertisementDataTypes.ManufacturerSpecificData, 0,
+                CryptographicBuffer.CreateFromByteArray([0x4c, 0x00, 0x07, 0x19, 0x01])));
+            watcher.AdvertisementFilter = filter;
+            watcher.AllowExtendedAdvertisements = adapter.IsExtendedAdvertisingSupported;
+            watcher.Received += Received;
+            watcher.Stopped += Stopped;
+            token.ThrowIfCancellationRequested();
+            started = DateTimeOffset.UtcNow;
+            watcher.Start();
+            startRequested = true;
+            // Start may return before the system watcher leaves Created.
+            if (watcher.Status is not (BluetoothLEAdvertisementWatcherStatus.Aborted or BluetoothLEAdvertisementWatcherStatus.Stopped))
+                await stopped.Task.WaitAsync(token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { token.ThrowIfCancellationRequested(); }
-        finally { if (acquired) Transport.Release(); }
+        catch (Exception error) when (BluetoothBatteryReader.IsDeviceError(error)) { token.ThrowIfCancellationRequested(); }
+        finally
+        {
+            lock (gate) closed = true;
+            watcher.Received -= Received;
+            watcher.Stopped -= Stopped;
+            if (startRequested && watcher.Status is BluetoothLEAdvertisementWatcherStatus.Started or BluetoothLEAdvertisementWatcherStatus.Created)
+                watcher.Stop();
+        }
     }
 
-    public ValueTask<bool> SetListeningModeAsync(Guid container, HeadsetListeningMode mode, CancellationToken token) =>
-        ListeningModes.Contains(mode) && _sessions.TryGetValue(container, out var session)
-            ? new(session.ChangeModeAsync(mode, token)) : ValueTask.FromResult(false);
+    private static async Task<DeviceInformationCollection> FindPairedAsync(string selector, CancellationToken token) =>
+        await DeviceInformation.FindAllAsync(selector, IdentityProperties, DeviceInformationKind.AssociationEndpoint)
+            .AsTask(token).ConfigureAwait(false);
 
-    private sealed class Session(NamedPipeClientStream pipe)
+    private static void AddAddresses(Dictionary<BluetoothRadioAddress, Guid> addresses, DeviceInformationCollection devices, bool lowEnergy)
     {
-        private readonly AirPodsStatus _status = new();
-        private readonly Lock _gate = new();
-        private PlaybackAccessorySnapshot? _latest;
-        private (HeadsetListeningMode Mode, TaskCompletionSource Acknowledged)? _pending;
-        internal PlaybackAccessorySnapshot? Latest { get { lock (_gate) return _latest; } }
-
-        internal async Task ReadAsync(byte[] buffer, IProgress<PlaybackAccessorySnapshot> progress, HeadTrackingPose? pose, CancellationToken token)
+        foreach (var device in devices)
         {
-            var motion = pose is null ? null : new AirPodsHeadMotion();
-            try
-            {
-                while (true)
-                {
-                    var size = await WPodsAapConnection.ReadMessageAsync(pipe, buffer, token).ConfigureAwait(false);
-                    if (size == 0 || buffer[0] == 1) return;
-                    if (buffer[0] != 0) continue;
-                    if (motion is not null && motion.TryRead(buffer.AsSpan(1, size - 1), out var orientation))
-                    {
-                        pose!.Update(orientation);
-                        continue;
-                    }
-                    if (!_status.Apply(buffer.AsSpan(1, size - 1))) continue;
-                    var snapshot = _status.Snapshot;
-                    progress.Report(snapshot);
-                    lock (_gate)
-                    {
-                        _latest = snapshot;
-                        if (_pending is { } pending && buffer[5] == 9 && snapshot.ListeningMode == pending.Mode)
-                            pending.Acknowledged.TrySetResult();
-                    }
-                }
-            }
-            finally
-            {
-                lock (_gate) _pending?.Acknowledged.TrySetCanceled();
-                if (motion is not null && pipe.IsConnected)
-                {
-                    using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
-                    try { await pipe.WriteAsync(AirPodsHeadMotion.Stop, stop.Token).ConfigureAwait(false); }
-                    catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException) { }
-                }
-            }
-        }
-
-        internal async Task<bool> ChangeModeAsync(HeadsetListeningMode desired, CancellationToken token)
-        {
-            token.ThrowIfCancellationRequested();
-            var acknowledged = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            lock (_gate)
-            {
-                if (_pending.HasValue || _latest?.ListeningMode is null) return false;
-                if (_latest.Value.ListeningMode == desired) return true;
-                _pending = (desired, acknowledged);
-            }
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(3));
-            try
-            {
-                byte[] command = [4, 0, 4, 0, 9, 0, 0x0d, (byte)desired, 0, 0, 0];
-                await pipe.WriteAsync(command, timeout.Token).ConfigureAwait(false);
-                await acknowledged.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
-                return true;
-            }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested) { return false; }
-            catch (Exception error) when (error is IOException or ObjectDisposedException or InvalidOperationException)
-            {
-                token.ThrowIfCancellationRequested();
-                return false;
-            }
-            finally { lock (_gate) _pending = null; }
+            if (!device.Properties.TryGetValue(ContainerProperty, out var group) || group is not Guid id || id == Guid.Empty ||
+                !device.Properties.TryGetValue(AddressProperty, out var address)) continue;
+            device.Properties.TryGetValue(AddressTypeProperty, out var type);
+            if (BluetoothRadioAddress.TryCreate(address, lowEnergy ? type : 0, out var key))
+                AddIdentity(addresses, key, id);
         }
     }
+
+    internal static void AddIdentity(Dictionary<BluetoothRadioAddress, Guid> addresses, BluetoothRadioAddress address, Guid id)
+    {
+        if (!addresses.TryAdd(address, id) && addresses[address] != id) addresses[address] = Guid.Empty;
+    }
+
+    internal static bool IsSelected(Dictionary<BluetoothRadioAddress, Guid> addresses, BluetoothRadioAddress address, Guid selected) =>
+        selected != Guid.Empty && addresses.TryGetValue(address, out var id) && id == selected;
+
+    // Clear-text proximity advertisements give coarse 10% readings. The encrypted suffix is not used.
+    internal static bool TryReadProximityPacket(ReadOnlySpan<byte> packet, AirPodsModel model, out PlaybackAccessorySnapshot snapshot)
+    {
+        snapshot = default;
+        if (AirPodsModels.IsHeadphone(model) || packet.Length != ProximityPacketLength ||
+            packet[0] != 0x07 || packet[1] != 0x19 || packet[2] != 1 || AirPodsModels.FromProductId((ushort)(packet[3] | packet[4] << 8)) != model)
+            return false;
+
+        int status = packet[5], levels = packet[6], power = packet[7];
+        bool primaryLeft = (status & 0x20) != 0;
+        bool primaryInCase = (status & 0x40) != 0;
+        var first = ReadEarbud(levels & 0xf, (power & 0x10) != 0, (status & (primaryInCase ? 0x02 : 0x08)) != 0);
+        var second = ReadEarbud(levels >> 4, (power & 0x20) != 0, (status & (primaryInCase ? 0x08 : 0x02)) != 0);
+        var caseLevel = DecodeCharge(power & 0xf);
+        snapshot = new(primaryLeft ? first : second, primaryLeft ? second : first, caseLevel, NoiseCancellation: null,
+            CaseIsCharging: caseLevel.HasValue ? (power & 0x40) != 0 : null);
+        return snapshot != default;
+    }
+
+    private static EarbudStatus ReadEarbud(int level, bool charging, bool wearing) =>
+        new(DecodeCharge(level), level > 10 ? null : wearing ? EarbudPlacement.Wearing : charging ? EarbudPlacement.Charging : EarbudPlacement.Idle);
+
+    private static byte? DecodeCharge(int level) => level <= 10 ? (byte)(level * 10) : null;
 }

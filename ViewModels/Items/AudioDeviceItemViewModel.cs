@@ -61,7 +61,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
             var observed = AccessoryDetails is { CaseObservedAt: long time } && now - time < freshness;
             DisplayCaseIsCharging = observed ? AccessoryDetails?.CaseIsCharging : null;
             DisplayCaseCharge = observed && AccessoryDetails?.CaseCharge is byte percent ? (percent, false)
-                : _lastCaseReading is { } stored && now - stored.At < 30 * 60 * 1000 ? (stored.Percent, true) : default;
+                : _lastCaseReading is { } stored && now - stored.At < 30 * 60 * 1000 ? (stored.Percent, true) : (null, false);
             return;
         }
         var reading = Endpoint is { AccessoryDriver.UsesSamsungCaseCache: true, BluetoothContainer: Guid container }

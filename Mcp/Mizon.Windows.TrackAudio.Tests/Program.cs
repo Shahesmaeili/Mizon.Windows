@@ -9,7 +9,7 @@ using Windows.Media.Devices;
 
 if (args.Contains("--airpods-protocol"))
 {
-    AirPodsChecks.Run();
+    await AirPodsChecks.RunAsync();
     return;
 }
 
