@@ -324,3 +324,28 @@ A separate hardware probe received the device's ANC state but did not receive
 an acknowledgment for Off. The recorded PCM continuity is specific to the
 earlier stable route and does not verify end-to-end playback after the
 recurring Windows stereo endpoint failure.
+
+### Recovery with the Windows playback endpoint selected
+
+The user removed both AirPods from their case and selected them as the
+Windows playback device. A fresh independent WASAPI process then opened
+the same physical AirPods endpoint. Raw AudioGraph rendered two channels
+at 48 kHz and advanced 133 quanta in 1.3 seconds. The older WinUI build
+already open in Visual Studio selected the AirPods and played Arezome.
+Its 15-second process loopback contained 1,497 stereo packets with no
+timestamp gap and at most 30 ms of silent PCM.
+
+In the updated WinUI build, a fresh explicit switch from laptop speakers
+to those AirPods succeeded. The picker automatically opened the accessory
+connection and read both earbud percentages. With 360 Audio on, the
+15-second process loopback contained 1,497 packets, 1,487 with signal
+in both channels, zero timestamp gap and at most 30 ms of silent PCM.
+The device did not acknowledge a change to Transparency during that
+test, and no wear report was observed in the sampled session.
+
+The existing Visual Studio source location was updated on a separate
+local branch at this verification branch's revision. The original source
+branch and the user's two unrelated local edits were preserved. Debug x64
+built successfully using the checkout's existing dependencies. Only the
+older WinUI process was detached from the debugger. The development API
+remained attached to the same Visual Studio session and was not restarted.
