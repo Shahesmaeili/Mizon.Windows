@@ -96,7 +96,7 @@ public sealed partial class MusicsPage
         var thumbnail = PrepareReturnSource();
         return thumbnail is { IsLoaded: true, Opacity: > 0, Source: BitmapSource { PixelWidth: > 0 } }
             && CoverPreviewAnchor.IsLoaded
-            && CoverPreviewPose.TryMatch(BoundsInPage(CoverPreviewAnchor), BoundsInPage(thumbnail), DetailViewport(), out pose);
+            && CoverPreviewPose.TryMatch(BoundsInPage(CoverPreviewAnchor), BoundsInPage(CoverButton), DetailViewport(), out pose);
     }
 
     private Rect BoundsInPage(FrameworkElement element) => element.TransformToVisual(MainGrid)

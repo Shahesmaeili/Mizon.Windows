@@ -48,7 +48,7 @@ public sealed partial class MusicsPage
         var contentWidth = Math.Max(1, width - 64 - inset * 2);
         var artwork = Math.Min(280, contentWidth);
         TopGrid.Margin = new Thickness(inset, 32, inset, 0);
-        MusicBorder.Width = MusicBorder.Height = artwork;
+        CoverSlot.Width = CoverSlot.Height = artwork;
         // A vertical slider inside the page's ScrollViewer must not determine the row height.
         VolumeSlider.Height = 280;
         VolumeSlider.Width = 32;
@@ -60,13 +60,7 @@ public sealed partial class MusicsPage
             ArtworkColumn.Width = wide ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
             InformationColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
             VolumeColumn.Width = new GridLength(48);
-            Grid.SetRow(MusicBorder, 0);
-            Grid.SetColumn(MusicBorder, 0);
-            Grid.SetColumnSpan(MusicBorder, wide ? 1 : 3);
-            MusicBorder.HorizontalAlignment = HorizontalAlignment.Center;
-            Grid.SetRow(ShadowCastGrid, 0);
-            Grid.SetColumn(ShadowCastGrid, 0);
-            Grid.SetColumnSpan(ShadowCastGrid, wide ? 1 : 3);
+            Grid.SetColumnSpan(CoverSlot, wide ? 1 : 3);
             Grid.SetRow(MusicInforationGrid, wide ? 0 : 1);
             Grid.SetColumn(MusicInforationGrid, wide ? 1 : 0);
             Grid.SetColumnSpan(MusicInforationGrid, wide ? 1 : 2);
