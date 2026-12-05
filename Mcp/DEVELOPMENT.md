@@ -37,8 +37,12 @@ Headset control and return success only after confirmation by the headset.
 Track details read returns up to 64 loaded contributor IDs.
 Track details control can open one of those IDs with `contributorPublicId`.
 Track details read includes the active insight period, state, aggregate
-view/play/comment totals and up to 30 view buckets. Track details control
-uses `insightPeriod` or `insightPanel` to change the same controls as the app.
+view/play/comment totals and up to 30 view buckets. Reading a snapshot also
+exposes independent comment, listening and pulse load states, reply/timed
+comment counts, unique listeners and pulse sample availability. The selected
+period applies to `TotalViews` and `Buckets`. Play and comment totals span the
+track's lifetime. Track details control uses `insightPeriod` or `insightPanel`
+to change the same controls as the app.
 Wear, charging and case updates come from the selected Galaxy Buds' live
 notification session. The case percentage carries a last-known flag when
 the latest status has no case reading. Opening and closing the picker preserve

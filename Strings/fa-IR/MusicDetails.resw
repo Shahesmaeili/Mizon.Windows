@@ -68,8 +68,17 @@
   <data name="InsightsUnavailable" xml:space="preserve"><value>آمار آهنگ در دسترس نیست</value></data>
   <data name="InsightsNoHeartRate" xml:space="preserve"><value>برای این آهنگ دادهٔ ضربان قلب در دسترس نیست.</value></data>
   <data name="InsightViewTotal" xml:space="preserve"><value>{0:N0} بازدید در این بازه</value></data>
-  <data name="InsightPlayTotal" xml:space="preserve"><value>{0:N0} پخش در این بازه</value></data>
-  <data name="InsightCommentTotal" xml:space="preserve"><value>{0:N0} نظر در این بازه</value></data>
+  <data name="InsightPlayTotal" xml:space="preserve"><value>{0:N0} پخش در کل</value></data>
+  <data name="InsightCommentTotal" xml:space="preserve"><value>{0:N0} نظر در کل</value></data>
+  <data name="InsightLoadingShort" xml:space="preserve"><value>در حال دریافت</value></data>
+  <data name="InsightUnavailableShort" xml:space="preserve"><value>در دسترس نیست</value></data>
+  <data name="InsightNoMeasurements" xml:space="preserve"><value>داده‌ای ثبت نشده</value></data>
+  <data name="InsightReplies" xml:space="preserve"><value>{0:N0} پاسخ</value></data>
+  <data name="InsightTimedComments" xml:space="preserve"><value>{0:N0} نظر زمان‌دار</value></data>
+  <data name="InsightListeners" xml:space="preserve"><value>{0:N0} شنونده</value></data>
+  <data name="InsightLatestPlay" xml:space="preserve"><value>آخرین پخش، {0}</value></data>
+  <data name="InsightPulseSamples" xml:space="preserve"><value>{0:N0} نمونهٔ ضربان</value></data>
+  <data name="InsightAverageBpm" xml:space="preserve"><value>میانگین {0:0.#} ضربان در دقیقه</value></data>
   <data name="InsightBucket" xml:space="preserve"><value>{0} · {1:N0} بازدید</value></data>
   <data name="InsightMore" xml:space="preserve"><value>جزئیات {0}</value></data>
   <data name="AiSummary" xml:space="preserve"><value>خلاصهٔ هوش مصنوعی</value></data>

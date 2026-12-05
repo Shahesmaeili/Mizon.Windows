@@ -98,9 +98,22 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     private McpMusicInsights ReadMusicInsights()
     {
-        var series = TrackInsights.Series;
-        return new(TrackInsights.Period, TrackInsights.OpenPanel, TrackInsights.IsLoading, TrackInsights.HasFailed,
-            series?.Total, series?.Plays, series?.Comments, series?.Buckets.Select(bucket => new McpMusicViewBucket(bucket.StartUtc, bucket.Views)).ToArray() ?? []);
+        var views = TrackInsights.Views;
+        var comments = TrackInsights.Comments;
+        var listening = TrackInsights.Listening;
+        var pulse = TrackInsights.Pulse;
+        return new(TrackInsights.Period, TrackInsights.OpenPanel, views.IsLoading, views.HasFailed,
+            views.Result?.Total, listening.Result?.Plays, comments.Result?.Total,
+            views.Result?.Buckets.Select(bucket => new McpMusicViewBucket(bucket.StartUtc, bucket.Views)).ToArray() ?? [])
+        {
+            CommentsStatus = new(comments.IsLoading, comments.HasFailed),
+            ListeningStatus = new(listening.IsLoading, listening.HasFailed),
+            PulseStatus = new(pulse.IsLoading, pulse.HasFailed),
+            Replies = comments.Result?.Replies,
+            TimedComments = comments.Result?.Timed,
+            Listeners = listening.Result?.Listeners,
+            PulseSampleCount = pulse.Result?.SampleCount
+        };
     }
 
     private static McpEarbudStatus? DescribeMcpEarbud(EarbudStatus? side) =>

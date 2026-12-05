@@ -9,6 +9,7 @@ internal static partial class Program
     {
         WaveformTimestampRoundTrip();
         CoverPreviewEndpoints();
+        await IndependentInsightReadsAsync();
         var path = Path.Combine(StorageRoot, "music-details", "grants.dat");
         var proof = Proof();
         var open = new McpRequest { Operation = "set_music_details", MusicDetails = new() { CoverOpen = true } };
@@ -114,7 +115,9 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorPublicIds: [var contributorId] } &&
                 contributorId == SyntheticMusicDetails.ContributorId && !(await peer.Call(contributor)).Success,
                 "Track read discovers contributor IDs without authorizing navigation");
-            Assert((await peer.Call("get_music_details")).MusicDetails?.Insights is { Period: "monthly", TotalViews: 3 } &&
+            Assert((await peer.Call("get_music_details")).MusicDetails?.Insights is
+                       { Period: "monthly", TotalViews: 3, Replies: 1, Listeners: 5, PulseSampleCount: 0,
+                         CommentsStatus: { Loading: false, Failed: false }, PulseStatus: { Loading: false, Failed: false } } &&
                 !(await peer.Call(insights)).Success && !(await peer.Call(period)).Success,
                 "Track read sees chart results without panel or period control");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
@@ -244,6 +247,34 @@ internal static partial class Program
             await host.Ui(() => host.Service.RevokeAsync(host.Item(connection.Id)));
             Assert(!(await peer.Call(spatial)).Success, "Revoked spatial control cannot operate the headset");
         }
+    }
+
+    private static async Task IndependentInsightReadsAsync()
+    {
+        var views = new TrackInsightLoad<string>();
+        var comments = new TrackInsightLoad<string>();
+        var staleViews = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pendingComments = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken originalToken = default;
+        var commentUpdates = 0;
+        var old = views.ReadAsync(token =>
+        {
+            originalToken = token;
+            return new(staleViews.Task);
+        }, static () => { }, static error => throw error);
+        var comment = comments.ReadAsync(_ => new(pendingComments.Task), () => commentUpdates++, static error => throw error);
+
+        await views.ReadAsync(static _ => ValueTask.FromResult<string?>("yearly"), static () => { }, static error => throw error);
+        Assert(originalToken.IsCancellationRequested && views.Result == "yearly" &&
+               comments.IsLoading && commentUpdates == 1, "Selecting a different view period only supersedes the views request");
+        staleViews.SetResult("daily");
+        await old;
+        Assert(views.Result == "yearly" && !views.HasFailed, "A late response cannot overwrite the selected period");
+        comments.Reset();
+        pendingComments.SetResult("old page");
+        await comment;
+        Assert(comments.Result is null && !comments.IsLoading && commentUpdates == 1,
+            "Detaching an insight suppresses late off-page UI updates");
     }
 
     private static void CoverPreviewEndpoints()
@@ -443,7 +474,11 @@ internal static partial class Program
             TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
             ContributorCount = 2, ContributorsWithPortrait = 1, ContributorPublicIds = [ContributorId], HeadsetListeningMode = _mode,
-            Insights = new(_period, _insightPanel, false, false, 3, 8, 2, [new(DateTimeOffset.UnixEpoch, 3)]),
+            Insights = new(_period, _insightPanel, false, false, 3, 8, 2, [new(DateTimeOffset.UnixEpoch, 3)])
+            {
+                CommentsStatus = new(false, false), PulseStatus = new(false, false),
+                Replies = 1, Listeners = 5, PulseSampleCount = 0
+            },
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
             WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview
         };

@@ -68,8 +68,17 @@
   <data name="InsightsUnavailable" xml:space="preserve"><value>Track insights unavailable</value></data>
   <data name="InsightsNoHeartRate" xml:space="preserve"><value>No heart rate measurements are available for this track.</value></data>
   <data name="InsightViewTotal" xml:space="preserve"><value>{0:N0} views in this period</value></data>
-  <data name="InsightPlayTotal" xml:space="preserve"><value>{0:N0} plays in this period</value></data>
-  <data name="InsightCommentTotal" xml:space="preserve"><value>{0:N0} comments in this period</value></data>
+  <data name="InsightPlayTotal" xml:space="preserve"><value>{0:N0} total plays</value></data>
+  <data name="InsightCommentTotal" xml:space="preserve"><value>{0:N0} total comments</value></data>
+  <data name="InsightLoadingShort" xml:space="preserve"><value>Loading</value></data>
+  <data name="InsightUnavailableShort" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="InsightNoMeasurements" xml:space="preserve"><value>No measurements</value></data>
+  <data name="InsightReplies" xml:space="preserve"><value>{0:N0} replies</value></data>
+  <data name="InsightTimedComments" xml:space="preserve"><value>{0:N0} timed comments</value></data>
+  <data name="InsightListeners" xml:space="preserve"><value>{0:N0} listeners</value></data>
+  <data name="InsightLatestPlay" xml:space="preserve"><value>Last played {0}</value></data>
+  <data name="InsightPulseSamples" xml:space="preserve"><value>{0:N0} pulse samples</value></data>
+  <data name="InsightAverageBpm" xml:space="preserve"><value>Average {0:0.#} beats per minute</value></data>
   <data name="InsightBucket" xml:space="preserve"><value>{0} · {1:N0} views</value></data>
   <data name="InsightMore" xml:space="preserve"><value>More about {0}</value></data>
   <data name="AiSummary" xml:space="preserve"><value>AI summary</value></data>

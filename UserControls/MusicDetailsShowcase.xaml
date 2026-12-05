@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
+    FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
     <UserControl.Resources>
         <Style x:Key="ViewPeriodButtonStyle" TargetType="RadioButton">
@@ -60,160 +61,222 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="InsightTile" TargetType="Grid">
+            <Setter Property="Height" Value="114"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondary}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style x:Key="InsightTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="InsightMetric" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="25"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="CharacterSpacing" Value="-35"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="InsightCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="InsightMoreButton" TargetType="controls:FeatureButton">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="UseSystemFocusVisuals" Value="True"/>
+        </Style>
     </UserControl.Resources>
     <controls:TrackInsightsPanel x:Name="InsightCards">
-        <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
-              AutomationProperties.Name="{x:Bind Text('HeartRate', Localization.Revision), Mode=OneWay}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="auto"/>
-                </Grid.ColumnDefinitions>
-                <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Margin="20,0,0,0" Foreground="{ThemeResource TextFillColorPrimaryBrush}" IconVariant="Color" FontSize="40" Symbol="Heart"/>
-                <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Orientation="Vertical">
-                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
-                            <StackPanel Margin="6,4" Orientation="Vertical">
-                                <Grid>
-                                    <Grid Width="34" Height="34" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                        <Ellipse Width="31" Height="31" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="1"/>
-                                        <Path Width="34" Height="34" Stroke="{ThemeResource SystemFillColorCriticalBrush}" StrokeThickness="3" Opacity="0.24"
-                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Data="M 17,1.5 A 15.5,15.5 0 1 0 30.583,24.467"/>
-                                    </Grid>
-                                    <TextBlock FontSize="10" Opacity="0.8" Text="—" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Grid>
-                                <TextBlock HorizontalAlignment="Center" Opacity="0.8" Margin="0,4,0,0" Text="HR"/>
-                            </StackPanel>
-                            <StackPanel Margin="6,4" Orientation="Vertical">
-                                <Grid>
-                                    <Grid Width="34" Height="34" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                        <Ellipse Width="31" Height="31" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="1"/>
-                                        <Path Width="34" Height="34" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="3" Opacity="0.24"
-                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Data="M 17,1.5 A 15.5,15.5 0 0 0 1.987,20.855"/>
-                                    </Grid>
-                                    <TextBlock FontSize="10" Opacity="0.8" Text="—" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Grid>
-                                <TextBlock HorizontalAlignment="Center" Opacity="0.8" Margin="0,4,0,0" Text="VR"/>
-                            </StackPanel>
-                            <StackPanel Margin="6,4" Orientation="Vertical">
-                                <Grid>
-                                    <Grid Width="34" Height="34" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                        <Ellipse Width="31" Height="31" Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}" StrokeThickness="1"/>
-                                        <Path Width="34" Height="34" Stroke="{ThemeResource SystemFillColorCautionBrush}" StrokeThickness="3" Opacity="0.24"
-                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                              Data="M 17,1.5 A 15.5,15.5 0 0 0 7.120,5.057"/>
-                                    </Grid>
-                                    <TextBlock FontSize="10" Opacity="0.8" Text="—" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Grid>
-                                <TextBlock HorizontalAlignment="Center" Opacity="0.8" Margin="0,4,0,0" Text="SW"/>
-                            </StackPanel>
-                        </StackPanel>
-                        <StackPanel FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" HorizontalAlignment="Right" Orientation="Horizontal">
-                            <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="10" Symbol="Note"/>
-                            <TextBlock Margin="4,0,0,0" Opacity="0.6" FontSize="10" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Text="{x:Bind Text('InsightsNoHeartRate', Localization.Revision), Mode=OneWay}"/>
-                        </StackPanel>
+        <Grid Style="{StaticResource InsightTile}" AutomationProperties.Name="{x:Bind Text('HeartRate', Localization.Revision), Mode=OneWay}">
+            <Border CornerRadius="12" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#1CE86D94" Offset="0"/>
+                        <GradientStop Color="Transparent" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Grid Margin="9,7" RowDefinitions="Auto,*" RowSpacing="3">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <Border Width="27" Height="27" CornerRadius="8" Background="#268E4261"
+                        AutomationProperties.AccessibilityView="Raw">
+                    <icon:SymbolIcon Symbol="Heart" IconVariant="Color" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Grid.Column="1" Style="{StaticResource InsightTitle}"
+                           FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
+                           Text="{x:Bind Text('HeartRate', Localization.Revision), Mode=OneWay}"/>
+                <controls:FeatureButton Grid.Column="2" x:Name="PulseMore" Tag="pulse" Click="More_Click"
+                                        Style="{StaticResource InsightMoreButton}"
+                                        AutomationProperties.Name="{x:Bind MoreLabel('HeartRate', Localization.Revision), Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind MoreLabel('HeartRate', Localization.Revision), Mode=OneWay}">
+                    <icon:SymbolIcon Symbol="ArrowUpRight" FontSize="12"/>
+                </controls:FeatureButton>
+                </Grid>
+                <Grid Grid.Row="1">
+                    <Viewbox Width="70" Height="28" VerticalAlignment="Center" HorizontalAlignment="Right"
+                             Margin="0,0,4,0" Stretch="Uniform" Opacity=".52" IsHitTestVisible="False"
+                             AutomationProperties.AccessibilityView="Raw">
+                        <Path Width="72" Height="30" Data="M 2,17 H 17 L 21,12 L 26,20 L 33,3 L 39,27 L 45,14 L 50,17 H 70" Stroke="#268E4261"
+                              StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Viewbox>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock x:Name="PulseMetric" Style="{StaticResource InsightMetric}" Text="—"/>
+                        <TextBlock x:Name="PulseSummary" Style="{StaticResource InsightCaption}"
+                                   FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"/>
                     </StackPanel>
-                </Viewbox>
-                <Button Grid.Column="2" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"
-                        x:Name="PulseMore" Tag="pulse" Click="More_Click" UseSystemFocusVisuals="True"
-                        AutomationProperties.Name="{x:Bind MoreLabel('HeartRate', Localization.Revision), Mode=OneWay}">
-                    <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" Symbol="ArrowRight"/>
-                </Button>
+                </Grid>
             </Grid>
         </Grid>
 
-        <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
-              AutomationProperties.Name="{x:Bind Text('ListenerVoices', Localization.Revision), Mode=OneWay}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="auto"/>
-                </Grid.ColumnDefinitions>
-                <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Margin="20,0,0,0" Foreground="{ThemeResource TextFillColorPrimaryBrush}" IconVariant="Color" FontSize="40" Symbol="Comment"/>
-                <StackPanel Margin="10,0" Grid.Column="1" VerticalAlignment="Center" Spacing="6"
-                            FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
-                    <TextBlock Text="{x:Bind Text('ListenerVoices', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
-                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
-                    <TextBlock x:Name="CommentsSummary" FontSize="11" Opacity="0.8" TextWrapping="Wrap"
-                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
-                </StackPanel>
-                <Button Grid.Column="2" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"
-                        x:Name="CommentsMore" Tag="comments" Click="More_Click" UseSystemFocusVisuals="True"
-                        AutomationProperties.Name="{x:Bind MoreLabel('ListenerVoices', Localization.Revision), Mode=OneWay}">
-                    <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" Symbol="ArrowRight"/>
-                </Button>
+        <Grid Style="{StaticResource InsightTile}" AutomationProperties.Name="{x:Bind Text('ListenerVoices', Localization.Revision), Mode=OneWay}">
+            <Border CornerRadius="12" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#1C9978F7" Offset="0"/>
+                        <GradientStop Color="Transparent" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Grid Margin="9,7" RowDefinitions="Auto,*" RowSpacing="3">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <Border Width="27" Height="27" CornerRadius="8" Background="#405F4B9D"
+                        AutomationProperties.AccessibilityView="Raw">
+                    <icon:SymbolIcon Symbol="Comment" IconVariant="Color" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Grid.Column="1" Style="{StaticResource InsightTitle}"
+                           FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
+                           Text="{x:Bind Text('ListenerVoices', Localization.Revision), Mode=OneWay}"/>
+                <controls:FeatureButton Grid.Column="2" x:Name="CommentsMore" Tag="comments" Click="More_Click"
+                                        Style="{StaticResource InsightMoreButton}"
+                                        AutomationProperties.Name="{x:Bind MoreLabel('ListenerVoices', Localization.Revision), Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind MoreLabel('ListenerVoices', Localization.Revision), Mode=OneWay}">
+                    <icon:SymbolIcon Symbol="ArrowUpRight" FontSize="12"/>
+                </controls:FeatureButton>
+                </Grid>
+                <Grid Grid.Row="1">
+                    <Viewbox Width="70" Height="28" VerticalAlignment="Center" HorizontalAlignment="Right"
+                             Margin="0,0,4,0" Stretch="Uniform" Opacity=".52" IsHitTestVisible="False"
+                             AutomationProperties.AccessibilityView="Raw">
+                        <Path Width="72" Height="30" Data="M 24,3 H 63 Q 70,3 70,10 V 19 Q 70,25 63,25 H 43 L 37,29 V 25 H 24 Q 18,25 18,19 V 10 Q 18,3 24,3 M 33,12 H 55 M 33,17 H 48" Stroke="#405F4B9D"
+                              StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Viewbox>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock x:Name="CommentsMetric" Style="{StaticResource InsightMetric}" Text="—"/>
+                        <TextBlock x:Name="CommentsSummary" Style="{StaticResource InsightCaption}"
+                                   FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"/>
+                    </StackPanel>
+                </Grid>
             </Grid>
         </Grid>
 
-        <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
-              AutomationProperties.Name="{x:Bind Text('ViewsTrend', Localization.Revision), Mode=OneWay}">
-            <Grid RowDefinitions="Auto,*">
-                <Grid x:Name="ViewPeriodButtons" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="1" Margin="8,5,8,0" Padding="2"
-                      HorizontalAlignment="Center" CornerRadius="8" Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
+        <Grid Style="{StaticResource InsightTile}" AutomationProperties.Name="{x:Bind Text('ViewsTrend', Localization.Revision), Mode=OneWay}">
+            <Border CornerRadius="12" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#2447ABEE" Offset="0"/>
+                        <GradientStop Color="Transparent" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Grid Margin="9,7" RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <Border Width="27" Height="27" CornerRadius="8" Background="#294187B6"
+                        AutomationProperties.AccessibilityView="Raw">
+                    <icon:SymbolIcon Symbol="SlideTextSparkle" IconVariant="Color" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Grid.Column="1" Style="{StaticResource InsightTitle}"
+                           FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
+                           Text="{x:Bind Text('ViewsTrend', Localization.Revision), Mode=OneWay}"/>
+                <controls:FeatureButton Grid.Column="2" x:Name="ViewsMore" Tag="views" Click="More_Click"
+                                        Style="{StaticResource InsightMoreButton}"
+                                        AutomationProperties.Name="{x:Bind MoreLabel('ViewsTrend', Localization.Revision), Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind MoreLabel('ViewsTrend', Localization.Revision), Mode=OneWay}">
+                    <icon:SymbolIcon Symbol="ArrowUpRight" FontSize="12"/>
+                </controls:FeatureButton>
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="7" Margin="1,3,0,0">
+                    <TextBlock x:Name="ViewsMetric" Text="—" Style="{StaticResource InsightMetric}" FontSize="22" MaxWidth="68"
+                               VerticalAlignment="Center"/>
+                    <Viewbox Grid.Column="1" Stretch="Fill" Margin="0,0,0,2" AutomationProperties.AccessibilityView="Raw">
+                        <Canvas Width="156" Height="50">
+                            <Path Data="M 4,44 H 152" Stroke="{ThemeResource ControlStrokeColorDefaultBrush}" StrokeThickness="1"/>
+                            <Path x:Name="ViewsFill" Fill="{ThemeResource AccentFillColorDefaultBrush}" Opacity=".19"/>
+                            <Path x:Name="ViewsLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2.4"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Canvas>
+                    </Viewbox>
+                    <ProgressRing x:Name="ViewsProgress" Grid.Column="1" Width="15" Height="15" Visibility="Collapsed"/>
+                    <TextBlock x:Name="ViewsStatus" Grid.Column="1" Style="{StaticResource InsightCaption}"
+                               VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </Grid>
+                <Grid Grid.Row="2" x:Name="ViewPeriodButtons" ColumnDefinitions="Auto,Auto,Auto"
+                      ColumnSpacing="1" Padding="2" HorizontalAlignment="Center" CornerRadius="8"
+                      Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
                       BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                       XYFocusKeyboardNavigation="Enabled" FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
                       AutomationProperties.Name="{x:Bind Text('ViewsPeriod', Localization.Revision), Mode=OneWay}">
                     <RadioButton x:Name="DailyViewsButton" Tag="daily" Checked="Period_Checked"
                                  Style="{StaticResource ViewPeriodButtonStyle}"
-                                 FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                  Content="{x:Bind Text('ViewsDaily', Localization.Revision), Mode=OneWay}"/>
                     <RadioButton x:Name="MonthlyViewsButton" Grid.Column="1" Tag="monthly" IsChecked="True" Checked="Period_Checked"
                                  Style="{StaticResource ViewPeriodButtonStyle}"
-                                 FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                  Content="{x:Bind Text('ViewsMonthly', Localization.Revision), Mode=OneWay}"/>
                     <RadioButton x:Name="YearlyViewsButton" Grid.Column="2" Tag="yearly" Checked="Period_Checked"
                                  Style="{StaticResource ViewPeriodButtonStyle}"
-                                 FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                  Content="{x:Bind Text('ViewsYearly', Localization.Revision), Mode=OneWay}"/>
-                </Grid>
-                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
-                    <icon:SymbolIcon VerticalAlignment="Center" Margin="12,0,0,0" FontSize="24" IconVariant="Color"
-                                     Foreground="{ThemeResource TextFillColorPrimaryBrush}" Symbol="SlideTextSparkle"
-                                     AutomationProperties.AccessibilityView="Raw"/>
-                    <Viewbox Grid.Column="1" Margin="8,1,6,6" Stretch="Fill" FlowDirection="LeftToRight" AutomationProperties.AccessibilityView="Raw">
-                        <Canvas Width="156" Height="50">
-                            <Path Data="M 4,44 H 152" Stroke="{ThemeResource ControlStrokeColorDefaultBrush}" StrokeThickness="1"/>
-                            <Path x:Name="ViewsLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                        </Canvas>
-                    </Viewbox>
-                    <ProgressRing x:Name="ViewsProgress" Grid.Column="1" Width="18" Height="18" Visibility="Collapsed"/>
-                    <TextBlock x:Name="ViewsStatus" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
-                               FontSize="11" TextWrapping="Wrap" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
-                    <Button Grid.Column="2" Margin="0,0,8,0" Width="32" Height="32" MinWidth="0" Padding="0" CornerRadius="8"
-                            x:Name="ViewsMore" Tag="views" Click="More_Click" UseSystemFocusVisuals="True"
-                            AutomationProperties.Name="{x:Bind MoreLabel('ViewsTrend', Localization.Revision), Mode=OneWay}">
-                        <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" Symbol="ArrowRight"/>
-                    </Button>
                 </Grid>
             </Grid>
         </Grid>
 
-        <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
-              AutomationProperties.Name="{x:Bind Text('ListeningPattern', Localization.Revision), Mode=OneWay}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="auto"/>
-                </Grid.ColumnDefinitions>
-                <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Margin="20,0,0,0" Foreground="{ThemeResource TextFillColorPrimaryBrush}" IconVariant="Color" FontSize="40" Symbol="Agents"/>
-                <StackPanel Margin="10,0" Grid.Column="1" VerticalAlignment="Center" Spacing="6"
-                            FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
-                    <TextBlock Text="{x:Bind Text('ListeningPattern', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
-                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
-                    <TextBlock x:Name="ListeningSummary" FontSize="11" Opacity="0.8" TextWrapping="Wrap"
-                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
-                </StackPanel>
-                <Button Grid.Column="2" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"
-                        x:Name="ListeningMore" Tag="listening" Click="More_Click" UseSystemFocusVisuals="True"
-                        AutomationProperties.Name="{x:Bind MoreLabel('ListeningPattern', Localization.Revision), Mode=OneWay}">
-                    <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" Symbol="ArrowRight"/>
-                </Button>
+        <Grid Style="{StaticResource InsightTile}" AutomationProperties.Name="{x:Bind Text('ListeningPattern', Localization.Revision), Mode=OneWay}">
+            <Border CornerRadius="12" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#1C52D5A1" Offset="0"/>
+                        <GradientStop Color="Transparent" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Grid Margin="9,7" RowDefinitions="Auto,*" RowSpacing="3">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <Border Width="27" Height="27" CornerRadius="8" Background="#3268997E"
+                        AutomationProperties.AccessibilityView="Raw">
+                    <icon:SymbolIcon Symbol="Headphones" IconVariant="Color" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Grid.Column="1" Style="{StaticResource InsightTitle}"
+                           FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
+                           Text="{x:Bind Text('ListeningPattern', Localization.Revision), Mode=OneWay}"/>
+                <controls:FeatureButton Grid.Column="2" x:Name="ListeningMore" Tag="listening" Click="More_Click"
+                                        Style="{StaticResource InsightMoreButton}"
+                                        AutomationProperties.Name="{x:Bind MoreLabel('ListeningPattern', Localization.Revision), Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind MoreLabel('ListeningPattern', Localization.Revision), Mode=OneWay}">
+                    <icon:SymbolIcon Symbol="ArrowUpRight" FontSize="12"/>
+                </controls:FeatureButton>
+                </Grid>
+                <Grid Grid.Row="1">
+                    <Viewbox Width="70" Height="28" VerticalAlignment="Center" HorizontalAlignment="Right"
+                             Margin="0,0,4,0" Stretch="Uniform" Opacity=".52" IsHitTestVisible="False"
+                             AutomationProperties.AccessibilityView="Raw">
+                        <Path Width="72" Height="30" Data="M 28,21 V 12 M 37,27 V 7 M 46,24 V 10 M 55,29 V 2 M 64,22 V 12" Stroke="#3268997E"
+                              StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Viewbox>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock x:Name="ListeningMetric" Style="{StaticResource InsightMetric}" Text="—"/>
+                        <TextBlock x:Name="ListeningSummary" Style="{StaticResource InsightCaption}"
+                                   FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"/>
+                    </StackPanel>
+                </Grid>
             </Grid>
         </Grid>
     </controls:TrackInsightsPanel>

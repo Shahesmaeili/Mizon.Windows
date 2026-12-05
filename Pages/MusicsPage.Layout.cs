@@ -12,7 +12,7 @@ public sealed partial class MusicsPage
 
     private void AttachInsightsPresentation()
     {
-        TrackInsights.Attach(MusicPublicId, ViewModel.ReadViewTrendAsync);
+        TrackInsights.Attach(MusicPublicId, ViewModel);
         if (App.MainMizonWindow is not MainWindow window) return;
         var appWindow = window.AppWindow;
         _insightsWindow = appWindow;
