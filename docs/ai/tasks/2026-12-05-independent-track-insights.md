@@ -14,9 +14,10 @@ server and SDK cache policies. Feedback shows all-time comments, replies and
 timed entries. Listening shows plays and unique listeners. Pulse displays the
 explicit empty state until a consented measurement source exists.
 
-The cards keep native period selection and detail buttons, use localized text
-and preserve their responsive panel. The existing scoped MCP snapshot adds
-independent load status and bounded counts without a new permission.
+The four cards use the pre-redesign 100-unit layout, icons, gauges and detail
+buttons with independently loaded data. The view card keeps its three compact
+period buttons. The existing scoped MCP snapshot adds independent load status
+and bounded counts.
 
 ## Validation
 

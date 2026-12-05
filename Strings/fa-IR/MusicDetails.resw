@@ -70,9 +70,6 @@
   <data name="InsightViewTotal" xml:space="preserve"><value>{0:N0} بازدید در این بازه</value></data>
   <data name="InsightPlayTotal" xml:space="preserve"><value>{0:N0} پخش در کل</value></data>
   <data name="InsightCommentTotal" xml:space="preserve"><value>{0:N0} نظر در کل</value></data>
-  <data name="InsightLoadingShort" xml:space="preserve"><value>در حال دریافت</value></data>
-  <data name="InsightUnavailableShort" xml:space="preserve"><value>در دسترس نیست</value></data>
-  <data name="InsightNoMeasurements" xml:space="preserve"><value>داده‌ای ثبت نشده</value></data>
   <data name="InsightReplies" xml:space="preserve"><value>{0:N0} پاسخ</value></data>
   <data name="InsightTimedComments" xml:space="preserve"><value>{0:N0} نظر زمان‌دار</value></data>
   <data name="InsightListeners" xml:space="preserve"><value>{0:N0} شنونده</value></data>

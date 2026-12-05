@@ -10,7 +10,7 @@ public sealed partial class TrackInsightsPanel : Panel
     private const double PreferredCardWidth = 300;
     private const double MinimumColumnWidth = 232;
     private const double FullScreenMinimumColumnWidth = 168;
-    private const double CardHeight = 114;
+    private const double CardHeight = 100;
     private const double Spacing = 16;
 
     private int _columns = 1;
