@@ -422,7 +422,7 @@ namespace Mizon.Windows.Pages
         private void CreateOrUpdateSpringAnimation(float rms)
         {
             if (!_pageActive || _coverTransition is not null || _isCoverPreviewOpen ||
-                _coverPreviewAnimation is not null || _musicVisual is null || !float.IsFinite(rms))
+                _coverPreviewMotion is not null || _musicVisual is null || !float.IsFinite(rms))
                 return;
 
             float intensity = rms * 1f;

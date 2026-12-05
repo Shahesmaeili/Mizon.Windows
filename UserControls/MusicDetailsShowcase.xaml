@@ -8,17 +8,17 @@
     <UserControl.Resources>
         <Style x:Key="ViewPeriodButtonStyle" TargetType="RadioButton">
             <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="MinHeight" Value="30"/>
-            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="MinHeight" Value="22"/>
+            <Setter Property="Padding" Value="5,0"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="UseSystemFocusVisuals" Value="True"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontSize" Value="10"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Grid Background="Transparent" CornerRadius="7" Control.IsTemplateFocusTarget="True">
+                        <Grid Background="Transparent" CornerRadius="5" Control.IsTemplateFocusTarget="True">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal"/>
@@ -50,8 +50,8 @@
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
                             <Border x:Name="SelectionFill" Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                    CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
-                            <Border x:Name="InteractionTint" CornerRadius="7" IsHitTestVisible="False"/>
+                                    CornerRadius="5" Opacity="0" IsHitTestVisible="False"/>
+                            <Border x:Name="InteractionTint" CornerRadius="5" IsHitTestVisible="False"/>
                             <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}"
                                               Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
                                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
@@ -152,8 +152,8 @@
         <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
               AutomationProperties.Name="{x:Bind Text('ViewsTrend', Localization.Revision), Mode=OneWay}">
             <Grid RowDefinitions="Auto,*">
-                <Grid x:Name="ViewPeriodButtons" ColumnDefinitions="*,*,*" ColumnSpacing="2" Margin="8,5,8,0" Padding="3"
-                      CornerRadius="10" Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
+                <Grid x:Name="ViewPeriodButtons" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="1" Margin="8,5,8,0" Padding="2"
+                      HorizontalAlignment="Center" CornerRadius="8" Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
                       BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                       XYFocusKeyboardNavigation="Enabled" FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
                       AutomationProperties.Name="{x:Bind Text('ViewsPeriod', Localization.Revision), Mode=OneWay}">
