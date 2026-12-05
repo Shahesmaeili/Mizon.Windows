@@ -15,6 +15,24 @@ The current developer checkout places this project at `D:/source/repos/Mizon.Win
 
 `ExplorerCommands/`, `Mcp/`, `Taskbar/` and `WindowsSearch/` belong to this Git repository. They contain separate build projects, not separate Git repositories. Their generated `bin`, `obj`, package payloads and installed copies are not the source of truth.
 
+## Visual Studio checkout synchronization
+
+After publishing a Windows change intended for local use, resolve the actual
+`Mizon.Windows.csproj` path from the user's Visual Studio solution. Fetch the
+published branch and integrate the reviewed change into that checkout, even
+when the task was developed and tested in a separate worktree.
+
+- Fast-forward when possible. For a diverged local development branch, review and
+  integrate in a separate worktree first, keeping its commits and uncommitted
+  edits. Do not publish unrelated local commits.
+- Confirm that the published commit is an ancestor of the local checkout's
+  `HEAD`, then build that project path with the existing Visual Studio configuration
+  when it is safe to do so. Do not make Git updates part of the build.
+- Report the local checkout, build and running-app state separately. The next
+  build or start loads the updated source. Do not stop a shared debug session
+  merely to synchronize files, and report any conflict or lock that prevents
+  safe integration.
+
 ## Runtime and build configuration
 
 VPN page implementation: `Pages/VPNPage`, `ViewModels/VPNPageViewModel` and
