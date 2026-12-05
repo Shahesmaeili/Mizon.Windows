@@ -70,9 +70,6 @@
   <data name="InsightViewTotal" xml:space="preserve"><value>{0:N0} views in this period</value></data>
   <data name="InsightPlayTotal" xml:space="preserve"><value>{0:N0} total plays</value></data>
   <data name="InsightCommentTotal" xml:space="preserve"><value>{0:N0} total comments</value></data>
-  <data name="InsightLoadingShort" xml:space="preserve"><value>Loading</value></data>
-  <data name="InsightUnavailableShort" xml:space="preserve"><value>Unavailable</value></data>
-  <data name="InsightNoMeasurements" xml:space="preserve"><value>No measurements</value></data>
   <data name="InsightReplies" xml:space="preserve"><value>{0:N0} replies</value></data>
   <data name="InsightTimedComments" xml:space="preserve"><value>{0:N0} timed comments</value></data>
   <data name="InsightListeners" xml:space="preserve"><value>{0:N0} listeners</value></data>

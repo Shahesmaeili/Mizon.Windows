@@ -188,13 +188,10 @@ public sealed partial class MusicDetailsShowcase : UserControl
         var series = Views.Result;
         ViewsProgress.IsActive = Views.IsLoading;
         ViewsProgress.Visibility = Views.IsLoading ? Visibility.Visible : Visibility.Collapsed;
-        ViewsMetric.Text = series is null ? "—" : Number(series.Total);
-        ViewsStatus.Text = Views.HasFailed ? Text("InsightUnavailableShort") : string.Empty;
+        ViewsStatus.Text = Views.HasFailed ? Text("InsightsUnavailable") : string.Empty;
         if (!ReferenceEquals(ViewsLine.Tag, series))
         {
-            var paths = series is null ? default : DrawViews(series.Buckets);
-            ViewsLine.Data = paths.Line;
-            ViewsFill.Data = paths.Fill;
+            ViewsLine.Data = series is null ? null : DrawLine(series.Buckets);
             ViewsLine.Tag = series;
         }
         if (PeriodButton(Period) is { } button)
@@ -205,18 +202,16 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private void RenderComments()
     {
         var result = Comments.Result;
-        CommentsMetric.Text = result is null ? "—" : Number(result.Total);
-        CommentsSummary.Text = result is null ? CompactStatus(Comments) : Format("InsightReplies", result.Replies);
-        AutomationProperties.SetItemStatus(CommentsMore, result is null ? ReadStatus(Comments) : Format("InsightCommentTotal", result.Total));
+        CommentsSummary.Text = result is null ? ReadStatus(Comments) : Format("InsightCommentTotal", result.Total);
+        AutomationProperties.SetItemStatus(CommentsMore, CommentsSummary.Text);
         if (_panel == "comments") RenderPanel();
     }
 
     private void RenderListening()
     {
         var result = Listening.Result;
-        ListeningMetric.Text = result is null ? "—" : Number(result.Plays);
-        ListeningSummary.Text = result is null ? CompactStatus(Listening) : Format("InsightListeners", result.Listeners);
-        AutomationProperties.SetItemStatus(ListeningMore, result is null ? ReadStatus(Listening) : Format("InsightPlayTotal", result.Plays));
+        ListeningSummary.Text = result is null ? ReadStatus(Listening) : Format("InsightPlayTotal", result.Plays);
+        AutomationProperties.SetItemStatus(ListeningMore, ListeningSummary.Text);
         if (_panel == "listening") RenderPanel();
     }
 
@@ -224,9 +219,9 @@ public sealed partial class MusicDetailsShowcase : UserControl
     {
         var result = Pulse.Result;
         PulseMetric.Text = result?.AverageBpm is { } bpm ? bpm.ToString("0.#", Culture) : "—";
-        PulseSummary.Text = result is null ? CompactStatus(Pulse)
-            : result.SampleCount == 0 ? Text("InsightNoMeasurements") : Format("InsightPulseSamples", result.SampleCount);
-        AutomationProperties.SetItemStatus(PulseMore, result is null ? ReadStatus(Pulse) : PulseSummary.Text);
+        PulseSummary.Text = result is null ? ReadStatus(Pulse)
+            : result.SampleCount == 0 ? Text("InsightsNoHeartRate") : Format("InsightPulseSamples", result.SampleCount);
+        AutomationProperties.SetItemStatus(PulseMore, PulseSummary.Text);
         if (_panel == "pulse") RenderPanel();
     }
 
@@ -262,12 +257,9 @@ public sealed partial class MusicDetailsShowcase : UserControl
     }
 
     private CultureInfo Culture => CultureInfo.GetCultureInfo(Localization.LanguageTag);
-    private string Number(long number) => number.ToString("N0", Culture);
     private string Format(string key, params object[] arguments) => Localization.Format("MusicDetails/" + key, arguments);
     private string ReadStatus<T>(TrackInsightLoad<T> item) where T : class =>
         Text(item.IsLoading ? "InsightsLoading" : "InsightsUnavailable");
-    private string CompactStatus<T>(TrackInsightLoad<T> item) where T : class =>
-        Text(item.IsLoading ? "InsightLoadingShort" : "InsightUnavailableShort");
 
     private string FormatTime(DateTimeOffset start, string period)
     {
@@ -275,24 +267,15 @@ public sealed partial class MusicDetailsShowcase : UserControl
         return start.UtcDateTime.ToString(period == "yearly" ? "Y" : "d", Culture);
     }
 
-    private static (PathGeometry? Line, PathGeometry? Fill) DrawViews(MusicViewBucket[] buckets)
+    private static PathGeometry DrawLine(MusicViewBucket[] buckets)
     {
         var max = Math.Max(1, buckets.Max(bucket => bucket.Views));
         var trace = new PathFigure { StartPoint = PointAt(0) };
-        var fill = new PathFigure { StartPoint = new(4, 45), IsClosed = true };
-        fill.Segments.Add(new LineSegment { Point = trace.StartPoint });
         for (var index = 1; index < buckets.Length; index++)
-        {
-            var point = PointAt(index);
-            trace.Segments.Add(new LineSegment { Point = point });
-            fill.Segments.Add(new LineSegment { Point = point });
-        }
-        fill.Segments.Add(new LineSegment { Point = new(PointAt(buckets.Length - 1).X, 45) });
+            trace.Segments.Add(new LineSegment { Point = PointAt(index) });
         var lineGeometry = new PathGeometry();
         lineGeometry.Figures.Add(trace);
-        var fillGeometry = new PathGeometry();
-        fillGeometry.Figures.Add(fill);
-        return (lineGeometry, fillGeometry);
+        return lineGeometry;
 
         Point PointAt(int index) => new(4 + 148d * index / Math.Max(1, buckets.Length - 1),
             44 - 39d * buckets[index].Views / max);
