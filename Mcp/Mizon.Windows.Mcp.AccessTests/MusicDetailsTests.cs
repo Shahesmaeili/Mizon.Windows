@@ -1,11 +1,14 @@
+using Mizon.Windows.Common;
 using Mizon.Windows.Mcp.Contracts;
 using Mizon.Windows.Services;
+using Windows.Foundation;
 
 internal static partial class Program
 {
     private static async Task MusicDetailsScopesAndLifetime()
     {
         WaveformTimestampRoundTrip();
+        CoverPreviewEndpoints();
         var path = Path.Combine(StorageRoot, "music-details", "grants.dat");
         var proof = Proof();
         var open = new McpRequest { Operation = "set_music_details", MusicDetails = new() { CoverOpen = true } };
@@ -241,6 +244,33 @@ internal static partial class Program
             await host.Ui(() => host.Service.RevokeAsync(host.Item(connection.Id)));
             Assert(!(await peer.Call(spatial)).Success, "Revoked spatial control cannot operate the headset");
         }
+    }
+
+    private static void CoverPreviewEndpoints()
+    {
+        Verify(new(420, 108, 720, 600), new(48, 36, 280, 280), new(0, 0, 1440, 780),
+            "The wide cover frame reaches the thumbnail with both edges aligned");
+        Verify(new(51, 64, 238, 198), new(48, 32, 244, 244), new(0, 0, 340, 278),
+            "The resized cover uses the compact window's new anchor and scale");
+        Verify(new(51, 64, 238, 198), new(48, -74, 244, 244), new(0, 0, 340, 278),
+            "A partly scrolled cover keeps its original origin and is clipped by the viewport");
+        Assert(!CoverPreviewPose.TryMatch(new(51, 64, 238, 198), new(48, -244, 244, 244),
+                   new(0, 0, 340, 278), out _)
+               && !CoverPreviewPose.TryMatch(new(51, 64, 0, 198), new(48, 32, 244, 244),
+                   new(0, 0, 340, 278), out _),
+            "A completely hidden or unmeasured endpoint skips the cover flight");
+        return;
+
+        static void Verify(Rect frame, Rect thumbnail, Rect viewport, string message)
+        {
+            Assert(CoverPreviewPose.TryMatch(frame, thumbnail, viewport, out var pose)
+                && Close(frame.X + pose.Translation.X, thumbnail.X)
+                && Close(frame.Y + pose.Translation.Y, thumbnail.Y)
+                && Close(frame.Width * pose.Scale.X, thumbnail.Width)
+                && Close(frame.Height * pose.Scale.Y, thumbnail.Height), message);
+        }
+
+        static bool Close(double actual, double expected) => Math.Abs(actual - expected) < .001;
     }
 
     private static async Task MusicDiscussionScopesAndLifetime()

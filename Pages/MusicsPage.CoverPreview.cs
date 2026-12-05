@@ -1,7 +1,10 @@
+using Microsoft.UI.Composition;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Mizon.Windows.Common;
 using Mizon.Windows.Services;
 using System;
 using System.Numerics;
@@ -12,8 +15,13 @@ namespace Mizon.Windows.Pages;
 
 public sealed partial class MusicsPage
 {
+    private static readonly TimeSpan CoverPreviewDuration = TimeSpan.FromMilliseconds(280);
     private bool _isCoverPreviewOpen;
-    private ConnectedAnimation? _coverPreviewAnimation;
+    private bool _restoreCoverFocus;
+    private Visual? _coverTravelVisual;
+    private Visual? _coverFrameVisual;
+    private CompositionScopedBatch? _coverPreviewMotion;
+    private DispatcherQueueTimer? _coverPreviewDeadline;
 
     private void CoverButton_Click(object sender, RoutedEventArgs args) =>
         SetCoverPreview(true, restoreFocus: true);
@@ -29,147 +37,198 @@ public sealed partial class MusicsPage
                      string.IsNullOrWhiteSpace(ViewModel.CoverImagePath))) return false;
 
         _isCoverPreviewOpen = open;
-        CancelCoverPreviewAnimation();
-        var useMotion = _waveformAnimations.AnimationsEnabled;
-        CoverPreviewChrome.OpacityTransition = useMotion ? CoverPreviewFade : null;
-        if (open)
-        {
-            OpenCoverPreview(useMotion, restoreFocus);
-        }
-        else
-        {
-            CloseCoverPreview(useMotion, restoreFocus);
-        }
+        _restoreCoverFocus = !open && restoreFocus;
+        var animate = _waveformAnimations.AnimationsEnabled && XamlRoot?.IsHostVisible == true;
+        CoverPreviewChrome.OpacityTransition = animate ? CoverPreviewFade : null;
+        if (open) OpenCoverPreview(animate, restoreFocus);
+        else CloseCoverPreview(animate);
         return true;
     }
 
     private void OpenCoverPreview(bool animate, bool restoreFocus)
     {
-        MainGrid.UpdateLayout();
-        var thumbnail = PrepareReturnSource();
-        var animation = animate && IsThumbnailVisible(thumbnail) ? PreparePreviewAnimation(thumbnail) : null;
-        // WinUI has captured the opening source. Keep the return anchor still until the preview closes.
-        if (_musicVisual is { } visual)
+        var wasHidden = CoverPreviewOverlay.Visibility == Visibility.Collapsed;
+        if (wasHidden)
         {
-            visual.StopAnimation("Scale");
-            visual.Scale = Vector3.One;
+            var thumbnail = PrepareReturnSource();
+            ExpandedCoverImage.Source = TrackCoverImage.Source ?? thumbnail.Source;
+            UpdateCoverPreviewRatio();
+            // The thumbnail is the return anchor, so keep its playback pulse still
+            // until the preview has settled back into the page.
+            if (_musicVisual is { } visual)
+            {
+                visual.StopAnimation("Scale");
+                visual.Scale = Vector3.One;
+            }
         }
-        ExpandedCoverImage.Source = TrackCoverImage.Source ?? thumbnail.Source;
-        UpdateCoverPreviewRatio();
-        CoverPreviewFrame.Opacity = 1;
+
         CoverPreviewOverlay.IsHitTestVisible = true;
         CoverPreviewOverlay.Visibility = Visibility.Visible;
         CoverPreviewChrome.Opacity = 1;
-
-        // The expanded frame was collapsed. The first arrangement must finish before TryStart
-        // captures its final bounds, including the ScrollViewer's fitted content.
         MainGrid.UpdateLayout();
-        CoverPreviewScrollViewer.ChangeView(0, 0, 1f, disableAnimation: true);
+        if (wasHidden) CoverPreviewScrollViewer.ChangeView(0, 0, 1f, disableAnimation: true);
         if (restoreFocus) CloseCoverButton.Focus(FocusState.Programmatic);
         DetailsScroller.IsEnabled = false;
-        StartPreviewAnimation(animation, CoverPreviewFrame);
+
+        if (!animate || !TryGetThumbnailPose(out var thumbnailPose) ||
+            !StartCoverPreviewMotion(thumbnailPose, CoverPreviewPose.AtRest))
+            FinishCoverPreviewMotion();
     }
 
-    private void CloseCoverPreview(bool animate, bool restoreFocus)
+    private void CloseCoverPreview(bool animate)
     {
-        MainGrid.UpdateLayout();
-        var animation = animate ? PreparePreviewAnimation(CoverPreviewFrame) : null;
-        DetailsScroller.IsEnabled = true;
+        // Keep the detail scroller still during the flight. Focus is restored after
+        // the frame reaches the thumbnail, so it cannot change the measured endpoint.
         CoverPreviewOverlay.IsHitTestVisible = false;
         CoverPreviewChrome.Opacity = 0;
-        if (restoreFocus) CoverButton.Focus(FocusState.Programmatic);
-
         MainGrid.UpdateLayout();
-        var thumbnail = PrepareReturnSource();
-        if (animation is not null)
-        {
-            if (!IsThumbnailVisible(thumbnail)) animation.Cancel();
-            else if (StartPreviewAnimation(animation, thumbnail))
-            {
-                CoverPreviewFrame.Opacity = 0;
-                return;
-            }
-        }
-        HideCoverPreview();
+        if (!animate || !TryGetThumbnailPose(out var thumbnailPose) ||
+            !StartCoverPreviewMotion(CoverPreviewPose.AtRest, thumbnailPose))
+            FinishCoverPreviewMotion();
     }
 
     private Image PrepareReturnSource() =>
         _navigationPreviewReady && NavigationCoverImage.Opacity > 0 ? NavigationCoverImage : TrackCoverImage;
 
-    private bool IsThumbnailVisible(Image image)
+    private bool TryGetThumbnailPose(out CoverPreviewPose pose)
     {
-        if (!HasCoverBounds(image) || image.Opacity <= 0 ||
-            image.Source is not BitmapSource { PixelWidth: > 0 }) return false;
-
-        var bounds = image.TransformToVisual(DetailsScroller)
-            .TransformBounds(new Rect(0, 0, image.ActualWidth, image.ActualHeight));
-        bounds.Intersect(new Rect(0, 0, DetailsScroller.ViewportWidth, DetailsScroller.ViewportHeight));
-        return bounds.Width > 0 && bounds.Height > 0;
+        pose = CoverPreviewPose.AtRest;
+        var thumbnail = PrepareReturnSource();
+        return thumbnail is { IsLoaded: true, Opacity: > 0, Source: BitmapSource { PixelWidth: > 0 } }
+            && CoverPreviewAnchor.IsLoaded
+            && CoverPreviewPose.TryMatch(BoundsInPage(CoverPreviewAnchor), BoundsInPage(thumbnail), DetailViewport(), out pose);
     }
 
-    private static bool HasCoverBounds(FrameworkElement element) =>
-        element.IsLoaded && element.ActualWidth > 0 && element.ActualHeight > 0;
+    private Rect BoundsInPage(FrameworkElement element) => element.TransformToVisual(MainGrid)
+        .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
 
-    private static ConnectedAnimation? PreparePreviewAnimation(FrameworkElement source)
+    private Rect DetailViewport() => DetailsScroller.TransformToVisual(MainGrid)
+        .TransformBounds(new Rect(0, 0, DetailsScroller.ViewportWidth, DetailsScroller.ViewportHeight));
+
+    private bool StartCoverPreviewMotion(CoverPreviewPose start, CoverPreviewPose end)
     {
-        if (!HasCoverBounds(source)) return null;
         try
         {
-            var animation = ConnectedAnimationService.GetForCurrentView().PrepareToAnimate("MusicCoverPreview", source);
-            animation.Configuration = new BasicConnectedAnimationConfiguration();
-            return animation;
+            var interrupted = _coverPreviewMotion is not null;
+            StopCoverPreviewCompletion();
+            if (_coverTravelVisual is null)
+            {
+                ElementCompositionPreview.SetIsTranslationEnabled(CoverPreviewTravel, true);
+                _coverTravelVisual = ElementCompositionPreview.GetElementVisual(CoverPreviewTravel);
+            }
+            if (_coverFrameVisual is null)
+            {
+                _coverFrameVisual = ElementCompositionPreview.GetElementVisual(CoverPreviewFrame);
+                _coverFrameVisual.CenterPoint = Vector3.Zero;
+            }
+            if (!interrupted) ApplyCoverPose(start);
+
+            var compositor = _coverFrameVisual.Compositor;
+            using var easing = compositor.CreateCubicBezierEasingFunction(new(.22f, .8f), new(.25f, 1));
+            using var translate = compositor.CreateVector3KeyFrameAnimation();
+            using var scale = compositor.CreateVector3KeyFrameAnimation();
+            translate.InsertExpressionKeyFrame(0, "this.StartingValue");
+            scale.InsertExpressionKeyFrame(0, "this.StartingValue");
+            translate.InsertKeyFrame(1, end.Translation, easing);
+            scale.InsertKeyFrame(1, end.Scale, easing);
+            translate.Duration = scale.Duration = CoverPreviewDuration;
+
+            var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+            _coverPreviewMotion = batch;
+            batch.Completed += CoverPreviewMotion_Completed;
+            try
+            {
+                _coverTravelVisual.Properties.StartAnimation("Translation", translate);
+                _coverFrameVisual.StartAnimation("Scale", scale);
+            }
+            finally { batch.End(); }
+
+            _coverPreviewDeadline ??= DispatcherQueue.CreateTimer();
+            _coverPreviewDeadline.IsRepeating = false;
+            _coverPreviewDeadline.Interval = TimeSpan.FromSeconds(1);
+            _coverPreviewDeadline.Tick += CoverPreviewDeadline_Tick;
+            _coverPreviewDeadline.Start();
+            return true;
         }
         catch (COMException error)
         {
-            AppLog.Error("The cover preview animation could not be prepared.", error);
-            return null;
+            AppLog.Error("Cover preview motion could not be started.", error);
+            return false;
         }
     }
 
-    private bool StartPreviewAnimation(ConnectedAnimation? animation, FrameworkElement destination)
+    private void ApplyCoverPose(CoverPreviewPose pose)
     {
-        if (animation is null) return false;
-        _coverPreviewAnimation = animation;
-        animation.Completed += CoverPreviewAnimation_Completed;
-        try
+        // Translation is applied by the parent, so scale cannot alter the travel distance.
+        if (_coverTravelVisual is { } travel)
         {
-            if (HasCoverBounds(destination) && animation.TryStart(destination)) return true;
+            travel.Properties.StopAnimation("Translation");
+            travel.Properties.InsertVector3("Translation", pose.Translation);
         }
-        catch (COMException error)
+        if (_coverFrameVisual is { } frame)
         {
-            AppLog.Error("The cover preview animation could not be started.", error);
+            frame.StopAnimation("Scale");
+            frame.Scale = pose.Scale;
         }
-        CancelCoverPreviewAnimation();
-        return false;
     }
 
-    private void CoverPreviewAnimation_Completed(ConnectedAnimation sender, object args)
+    private void CoverPreviewMotion_Completed(object sender, CompositionBatchCompletedEventArgs args)
     {
-        if (!ReferenceEquals(_coverPreviewAnimation, sender)) return;
-        sender.Completed -= CoverPreviewAnimation_Completed;
-        _coverPreviewAnimation = null;
-        if (!_isCoverPreviewOpen) HideCoverPreview();
+        if (ReferenceEquals(sender, _coverPreviewMotion)) FinishCoverPreviewMotion();
     }
 
-    private void CancelCoverPreviewAnimation()
+    private void CoverPreviewDeadline_Tick(DispatcherQueueTimer sender, object args) => FinishCoverPreviewMotion();
+
+    private void StopCoverPreviewCompletion()
     {
-        if (_coverPreviewAnimation is not { } animation) return;
-        _coverPreviewAnimation = null;
-        animation.Completed -= CoverPreviewAnimation_Completed;
-        animation.Cancel();
+        if (_coverPreviewDeadline is { } deadline)
+        {
+            deadline.Stop();
+            deadline.Tick -= CoverPreviewDeadline_Tick;
+        }
+
+        if (_coverPreviewMotion is not { } batch) return;
+        _coverPreviewMotion = null;
+        batch.Completed -= CoverPreviewMotion_Completed;
+        batch.Dispose();
+    }
+
+    private void FinishCoverPreviewMotion()
+    {
+        StopCoverPreviewCompletion();
+        if (!_isCoverPreviewOpen)
+        {
+            CoverPreviewOverlay.IsHitTestVisible = false;
+            CoverPreviewOverlay.Visibility = Visibility.Collapsed;
+            ExpandedCoverImage.Source = null;
+            DetailsScroller.IsEnabled = true;
+            if (_restoreCoverFocus && _pageActive) RestoreCoverFocus();
+            _restoreCoverFocus = false;
+        }
+        ApplyCoverPose(CoverPreviewPose.AtRest);
+    }
+
+    private void RestoreCoverFocus()
+    {
+        var restoreScroll = DetailsScroller.BringIntoViewOnFocusChange;
+        var coverVisible = CoverButton.IsLoaded && CoverPreviewPose.IsVisible(BoundsInPage(CoverButton), DetailViewport());
+        if (coverVisible) DetailsScroller.BringIntoViewOnFocusChange = false;
+        try { CoverButton.Focus(FocusState.Programmatic); }
+        finally { DetailsScroller.BringIntoViewOnFocusChange = restoreScroll; }
     }
 
     private void CancelCoverPreviewForLayoutChange()
     {
-        if (_coverPreviewAnimation is null) return;
-        CancelCoverPreviewAnimation();
-        if (!_isCoverPreviewOpen) HideCoverPreview();
+        if (_coverPreviewMotion is not null) FinishCoverPreviewMotion();
     }
 
-    private void CoverPreviewFrame_SizeChanged(object sender, SizeChangedEventArgs args)
+    private void CoverPreviewOverlay_SizeChanged(object sender, SizeChangedEventArgs args) =>
+        CoverPreviewClip.Rect = new Rect(0, 0, args.NewSize.Width, args.NewSize.Height);
+
+    private void CoverPreviewAnchor_SizeChanged(object sender, SizeChangedEventArgs args)
     {
-        // At 100% the content and the viewport share the same bounds; zooming can then pan
-        // without turning the unscaled bitmap size into the connected-animation endpoint.
+        // Keep the unzoomed image exactly inside the fitted viewport. The entire
+        // viewport moves as one visual, including any active pan or zoom.
         ExpandedCoverImage.Width = args.NewSize.Width;
         ExpandedCoverImage.Height = args.NewSize.Height;
         CancelCoverPreviewForLayoutChange();
@@ -190,17 +249,12 @@ public sealed partial class MusicsPage
     private void ResetCoverPreview()
     {
         _isCoverPreviewOpen = false;
-        CancelCoverPreviewAnimation();
-        DetailsScroller.IsEnabled = true;
+        _restoreCoverFocus = false;
         CoverPreviewChrome.Opacity = 0;
-        HideCoverPreview();
-    }
-
-    private void HideCoverPreview()
-    {
-        CoverPreviewOverlay.IsHitTestVisible = false;
-        CoverPreviewOverlay.Visibility = Visibility.Collapsed;
-        ExpandedCoverImage.Source = null;
+        FinishCoverPreviewMotion();
+        _coverTravelVisual = null;
+        _coverFrameVisual = null;
+        _coverPreviewDeadline = null;
     }
 
     private void ResetCoverZoomButton_Click(object sender, RoutedEventArgs args) =>

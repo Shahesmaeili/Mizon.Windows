@@ -21,6 +21,7 @@
     <Compile Include="..\..\Services\MusicWaveformTimeline.cs" Link="Production\MusicWaveformTimeline.cs" />
     <Compile Include="..\..\Services\MusicVideoDemoCatalog.cs" Link="Production\MusicVideoDemoCatalog.cs" />
     <Compile Include="..\..\Common\MusicVideoStageLayout.cs" Link="Production\MusicVideoStageLayout.cs" />
+    <Compile Include="..\..\Common\CoverPreviewPose.cs" Link="Production\CoverPreviewPose.cs" />
     <Compile Include="..\..\Services\McpMusicDetailsService.cs" Link="Production\McpMusicDetailsService.cs" />
     <Compile Include="..\..\Services\McpVpnService.cs" Link="Production\McpVpnService.cs" />
     <Compile Include="..\..\Services\IMcpWindowPresentationService.cs" Link="Production\IMcpWindowPresentationService.cs" />
