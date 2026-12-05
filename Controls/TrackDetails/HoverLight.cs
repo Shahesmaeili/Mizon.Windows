@@ -34,7 +34,7 @@ public partial class HoverLight : XamlLight
 
         // Define resting position Animation
         Vector3 restingPosition = new(200, 200, 400);
-        CubicBezierEasingFunction cbEasing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.3f, 0.7f), new Vector2(0.9f, 0.5f));
+        using var cbEasing = compositor.CreateCubicBezierEasingFunction(new Vector2(0.3f, 0.7f), new Vector2(0.9f, 0.5f));
         _offsetAnimation = compositor.CreateVector3KeyFrameAnimation();
         _offsetAnimation.InsertKeyFrame(1, restingPosition, cbEasing);
         _offsetAnimation.Duration = TimeSpan.FromSeconds(0.5f);
@@ -48,7 +48,7 @@ public partial class HoverLight : XamlLight
         _lightPositionExpression.SetScalarParameter("height", 100.0f);
 
         // Configure pointer entered/ exited events
-        targetElement.PointerMoved += TargetElement_PointerMoved;
+        targetElement.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(TargetElement_PointerMoved), true);
         targetElement.PointerExited += TargetElement_PointerExited;
 
         // Add UIElement to the Light's Targets
@@ -91,6 +91,8 @@ public partial class HoverLight : XamlLight
 
     protected override void OnDisconnected(UIElement oldElement)
     {
+        oldElement.RemoveHandler(UIElement.PointerMovedEvent, new PointerEventHandler(TargetElement_PointerMoved));
+        oldElement.PointerExited -= TargetElement_PointerExited;
         // Dispose Light and Composition resources when it is removed from the tree
         RemoveTargetElement(GetId(), oldElement);
         CompositionLight?.Dispose();

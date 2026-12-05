@@ -91,6 +91,8 @@ namespace Mizon.Windows.Pages
         private Compositor _compositor = App.MainMizonWindow!.Compositor;
         private SpringVector3NaturalMotionAnimation? _musicSpringVector3NaturalMotionAnimation;
         private Visual? _musicVisual;
+        private SpriteVisual? _coverShadowVisual;
+        private DropShadow? _coverShadow;
         private bool _pageActive;
         public Guid MusicPublicId { get; private set; }
         internal Task<bool> WaitForDetailsAsync(CancellationToken token) =>
@@ -464,7 +466,7 @@ namespace Mizon.Windows.Pages
             Localization.PropertyChanged -= TrackDetailsLanguageChanged;
             Localization.PropertyChanged += TrackDetailsLanguageChanged;
             ObserveSelectedAudioOutput();
-            MusicBorder.SizeChanged += MusicBorder_SizeChanged;
+            CoverArtwork.SizeChanged += CoverArtwork_SizeChanged;
             InitializeCoverVisual();
             DispatcherQueue.TryEnqueue(async () =>
             {
@@ -499,14 +501,14 @@ namespace Mizon.Windows.Pages
             ViewModel.ClearWaveformHover();
             ClearWaveformCommentEmphasis();
             ClearCoverTransition();
-            MusicBorder.SizeChanged -= MusicBorder_SizeChanged;
+            CoverArtwork.SizeChanged -= CoverArtwork_SizeChanged;
             _storyViewer?.Close();
             _musicVisual?.StopAnimation("Scale");
             if (_musicVisual is not null) _musicVisual.Scale = Vector3.One;
             _musicSpringVector3NaturalMotionAnimation?.Dispose();
             _musicSpringVector3NaturalMotionAnimation = null;
             _musicVisual = null;
-            shadow.Receivers.Clear();
+            ReleaseCoverShadow();
             ResetCoverPreview();
         }
 
@@ -696,25 +698,44 @@ namespace Mizon.Windows.Pages
 
         private void InitializeCoverVisual()
         {
-            if (!shadow.Receivers.Contains(ShadowCastGrid)) shadow.Receivers.Add(ShadowCastGrid);
-
-            _musicVisual = ElementCompositionPreview.GetElementVisual(MusicBorder);
+            _musicVisual = ElementCompositionPreview.GetElementVisual(CoverArtwork);
             _compositor = _musicVisual.Compositor;
 
-            RecenterCoverVisual();
+            // Depth belongs to the shadow only. Keep the artwork and native input in one 2D layout slot.
+            _coverShadow = _compositor.CreateDropShadow();
+            _coverShadow.Mask = CoverShadowMask.GetAlphaMask();
+            _coverShadow.BlurRadius = 28;
+            _coverShadow.Opacity = .4f;
+            _coverShadow.Offset = new Vector3(0, 9, 0);
+            _coverShadowVisual = _compositor.CreateSpriteVisual();
+            _coverShadowVisual.Shadow = _coverShadow;
+            _coverShadowVisual.IsHitTestVisible = false;
+            ElementCompositionPreview.SetElementChildVisual(CoverShadowHost, _coverShadowVisual);
+
+            UpdateCoverVisualBounds();
             _musicVisual.Scale = Vector3.One;
         }
 
-        private void MusicBorder_SizeChanged(object sender, SizeChangedEventArgs e) => RecenterCoverVisual();
+        private void CoverArtwork_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateCoverVisualBounds();
 
-        private void RecenterCoverVisual()
+        private void UpdateCoverVisualBounds()
         {
             if (_musicVisual is null) return;
-            _musicVisual.CenterPoint = new Vector3(
-                (float)MusicBorder.ActualWidth / 2f,
-                (float)MusicBorder.ActualHeight / 2f,
-                0f
-            );
+            var size = new Vector2((float)CoverArtwork.ActualWidth, (float)CoverArtwork.ActualHeight);
+            _musicVisual.CenterPoint = new Vector3(size / 2, 0);
+            if (_coverShadowVisual is { } visual) visual.Size = size;
+        }
+
+        private void ReleaseCoverShadow()
+        {
+            if (_coverShadowVisual is not { } visual || _coverShadow is not { } shadow) return;
+            ElementCompositionPreview.SetElementChildVisual(CoverShadowHost, null);
+            visual.Shadow = null;
+            shadow.Mask = null;
+            visual.Dispose();
+            shadow.Dispose();
+            _coverShadowVisual = null;
+            _coverShadow = null;
         }
 
         private async void StoryCard_Click(object sender, RoutedEventArgs e)

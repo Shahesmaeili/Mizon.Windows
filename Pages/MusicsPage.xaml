@@ -138,34 +138,32 @@
                                 <ColumnDefinition Width="*" x:Name="InformationColumn"/>
                                 <ColumnDefinition Width="auto" x:Name="VolumeColumn"/>
                             </Grid.ColumnDefinitions>
-                            <Grid x:Name="ShadowCastGrid" Grid.Column="0" IsHitTestVisible="False"/>
-                            <Border Width="280" x:Name="MusicBorder" Height="280" Grid.Column="0" Translation="0,0,50" CornerRadius="8">
-                                <Border.Shadow>
-                                    <ThemeShadow x:Name="shadow"/>
-                                </Border.Shadow>
-                                <Button x:Name="CoverButton" Click="CoverButton_Click" Padding="0" BorderThickness="0" CornerRadius="8"
-                                        Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                                        common:CursorExtensions.Cursor="Hand"
+                            <Grid x:Name="CoverSlot" Grid.Column="0" Width="280" Height="280" HorizontalAlignment="Center">
+                                <Grid.Lights>
+                                    <trackControls:AmbLight/>
+                                    <trackControls:HoverLight/>
+                                    <trackControls:RippleLight/>
+                                </Grid.Lights>
+                                <controls:FeatureButton x:Name="CoverButton" Click="CoverButton_Click" Padding="0" BorderThickness="0"
+                                        MinWidth="0" MinHeight="0" CornerRadius="8" Background="Transparent"
+                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" UseSystemFocusVisuals="True"
                                         AutomationProperties.Name="{x:Bind Text('Cover', Localization.Revision), Mode=OneWay}"
-                                        ToolTipService.ToolTip="{x:Bind Text('Cover', Localization.Revision), Mode=OneWay}">
-                                    <Grid>
+                                        ToolTipService.ToolTip="{x:Bind Text('Cover', Localization.Revision), Mode=OneWay}"/>
+                                <Grid x:Name="CoverArtwork" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                                    <Grid x:Name="CoverShadowHost"/>
+                                    <Grid CornerRadius="8">
+                                        <Rectangle x:Name="CoverShadowMask" RadiusX="8" RadiusY="8"
+                                                   Fill="{ThemeResource CardBackgroundFillColorSecondary}"/>
                                         <Border x:Name="TrackCoverSkeleton" CornerRadius="8"
                                                 Style="{StaticResource DiscoverySkeletonBlockStyle}"
                                                 IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                         <Image Stretch="Fill" Opacity="0" x:Name="TrackCoverImage"
-                                               Source="{Binding CoverImagePath, Mode=OneWay}" ImageOpened="TrackCoverImage_ImageOpened">
-                                            <Image.Lights>
-                                                <trackControls:AmbLight/>
-                                                <trackControls:HoverLight/>
-                                                <trackControls:RippleLight/>
-                                            </Image.Lights>
-                                        </Image>
+                                               Source="{Binding CoverImagePath, Mode=OneWay}" ImageOpened="TrackCoverImage_ImageOpened"/>
                                         <Image x:Name="NavigationCoverImage" Stretch="Fill" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False"
                                                Loaded="NavigationCoverImage_Ready" SizeChanged="NavigationCoverImage_SizeChanged"/>
                                     </Grid>
-                                </Button>
-                            </Border>
+                                </Grid>
+                            </Grid>
                             <Grid x:Name="MusicInforationGrid" Grid.Column="1" Margin="32,16,0,0">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="auto"/>
