@@ -214,7 +214,7 @@
 		<PackageReference Include="CommunityToolkit.WinUI.Behaviors" Version="8.3.260402-preview2" />
 		<PackageReference Include="CommunityToolkit.WinUI.Lottie" Version="8.2.250604" />
 		<PackageReference Include="CommunityToolkit.WinUI.Media" Version="8.3.260402-preview2" />
-		<PackageReference Include="FluentIcons.WinUI" Version="2.2.345" />
+		<PackageReference Include="FluentIcons.WinUI" Version="2.2.346-ci" />
 		<PackageReference Include="Microsoft.AspNetCore.Http.Connections.Client" Version="11.0.0" />
 		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
 		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client.Core" Version="11.0.0" />
@@ -222,7 +222,7 @@
 		<PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
 		<PackageReference Include="Microsoft.AI.Actions" Version="0.1.0" />
 		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.29648.1000-preview" />
-		<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.4-experimental" />
+		<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.1-experimental" />
 		<PackageReference Include="OpenRGB.NET" Version="3.1.1" />
 		<PackageReference Include="RGB.NET.Devices.Asus" Version="3.2.0" />
 		<PackageReference Include="RGB.NET.Devices.OpenRGB" Version="3.2.0" />

@@ -1014,7 +1014,7 @@
                               FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" XYFocusKeyboardNavigation="Enabled">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}" FontSize="20" FontWeight="SemiBold"/>
-                                <WrapPanel LineSpacing="6">
+                                <WrapPanel LineSpacing="6"> 
                                     <controls:FeatureButton Margin="0,0,8,0" Click="NewDiscussionComment_Click"
                                         Content="{x:Bind Text('CommentNew', Localization.Revision), Mode=OneWay}"/>
                                     <ComboBox x:Name="DiscussionSortPicker" Margin="0,0,8,0" SelectedIndex="0"
