@@ -18,7 +18,6 @@ namespace Mizon.Windows.UserControls;
 
 public sealed partial class MusicDetailsShowcase : UserControl
 {
-    private static readonly string[] Periods = ["daily", "monthly", "yearly"];
     private Guid _track;
     private Func<Guid, string, CancellationToken, Task<MusicViewTrendResponse?>>? _read;
     private CancellationTokenSource? _request;
@@ -43,7 +42,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
     internal string? OpenPanel => _panel;
     internal bool IsLoading => _request is not null;
     internal bool HasFailed => _failed;
-    internal string Period => Periods[Math.Clamp(ViewPeriodPicker.SelectedIndex, 0, Periods.Length - 1)];
+    internal string Period { get; private set; } = "monthly";
     internal MusicViewTrendResponse? Series { get; private set; }
 
     internal void Attach(Guid track, Func<Guid, string, CancellationToken, Task<MusicViewTrendResponse?>> read)
@@ -71,16 +70,31 @@ public sealed partial class MusicDetailsShowcase : UserControl
 
     internal bool SetPeriod(string period)
     {
-        var index = Array.IndexOf(Periods, period);
-        if (_read is null || index < 0) return false;
-        if (ViewPeriodPicker.SelectedIndex != index) ViewPeriodPicker.SelectedIndex = index;
-        else if (_failed) _ = RefreshAsync();
+        if (_read is null || PeriodButton(period) is not { } button) return false;
+        if (Period == period)
+        {
+            if (_failed) _ = RefreshAsync();
+            return true;
+        }
+
+        if (PeriodButton(Period) is { } previous) AutomationProperties.SetItemStatus(previous, string.Empty);
+        Period = period;
+        button.IsChecked = true;
+        _ = RefreshAsync();
         return true;
     }
 
-    private void Period_Changed(object sender, SelectionChangedEventArgs args)
+    private RadioButton? PeriodButton(string period) => period switch
     {
-        if (_read is not null && ViewPeriodPicker.SelectedIndex >= 0) _ = RefreshAsync();
+        "daily" => DailyViewsButton,
+        "monthly" => MonthlyViewsButton,
+        "yearly" => YearlyViewsButton,
+        _ => null
+    };
+
+    private void Period_Checked(object sender, RoutedEventArgs args)
+    {
+        if (sender is RadioButton { Tag: string period } && period != Period) SetPeriod(period);
     }
 
     private async Task RefreshAsync()
@@ -174,7 +188,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
             ViewsLine.Data = trend is null ? null : DrawLine(trend.Buckets);
             ViewsLine.Tag = trend;
         }
-        AutomationProperties.SetItemStatus(ViewPeriodPicker, Status(trend));
+        if (PeriodButton(Period) is { } button) AutomationProperties.SetItemStatus(button, Status(trend));
         CommentsSummary.Text = trend is not null ? Format("InsightCommentTotal", trend.Comments) : Status(trend);
         ListeningSummary.Text = trend is not null ? Format("InsightPlayTotal", trend.Plays) : Status(trend);
         RenderPanel();

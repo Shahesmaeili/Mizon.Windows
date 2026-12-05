@@ -16,7 +16,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.Graphics.Imaging;
@@ -100,8 +99,6 @@ namespace Mizon.Windows.Pages
         private Microsoft.UI.Dispatching.DispatcherQueueTimer? _coverTransitionTimeout;
         private bool _coverTransitionStarted, _coverTransitionCompleted, _destinationCoverReady;
         private CancellationTokenSource? _coverPreviewCancellation;
-        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _coverPreviewCloseTimer;
-        private bool _isCoverPreviewOpen;
         private bool _navigationPreviewReady;
         private UserControls.StoryViewer? _storyViewer;
         private Button? _storySource;
@@ -424,7 +421,8 @@ namespace Mizon.Windows.Pages
 
         private void CreateOrUpdateSpringAnimation(float rms)
         {
-            if (!_pageActive || _coverTransition is not null || _musicVisual is null || float.IsNaN(rms) || float.IsInfinity(rms))
+            if (!_pageActive || _coverTransition is not null || _isCoverPreviewOpen ||
+                _coverPreviewAnimation is not null || _musicVisual is null || !float.IsFinite(rms))
                 return;
 
             float intensity = rms * 1f;
@@ -570,123 +568,6 @@ namespace Mizon.Windows.Pages
             if (seconds == 0) return;
             e.Handled = e.KeyStatus.WasKeyDown || ViewModel.SeekRelative(seconds);
         }
-
-        private void CoverButton_Click(object sender, RoutedEventArgs e) => SetCoverPreview(true, restoreFocus: true);
-
-        private bool SetCoverPreview(bool open, bool restoreFocus = false)
-        {
-            if (!_pageActive) return false;
-            if (open == _isCoverPreviewOpen) return true;
-            if (open && (ViewModel.CurrentMusicPublicId != MusicPublicId ||
-                         string.IsNullOrWhiteSpace(ViewModel.CoverImagePath))) return false;
-
-            _isCoverPreviewOpen = open;
-            StopCoverPreviewClose();
-            CancelPreviewAnimation();
-            var activeCover = PrepareReturnSource();
-            var useMotion = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
-            SmokeGrid.OpacityTransition = useMotion ? CoverPreviewFade : null;
-            if (open)
-            {
-                var animation = useMotion ? PreparePreviewAnimation(activeCover, "MusicCoverToPreview") : null;
-                SmokeGrid.IsHitTestVisible = true;
-                SmokeGrid.Visibility = Visibility.Visible;
-                SmokeGrid.Opacity = 1;
-                CoverPreviewScrollViewer.ChangeView(null, null, 1f, true);
-                if (restoreFocus) CloseCoverButton.Focus(FocusState.Programmatic);
-                DetailsScroller.IsEnabled = false;
-                StartPreviewAnimation(animation, ExpandedCoverImage);
-                return true;
-            }
-
-            var exit = useMotion ? PreparePreviewAnimation(ExpandedCoverImage, "MusicCoverFromPreview") : null;
-            DetailsScroller.IsEnabled = true;
-            SmokeGrid.IsHitTestVisible = false;
-            SmokeGrid.Opacity = 0;
-            if (restoreFocus) CoverButton.Focus(FocusState.Programmatic);
-            StartPreviewAnimation(exit, activeCover);
-            if (useMotion)
-            {
-                _coverPreviewCloseTimer = DispatcherQueue.CreateTimer();
-                _coverPreviewCloseTimer.IsRepeating = false;
-                _coverPreviewCloseTimer.Interval = CoverPreviewFade.Duration;
-                _coverPreviewCloseTimer.Tick += CoverPreviewClose_Tick;
-                _coverPreviewCloseTimer.Start();
-            }
-            else SmokeGrid.Visibility = Visibility.Collapsed;
-            return true;
-        }
-
-        private Image PrepareReturnSource() =>
-            _navigationPreviewReady && NavigationCoverImage.Opacity > 0 ? NavigationCoverImage : TrackCoverImage;
-
-        private ConnectedAnimation? PreparePreviewAnimation(Image image, string key)
-        {
-            if (image.Opacity == 0 || image.Source is null || image.ActualWidth <= 0 || image.ActualHeight <= 0)
-                return null;
-            var animation = ConnectedAnimationService.GetForCurrentView().PrepareToAnimate(key, image);
-            animation.Configuration = new BasicConnectedAnimationConfiguration();
-            return animation;
-        }
-
-        private static void StartPreviewAnimation(ConnectedAnimation? animation, Image destination)
-        {
-            if (animation is null) return;
-            try
-            {
-                if (!animation.TryStart(destination)) animation.Cancel();
-            }
-            catch (COMException error)
-            {
-                animation.Cancel();
-                AppLog.Error("The cover preview animation could not be started.", error);
-            }
-        }
-
-        private void StopCoverPreviewClose()
-        {
-            if (_coverPreviewCloseTimer is not { } timer) return;
-            _coverPreviewCloseTimer = null;
-            timer.Stop();
-            timer.Tick -= CoverPreviewClose_Tick;
-        }
-
-        private void CoverPreviewClose_Tick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
-        {
-            StopCoverPreviewClose();
-            if (!_isCoverPreviewOpen) SmokeGrid.Visibility = Visibility.Collapsed;
-        }
-
-        private void CancelPreviewAnimation()
-        {
-            var animations = ConnectedAnimationService.GetForCurrentView();
-            animations.GetAnimation("MusicCoverToPreview")?.Cancel();
-            animations.GetAnimation("MusicCoverFromPreview")?.Cancel();
-        }
-
-        private void ResetCoverPreview()
-        {
-            _isCoverPreviewOpen = false;
-            StopCoverPreviewClose();
-            CancelPreviewAnimation();
-            DetailsScroller.IsEnabled = true;
-            SmokeGrid.IsHitTestVisible = false;
-            SmokeGrid.Visibility = Visibility.Collapsed;
-            SmokeGrid.Opacity = 0;
-        }
-
-        private void BackButton_Click(object sender, RoutedEventArgs e) => SetCoverPreview(false, restoreFocus: true);
-
-        private void ResetCoverZoomButton_Click(object sender, RoutedEventArgs e) =>
-            CoverPreviewScrollViewer.ChangeView(null, null, 1f, false);
-
-        private void ZoomInCover_Click(object sender, RoutedEventArgs e) => AdjustCoverZoom(1.25f);
-
-        private void ZoomOutCover_Click(object sender, RoutedEventArgs e) => AdjustCoverZoom(0.8f);
-
-        private void AdjustCoverZoom(float factor) => CoverPreviewScrollViewer.ChangeView(null, null,
-            Math.Clamp(CoverPreviewScrollViewer.ZoomFactor * factor, CoverPreviewScrollViewer.MinZoomFactor,
-                CoverPreviewScrollViewer.MaxZoomFactor), false);
 
         private void MusicDetails_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
@@ -894,6 +775,10 @@ namespace Mizon.Windows.Pages
                 element.Opacity = 0.8;
         }
 
-        private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyDetailLayout(e.NewSize.Width);
+        private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            ApplyDetailLayout(e.NewSize.Width);
+            CancelCoverPreviewForLayoutChange();
+        }
     }
 }

@@ -5,6 +5,62 @@
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
+    <UserControl.Resources>
+        <Style x:Key="ViewPeriodButtonStyle" TargetType="RadioButton">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="UseSystemFocusVisuals" Value="True"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent" CornerRadius="7" Control.IsTemplateFocusTarget="True">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="InteractionTint.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="InteractionTint.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
+                                            <Setter Target="Label.Opacity" Value="0.76"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Label.Opacity" Value="0.45"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="CheckStates">
+                                    <VisualState x:Name="Unchecked"/>
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="SelectionFill.Opacity" Value="1"/>
+                                            <Setter Target="Label.Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Border x:Name="SelectionFill" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                    CornerRadius="7" Opacity="0" IsHitTestVisible="False"/>
+                            <Border x:Name="InteractionTint" CornerRadius="7" IsHitTestVisible="False"/>
+                            <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}"
+                                              Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
+                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <controls:TrackInsightsPanel x:Name="InsightCards">
         <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
               AutomationProperties.Name="{x:Bind Text('HeartRate', Localization.Revision), Mode=OneWay}">
@@ -95,37 +151,45 @@
 
         <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
               AutomationProperties.Name="{x:Bind Text('ViewsTrend', Localization.Revision), Mode=OneWay}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="auto"/>
-                </Grid.ColumnDefinitions>
-                <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Margin="20,0,0,0" Foreground="{ThemeResource TextFillColorPrimaryBrush}" IconVariant="Color" FontSize="40" Symbol="SlideTextSparkle"/>
-                <Grid Grid.Column="1" Margin="8,4,8,6" RowDefinitions="Auto,*" RowSpacing="2">
-                    <ComboBox x:Name="ViewPeriodPicker" SelectedIndex="1" SelectionChanged="Period_Changed"
-                              MinWidth="0" HorizontalAlignment="Stretch" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
-                              AutomationProperties.Name="{x:Bind Text('ViewsPeriod', Localization.Revision), Mode=OneWay}">
-                        <ComboBoxItem Content="{x:Bind Text('ViewsDaily', Localization.Revision), Mode=OneWay}"/>
-                        <ComboBoxItem Content="{x:Bind Text('ViewsMonthly', Localization.Revision), Mode=OneWay}"/>
-                        <ComboBoxItem Content="{x:Bind Text('ViewsYearly', Localization.Revision), Mode=OneWay}"/>
-                    </ComboBox>
-                    <Viewbox Grid.Row="1" Stretch="Fill" FlowDirection="LeftToRight" AutomationProperties.AccessibilityView="Raw">
+            <Grid RowDefinitions="Auto,*">
+                <Grid x:Name="ViewPeriodButtons" ColumnDefinitions="*,*,*" ColumnSpacing="2" Margin="8,5,8,0" Padding="3"
+                      CornerRadius="10" Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
+                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                      XYFocusKeyboardNavigation="Enabled" FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
+                      AutomationProperties.Name="{x:Bind Text('ViewsPeriod', Localization.Revision), Mode=OneWay}">
+                    <RadioButton x:Name="DailyViewsButton" Tag="daily" Checked="Period_Checked"
+                                 Style="{StaticResource ViewPeriodButtonStyle}"
+                                 FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                 Content="{x:Bind Text('ViewsDaily', Localization.Revision), Mode=OneWay}"/>
+                    <RadioButton x:Name="MonthlyViewsButton" Grid.Column="1" Tag="monthly" IsChecked="True" Checked="Period_Checked"
+                                 Style="{StaticResource ViewPeriodButtonStyle}"
+                                 FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                 Content="{x:Bind Text('ViewsMonthly', Localization.Revision), Mode=OneWay}"/>
+                    <RadioButton x:Name="YearlyViewsButton" Grid.Column="2" Tag="yearly" Checked="Period_Checked"
+                                 Style="{StaticResource ViewPeriodButtonStyle}"
+                                 FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                 Content="{x:Bind Text('ViewsYearly', Localization.Revision), Mode=OneWay}"/>
+                </Grid>
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
+                    <icon:SymbolIcon VerticalAlignment="Center" Margin="12,0,0,0" FontSize="24" IconVariant="Color"
+                                     Foreground="{ThemeResource TextFillColorPrimaryBrush}" Symbol="SlideTextSparkle"
+                                     AutomationProperties.AccessibilityView="Raw"/>
+                    <Viewbox Grid.Column="1" Margin="8,1,6,6" Stretch="Fill" FlowDirection="LeftToRight" AutomationProperties.AccessibilityView="Raw">
                         <Canvas Width="156" Height="50">
                             <Path Data="M 4,44 H 152" Stroke="{ThemeResource ControlStrokeColorDefaultBrush}" StrokeThickness="1"/>
                             <Path x:Name="ViewsLine" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                         </Canvas>
                     </Viewbox>
-                    <ProgressRing x:Name="ViewsProgress" Grid.Row="1" Width="18" Height="18" Visibility="Collapsed"/>
-                    <TextBlock x:Name="ViewsStatus" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    <ProgressRing x:Name="ViewsProgress" Grid.Column="1" Width="18" Height="18" Visibility="Collapsed"/>
+                    <TextBlock x:Name="ViewsStatus" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center"
                                FontSize="11" TextWrapping="Wrap" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
+                    <Button Grid.Column="2" Margin="0,0,8,0" Width="32" Height="32" MinWidth="0" Padding="0" CornerRadius="8"
+                            x:Name="ViewsMore" Tag="views" Click="More_Click" UseSystemFocusVisuals="True"
+                            AutomationProperties.Name="{x:Bind MoreLabel('ViewsTrend', Localization.Revision), Mode=OneWay}">
+                        <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" Symbol="ArrowRight"/>
+                    </Button>
                 </Grid>
-                <Button Grid.Column="2" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"
-                        x:Name="ViewsMore" Tag="views" Click="More_Click" UseSystemFocusVisuals="True"
-                        AutomationProperties.Name="{x:Bind MoreLabel('ViewsTrend', Localization.Revision), Mode=OneWay}">
-                    <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" Symbol="ArrowRight"/>
-                </Button>
             </Grid>
         </Grid>
 
