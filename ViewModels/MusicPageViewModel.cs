@@ -72,6 +72,8 @@ public partial class MusicPageViewModel : MainViewModel
     private readonly SemaphoreSlim _musicPlaylistMembershipLock = new(1, 1);
 
     public ObservableCollection<StoryItemViewModel> Stories { get; } = [];
+    public bool IsTrackStoriesLoading { get => field; private set => SetField(ref field, value); }
+    public bool TrackStoriesLoadFailed { get => field; private set => SetField(ref field, value); }
     public ObservableCollection<StoryItemViewModel> HomeStories { get; } = [];
     public bool IsHomeStoriesLoading { get => field; private set => SetField(ref field, value); } = true;
     public string HomeStoriesMessage { get => string.IsNullOrEmpty(field) ? string.Empty : LocalizationService.Current.GetString(field); private set => SetField(ref field, value); } = string.Empty;
@@ -1117,6 +1119,8 @@ public partial class MusicPageViewModel : MainViewModel
         LikesCount = 0;
         ServerWaveformIntensity = 0;
 
+        IsTrackStoriesLoading = true;
+        TrackStoriesLoadFailed = false;
         Stories.Clear();
         Genres.Clear();
         AlbumMusics.Clear();
@@ -1185,35 +1189,55 @@ public partial class MusicPageViewModel : MainViewModel
         return response.IsSuccess ? response.Content : null;
     }
 
-    private async Task GetMusicStoriesAsync(Guid musicPublicId, CancellationToken cancellationToken)
+    internal async Task<bool> RetryTrackStoriesAsync(Guid musicId, CancellationToken token)
     {
-        var response = await MizonApi.SendRequestAsync(new MusicStoriesOperation(new() { MusicPublicId = musicPublicId }), cancellationToken);
-        if (!response.IsSuccess || response.Content is null || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
-            return;
+        token.ThrowIfCancellationRequested();
+        if (IsTrackStoriesLoading || !TrackStoriesLoadFailed || _musicLoadCancellationTokenSource is not { } lifetime
+            || !IsCurrentMusicLoad(musicId, lifetime.Token)) return false;
+        var trackToken = lifetime.Token;
+        await GetMusicStoriesAsync(musicId, trackToken, token);
+        token.ThrowIfCancellationRequested();
+        return IsCurrentMusicLoad(musicId, trackToken) && !TrackStoriesLoadFailed;
+    }
 
-        var items = response.Content.Stories.Select(story => new StoryItemViewModel
+    private async Task GetMusicStoriesAsync(Guid musicPublicId, CancellationToken trackToken, CancellationToken requestToken = default)
+    {
+        if (!IsCurrentMusicLoad(musicPublicId, trackToken)) return;
+        using var request = requestToken.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(trackToken, requestToken) : null;
+        var token = request?.Token ?? trackToken;
+        IsTrackStoriesLoading = true;
+        TrackStoriesLoadFailed = false;
+        try
         {
-            PublicId = story.PublicId,
-            PreviewMediaPublicId = story.PreviewMediaPublicId,
-            CreatorProfileMediaPublicId = story.CreatorProfileMediaPublicId,
-            CreatorFirstName = story.CreatorFirstName,
-            CreatorLastName = story.CreatorLastName,
-            Title = story.Title,
-            ViewedByMe = story.ViewedByMe,
-        }).ToList();
-
-        _dispatcherQueue.TryEnqueue(() =>
+            var response = await MizonApi.SendRequestAsync(new MusicStoriesOperation(new() { MusicPublicId = musicPublicId }), token);
+            if (!IsCurrentMusicLoad(musicPublicId, token)) return;
+            if (!response.IsSuccess || response.Content is null)
+            {
+                TrackStoriesLoadFailed = true;
+                return;
+            }
+            var items = response.Content.Stories.Select(story => new StoryItemViewModel
+            {
+                PublicId = story.PublicId, PreviewMediaPublicId = story.PreviewMediaPublicId,
+                CreatorProfileMediaPublicId = story.CreatorProfileMediaPublicId,
+                CreatorFirstName = story.CreatorFirstName, CreatorLastName = story.CreatorLastName,
+                Title = story.Title, ViewedByMe = story.ViewedByMe
+            }).ToArray();
+            SynchronizeWidgetItems(Stories, items);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            Stories.Clear();
-            foreach (var item in items)
-                Stories.Add(item);
-        });
-
-        foreach (var pair in response.Content.Stories.Zip(items))
+            if (IsCurrentMusicLoad(musicPublicId, trackToken)) TrackStoriesLoadFailed = true;
+        }
+        catch (Exception error)
         {
-            _ = LoadStoryImageSafelyAsync(pair.Second, pair.First.PreviewMediaPublicId, false, cancellationToken);
-            if (pair.First.CreatorProfileMediaPublicId is Guid profileMediaPublicId)
-                _ = LoadStoryImageSafelyAsync(pair.Second, profileMediaPublicId, true, cancellationToken);
+            if (!IsCurrentMusicLoad(musicPublicId, trackToken)) return;
+            AppLog.Error("Track stories could not be loaded.", error);
+            TrackStoriesLoadFailed = true;
+        }
+        finally
+        {
+            if (IsCurrentMusicLoad(musicPublicId, trackToken)) IsTrackStoriesLoading = false;
         }
     }
 

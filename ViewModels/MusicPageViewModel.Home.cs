@@ -188,17 +188,19 @@ public partial class MusicPageViewModel
         }
     }
 
-    public async Task LoadHomeStoryImagesAsync(StoryItemViewModel story, CancellationToken cancellationToken)
+    internal async Task LoadStoryCardImagesAsync(StoryItemViewModel story, bool trackStories, CancellationToken cancellationToken)
     {
-        var version = _homeLoadVersion;
-        bool IsCurrent() => IsCurrentHomeLoad(version, cancellationToken) && HomeStories.Contains(story);
+        var homeVersion = _homeLoadVersion;
+        var musicId = _musicPublicId;
+        bool IsCurrent() => trackStories
+            ? IsCurrentMusicLoad(musicId, cancellationToken) && Stories.Contains(story)
+            : IsCurrentHomeLoad(homeVersion, cancellationToken) && HomeStories.Contains(story);
         var loadPreview = false;
         Guid? profileId = null;
         var loadProfile = false;
         if (!await UpdateStoryImagesOnDispatcherAsync(() =>
         {
-            story.RestoreImages();
-            loadPreview = string.IsNullOrEmpty(story.PreviewImagePath);
+            loadPreview = story.PreviewMediaPublicId != Guid.Empty && string.IsNullOrEmpty(story.PreviewImagePath);
             profileId = story.CreatorProfileMediaPublicId;
             loadProfile = profileId.HasValue && string.IsNullOrEmpty(story.CreatorProfileImagePath);
         }, cancellationToken, IsCurrent)) return;

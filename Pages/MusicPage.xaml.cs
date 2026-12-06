@@ -28,6 +28,7 @@ public sealed partial class MusicPage : Page
     private UserControls.StoryViewer? _storyViewer;
     private MainWindow? _storyWindow;
     private Button? _storySource;
+    private Guid _storySourceId;
     private FollowingActivityStoryPresenter? _followingStoryPresenter;
     private string? _layoutState;
     private bool _dialogOpen;
@@ -344,13 +345,13 @@ public sealed partial class MusicPage : Page
         var index = stories.IndexOf(args.Story);
         if (index < 0) return;
         CloseStory();
-        var preview = (args.Source.Content as FrameworkElement)?.FindName("CardArtwork") as Image;
-        var transition = MusicCoverTransition.Prepare(preview);
+        var transition = MusicCoverTransition.Prepare(args.Artwork);
         var transitionHandedOff = false;
         var viewer = new UserControls.StoryViewer();
         _storyViewer = viewer;
         _storyWindow = window;
         _storySource = args.Source;
+        _storySourceId = args.Story.PublicId;
         viewer.CloseRequested += Story_Closed;
         try
         {
@@ -382,6 +383,8 @@ public sealed partial class MusicPage : Page
         var viewer = _storyViewer;
         var window = _storyWindow;
         var source = _storySource;
+        var sourceStoryId = _storySourceId;
+        _storySourceId = Guid.Empty;
         _storyViewer = null;
         _storyWindow = null;
         _storySource = null;
@@ -389,7 +392,7 @@ public sealed partial class MusicPage : Page
         viewer.CloseRequested -= Story_Closed;
         try { viewer.Close(); }
         finally { window?.HideWindowOverlay(viewer); }
-        if (restoreFocus && _homeWidgetsActive && source is { IsLoaded: true }) source.Focus(FocusState.Programmatic);
+        if (restoreFocus && _homeWidgetsActive && source is not null) MusicStories.RestoreFocus(source, sourceStoryId);
     }
 
     private async void Discovery_MusicRequested(object? sender, DiscoveryMusicItemViewModel item) =>
@@ -583,4 +586,3 @@ public sealed partial class MusicPage : Page
         });
     }
 }
-

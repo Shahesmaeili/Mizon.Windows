@@ -7,6 +7,7 @@ using Mizon.Windows.ViewModels;
 using Mizon.Windows.ViewModels.Items;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,6 +21,9 @@ public sealed partial class MusicStoriesPanel : UserControl
 
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(
         nameof(ViewModel), typeof(MusicPageViewModel), typeof(MusicStoriesPanel), new PropertyMetadata(null, ViewModelChanged));
+
+    public static readonly DependencyProperty UseTrackStoriesProperty = DependencyProperty.Register(
+        nameof(UseTrackStories), typeof(bool), typeof(MusicStoriesPanel), new PropertyMetadata(false, ViewModelChanged));
 
     private readonly Dictionary<StoryActionButton, StoryItemViewModel> _realized = [];
     private readonly Dictionary<StoryActionButton, CancellationTokenSource> _loads = [];
@@ -43,6 +47,15 @@ public sealed partial class MusicStoriesPanel : UserControl
         set => SetValue(ViewModelProperty, value);
     }
 
+    public bool UseTrackStories
+    {
+        get => (bool)GetValue(UseTrackStoriesProperty);
+        set => SetValue(UseTrackStoriesProperty, value);
+    }
+
+    private ObservableCollection<StoryItemViewModel>? Stories => UseTrackStories ? ViewModel?.Stories : ViewModel?.HomeStories;
+    private bool IsLoading => ViewModel is { } model && (UseTrackStories ? model.IsTrackStoriesLoading : model.IsHomeStoriesLoading);
+
     public event EventHandler<StoryRequestedEventArgs>? StoryRequested;
     public event EventHandler? AddRequested;
     public event EventHandler? RefreshRequested;
@@ -53,6 +66,7 @@ public sealed partial class MusicStoriesPanel : UserControl
         if (!panel._initialized) return;
         panel.DetachSource();
         panel.StopImages();
+        panel.StoryItems.ItemsSource = null;
         panel._realized.Clear();
         panel.Bindings.Update();
         if (panel._loaded) panel.AttachSource();
@@ -64,6 +78,7 @@ public sealed partial class MusicStoriesPanel : UserControl
         _loaded = true;
         Bindings.Update();
         StoriesScrollViewer.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Rail_Wheel), true);
+        Localization.PropertyChanged += LanguageChanged;
         AttachSource();
     }
 
@@ -72,9 +87,10 @@ public sealed partial class MusicStoriesPanel : UserControl
         if (IsLoaded || !_loaded) return;
         _loaded = false;
         Bindings.StopTracking();
+        Localization.PropertyChanged -= LanguageChanged;
         StoriesScrollViewer.RemoveHandler(PointerWheelChangedEvent, new PointerEventHandler(Rail_Wheel));
         DetachSource();
-        StopImages(releaseImages: false);
+        StopImages(releaseImages: UseTrackStories);
         _lastWheel = 0;
     }
 
@@ -84,9 +100,11 @@ public sealed partial class MusicStoriesPanel : UserControl
     {
         DetachSource();
         _observed = ViewModel;
+        StoryItems.ItemsSource = Stories;
+        PresentStatus();
         if (_observed is null) return;
         _observed.PropertyChanged += SourceChanged;
-        if (!_observed.IsHomeStoriesLoading) StartImages();
+        if (!IsLoading) StartImages();
     }
 
     private void DetachSource()
@@ -97,11 +115,41 @@ public sealed partial class MusicStoriesPanel : UserControl
 
     private void SourceChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName != nameof(MusicPageViewModel.IsHomeStoriesLoading)) return;
-        // A refresh can retain the same item objects. Their elements will not be
-        // prepared again, so restart their leases after the new metadata arrives.
-        StopImages(releaseImages: false);
-        if (_loaded && ViewModel is { IsHomeStoriesLoading: false }) StartImages();
+        var loadingProperty = UseTrackStories ? nameof(MusicPageViewModel.IsTrackStoriesLoading) : nameof(MusicPageViewModel.IsHomeStoriesLoading);
+        if (args.PropertyName == loadingProperty)
+        {
+            // A refresh can keep the same card containers. Resume their existing image leases.
+            StopImages(releaseImages: false);
+            if (!IsLoading) StartImages();
+        }
+        else if (UseTrackStories ? args.PropertyName != nameof(MusicPageViewModel.TrackStoriesLoadFailed)
+                     : args.PropertyName is not (nameof(MusicPageViewModel.HomeStoriesMessage) or nameof(MusicPageViewModel.HomeStoriesRetryVisibility)))
+            return;
+
+        PresentStatus();
+    }
+
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(LocalizationService.Revision)) return;
+        foreach (var story in _realized.Values) story.RefreshLocalization();
+        PresentStatus();
+    }
+
+    private void PresentStatus()
+    {
+        StoriesLoadHost.IsLoading = IsLoading;
+        if (UseTrackStories)
+        {
+            var failed = ViewModel?.TrackStoriesLoadFailed == true;
+            StoryRetryButton.Visibility = failed && !IsLoading ? Visibility.Visible : Visibility.Collapsed;
+            StoryRailMessage.Text = IsLoading ? string.Empty : failed ? Localization.GetString("MusicHome/StoriesFailed")
+                : Stories?.Count == 0 ? Localization.GetString("MusicHome/NoStories") : string.Empty;
+            return;
+        }
+
+        StoryRetryButton.Visibility = ViewModel?.HomeStoriesRetryVisibility ?? Visibility.Collapsed;
+        StoryRailMessage.Text = ViewModel?.HomeStoriesMessage ?? string.Empty;
     }
 
     private void StartImages()
@@ -127,9 +175,9 @@ public sealed partial class MusicStoriesPanel : UserControl
 
     private void Story_Prepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
-        if (args.Element is not StoryActionButton button || ViewModel is not { } model
-            || args.Index < 0 || args.Index >= model.HomeStories.Count) return;
-        var story = model.HomeStories[args.Index];
+        if (args.Element is not StoryActionButton button || Stories is not { } stories
+            || args.Index < 0 || args.Index >= stories.Count) return;
+        var story = stories[args.Index];
         button.ResetInteraction();
         _realized[button] = story;
         StartImage(button, story);
@@ -145,23 +193,26 @@ public sealed partial class MusicStoriesPanel : UserControl
 
     private void StartImage(StoryActionButton button, StoryItemViewModel story)
     {
-        if (!_loaded || !IsLoaded || _session is not { } session || ViewModel is not { IsHomeStoriesLoading: false } model) return;
-        if (_loads.Remove(button, out var previous)) previous.Cancel();
+        if (!_loaded || !IsLoaded || _session is not { } session || IsLoading || ViewModel is not { } model) return;
+        story.RestoreImages();
+        if ((story.PreviewMediaPublicId == Guid.Empty || story.PreviewImage is not null) &&
+            (!story.CreatorProfileMediaPublicId.HasValue || story.CreatorProfileImage is not null)) return;
+        if (_loads.ContainsKey(button)) return;
         var load = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
         _loads[button] = load;
         session.Pending++;
-        _ = LoadImagesAsync(model, button, story, session, load);
+        _ = LoadImagesAsync(model, button, story, UseTrackStories, session, load);
     }
 
     private async Task LoadImagesAsync(MusicPageViewModel model, StoryActionButton button, StoryItemViewModel story,
-        ImageLoadSession session, CancellationTokenSource load)
+        bool trackStories, ImageLoadSession session, CancellationTokenSource load)
     {
         var entered = false;
         try
         {
             await session.Slots.WaitAsync(load.Token);
             entered = true;
-            await model.LoadHomeStoryImagesAsync(story, load.Token);
+            await model.LoadStoryCardImagesAsync(story, trackStories, load.Token);
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested) { }
         catch (Exception exception) { AppLog.Error("Story preview could not be loaded.", exception); }
@@ -198,7 +249,17 @@ public sealed partial class MusicStoriesPanel : UserControl
     private void Story_Click(object sender, RoutedEventArgs args)
     {
         if (sender is StoryActionButton button && _realized.TryGetValue(button, out var story))
-            StoryRequested?.Invoke(this, new(story, button));
+            StoryRequested?.Invoke(this, new(story, button, (button.Content as FrameworkElement)?.FindName("CardArtwork") as Image));
+    }
+
+    internal void RestoreFocus(Button? source, Guid storyId)
+    {
+        if (!_loaded || !IsLoaded) return;
+        if (source is StoryActionButton button && button.IsLoaded &&
+            _realized.TryGetValue(button, out var story) && story.PublicId == storyId)
+            button.Focus(FocusState.Programmatic);
+        else if (AddStoryButton.IsLoaded)
+            AddStoryButton.Focus(FocusState.Programmatic);
     }
 
     private void Add_Click(object sender, RoutedEventArgs args) => AddRequested?.Invoke(this, EventArgs.Empty);
@@ -232,8 +293,9 @@ public sealed partial class MusicStoriesPanel : UserControl
     }
 }
 
-public sealed class StoryRequestedEventArgs(StoryItemViewModel story, Button source) : EventArgs
+public sealed class StoryRequestedEventArgs(StoryItemViewModel story, Button source, Image? artwork) : EventArgs
 {
     public StoryItemViewModel Story { get; } = story;
     public Button Source { get; } = source;
+    public Image? Artwork { get; } = artwork;
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Mizon.Windows.Mcp.Contracts;
 using Mizon.Windows.Pages;
 using System;
@@ -10,10 +10,11 @@ namespace Mizon.Windows.UserControls;
 
 public sealed partial class StoryViewer
 {
+    internal Guid? CurrentStoryPublicId => (uint)_index < (uint)_stories.Count ? _stories[_index].PublicId : null;
     internal bool McpDialogOpen => _clientDialog is not null;
     internal McpMusicHomeStoryState GetMcpState() => new()
     {
-        Id = _index < _stories.Count ? _stories[_index].PublicId.ToString("D") : null,
+        Id = CurrentStoryPublicId?.ToString("D"),
         Index = _index, Count = _stories.Count,
         HasError = ErrorPanel.Visibility == Visibility.Visible,
         ErrorCode = ErrorPanel.Visibility == Visibility.Visible ? "load_failed" : null,

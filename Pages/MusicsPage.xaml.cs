@@ -102,8 +102,6 @@ namespace Mizon.Windows.Pages
         private bool _coverTransitionStarted, _coverTransitionCompleted, _destinationCoverReady;
         private CancellationTokenSource? _coverPreviewCancellation;
         private bool _navigationPreviewReady;
-        private UserControls.StoryViewer? _storyViewer;
-        private Button? _storySource;
     public MusicsPage()
         {
             var started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -187,6 +185,7 @@ namespace Mizon.Windows.Pages
         protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs args)
         {
             TrackInsights.Detach();
+            CloseTrackStorySurfaces();
             CancelCommentNavigation();
             ResetCoverPreview();
             ClearCoverTransition();
@@ -502,7 +501,7 @@ namespace Mizon.Windows.Pages
             ClearWaveformCommentEmphasis();
             ClearCoverTransition();
             CoverArtwork.SizeChanged -= CoverArtwork_SizeChanged;
-            _storyViewer?.Close();
+            CloseTrackStorySurfaces();
             _musicVisual?.StopAnimation("Scale");
             if (_musicVisual is not null) _musicVisual.Scale = Vector3.One;
             _musicSpringVector3NaturalMotionAnimation?.Dispose();
@@ -736,64 +735,6 @@ namespace Mizon.Windows.Pages
             shadow.Dispose();
             _coverShadowVisual = null;
             _coverShadow = null;
-        }
-
-        private async void StoryCard_Click(object sender, RoutedEventArgs e)
-        {
-            if (!_pageActive || (sender as FrameworkElement)?.Tag is not StoryItemViewModel story ||
-                App.MainMizonWindow is not MainWindow window)
-                return;
-            var stories = new List<StoryItemViewModel>(ViewModel.Stories);
-            var index = stories.IndexOf(story);
-            if (index < 0) return;
-            _storyViewer?.Close();
-            var preview = ((sender as Button)?.Content as FrameworkElement)?.FindName("StoryPreviewArtwork") as Image;
-            var transition = MusicCoverTransition.Prepare(preview);
-            var transitionHandedOff = false;
-            var viewer = new UserControls.StoryViewer();
-            _storyViewer = viewer;
-            _storySource = sender as Button;
-            viewer.CloseRequested += StoryViewer_CloseRequested;
-            try
-            {
-                window.ShowWindowOverlay(viewer);
-                transitionHandedOff = true;
-                await viewer.OpenWithTransitionAsync(ViewModel, stories, index, transition, CancellationToken.None);
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception error)
-            {
-                if (ReferenceEquals(_storyViewer, viewer)) viewer.Close();
-                AppLog.Error("Music story could not be opened.", error);
-            }
-            finally
-            {
-                if (!transitionHandedOff) transition?.Dispose();
-            }
-        }
-
-        private void StoryViewer_CloseRequested(object? sender, EventArgs e)
-        {
-            if (sender is not UserControls.StoryViewer viewer) return;
-            viewer.CloseRequested -= StoryViewer_CloseRequested;
-            if (App.MainMizonWindow is MainWindow window) window.HideWindowOverlay(viewer);
-            if (!ReferenceEquals(_storyViewer, viewer)) return;
-            _storyViewer = null;
-            if (_pageActive && _storySource is { IsLoaded: true }) _storySource.Focus(FocusState.Programmatic);
-            _storySource = null;
-        }
-
-        private void StoryCard_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-        {
-            if (sender is UIElement element)
-                element.Opacity = 1;
-            
-        }
-
-        private void StoryCard_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-        {
-            if (sender is UIElement element)
-                element.Opacity = 0.8;
         }
 
         private void Page_SizeChanged(object sender, SizeChangedEventArgs e)

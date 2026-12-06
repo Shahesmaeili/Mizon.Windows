@@ -21,7 +21,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="controls:StoryActionButton">
                         <!-- The hit target never moves; the content alone owns motion. -->
-                        <Grid Background="Transparent">
+                        <Grid Background="Transparent" Control.IsTemplateFocusTarget="True">
                             <ContentPresenter x:Name="StoryContent" IsHitTestVisible="False"
                                 Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
@@ -182,15 +182,15 @@
       </controls:StoryActionButton>
     </DataTemplate>
     </UserControl.Resources>
-    <controls:WidgetLoadHost IsLoading="{x:Bind ViewModel.IsHomeStoriesLoading, Mode=OneWay}"
+    <controls:WidgetLoadHost x:Name="StoriesLoadHost"
         SkeletonHeight="230" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingStories', Localization.Revision), Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/Stories', Localization.Revision), Mode=OneWay}">
         <StackPanel Spacing="9">
-            <controls:FeatureButton FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}" Click="Retry_Click" Style="{StaticResource DiscoverySectionActionButton}"
-                HorizontalAlignment="Left" Visibility="{x:Bind ViewModel.HomeStoriesRetryVisibility, Mode=OneWay}"
+            <controls:FeatureButton x:Name="StoryRetryButton" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}" Click="Retry_Click" Style="{StaticResource DiscoverySectionActionButton}"
+                HorizontalAlignment="Left" Visibility="Collapsed"
                 AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/RefreshStories', Localization.Revision), Mode=OneWay}"/>
             <ScrollViewer x:Name="StoriesScrollViewer" HorizontalScrollMode="Enabled"
                 HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
-                ZoomMode="Disabled" ViewChanging="Rail_ViewChanging"
+                ZoomMode="Disabled" XYFocusKeyboardNavigation="Enabled" ViewChanging="Rail_ViewChanging"
                 AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/StoriesScrollHelp', Localization.Revision), Mode=OneWay}">
                 <Grid ColumnSpacing="10" Height="230">
                     <Grid.ColumnDefinitions>
@@ -304,12 +304,11 @@
                       </Border>
                     </controls:StoryActionButton>
                     <ItemsRepeater x:Name="StoryItems" Grid.Column="1"
-                        ItemsSource="{x:Bind ViewModel.HomeStories, Mode=OneWay}"
                         ItemTemplate="{StaticResource StoryCard}" HorizontalCacheLength="0.5" VerticalCacheLength="0"
                         ElementPrepared="Story_Prepared" ElementClearing="Story_Clearing">
                         <ItemsRepeater.Layout><StackLayout Orientation="Horizontal" Spacing="10"/></ItemsRepeater.Layout>
                     </ItemsRepeater>
-                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.HomeStoriesMessage, Mode=OneWay}"
+                    <TextBlock x:Name="StoryRailMessage" Grid.Column="2"
                         FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" TextAlignment="Start" TextWrapping="Wrap"
                         MaxWidth="200" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
