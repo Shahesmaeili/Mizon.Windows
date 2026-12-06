@@ -404,6 +404,7 @@ public sealed partial class MusicsPage
     {
         if (args.PropertyName != nameof(LocalizationService.Revision)) return;
         RefreshTrackTitle();
+        UpdateTrackStoryPreviewLanguage();
         RefreshTrackDownloadButton();
         RefreshTrackAudience();
         SyncAudioOutputMenu();

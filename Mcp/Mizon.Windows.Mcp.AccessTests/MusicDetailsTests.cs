@@ -37,6 +37,7 @@ internal static partial class Program
         CoverPreviewEndpoints();
         ViewChartBucketSelection();
         await IndependentInsightReadsAsync();
+        await TrackStoryActionHonorsCancellationAsync();
         var path = Path.Combine(StorageRoot, "music-details", "grants.dat");
         var proof = Proof();
         var open = new McpRequest { Operation = "set_music_details", MusicDetails = new() { CoverOpen = true } };
@@ -51,6 +52,10 @@ internal static partial class Program
         var contributor = open with { MusicDetails = new() { ContributorPublicId = SyntheticMusicDetails.ContributorId } };
         var insights = open with { MusicDetails = new() { InsightPanel = "views" } };
         var period = open with { MusicDetails = new() { InsightPeriod = "yearly" } };
+        var story = open with { MusicDetails = new() { TrackStory = SyntheticMusicDetails.StoryId.ToString("D") } };
+        var retryStories = story with { MusicDetails = new() { TrackStory = "retry" } };
+        var closeStory = story with { MusicDetails = new() { TrackStory = "closed" } };
+        var addStory = story with { MusicDetails = new() { TrackStory = "add" } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
@@ -147,6 +152,10 @@ internal static partial class Program
                          CommentsStatus: { Loading: false, Failed: false }, PulseStatus: { Loading: false, Failed: false } } &&
                 !(await peer.Call(insights)).Success && !(await peer.Call(period)).Success,
                 "Track read sees chart results without panel or period control");
+            Assert((await peer.Call("get_music_details")).MusicDetails?.TrackStories is
+                { StoryPublicIds: [var storyId], OpenStoryPublicId: null, Loading: false, Failed: true } &&
+                storyId == SyntheticMusicDetails.StoryId && !(await peer.Call(story)).Success && !(await peer.Call(retryStories)).Success,
+                "Track read discovers loaded story IDs and errors without granting story control");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
             Assert((await peer.Call("get_music_details")).MusicDetails is { WaveformCommentPublicIds: [var loadedId], WaveformCommentPreviewPublicId: null } &&
                 loadedId == SyntheticMusicDetails.CommentId && !(await peer.Call(marker)).Success,
@@ -168,6 +177,17 @@ internal static partial class Program
             Assert((await peer.Call(period with { MusicDetails = new() { InsightPeriod = "all" } })).Code == "invalid_arguments" &&
                 (await peer.Call(period with { MusicDetails = new() { InsightPeriod = "monthly", InsightPanel = "closed" } })).Code == "invalid_arguments",
                 "Only one supported insight change is accepted");
+            Assert((await peer.Call(story)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.ReadState().TrackStories?.OpenStoryPublicId == SyntheticMusicDetails.StoryId,
+                "Track control opens the loaded story through the page and redacts readback");
+            Assert((await peer.Call(story with { MusicDetails = new() { TrackStory = Guid.NewGuid().ToString("D") } })).Code == "story_unavailable" &&
+                (await peer.Call(story with { MusicDetails = story.MusicDetails! with { CoverOpen = true } })).Code == "invalid_arguments",
+                "Unknown stories and combined actions cannot mutate the active story");
+            Assert((await peer.Call(closeStory)).Success && host.MusicDetailsPage.ReadState().TrackStories?.OpenStoryPublicId is null &&
+                (await peer.Call(addStory)).Success && host.MusicDetailsPage.ReadState().TrackStories?.AddPreviewOpen == true,
+                "Track control can close the viewer and open the add preview");
+            Assert((await peer.Call(retryStories)).Success && host.MusicDetailsPage.ReadState().TrackStories?.Failed == false &&
+                (await peer.Call(retryStories)).Code == "story_unavailable", "Only a failed rail can be retried");
             Assert((await peer.Call(reveal)).Code == "download_unavailable", "A missing download cannot open an unrelated folder");
             Assert((await peer.Call(download with { MusicDetails = new() { DownloadAction = "download", RepeatEnabled = true } })).Code
                 == "invalid_arguments", "A download cannot be bundled with another state change");
@@ -201,6 +221,7 @@ internal static partial class Program
             Assert((await peer.Call(marker)).Code == "page_unavailable", "An inactive page cannot open a waveform comment.");
             Assert((await peer.Call(contributor)).Code == "page_unavailable", "An inactive track cannot open a contributor");
             Assert((await peer.Call(insights)).Code == "page_unavailable", "An inactive track cannot open a detail panel");
+            Assert((await peer.Call(story)).Code == "page_unavailable", "Track story commands stop when the track leaves");
             Assert((await peer.Call(reveal)).Code == "page_unavailable", "A closed track page cannot reveal a cached track");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             Assert(!(await peer.Call(repeat)).Success && !(await peer.Call(live)).Success && !(await peer.Call(marker)).Success,
@@ -426,8 +447,29 @@ internal static partial class Program
             "Only a signed-in account matching the stored author marks a comment as its own");
     }
 
+    private static async Task TrackStoryActionHonorsCancellationAsync()
+    {
+        var page = new SyntheticMusicDetails();
+        var service = new McpMusicDetailsService(() => page);
+        var command = new McpRequest
+        {
+            Operation = "set_music_details",
+            MusicDetails = new() { TrackStory = SyntheticMusicDetails.StoryId.ToString("D") }
+        };
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var canceled = false;
+        try { await service.ExecuteAsync(command, cancellation.Token); }
+        catch (OperationCanceledException) { canceled = true; }
+        Assert(canceled && page.ReadState().TrackStories?.OpenStoryPublicId is null,
+            "A canceled track story command cannot open a viewer or record a view");
+    }
+
     private sealed class SyntheticMusicDetails : IMcpMusicDetailsPage
     {
+        internal static readonly Guid StoryId = Guid.NewGuid();
+        private Guid? _openStory;
+        private bool _storyRetryNeeded = true, _addStoryPreview;
         internal static readonly Guid ContributorId = Guid.Parse("da15f7a4-d68e-4e75-9432-89a40981338e");
         internal Guid? OpenedContributor { get; private set; }
         private string? _mode;
@@ -507,8 +549,26 @@ internal static partial class Program
                 Replies = 1, Listeners = 5, PulseSampleCount = 0
             },
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
-            WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview
+            WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview,
+            TrackStories = new(false, _storyRetryNeeded, [StoryId], _openStory, _addStoryPreview)
         };
+
+        public Task<bool> ApplyTrackStoryAsync(string action, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            switch (action)
+            {
+                case "closed": _openStory = null; _addStoryPreview = false; break;
+                case "add": _openStory = null; _addStoryPreview = true; break;
+                case "retry" when _storyRetryNeeded: _storyRetryNeeded = false; break;
+                default:
+                    if (action != StoryId.ToString("D")) return Task.FromResult(false);
+                    _openStory = StoryId;
+                    _addStoryPreview = false;
+                    break;
+            }
+            return Task.FromResult(true);
+        }
 
         public bool SetCoverOpen(bool open)
         {

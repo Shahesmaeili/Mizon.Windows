@@ -88,13 +88,32 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         ContributorCount = ViewModel.Contributors.Count,
         ContributorsWithPortrait = ViewModel.Contributors.Count(credit => credit.Portrait is not null),
         ContributorPublicIds = ViewModel.Contributors.Select(credit => credit.PersonPublicId).Where(id => id != Guid.Empty).Distinct().Take(64).ToArray(),
-        Insights = ReadMusicInsights()
+        Insights = ReadMusicInsights(),
+        TrackStories = new(ViewModel.IsTrackStoriesLoading, ViewModel.TrackStoriesLoadFailed,
+            ViewModel.Stories.Take(64).Select(story => story.PublicId).ToArray(),
+            _storyViewer?.CurrentStoryPublicId, _addStoryPreview is not null)
     };
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
     bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);
     bool IMcpMusicDetailsPage.SetInsightPanel(string panel) => IsMusicDetailsActive && TrackInsights.ShowPanel(panel);
     bool IMcpMusicDetailsPage.SetInsightPeriod(string period) => IsMusicDetailsActive && TrackInsights.SetPeriod(period);
+
+    Task<bool> IMcpMusicDetailsPage.ApplyTrackStoryAsync(string action, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!IsMusicDetailsActive) return Task.FromResult(false);
+        switch (action)
+        {
+            case "retry": return ViewModel.RetryTrackStoriesAsync(MusicPublicId, token);
+            case "add": return Task.FromResult(ShowTrackStoryPreview());
+            case "closed":
+                CloseTrackStorySurfaces(restoreFocus: true);
+                return Task.FromResult(true);
+            default: return Guid.TryParseExact(action, "D", out var id)
+                ? OpenTrackStoryAsync(id, null, null, token) : Task.FromResult(false);
+        }
+    }
 
     private McpMusicInsights ReadMusicInsights()
     {

@@ -42,7 +42,12 @@ exposes independent comment, listening and pulse load states, reply/timed
 comment counts, unique listeners and pulse sample availability. The selected
 period applies to `TotalViews` and `Buckets`. Play and comment totals span the
 track's lifetime. Track details control uses `insightPeriod` or `insightPanel`
-to change the same controls as the app.
+to change the same controls as the app. Track details read also reports up
+to 64 loaded track-story IDs, rail loading and failure, the open viewer ID,
+and whether the add preview is open. The track details control grant accepts
+one `trackStory` value to open a loaded story by public ID, close the story
+surface, retry a failed list, or show the existing add preview. Opening a
+story uses the normal viewer and can record a view. The preview has no upload action.
 Wear, charging and case updates come from the selected Galaxy Buds' live
 notification session. The case percentage carries a last-known flag when
 the latest status has no case reading. Opening and closing the picker preserve

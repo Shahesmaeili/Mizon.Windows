@@ -13,6 +13,10 @@ public sealed record McpMusicDetailsRequest
     public string? ListeningMode { get; init; }
     public string? InsightPanel { get; init; }
     public string? InsightPeriod { get; init; }
+    public string? TrackStory { get; init; }
+
+    public static bool IsTrackStoryAction(string? action) => action is "closed" or "retry" or "add" ||
+        (Guid.TryParseExact(action, "D", out var id) && id != Guid.Empty);
 }
 
 public sealed record McpMusicDetailsState
@@ -78,6 +82,7 @@ public sealed record McpMusicDetailsState
     public string? HeadsetListeningMode { get; init; }
     public string[] HeadsetListeningModes { get; init; } = [];
     public McpMusicInsights? Insights { get; init; }
+    public McpTrackStories? TrackStories { get; init; }
 }
 
 public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius);
@@ -94,3 +99,5 @@ public sealed record McpMusicInsights(string Period, string? OpenPanel, bool Loa
 }
 public sealed record McpInsightStatus(bool Loading, bool Failed);
 public sealed record McpMusicViewBucket(DateTimeOffset StartUtc, long Views);
+
+public sealed record McpTrackStories(bool Loading, bool Failed, Guid[] StoryPublicIds, Guid? OpenStoryPublicId, bool AddPreviewOpen);

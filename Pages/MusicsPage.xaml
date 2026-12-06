@@ -905,46 +905,9 @@
                         <detail:MusicDetailsShowcase x:Name="TrackInsights"/>
                     </Grid>
                 </Grid>
-                <Grid Grid.Row="2" Margin="32,0,0,0">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button BorderBrush="{ThemeResource SystemAccentColor}" CornerRadius="8" Height="180" Margin="0,16" Width="100" Background="{ThemeResource CardBackgroundFillColorSecondary}">
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Vertical">
-                                    <icon:SymbolIcon Margin="4" Symbol="AgentsAdd"/>
-                                    <TextBlock FontSize="12" Text="{x:Bind Text('AddStory', Localization.Revision), Mode=OneWay}"/>
-                                </StackPanel>
-                            </Button>
-                            <ItemsRepeater ItemsSource="{Binding Stories}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Orientation="Horizontal" Spacing="8"/>
-                                </ItemsRepeater.Layout>
-                                <ItemsRepeater.ItemTemplate>
-                                    <DataTemplate x:DataType="viewmodelsItems:StoryItemViewModel">
-                                        <Button Click="StoryCard_Click" PointerEntered="StoryCard_PointerEntered" common:CursorExtensions.Cursor="Hand" PointerExited="StoryCard_PointerExited" Tag="{x:Bind}" Padding="0" Width="100" Height="180" Margin="0,16" CornerRadius="8" BorderThickness="0" Opacity="0.6">
-                                            <Button.OpacityTransition>
-                                                <ScalarTransition/>
-                                            </Button.OpacityTransition>
-                                            <Grid>
-                                                <Image x:Name="StoryPreviewArtwork" Source="{x:Bind PreviewImage, Mode=OneWay}" Stretch="UniformToFill"/>
-                                                <Rectangle Fill="#3D0D2238"/>
-
-                                                <Ellipse Width="28" Height="28" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top" StrokeThickness="1" Stroke="White">
-                                                    <Ellipse.Fill>
-                                                        <ImageBrush ImageSource="{x:Bind CreatorProfileImage, Mode=OneWay}" Stretch="UniformToFill"/>
-                                                    </Ellipse.Fill>
-                                                </Ellipse>
-                                                <StackPanel VerticalAlignment="Bottom" Margin="8" Spacing="2">
-                                                    <TextBlock Text="{x:Bind CreatorDisplayName}" Foreground="White" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{x:Bind Title}" Foreground="White" FontSize="11" MaxLines="2" TextWrapping="WrapWholeWords" TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsRepeater.ItemTemplate>
-                            </ItemsRepeater>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
+                <detail:MusicStoriesPanel x:Name="TrackStories" Grid.Row="2" Margin="32,0,0,0" UseTrackStories="True"
+                    ViewModel="{x:Bind ViewModel}" StoryRequested="TrackStories_StoryRequested"
+                    RefreshRequested="TrackStories_RefreshRequested" AddRequested="TrackStories_AddRequested"/>
                 <Grid Grid.Row="3" Margin="32,16,32,60">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>

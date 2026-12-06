@@ -18,6 +18,7 @@ internal interface IMcpMusicDetailsPage
     bool OpenContributor(Guid id) => false;
     bool SetInsightPanel(string panel) => false;
     bool SetInsightPeriod(string period) => false;
+    Task<bool> ApplyTrackStoryAsync(string action, CancellationToken token) => Task.FromResult(false);
     Task<bool> SetHeadsetListeningModeAsync(string mode, CancellationToken token) => Task.FromResult(false);
     McpMusicDiscussionState? ReadDiscussion() => null;
     Task<McpResponse> ExecuteDiscussionAsync(McpMusicDiscussionRequest request, CancellationToken token) =>
@@ -55,6 +56,7 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.MusicDetails?.TrackStory is not null) return await ExecuteTrackStoryAsync(request, token);
         if (request.Operation is "set_headset_noise_cancellation" or "set_headset_spatial_audio")
             return await SetHeadsetActionAsync(request, token);
         if (request.MusicDetails is { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null }) return Invalid();
@@ -78,6 +80,25 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
             Success = true, Code = "ok", Message = "Track download action completed.",
             MusicDetails = snapshot?.MusicPublicId == track ? snapshot : null
         };
+    }
+
+    private async Task<McpResponse> ExecuteTrackStoryAsync(McpRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) || request.MusicDetails is not
+            { TrackStory: { } action, RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null,
+              ContributorPublicId: null, InsightPeriod: null, InsightPanel: null, NoiseCancellation: null, ListeningMode: null, SpatialAudio: null }
+            || !McpMusicDetailsRequest.IsTrackStoryAction(action))
+            return Invalid();
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+        var track = page.ReadState().MusicPublicId;
+        var applied = await page.ApplyTrackStoryAsync(action, token);
+        token.ThrowIfCancellationRequested();
+        if (!applied)
+            return new() { Code = "story_unavailable", Message = "The story action is unavailable on the active track." };
+        var state = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
+        return new() { Success = true, Code = "ok", Message = "Updated track stories.", MusicDetails = state?.MusicPublicId == track ? state : null };
     }
 
     private async Task<McpResponse> SetHeadsetActionAsync(McpRequest request, CancellationToken token)
@@ -123,7 +144,7 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
 
         if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or
-            { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null })
+            { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null } or { TrackStory: not null })
             return Invalid();
 
         if (request.MusicDetails is { ContributorPublicId: Guid contributor } contributorAction)
