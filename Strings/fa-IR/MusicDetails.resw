@@ -59,6 +59,7 @@
   <data name="SampleComments" xml:space="preserve"><value>747 دیدگاه</value></data>
   <data name="PulseTrend" xml:space="preserve"><value>روند ضربان قلب</value></data>
   <data name="ViewsTrend" xml:space="preserve"><value>بازدید آهنگ</value></data>
+  <data name="ViewsChartHelp" xml:space="preserve"><value>برای مرور نقاط نمودار از جهت‌های چپ و راست صفحه‌کلید یا دسته استفاده کنید.</value></data>
   <data name="ViewsPeriod" xml:space="preserve"><value>بازهٔ نمودار بازدید</value></data>
   <data name="ViewsDaily" xml:space="preserve"><value>روزانه</value></data>
   <data name="ViewsMonthly" xml:space="preserve"><value>ماهانه</value></data>
