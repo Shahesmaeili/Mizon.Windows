@@ -5,10 +5,37 @@ using Windows.Foundation;
 
 internal static partial class Program
 {
+    private static void ViewChartBucketSelection()
+    {
+        foreach (var width in new[] { 34d, 92d, 231d })
+        {
+            var plot = new TrackViewPlot(width, 84);
+            foreach (var count in new[] { 1, 12, 24, 30 })
+            {
+                Assert(Enumerable.Range(0, count).All(index =>
+                    plot.BucketAt(plot.Position(index, count, index, count).X, count) == index),
+                    "The chart cursor and marker select the same bucket at each width and period");
+                Assert(plot.BucketAt(0, count) == 0 && plot.BucketAt(width, count) == count - 1,
+                    "Chart edge padding selects the nearest valid bucket");
+            }
+
+            Assert(plot.Position(0, 12, 0, 0).Y == plot.Bottom && plot.Position(1, 12, 9, 9).Y == plot.Top,
+                "Empty values stay on the baseline and the peak reaches the top of the plot");
+        }
+
+        Assert(new TrackViewPlot(0, 84).BucketAt(0, 24) == -1 && new TrackViewPlot(100, 84).BucketAt(20, 0) == -1,
+            "The chart ignores input before layout or when no history is available");
+        Assert(TrackViewPlot.StepBucket(11, 12, -1) == 10 && TrackViewPlot.StepBucket(10, 12, 1) == 11,
+            "Directional input visits adjacent view buckets");
+        Assert(TrackViewPlot.StepBucket(0, 12, -1) == -1 && TrackViewPlot.StepBucket(11, 12, 1) == -1,
+            "Directional focus is free to leave the chart at either end");
+    }
+
     private static async Task MusicDetailsScopesAndLifetime()
     {
         WaveformTimestampRoundTrip();
         CoverPreviewEndpoints();
+        ViewChartBucketSelection();
         await IndependentInsightReadsAsync();
         var path = Path.Combine(StorageRoot, "music-details", "grants.dat");
         var proof = Proof();

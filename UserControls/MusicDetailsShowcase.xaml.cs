@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Mizon.API.Client.Responses.Musics;
 using Mizon.Windows.Common;
 using Mizon.Windows.Services;
@@ -13,7 +12,6 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
-using Windows.Foundation;
 
 namespace Mizon.Windows.UserControls;
 
@@ -64,6 +62,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         _viewModel = null;
         _track = Guid.Empty;
         Views.Reset();
+        ResetViewSeries();
         Comments.Reset();
         Listening.Reset();
         Pulse.Reset();
@@ -189,11 +188,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         ViewsProgress.IsActive = Views.IsLoading;
         ViewsProgress.Visibility = Views.IsLoading ? Visibility.Visible : Visibility.Collapsed;
         ViewsStatus.Text = Views.HasFailed ? Text("InsightsUnavailable") : string.Empty;
-        if (!ReferenceEquals(ViewsLine.Tag, series))
-        {
-            ViewsLine.Data = series is null ? null : DrawLine(series.Buckets);
-            ViewsLine.Tag = series;
-        }
+        PresentViewSeries(series);
         if (PeriodButton(Period) is { } button)
             AutomationProperties.SetItemStatus(button, series is null ? ReadStatus(Views) : Format("InsightViewTotal", series.Total));
         if (_panel == "views") RenderPanel();
@@ -265,20 +260,6 @@ public sealed partial class MusicDetailsShowcase : UserControl
     {
         if (period == "daily") return start.ToLocalTime().ToString("g", Culture);
         return start.UtcDateTime.ToString(period == "yearly" ? "Y" : "d", Culture);
-    }
-
-    private static PathGeometry DrawLine(MusicViewBucket[] buckets)
-    {
-        var max = Math.Max(1, buckets.Max(bucket => bucket.Views));
-        var trace = new PathFigure { StartPoint = PointAt(0) };
-        for (var index = 1; index < buckets.Length; index++)
-            trace.Segments.Add(new LineSegment { Point = PointAt(index) });
-        var lineGeometry = new PathGeometry();
-        lineGeometry.Figures.Add(trace);
-        return lineGeometry;
-
-        Point PointAt(int index) => new(4 + 148d * index / Math.Max(1, buckets.Length - 1),
-            44 - 39d * buckets[index].Views / max);
     }
 
     private void LanguageChanged(object? sender, PropertyChangedEventArgs args)

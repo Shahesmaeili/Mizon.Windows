@@ -59,6 +59,7 @@
   <data name="SampleComments" xml:space="preserve"><value>747 comments</value></data>
   <data name="PulseTrend" xml:space="preserve"><value>Heart rate trend</value></data>
   <data name="ViewsTrend" xml:space="preserve"><value>Track views</value></data>
+  <data name="ViewsChartHelp" xml:space="preserve"><value>Use the left and right arrows or the controller directional pad to explore the chart.</value></data>
   <data name="ViewsPeriod" xml:space="preserve"><value>View trend period</value></data>
   <data name="ViewsDaily" xml:space="preserve"><value>Daily</value></data>
   <data name="ViewsMonthly" xml:space="preserve"><value>Monthly</value></data>
