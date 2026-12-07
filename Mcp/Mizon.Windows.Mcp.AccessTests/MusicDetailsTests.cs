@@ -56,6 +56,8 @@ internal static partial class Program
         var retryStories = story with { MusicDetails = new() { TrackStory = "retry" } };
         var closeStory = story with { MusicDetails = new() { TrackStory = "closed" } };
         var addStory = story with { MusicDetails = new() { TrackStory = "add" } };
+        var showArtists = open with { MusicDetails = new() { TrackRelated = "artists" } };
+        var openRelated = open with { MusicDetails = new() { TrackRelated = SyntheticMusicDetails.RelatedId.ToString("D") } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
@@ -156,6 +158,10 @@ internal static partial class Program
                 { StoryPublicIds: [var storyId], OpenStoryPublicId: null, Loading: false, Failed: true } &&
                 storyId == SyntheticMusicDetails.StoryId && !(await peer.Call(story)).Success && !(await peer.Call(retryStories)).Success,
                 "Track read discovers loaded story IDs and errors without granting story control");
+            Assert((await peer.Call("get_music_details")).MusicDetails?.Related is
+                { Section: "album", AlbumAvailable: true, TrackPublicIds: [var related] } &&
+                related == SyntheticMusicDetails.RelatedId && !(await peer.Call(showArtists)).Success,
+                "Track read discovers the selected rail without driver consent");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
             Assert((await peer.Call("get_music_details")).MusicDetails is { WaveformCommentPublicIds: [var loadedId], WaveformCommentPreviewPublicId: null } &&
                 loadedId == SyntheticMusicDetails.CommentId && !(await peer.Call(marker)).Success,
@@ -188,6 +194,14 @@ internal static partial class Program
                 "Track control can close the viewer and open the add preview");
             Assert((await peer.Call(retryStories)).Success && host.MusicDetailsPage.ReadState().TrackStories?.Failed == false &&
                 (await peer.Call(retryStories)).Code == "story_unavailable", "Only a failed rail can be retried");
+            Assert((await peer.Call(showArtists)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.ReadState().Related?.Section == "artists" &&
+                (await peer.Call(openRelated)) is { Success: true, MusicDetails: null },
+                "Control selects the rail and opens its known track without revealing a read snapshot");
+            Assert((await peer.Call(openRelated with { MusicDetails = new() { TrackRelated = Guid.NewGuid().ToString("D") } })).Code == "related_unavailable" &&
+                (await peer.Call(showArtists with { MusicDetails = new() { TrackRelated = "remixes" } })).Code == "invalid_arguments" &&
+                (await peer.Call(showArtists with { MusicDetails = showArtists.MusicDetails! with { TrackStory = "closed" } })).Code == "invalid_arguments",
+                "Unknown tracks, unavailable remixes and mixed commands are rejected");
             Assert((await peer.Call(reveal)).Code == "download_unavailable", "A missing download cannot open an unrelated folder");
             Assert((await peer.Call(download with { MusicDetails = new() { DownloadAction = "download", RepeatEnabled = true } })).Code
                 == "invalid_arguments", "A download cannot be bundled with another state change");
@@ -222,6 +236,7 @@ internal static partial class Program
             Assert((await peer.Call(contributor)).Code == "page_unavailable", "An inactive track cannot open a contributor");
             Assert((await peer.Call(insights)).Code == "page_unavailable", "An inactive track cannot open a detail panel");
             Assert((await peer.Call(story)).Code == "page_unavailable", "Track story commands stop when the track leaves");
+            Assert((await peer.Call(showArtists)).Code == "page_unavailable", "A departed track cannot select another rail");
             Assert((await peer.Call(reveal)).Code == "page_unavailable", "A closed track page cannot reveal a cached track");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             Assert(!(await peer.Call(repeat)).Success && !(await peer.Call(live)).Success && !(await peer.Call(marker)).Success,
@@ -468,6 +483,8 @@ internal static partial class Program
     private sealed class SyntheticMusicDetails : IMcpMusicDetailsPage
     {
         internal static readonly Guid StoryId = Guid.NewGuid();
+        internal static readonly Guid RelatedId = Guid.NewGuid();
+        private string _related = "album";
         private Guid? _openStory;
         private bool _storyRetryNeeded = true, _addStoryPreview;
         internal static readonly Guid ContributorId = Guid.Parse("da15f7a4-d68e-4e75-9432-89a40981338e");
@@ -550,8 +567,20 @@ internal static partial class Program
             },
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
             WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview,
-            TrackStories = new(false, _storyRetryNeeded, [StoryId], _openStory, _addStoryPreview)
+            TrackStories = new(false, _storyRetryNeeded, [StoryId], _openStory, _addStoryPreview),
+            Related = new(_related, true, false, false, [RelatedId])
         };
+
+        public Task<bool> ApplyTrackRelatedAsync(string action, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (action is "album" or "artists" or "comments")
+            {
+                _related = action;
+                return Task.FromResult(true);
+            }
+            return Task.FromResult(action == RelatedId.ToString("D"));
+        }
 
         public Task<bool> ApplyTrackStoryAsync(string action, CancellationToken token)
         {

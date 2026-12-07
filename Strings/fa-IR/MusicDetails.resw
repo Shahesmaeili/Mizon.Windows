@@ -216,4 +216,7 @@
   <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>در حال اتصال به حسگر حرکت…</value></data>
   <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>ردیابی حرکت سر شروع نشد. گلکسی بادز متصل را در گوش بگذار و دوباره امتحان کن.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>شارژ هدفون در دسترس نیست</value></data>
+  <data name="RelatedAlbum" xml:space="preserve"><value>آلبوم</value></data>
+  <data name="RelatedEmpty" xml:space="preserve"><value>آهنگی برای نمایش در این بخش پیدا نشد.</value></data>
+  <data name="RelatedFailed" xml:space="preserve"><value>دریافت آهنگ‌ها انجام نشد.</value></data>
 </root>

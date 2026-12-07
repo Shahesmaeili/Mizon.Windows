@@ -5,62 +5,6 @@
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
-    <UserControl.Resources>
-        <Style x:Key="ViewPeriodButtonStyle" TargetType="RadioButton">
-            <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="MinHeight" Value="24"/>
-            <Setter Property="Padding" Value="5,0"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="UseSystemFocusVisuals" Value="True"/>
-            <Setter Property="FontSize" Value="10"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid Background="Transparent" CornerRadius="5" Control.IsTemplateFocusTarget="True">
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal"/>
-                                    <VisualState x:Name="PointerOver">
-                                        <VisualState.Setters>
-                                            <Setter Target="InteractionTint.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Pressed">
-                                        <VisualState.Setters>
-                                            <Setter Target="InteractionTint.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}"/>
-                                            <Setter Target="Label.Opacity" Value="0.76"/>
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Disabled">
-                                        <VisualState.Setters>
-                                            <Setter Target="Label.Opacity" Value="0.45"/>
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                </VisualStateGroup>
-                                <VisualStateGroup x:Name="CheckStates">
-                                    <VisualState x:Name="Unchecked"/>
-                                    <VisualState x:Name="Checked">
-                                        <VisualState.Setters>
-                                            <Setter Target="SelectionFill.Opacity" Value="1"/>
-                                            <Setter Target="Label.Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                            <Border x:Name="SelectionFill" Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                    CornerRadius="5" Opacity="0" IsHitTestVisible="False"/>
-                            <Border x:Name="InteractionTint" CornerRadius="5" IsHitTestVisible="False"/>
-                            <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}"
-                                              Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}"
-                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </UserControl.Resources>
     <controls:TrackInsightsPanel x:Name="InsightCards">
         <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
               AutomationProperties.Name="{x:Bind Text('HeartRate', Localization.Revision), Mode=OneWay}">
@@ -218,19 +162,17 @@
                 </Grid>
             </ContentControl>
             <Grid x:Name="ViewPeriodButtons" Grid.Column="2" RowDefinitions="Auto,Auto,Auto" RowSpacing="1"
-                  Margin="1,0,5,0" Padding="2" VerticalAlignment="Center" CornerRadius="8"
-                  Background="{ThemeResource ControlAltFillColorSecondaryBrush}"
-                  BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                  Margin="1,0,5,0" VerticalAlignment="Center" Style="{StaticResource TrackSegmentGroupStyle}"
                   XYFocusKeyboardNavigation="Enabled" FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
                   AutomationProperties.Name="{x:Bind Text('ViewsPeriod', Localization.Revision), Mode=OneWay}">
                 <RadioButton x:Name="DailyViewsButton" Tag="daily" Checked="Period_Checked"
-                             Style="{StaticResource ViewPeriodButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                             Style="{StaticResource TrackSegmentButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                              Content="{x:Bind Text('ViewsDaily', Localization.Revision), Mode=OneWay}"/>
                 <RadioButton x:Name="MonthlyViewsButton" Grid.Row="1" Tag="monthly" IsChecked="True" Checked="Period_Checked"
-                             Style="{StaticResource ViewPeriodButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                             Style="{StaticResource TrackSegmentButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                              Content="{x:Bind Text('ViewsMonthly', Localization.Revision), Mode=OneWay}"/>
                 <RadioButton x:Name="YearlyViewsButton" Grid.Row="2" Tag="yearly" Checked="Period_Checked"
-                             Style="{StaticResource ViewPeriodButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                             Style="{StaticResource TrackSegmentButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                              Content="{x:Bind Text('ViewsYearly', Localization.Revision), Mode=OneWay}"/>
             </Grid>
             <Button Grid.Column="3" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"

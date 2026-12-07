@@ -216,4 +216,7 @@
   <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>Connecting to the motion sensor…</value></data>
   <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>Mizon couldn’t start head tracking. Wear the connected Galaxy Buds and try again.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>Headset battery unavailable</value></data>
+  <data name="RelatedAlbum" xml:space="preserve"><value>Album</value></data>
+  <data name="RelatedEmpty" xml:space="preserve"><value>There are no tracks in this section.</value></data>
+  <data name="RelatedFailed" xml:space="preserve"><value>Tracks could not be loaded.</value></data>
 </root>

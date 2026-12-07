@@ -4,7 +4,6 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="ms-appx:///UserControls/MusicSupportStyles.xaml"/>
-                <ResourceDictionary Source="ms-appx:///Controls/TrackDetails/SelectorBarSegmented.xaml"/>
                 <ResourceDictionary Source="ms-appx:///Controls/TrackDetails/EdgeLighting.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <converters:BoolToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
@@ -76,40 +75,6 @@
                     </Grid>
                 </CheckBox>
             </ControlTemplate>
-            <DataTemplate x:Key="MusicDetailsCardTemplate" x:DataType="viewmodelsItems:MusicDetailsMusicItemViewModel">
-                <trackControls:OffsetBox ShowShadowOnHover="False">
-                    <Button Tag="{x:Bind}" Click="MusicDetailsMusicCard_Click" Padding="0" Width="260" Height="300" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}" common:CursorExtensions.Cursor="Hand">
-                        <Grid Padding="16">
-                            <Border CornerRadius="8" VerticalAlignment="Top" Height="184">
-                                <Image Source="{x:Bind CoverImage, Mode=OneWay}" Stretch="UniformToFill"/>
-                            </Border>
-                            <Border Width="60" Height="60" CornerRadius="30" Margin="16,100,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#CC000000">
-                                <icon:SymbolIcon HorizontalAlignment="Center" VerticalAlignment="Center" Symbol="Play"/>
-                            </Border>
-                            <StackPanel VerticalAlignment="Bottom" Spacing="5">
-                                <TextBlock Text="{x:Bind DisplayTitle(Localization.Revision), Mode=OneWay}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" TextReadingOrder="DetectFromContent"/>
-                                <TextBlock Text="{x:Bind AlternateTitle(Localization.Revision), Mode=OneWay}" TextReadingOrder="DetectFromContent" FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
-                                <Grid>
-                                    <ItemsRepeater ItemsSource="{x:Bind Contributors, Mode=OneWay}">
-                                        <ItemsRepeater.Layout>
-                                            <StackLayout Orientation="Horizontal" Spacing="4"/>
-                                        </ItemsRepeater.Layout>
-                                        <ItemsRepeater.ItemTemplate>
-                                            <DataTemplate x:DataType="viewmodelsItems:MusicDetailsContributorItemViewModel">
-                                                <TextBlock Text="{x:Bind FullName}" FontSize="10" Opacity="0.7" TextTrimming="CharacterEllipsis"/>
-                                            </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                    </ItemsRepeater>
-                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="4">
-                                        <icon:SymbolIcon Symbol="Heart" FontSize="14" Foreground="{ThemeResource SystemAccentColor}"/>
-                                        <TextBlock Text="{x:Bind LikesCountText, Mode=OneWay}" FontSize="11" Opacity="0.8"/>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </Grid>
-                    </Button>
-                </trackControls:OffsetBox>
-            </DataTemplate>
         </ResourceDictionary>
     </Page.Resources>
     <Grid x:Name="MainGrid" MaxWidth="1920" Background="Transparent" XYFocusKeyboardNavigation="Enabled" PreviewKeyDown="MusicDetails_PreviewKeyDown">
@@ -905,7 +870,7 @@
                         <detail:MusicDetailsShowcase x:Name="TrackInsights"/>
                     </Grid>
                 </Grid>
-                <detail:MusicStoriesPanel x:Name="TrackStories" Grid.Row="2" Margin="32,0,0,0" UseTrackStories="True"
+                <detail:MusicStoriesPanel x:Name="TrackStories" Grid.Row="2" Margin="32,18,0,0" UseTrackStories="True"
                     ViewModel="{x:Bind ViewModel}" StoryRequested="TrackStories_StoryRequested"
                     RefreshRequested="TrackStories_RefreshRequested" AddRequested="TrackStories_AddRequested"/>
                 <Grid Grid.Row="3" Margin="32,16,32,60">
@@ -913,29 +878,42 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
-                        <trackControls:SelectorBarSegmented Style="{StaticResource DefaultSelectorBarSegmentedStyle}" SelectionChanged="DetailsTab_SelectionChanged" HorizontalContentAlignment="Stretch" CornerRadius="8" HorizontalAlignment="Stretch">
-                            <SelectorBarItem Style="{StaticResource SelectorBarItemHorizontalStyle}" x:Name="AlbumDetailsTab" Icon="Find" IsSelected="{Binding IsAlbumDetailsSelected, Mode=OneWay}" Visibility="{Binding HasMusicAlbum, Converter={StaticResource BooleanToVisibilityConverter}}" Text="{Binding AlbumTitle}"/>
-                            <SelectorBarItem Style="{StaticResource SelectorBarItemHorizontalStyle}" x:Name="ContributorDetailsTab" Icon="Home" IsSelected="{Binding IsContributorDetailsSelected, Mode=OneWay}" Text="{x:Bind Text('ArtistTracks', Localization.Revision), Mode=OneWay}"/>
-                            <SelectorBarItem Style="{StaticResource SelectorBarItemHorizontalStyle}" x:Name="CommentsDetailsTab" Icon="Home" IsSelected="{Binding IsCommentsDetailsSelected, Mode=OneWay}" Text="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"/>
-                            <SelectorBarItem Style="{StaticResource SelectorBarItemHorizontalStyle}" Icon="Home" Text="{x:Bind Text('Remixes', Localization.Revision), Mode=OneWay}" IsEnabled="False"/>
-                        </trackControls:SelectorBarSegmented>
+                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled">
+                        <Grid Style="{StaticResource TrackSegmentGroupStyle}" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="2"
+                              HorizontalAlignment="Left" FlowDirection="LeftToRight" XYFocusKeyboardNavigation="Enabled">
+                            <RadioButton x:Name="AlbumDetailsTab" Tag="album" Checked="DetailsTab_Checked"
+                                         Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                         FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                         IsChecked="{x:Bind ViewModel.IsAlbumDetailsSelected, Mode=OneWay}"
+                                         Visibility="{x:Bind ViewModel.HasMusicAlbum, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                         MaxWidth="155" ToolTipService.ToolTip="{x:Bind ViewModel.AlbumTitle, Mode=OneWay}" Content="{x:Bind Text('RelatedAlbum', Localization.Revision), Mode=OneWay}"/>
+                            <RadioButton x:Name="ContributorDetailsTab" Grid.Column="1" Tag="artists" Checked="DetailsTab_Checked"
+                                         Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                         FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                         IsChecked="{x:Bind ViewModel.IsContributorDetailsSelected, Mode=OneWay}"
+                                         Content="{x:Bind Text('ArtistTracks', Localization.Revision), Mode=OneWay}"/>
+                            <RadioButton x:Name="CommentsDetailsTab" Grid.Column="2" Tag="comments" Checked="DetailsTab_Checked"
+                                         Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                         FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                         IsChecked="{x:Bind ViewModel.IsCommentsDetailsSelected, Mode=OneWay}"
+                                         Content="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"/>
+                        </Grid>
                     </ScrollViewer>
                     <Grid Grid.Row="1" Margin="0,16,0,0">
-                        <ScrollViewer Visibility="{Binding IsAlbumDetailsSelected, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
-                            <ItemsRepeater ItemsSource="{Binding AlbumMusics}" ItemTemplate="{StaticResource MusicDetailsCardTemplate}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Orientation="Horizontal" Spacing="12"/>
-                                </ItemsRepeater.Layout>
-                            </ItemsRepeater>
-                        </ScrollViewer>
-                        <ScrollViewer Visibility="{Binding IsContributorDetailsSelected, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
-                            <ItemsRepeater ItemsSource="{Binding ContributorMusics}" ItemTemplate="{StaticResource MusicDetailsCardTemplate}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Orientation="Horizontal" Spacing="12"/>
-                                </ItemsRepeater.Layout>
-                            </ItemsRepeater>
-                        </ScrollViewer>
+                        <Grid Visibility="{x:Bind ViewModel.IsRelatedSectionSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <detail:MusicDiscoveryRail x:Name="RelatedTracksRail" ItemsSource="{x:Bind ViewModel.RelatedTracks, Mode=OneWay}"
+                                MusicRequested="RelatedTrack_Requested" AutomationProperties.Name="{x:Bind RelatedSectionLabel(ViewModel.IsAlbumDetailsSelected, Localization.Revision), Mode=OneWay}"/>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,22"
+                                        Visibility="{x:Bind ViewModel.ShowRelatedStatus, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ProgressRing Width="20" Height="20" IsActive="{x:Bind ViewModel.RelatedLoading, Mode=OneWay}"
+                                              Visibility="{x:Bind ViewModel.RelatedLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <TextBlock Text="{x:Bind RelatedStatusText(ViewModel.RelatedLoading, ViewModel.RelatedFailed, Localization.Revision), Mode=OneWay}"
+                                           HorizontalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                                <controls:FeatureButton Click="RelatedTracks_Retry" HorizontalAlignment="Center" UseSystemFocusVisuals="True"
+                                    Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.RelatedFailed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            </StackPanel>
+                        </Grid>
                         <Grid x:Name="TrackDiscussionPanel" MaxWidth="760" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                               Visibility="{x:Bind ViewModel.IsCommentsDetailsSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                               FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" XYFocusKeyboardNavigation="Enabled">

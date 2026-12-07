@@ -514,8 +514,6 @@ public partial class MusicPageViewModel : MainViewModel
         new() { Title = "Focus Session", Description = "برای تمرکز امروز", IconSymbol = Symbol.Headphones, AccentBrush = new(Color.FromArgb(255, 86, 211, 174)) },
         new() { Title = "Mood: Dreamy", Description = "براساس سلیقهٔ تو", IconSymbol = Symbol.Heart, AccentBrush = new(Color.FromArgb(255, 192, 151, 245)) }
     ];
-    public ObservableCollection<MusicDetailsMusicItemViewModel> AlbumMusics { get; } = [];
-    public ObservableCollection<MusicDetailsMusicItemViewModel> ContributorMusics { get; } = [];
     public ObservableCollection<MusicDetailsCommentItemViewModel> MusicDetailsComments { get; } = [];
 
     public ObservableCollection<MusicReactionItemViewModel> Reactions { get; } = [];
@@ -524,24 +522,6 @@ public partial class MusicPageViewModel : MainViewModel
     public ObservableCollection<MusicLyricLineItemViewModel> Lyrics { get; } = [];
 
     public bool HasMusicAlbum
-    {
-        get => field;
-        private set => SetField(ref field, value);
-    }
-
-    public bool IsAlbumDetailsSelected
-    {
-        get => field;
-        private set => SetField(ref field, value);
-    }
-
-    public bool IsContributorDetailsSelected
-    {
-        get => field;
-        private set => SetField(ref field, value);
-    }
-
-    public bool IsCommentsDetailsSelected
     {
         get => field;
         private set => SetField(ref field, value);
@@ -933,118 +913,6 @@ public partial class MusicPageViewModel : MainViewModel
         }
     }
 
-    public Task SelectAlbumDetailsAsync()
-    {
-        if (!HasMusicAlbum)
-            return Task.CompletedTask;
-
-        CancelDiscussionLoad();
-        ClearFocusedMusicComment();
-        IsAlbumDetailsSelected = true;
-        IsContributorDetailsSelected = false;
-        IsCommentsDetailsSelected = false;
-        return GetAlbumMusicsAsync(_musicPublicId, _musicLoadCancellationTokenSource?.Token ?? CancellationToken.None);
-    }
-
-    public Task SelectContributorDetailsAsync()
-    {
-        CancelDiscussionLoad();
-        ClearFocusedMusicComment();
-        IsAlbumDetailsSelected = false;
-        IsContributorDetailsSelected = true;
-        IsCommentsDetailsSelected = false;
-        return GetContributorMusicsAsync(_musicPublicId, _musicLoadCancellationTokenSource?.Token ?? CancellationToken.None);
-    }
-
-    public Task SelectCommentsDetailsAsync()
-    {
-        ClearFocusedMusicComment();
-        IsAlbumDetailsSelected = false;
-        IsContributorDetailsSelected = false;
-        IsCommentsDetailsSelected = true;
-        return LoadMusicDiscussionAsync(null, DiscussionSort, append: false);
-    }
-
-    private async Task GetAlbumMusicsAsync(Guid musicPublicId, CancellationToken cancellationToken)
-    {
-        if (musicPublicId == Guid.Empty)
-            return;
-
-        var response = await MizonApi.SendRequestAsync(new MusicAlbumMusicsOperation(new()
-        {
-            MusicPublicId = musicPublicId
-        }), cancellationToken);
-
-        if (!response.IsSuccess || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
-            return;
-
-        await SetMusicDetailsMusicsAsync(AlbumMusics, response.Content!.Musics, cancellationToken);
-    }
-
-    private async Task GetContributorMusicsAsync(Guid musicPublicId, CancellationToken cancellationToken)
-    {
-        if (musicPublicId == Guid.Empty)
-            return;
-
-        var response = await MizonApi.SendRequestAsync(new MusicContributorMusicsOperation(new()
-        {
-            MusicPublicId = musicPublicId
-        }), cancellationToken);
-
-        if (!response.IsSuccess || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
-            return;
-
-        await SetMusicDetailsMusicsAsync(ContributorMusics, response.Content!.Musics, cancellationToken);
-    }
-
-    private Task SetMusicDetailsMusicsAsync(ObservableCollection<MusicDetailsMusicItemViewModel> target, List<Mizon.API.Client.Responses.Musics.MusicTabMusicItemResponse> musics, CancellationToken cancellationToken)
-    {
-        target.Clear();
-
-        foreach (var music in musics)
-        {
-            var item = new MusicDetailsMusicItemViewModel
-            {
-                PublicId = music.PublicId,
-                Title = music.Title,
-                PersianTitle = music.PersianTitle,
-                LikesCount = music.LikesCount,
-                CoverMediaPublicId = music.CoverMediaPublicId
-            };
-
-            music.Contributors.ForEach(contributor => item.Contributors.Add(new()
-            {
-                FirstName = contributor.FirstName,
-                LastName = contributor.LastName
-            }));
-
-            target.Add(item);
-
-            if (item.CoverMediaPublicId is Guid coverMediaPublicId)
-                _ = LoadMusicDetailsCoverAsync(item, coverMediaPublicId, cancellationToken);
-        }
-
-        return Task.CompletedTask;
-    }
-
-    private async Task LoadMusicDetailsCoverAsync(MusicDetailsMusicItemViewModel music, Guid mediaPublicId, CancellationToken cancellationToken)
-    {
-        var mediaResponse = await MizonApi.SendRequestAsync(new MediaOperation(new MediaRequest
-        {
-            MediaPublicId = mediaPublicId
-        }), cancellationToken);
-
-        if (!mediaResponse.IsSuccess || mediaResponse.Content is null)
-            return;
-
-        var imagePath = await _mediaDownloader.DownloadToCacheAsync(
-            mediaResponse.Content,
-            new Uri(mediaResponse.Content.StoragePath),
-            cancellationToken: cancellationToken);
-
-        _dispatcherQueue.TryEnqueue(() => music.CoverImagePath = imagePath);
-    }
-
     private async Task LoadMusicDetailsCommentProfileAsync(MusicDetailsCommentItemViewModel comment, Guid mediaPublicId, CancellationToken cancellationToken)
     {
         try
@@ -1123,15 +991,11 @@ public partial class MusicPageViewModel : MainViewModel
         TrackStoriesLoadFailed = false;
         Stories.Clear();
         Genres.Clear();
-        AlbumMusics.Clear();
-        ContributorMusics.Clear();
         MusicDetailsComments.Clear();
         HasFocusedMusicComment = false;
         ResetMusicDiscussion();
         HasMusicAlbum = false;
-        IsAlbumDetailsSelected = false;
-        IsContributorDetailsSelected = false;
-        IsCommentsDetailsSelected = false;
+        ResetRelatedSections();
         Contributors.Clear();
         Reactions.Clear();
         MusicPlaylists.Clear();
@@ -1902,13 +1766,8 @@ public partial class MusicPageViewModel : MainViewModel
                 _ = GetMusicCoverFileAsync(musicPublicId, cover.MediaPublicId, cancellationToken);
             // An explicit activity/comment destination or a tab selected while metadata
             // was loading takes precedence over the initial default tab.
-            if (!IsAlbumDetailsSelected && !IsContributorDetailsSelected && !IsCommentsDetailsSelected)
-            {
-                if (HasMusicAlbum)
-                    _ = SelectAlbumDetailsAsync();
-                else
-                    _ = SelectContributorDetailsAsync();
-            }
+            if (_detailsSection == DetailsSection.None)
+                _ = SelectTrackDetailsSectionAsync(HasMusicAlbum ? "album" : "artists");
             await UpdateNowPlayingMetadataAsync();
             return IsCurrentMusicLoad(musicPublicId, cancellationToken);
         }

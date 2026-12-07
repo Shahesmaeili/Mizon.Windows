@@ -91,7 +91,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         Insights = ReadMusicInsights(),
         TrackStories = new(ViewModel.IsTrackStoriesLoading, ViewModel.TrackStoriesLoadFailed,
             ViewModel.Stories.Take(64).Select(story => story.PublicId).ToArray(),
-            _storyViewer?.CurrentStoryPublicId, _addStoryPreview is not null)
+            _storyViewer?.CurrentStoryPublicId, _addStoryPreview is not null),
+        Related = new(ViewModel.SelectedDetailsSection, ViewModel.HasMusicAlbum, ViewModel.RelatedLoading, ViewModel.RelatedFailed,
+            ViewModel.RelatedTracks?.Take(30).Select(music => music.PublicId).ToArray() ?? [])
     };
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
@@ -113,6 +115,17 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
             default: return Guid.TryParseExact(action, "D", out var id)
                 ? OpenTrackStoryAsync(id, null, null, token) : Task.FromResult(false);
         }
+    }
+
+    Task<bool> IMcpMusicDetailsPage.ApplyTrackRelatedAsync(string action, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return action switch
+        {
+            "album" or "artists" or "comments" => SelectTrackSectionAsync(action, token),
+            "retry" when IsMusicDetailsActive => ViewModel.RetryRelatedTracksAsync(token),
+            _ => Task.FromResult(Guid.TryParseExact(action, "D", out var id) && OpenRelatedTrack(id))
+        };
     }
 
     private McpMusicInsights ReadMusicInsights()

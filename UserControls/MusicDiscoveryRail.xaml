@@ -42,7 +42,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="controls:FeatureButton">
-                        <Grid Background="Transparent" CornerRadius="10"/>
+                        <Grid Background="Transparent" CornerRadius="10" Control.IsTemplateFocusTarget="True"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -88,12 +88,14 @@
                             <Image x:Name="CardArtwork" Source="{x:Bind CoverImage, Mode=OneWay}" Stretch="UniformToFill"/>
                             <Border Background="{StaticResource ArtworkVeil}" IsHitTestVisible="False"/>
                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
-                                Background="#DD141B24" CornerRadius="6" Padding="8,4" MaxWidth="130" AutomationProperties.AccessibilityView="Raw">
+                                Background="#DD141B24" CornerRadius="6" Padding="8,4" MaxWidth="130"
+                                Visibility="{x:Bind DisplayGenre, Mode=OneWay, Converter={StaticResource NullOrEmptyToCollapsedConverter}}" AutomationProperties.AccessibilityView="Raw">
                                 <TextBlock FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" Text="{x:Bind DisplayGenre, Mode=OneWay}" Style="{StaticResource MusicCaption}"
                                     Foreground="White" Opacity="0.95" FontSize="9"/>
                             </Border>
                             <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10"
-                                Background="#DB0D1420" CornerRadius="6" Padding="7,4">
+                                Background="#DB0D1420" CornerRadius="6" Padding="7,4"
+                                Visibility="{x:Bind DurationText, Converter={StaticResource NullOrEmptyToCollapsedConverter}}">
                                 <StackPanel Orientation="Horizontal" Spacing="5" AutomationProperties.AccessibilityView="Raw">
                                     <icon:SymbolIcon Symbol="Headphones" FontSize="10" Foreground="White" Opacity="0.8" VerticalAlignment="Center"/>
                                     <TextBlock FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Text="{x:Bind DurationText}" FontSize="10" Foreground="White" FlowDirection="LeftToRight"/>
@@ -126,13 +128,13 @@
                                     Visibility="{x:Bind SecondaryArtistVisibility}" AutomationProperties.Name="{x:Bind SecondaryProfileAutomationName, Mode=OneWay}"
                                     ToolTipService.ToolTip="{x:Bind SecondaryProfileAutomationName, Mode=OneWay}">
                                     <PersonPicture Width="24" Height="24" DisplayName="{x:Bind SecondaryArtistName}"
-                                        ProfilePicture="{x:Bind SecondaryArtistProfileImage}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                        ProfilePicture="{x:Bind SecondaryContributor.ProfileImage, Mode=OneWay}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                 </controls:FeatureButton>
                                 <controls:FeatureButton FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Style="{StaticResource ProfileHitTarget}" Click="Profile_Click" Tag="{x:Bind PrimaryContributor}"
                                     Visibility="{x:Bind PrimaryArtistVisibility}" AutomationProperties.Name="{x:Bind PrimaryProfileAutomationName, Mode=OneWay}"
                                     ToolTipService.ToolTip="{x:Bind PrimaryProfileAutomationName, Mode=OneWay}">
                                     <PersonPicture Width="24" Height="24" DisplayName="{x:Bind PrimaryArtistName}"
-                                        ProfilePicture="{x:Bind ArtistProfileImage}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                        ProfilePicture="{x:Bind PrimaryContributor.ProfileImage, Mode=OneWay}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                 </controls:FeatureButton>
                             </StackPanel>
                         </Grid>
@@ -164,7 +166,7 @@
                                 Tag="{x:Bind PrimaryContributor}" Visibility="{x:Bind PrimaryArtistVisibility}"
                                 AutomationProperties.Name="{x:Bind PrimaryProfileAutomationName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind PrimaryProfileAutomationName, Mode=OneWay}">
                                 <PersonPicture Width="20" Height="20" DisplayName="{x:Bind PrimaryArtistName}"
-                                    ProfilePicture="{x:Bind ArtistProfileImage}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                    ProfilePicture="{x:Bind PrimaryContributor.ProfileImage, Mode=OneWay}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                             </controls:FeatureButton>
                         </Grid>
                         <Grid Grid.Row="2" ColumnSpacing="8" IsHitTestVisible="False">
@@ -192,7 +194,7 @@
     </UserControl.Resources>
     <ScrollViewer x:Name="RailScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
         VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" ZoomMode="Disabled"
-        SizeChanged="Rail_SizeChanged" ViewChanging="Rail_ViewChanging">
+        SizeChanged="Rail_SizeChanged" ViewChanging="Rail_ViewChanging" XYFocusKeyboardNavigation="Enabled">
         <ItemsRepeater x:Name="MusicItems" ItemsSource="{x:Bind ItemsSource, Mode=OneWay}"
             ItemTemplate="{StaticResource MusicCard}" HorizontalCacheLength="0.5" VerticalCacheLength="0"
             ElementPrepared="Music_Prepared" ElementClearing="Music_Clearing">

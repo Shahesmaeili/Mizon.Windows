@@ -8,6 +8,8 @@ using Mizon.Windows.Controls;
 using Mizon.Windows.ViewModels.Items;
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.UI.ViewManagement;
 
 namespace Mizon.Windows.UserControls;
@@ -23,7 +25,10 @@ public sealed partial class MusicDiscoveryRail : UserControl
     public static readonly DependencyProperty IsCompactProperty = DependencyProperty.Register(
         nameof(IsCompact), typeof(bool), typeof(MusicDiscoveryRail), new PropertyMetadata(false, PresentationChanged));
 
+    private static readonly SemaphoreSlim ArtworkSlots = new(3, 3);
     private readonly HashSet<DiscoveryCardSurface> _realized = [];
+    private readonly Dictionary<DiscoveryCardSurface, CancellationTokenSource> _artworkRequests = [];
+    internal Func<DiscoveryMusicItemViewModel, CancellationToken, Task>? ArtworkLoader { get; set; }
     private ProfilePreviewPopup? _profilePopup;
     private DiscoveryMusicItemViewModel? _profileMusic;
     private static readonly UISettings Settings = new();
@@ -70,6 +75,7 @@ public sealed partial class MusicDiscoveryRail : UserControl
         if (!rail._initialized) return;
         rail.CloseProfile();
         rail.ResetInteraction();
+        rail.CancelArtworkRequests();
         rail.Bindings.Update();
         rail._lastWheel = 0;
     }
@@ -82,6 +88,7 @@ public sealed partial class MusicDiscoveryRail : UserControl
         RailScroll.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Rail_Wheel), true);
         UpdateCardWidth(RailScroll.ActualWidth);
         ResetInteraction();
+        foreach (var card in _realized) RequestArtwork(card, MusicItems.GetElementIndex(card));
     }
 
     private void Rail_Unloaded(object sender, RoutedEventArgs args)
@@ -90,6 +97,7 @@ public sealed partial class MusicDiscoveryRail : UserControl
         _loaded = false;
         Bindings.StopTracking();
         RailScroll.RemoveHandler(PointerWheelChangedEvent, new PointerEventHandler(Rail_Wheel));
+        CancelArtworkRequests();
         DisposeProfilePopup();
         ResetInteraction();
         _lastWheel = 0;
@@ -101,14 +109,59 @@ public sealed partial class MusicDiscoveryRail : UserControl
         _realized.Add(button);
         button.Width = _cardWidth;
         button.ResetInteraction();
+        RequestArtwork(button, args.Index);
     }
 
     private void Music_Clearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
         if (args.Element is not DiscoveryCardSurface button) return;
+        if (_artworkRequests.Remove(button, out var request)) request.Cancel();
         if (ReferenceEquals(button.Tag, _profileMusic)) CloseProfile();
         button.ResetInteraction();
         _realized.Remove(button);
+    }
+
+    private void RequestArtwork(DiscoveryCardSurface card, int index)
+    {
+        if (!_loaded || ArtworkLoader is not { } load || ItemsSource is not { } items ||
+            (uint)index >= (uint)items.Count || _artworkRequests.ContainsKey(card)) return;
+        var item = items[index];
+        if ((item.CoverImage is not null || !item.CoverMediaPublicId.HasValue) &&
+            (item.PrimaryContributor is not { ProfileMediaPublicId: not null, ProfileImage: null }) &&
+            (item.SecondaryContributor is not { ProfileMediaPublicId: not null, ProfileImage: null })) return;
+        var request = new CancellationTokenSource();
+        _artworkRequests.Add(card, request);
+        _ = LoadArtworkAsync(card, item, load, request);
+    }
+
+    private async Task LoadArtworkAsync(DiscoveryCardSurface card, DiscoveryMusicItemViewModel item,
+        Func<DiscoveryMusicItemViewModel, CancellationToken, Task> load, CancellationTokenSource request)
+    {
+        var acquired = false;
+        try
+        {
+            await ArtworkSlots.WaitAsync(request.Token);
+            acquired = true;
+            await load(item, request.Token);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception error) { AppLog.Error("Discovery artwork request failed.", error); }
+        finally
+        {
+            if (acquired) ArtworkSlots.Release();
+            if (_artworkRequests.TryGetValue(card, out var active) && ReferenceEquals(active, request))
+                _artworkRequests.Remove(card);
+            request.Dispose();
+        }
+    }
+
+    private void CancelArtworkRequests()
+    {
+        if (_artworkRequests.Count == 0) return;
+        // A canceled waiter can resume before the next layout. Detach first.
+        var canceled = new List<CancellationTokenSource>(_artworkRequests.Values);
+        _artworkRequests.Clear();
+        foreach (var request in canceled) request.Cancel();
     }
 
     public void ResetInteraction(bool animate = false)

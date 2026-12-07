@@ -13,6 +13,7 @@
                 <ResourceDictionary Source="Themes/AuthColors.xaml"/>
                 <ResourceDictionary Source="Themes/AuthControls.xaml"/>
                 <ResourceDictionary Source="Themes/DiscoveryWidgetStyles.xaml"/>
+                <ResourceDictionary Source="Themes/TrackSegmentStyles.xaml"/>
                 <!-- Other merged dictionaries here -->
 
 
