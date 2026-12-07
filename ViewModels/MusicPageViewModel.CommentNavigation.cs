@@ -35,9 +35,7 @@ public partial class MusicPageViewModel
     {
         if (commentPublicId == Guid.Empty || !IsCurrentMusicLoad(musicPublicId, token)) return false;
         ClearFocusedMusicComment();
-        IsAlbumDetailsSelected = false;
-        IsContributorDetailsSelected = false;
-        IsCommentsDetailsSelected = true;
+        SetDetailsSection(DetailsSection.Comments);
         return await LoadMusicDiscussionAsync(null, DiscussionSort, append: false, commentPublicId, token);
     }
 
@@ -52,9 +50,7 @@ public partial class MusicPageViewModel
         var token = linked.Token;
         token.ThrowIfCancellationRequested();
         _discussionLoad = linked;
-        IsAlbumDetailsSelected = false;
-        IsContributorDetailsSelected = false;
-        IsCommentsDetailsSelected = true;
+        SetDetailsSection(DetailsSection.Comments);
         var version = ++_commentDetailsRequestVersion;
         DiscussionLoading = true;
         DiscussionLoadFailed = DiscussionEmpty = false;

@@ -13,10 +13,11 @@ internal sealed class TrackInsightLoad<T> where T : class
     internal bool IsLoading => _pending is not null;
     internal bool HasFailed { get; private set; }
 
-    internal async Task ReadAsync(Func<CancellationToken, ValueTask<T?>> read, Action changed, Action<Exception> failed)
+    internal async Task ReadAsync(Func<CancellationToken, ValueTask<T?>> read, Action changed, Action<Exception> failed, CancellationToken cancellationToken = default)
     {
         Reset();
-        using var request = new CancellationTokenSource();
+        using var request = cancellationToken.CanBeCanceled
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : new CancellationTokenSource();
         _pending = request;
         changed();
         try

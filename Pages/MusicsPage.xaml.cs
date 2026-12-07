@@ -107,6 +107,7 @@ namespace Mizon.Windows.Pages
             var started = System.Diagnostics.Stopwatch.GetTimestamp();
             ViewModel = ((App)App.Current).Services.GetRequiredService<MusicPageViewModel>();
             InitializeComponent();
+            RelatedTracksRail.ArtworkLoader = ViewModel.LoadRelatedArtworkAsync;
             DataContext = ViewModel;
             System.Diagnostics.Debug.WriteLine($"[MusicNavigation] Page construction: {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F1} ms");
         }
@@ -301,34 +302,6 @@ namespace Mizon.Windows.Pages
             }
         }
 
-        private async void DetailsTab_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
-        {
-            if (!_pageActive || ViewModel.CurrentMusicPublicId != MusicPublicId) return;
-            try
-            {
-                if (sender.SelectedItem == AlbumDetailsTab && !ViewModel.IsAlbumDetailsSelected)
-                {
-                    CancelCommentNavigation();
-                    CommentNavigationNotice.IsOpen = false;
-                    await ViewModel.SelectAlbumDetailsAsync();
-                }
-                else if (sender.SelectedItem == ContributorDetailsTab && !ViewModel.IsContributorDetailsSelected)
-                {
-                    CancelCommentNavigation();
-                    CommentNavigationNotice.IsOpen = false;
-                    await ViewModel.SelectContributorDetailsAsync();
-                }
-                else if (sender.SelectedItem == CommentsDetailsTab && !ViewModel.IsCommentsDetailsSelected)
-                {
-                    CancelCommentNavigation();
-                    CommentNavigationNotice.IsOpen = false;
-                    await ViewModel.SelectCommentsDetailsAsync();
-                }
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception error) { AppLog.Error("Music details tab could not be loaded.", error); }
-        }
-
         private void ContributorProfile_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button { Tag: Guid id } button)
@@ -342,17 +315,6 @@ namespace Mizon.Windows.Pages
                 return false;
             ViewModel.NavigationService.OpenPersonProfile(id, portrait);
             return true;
-        }
-
-        private void MusicDetailsMusicCard_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is not Button { Tag: MusicDetailsMusicItemViewModel music })
-                return;
-
-            ViewModel.NavigationService.InternalNavigate(typeof(MusicsPage), new()
-            {
-                [PageConstants.MUSIC_ID] = music.PublicId
-            });
         }
 
         private async void MusicPlaylistCheckBox_Click(object sender, RoutedEventArgs e)

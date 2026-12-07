@@ -48,6 +48,10 @@ and whether the add preview is open. The track details control grant accepts
 one `trackStory` value to open a loaded story by public ID, close the story
 surface, retry a failed list, or show the existing add preview. Opening a
 story uses the normal viewer and can record a view. The preview has no upload action.
+Track details also reports the selected album, artists or comments section,
+album availability and up to 30 track IDs from the visible rail. The
+`trackRelated` control selects a section, retries its failed read or opens an
+ID already loaded in that rail. It uses the same actions as the on-screen tabs.
 Wear, charging and case updates come from the selected Galaxy Buds' live
 notification session. The case percentage carries a last-known flag when
 the latest status has no case reading. Opening and closing the picker preserve

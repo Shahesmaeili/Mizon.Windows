@@ -1,6 +1,14 @@
 # Windows handoff
 
-Updated: 2026-12-05. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+Updated: 2026-12-07. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+
+## Track details discovery rails
+
+Album and singer sections reuse the music home's discovery rail. The
+staged artwork loader is bounded and owned by the active rail. Details
+tabs and the view history use the same radio styles. Deep-linked comments
+continue to select the discussion section. Remixes stay hidden pending the
+database relationship and backend endpoint.
 
 ## AirPods USB/IP playback evaluation
 

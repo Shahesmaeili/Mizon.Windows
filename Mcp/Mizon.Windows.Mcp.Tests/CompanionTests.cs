@@ -72,7 +72,7 @@ internal static class CompanionTests
         var detailsActions = detailsTool.InputSchema.GetProperty("oneOf").EnumerateArray()
             .Select(rule => rule.GetProperty("required")[0].GetString()).ToHashSet();
         Check.That(detailsActions.SetEquals(["repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction",
-            "contributorPublicId", "insightPanel", "insightPeriod", "trackStory"]),
+            "contributorPublicId", "insightPanel", "insightPeriod", "trackStory", "trackRelated"]),
             "Track details advertises only the supported mutually exclusive actions.");
         var periods = detailsTool.InputSchema.GetProperty("properties").GetProperty("insightPeriod").GetProperty("enum")
             .EnumerateArray().Select(value => value.GetString());
