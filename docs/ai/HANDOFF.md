@@ -18,8 +18,19 @@ of generic navigation and uses the same snapshot and route validation.
 `Common/ImageReveal` is the default for `Image` and `PersonPicture` in the
 Windows app. The taskbar companion uses it for the profile photo. Apply the
 same behavior to a dedicated image-only surface when using an `ImageBrush`.
-It starts a 190 ms Composition fade on decode, honors Windows animation
-preferences and avoids replaying the same decoded source when a view reattaches.
+The fade begins on the next dispatcher turn, after WinUI finishes the image
+and layout callback. It uses an independent opacity storyboard for 190 ms,
+honors Windows animation preferences and avoids replaying the same decoded
+source when a view reattaches. Replacing the source or unloading the target
+cancels the queued reveal and releases any active storyboard.
+
+The previous implementation started the native element animation inside the
+image and binding callbacks. WinUI reported a native 0xC000027B after opening
+track details. An isolated Windows App SDK 2.7.1 probe linked to the old code
+reproduced that fail-fast. The fixed source passed 183 offscreen assertions,
+including 30 image replacements and ten detach/reattach cycles for images,
+portraits, brush artwork and covers with their own handoff.
+
 Keep the existing cache and fallback path. Connected-animation layers and the
 hero crossfade own their presentation and must not also run the implicit effect.
 The bundled emoji atlas already displays decoded tiles as part of binding.
