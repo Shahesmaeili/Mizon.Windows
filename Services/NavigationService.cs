@@ -134,9 +134,10 @@ public class NavigationService
         }
 
         var transition = pageType == typeof(MusicsPage) ? MusicCoverTransition.Prepare(coverSource, coverPreview) : null;
+        if (pageType == typeof(MusicsPage) && parameter is not null) parameter = new(parameter);
         if (transition is not null)
         {
-            parameter = parameter is null ? new() : new(parameter);
+            parameter ??= new();
             parameter[MusicCoverTransition.ParameterKey] = transition;
         }
         try

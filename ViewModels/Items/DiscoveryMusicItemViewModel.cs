@@ -71,8 +71,9 @@ public sealed partial class DiscoveryMusicItemViewModel : ViewModelBase
         }
     }
 
-    internal void SetCoverImage(ImageSource image)
+    internal void SetCoverImage(ImageSource image, string? cachePath = null)
     {
+        if (cachePath is not null) SetField(ref _coverImagePath, cachePath, nameof(CoverImagePath));
         CoverImage = image;
         OnPropertyChanged(nameof(CoverImage));
     }

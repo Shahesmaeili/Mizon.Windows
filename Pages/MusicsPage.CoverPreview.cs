@@ -208,11 +208,11 @@ public sealed partial class MusicsPage
         ApplyCoverPose(CoverPreviewPose.AtRest);
     }
 
-    private void RestoreCoverFocus()
+    private void RestoreCoverFocus(bool suppressScroll = false)
     {
         var restoreScroll = DetailsScroller.BringIntoViewOnFocusChange;
-        var coverVisible = CoverButton.IsLoaded && CoverPreviewPose.IsVisible(BoundsInPage(CoverButton), DetailViewport());
-        if (coverVisible) DetailsScroller.BringIntoViewOnFocusChange = false;
+        if (suppressScroll || (CoverButton.IsLoaded && CoverPreviewPose.IsVisible(BoundsInPage(CoverButton), DetailViewport())))
+            DetailsScroller.BringIntoViewOnFocusChange = false;
         try { CoverButton.Focus(FocusState.Programmatic); }
         finally { DetailsScroller.BringIntoViewOnFocusChange = restoreScroll; }
     }

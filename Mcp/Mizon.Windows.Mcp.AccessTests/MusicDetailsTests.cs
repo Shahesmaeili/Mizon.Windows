@@ -38,6 +38,7 @@ internal static partial class Program
         ViewChartBucketSelection();
         await IndependentInsightReadsAsync();
         await TrackStoryActionHonorsCancellationAsync();
+        await RelatedTrackStateFollowsSelectionAsync();
         var path = Path.Combine(StorageRoot, "music-details", "grants.dat");
         var proof = Proof();
         var open = new McpRequest { Operation = "set_music_details", MusicDetails = new() { CoverOpen = true } };
@@ -196,8 +197,9 @@ internal static partial class Program
                 (await peer.Call(retryStories)).Code == "story_unavailable", "Only a failed rail can be retried");
             Assert((await peer.Call(showArtists)) is { Success: true, MusicDetails: null } &&
                 host.MusicDetailsPage.ReadState().Related?.Section == "artists" &&
-                (await peer.Call(openRelated)) is { Success: true, MusicDetails: null },
-                "Control selects the rail and opens its known track without revealing a read snapshot");
+                (await peer.Call(openRelated)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.ReadState().MusicPublicId == SyntheticMusicDetails.RelatedId,
+                "Control switches the track on the existing page and redacts its new read snapshot");
             Assert((await peer.Call(openRelated with { MusicDetails = new() { TrackRelated = Guid.NewGuid().ToString("D") } })).Code == "related_unavailable" &&
                 (await peer.Call(showArtists with { MusicDetails = new() { TrackRelated = "remixes" } })).Code == "invalid_arguments" &&
                 (await peer.Call(showArtists with { MusicDetails = showArtists.MusicDetails! with { TrackStory = "closed" } })).Code == "invalid_arguments",
@@ -480,6 +482,34 @@ internal static partial class Program
             "A canceled track story command cannot open a viewer or record a view");
     }
 
+    private static async Task RelatedTrackStateFollowsSelectionAsync()
+    {
+        var page = new SyntheticMusicDetails();
+        var original = page.ReadState().MusicPublicId;
+        var service = new McpMusicDetailsService(() => page.Active ? page : null);
+        var command = new McpRequest
+        {
+            Operation = "set_music_details",
+            MusicDetails = new() { TrackRelated = SyntheticMusicDetails.RelatedId.ToString("D") }
+        };
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var canceled = false;
+        try { await service.ExecuteAsync(command, cancellation.Token); }
+        catch (OperationCanceledException) { canceled = true; }
+        Assert(canceled && page.ReadState().MusicPublicId == original,
+            "A canceled related-track action leaves the existing track selected");
+
+        var applied = await service.ExecuteAsync(command, default);
+        Assert(applied.Success && applied.MusicDetails?.MusicPublicId == SyntheticMusicDetails.RelatedId &&
+            service.Execute(new() { Operation = "get_music_details" }, default).MusicDetails?.MusicPublicId == SyntheticMusicDetails.RelatedId,
+            "Both related-track readback and subsequent reads identify the newly selected track on the same page");
+
+        page.Active = false;
+        Assert((await service.ExecuteAsync(command, default)).Code == "page_unavailable",
+            "A related-track action cannot reopen details after its surface has closed");
+    }
+
     private sealed class SyntheticMusicDetails : IMcpMusicDetailsPage
     {
         internal static readonly Guid StoryId = Guid.NewGuid();
@@ -493,7 +523,7 @@ internal static partial class Program
         private string _period = "monthly";
         private string? _insightPanel;
         public static readonly Guid CommentId = Guid.NewGuid();
-        private readonly Guid _id = Guid.NewGuid();
+        private Guid _id = Guid.NewGuid();
         public bool Active { get; set; } = true;
         public bool HasCover { get; set; }
         public string Language { get; set; } = "fa-IR";
@@ -579,7 +609,9 @@ internal static partial class Program
                 _related = action;
                 return Task.FromResult(true);
             }
-            return Task.FromResult(action == RelatedId.ToString("D"));
+            if (action != RelatedId.ToString("D")) return Task.FromResult(false);
+            _id = RelatedId;
+            return Task.FromResult(true);
         }
 
         public Task<bool> ApplyTrackStoryAsync(string action, CancellationToken token)

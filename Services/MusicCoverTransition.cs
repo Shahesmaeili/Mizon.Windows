@@ -18,15 +18,19 @@ internal sealed class MusicCoverTransition : IDisposable
     internal ConnectedAnimation Animation { get; }
     internal ImageSource? Preview { get; private set; }
     private Task<ImageSource?>? _preparedPreview;
+    private readonly string? _previewFilePath;
 
-    private MusicCoverTransition(ConnectedAnimation animation, ImageSource preview, Task<ImageSource?>? preparedPreview)
+    private MusicCoverTransition(ConnectedAnimation animation, ImageSource preview, Task<ImageSource?>? preparedPreview,
+        string? previewFilePath)
     {
         Animation = animation;
         Preview = preview;
         _preparedPreview = preparedPreview;
+        _previewFilePath = previewFilePath;
     }
 
-    internal static MusicCoverTransition? Prepare(Image? source, Task<ImageSource?>? preparedPreview = null)
+    internal static MusicCoverTransition? Prepare(Image? source, Task<ImageSource?>? preparedPreview = null,
+        string? previewFilePath = null)
     {
         if (source is not { IsLoaded: true, Source: { } preview } || source.ActualWidth <= 0 || source.ActualHeight <= 0
             || !new UISettings().AnimationsEnabled) return null;
@@ -36,7 +40,7 @@ internal sealed class MusicCoverTransition : IDisposable
             var animation = ConnectedAnimationService.GetForCurrentView()
                 .PrepareToAnimate($"MusicCover-{Guid.NewGuid():N}", source);
             // Use WinUI's default gravity/duration; Direct forces a short 150 ms trip.
-            return new(animation, preview, preparedPreview);
+            return new(animation, preview, preparedPreview, previewFilePath);
         }
         catch (Exception error)
         {
@@ -56,6 +60,9 @@ internal sealed class MusicCoverTransition : IDisposable
             var image = await prepared.WaitAsync(cancellationToken);
             if (image is not null) return image;
         }
+        if (!string.IsNullOrEmpty(_previewFilePath) && preview is BitmapSource { } thumbnail)
+            return thumbnail.PixelWidth >= decodePixelWidth ? thumbnail
+                : await ImageSourceFactory.LoadNavigationCoverAsync(_previewFilePath, decodePixelWidth, cancellationToken);
         if (preview is BitmapImage { UriSource: { IsFile: true } uri })
         {
             // The list bitmap is intentionally a thumbnail. Decode only the selected

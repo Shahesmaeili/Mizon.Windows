@@ -164,22 +164,22 @@ public partial class MusicPageViewModel
     internal async Task LoadRelatedArtworkAsync(DiscoveryMusicItemViewModel item, CancellationToken token)
     {
         if (item.CoverImage is null && item.CoverMediaPublicId is Guid cover)
-            await LoadAsync(cover, item.CoverDecodeWidth, image => item.SetCoverImage(image));
+            await LoadAsync(cover, item.CoverDecodeWidth, image => item.SetCoverImage(image.Image, image.Path));
         // The rail renders only two individual avatars. The model still keeps the complete credit list.
         for (var index = 0; index < Math.Min(item.Contributors.Count, 2); index++)
         {
             var person = item.Contributors[index];
             if (person.ProfileImage is null && person.ProfileMediaPublicId is Guid avatar)
-                await LoadAsync(avatar, 72, person.SetProfileImage);
+                await LoadAsync(avatar, 72, image => person.SetProfileImage(image.Image));
         }
 
-        async Task LoadAsync(Guid media, int pixels, Action<Microsoft.UI.Xaml.Media.ImageSource> apply)
+        async Task LoadAsync(Guid media, int pixels, Action<ProfileImageLoader.Result> apply)
         {
             try
             {
                 var image = await ProfileImageLoader.LoadAsync(MizonApi, _mediaDownloader, media, token, pixels);
                 token.ThrowIfCancellationRequested();
-                apply(image.Image);
+                apply(image);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception error) { AppLog.Error("Related track artwork is unavailable.", error); }

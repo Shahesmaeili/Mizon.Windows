@@ -303,10 +303,14 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
 
     private void NavigationChanged(object? sender, NavigationChangedEventArgs args)
     {
-        if (_queueNavigation || !args.IsEnteringPage || args.ToPageType != typeof(MusicsPage) || _session is not { } session) return;
-        if (args.Parameter?.TryGetValue(PageConstants.MUSIC_ID, out var value) == true
-            && Guid.TryParse(value?.ToString(), out var musicId) && musicId == session.CurrentMusic) return;
-        Cancel();
+        if (_queueNavigation || !args.IsEnteringPage || args.ToPageType != typeof(MusicsPage)) return;
+        TrackDisplayed(args.Parameter?.TryGetValue(PageConstants.MUSIC_ID, out var value) == true
+            && Guid.TryParse(value?.ToString(), out var musicId) ? musicId : Guid.Empty);
+    }
+
+    internal void TrackDisplayed(Guid musicId)
+    {
+        if (_session is { } session && musicId != session.CurrentMusic) Cancel();
     }
 
     private void MainNavigationChanged(object? sender, NavigationChangedEventArgs args)
