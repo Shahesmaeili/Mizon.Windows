@@ -129,6 +129,8 @@
   <data name="ShowAllComments" xml:space="preserve"><value>Show all comments</value></data>
   <data name="SelectedCommentUnavailable" xml:space="preserve"><value>This comment is no longer available or could not be loaded.</value></data>
   <data name="SelectedCommentRetry" xml:space="preserve"><value>Could not open the comment. Try again.</value></data>
+  <data name="CommentParentThread" xml:space="preserve"><value>Back one thread level</value></data>
+  <data name="CommentsLoading" xml:space="preserve"><value>Loading comments</value></data>
   <data name="CommentsRetry" xml:space="preserve"><value>Could not load comments. Try again.</value></data>
   <data name="SelectedCommentOpened" xml:space="preserve"><value>The selected comment is open.</value></data>
   <data name="CommentBy" xml:space="preserve"><value>Comment from {0}: {1}</value></data>

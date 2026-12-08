@@ -16,6 +16,7 @@
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -50,7 +51,7 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Border x:Name="SelectionFill" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            <Border x:Name="SelectionFill" Background="{TemplateBinding Background}"
                                     CornerRadius="5" Opacity="0" IsHitTestVisible="False"/>
                             <Border x:Name="InteractionTint" CornerRadius="5" IsHitTestVisible="False"/>
                             <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}"

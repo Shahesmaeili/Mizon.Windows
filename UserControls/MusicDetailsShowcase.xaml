@@ -165,14 +165,17 @@
                   Margin="1,0,5,0" VerticalAlignment="Center" Style="{StaticResource TrackSegmentGroupStyle}"
                   XYFocusKeyboardNavigation="Enabled" FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
                   AutomationProperties.Name="{x:Bind Text('ViewsPeriod', Localization.Revision), Mode=OneWay}">
-                <RadioButton x:Name="DailyViewsButton" Tag="daily" Checked="Period_Checked"
-                             Style="{StaticResource TrackSegmentButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                <Canvas Grid.RowSpan="3" FlowDirection="LeftToRight" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                    <controls:TrackSegmentIndicator x:Name="ViewPeriodSelection" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
+                </Canvas>
+                <RadioButton x:Name="DailyViewsButton" Tag="daily" Checked="Period_Checked" SizeChanged="PeriodButton_SizeChanged"
+                             Style="{StaticResource TrackSegmentButtonStyle}" Background="Transparent" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                              Content="{x:Bind Text('ViewsDaily', Localization.Revision), Mode=OneWay}"/>
-                <RadioButton x:Name="MonthlyViewsButton" Grid.Row="1" Tag="monthly" IsChecked="True" Checked="Period_Checked"
-                             Style="{StaticResource TrackSegmentButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                <RadioButton x:Name="MonthlyViewsButton" Grid.Row="1" Tag="monthly" IsChecked="True" Checked="Period_Checked" SizeChanged="PeriodButton_SizeChanged"
+                             Style="{StaticResource TrackSegmentButtonStyle}" Background="Transparent" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                              Content="{x:Bind Text('ViewsMonthly', Localization.Revision), Mode=OneWay}"/>
-                <RadioButton x:Name="YearlyViewsButton" Grid.Row="2" Tag="yearly" Checked="Period_Checked"
-                             Style="{StaticResource TrackSegmentButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                <RadioButton x:Name="YearlyViewsButton" Grid.Row="2" Tag="yearly" Checked="Period_Checked" SizeChanged="PeriodButton_SizeChanged"
+                             Style="{StaticResource TrackSegmentButtonStyle}" Background="Transparent" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                              Content="{x:Bind Text('ViewsYearly', Localization.Revision), Mode=OneWay}"/>
             </Grid>
             <Button Grid.Column="3" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"

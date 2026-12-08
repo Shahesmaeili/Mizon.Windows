@@ -51,7 +51,9 @@ story uses the normal viewer and can record a view. The preview has no upload ac
 Track details also reports the selected album, artists or comments section,
 album availability and up to 30 track IDs from the visible rail. The
 `trackRelated` control selects a section, retries its failed read or opens an
-ID already loaded in that rail. Opening a track updates the current details
+ID already loaded in that rail. Retry operates on the failed tab, including
+the comments tab. Discussion control also accepts `up` to return one level
+from the current reply thread. Opening a track updates the current details
 surface and keeps one navigation entry. It uses the same action as the
 on-screen cards. With track read permission the response identifies the
 newly selected track and its loading state.

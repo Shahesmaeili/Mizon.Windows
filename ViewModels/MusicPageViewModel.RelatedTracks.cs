@@ -26,7 +26,7 @@ public partial class MusicPageViewModel
     public IReadOnlyList<DiscoveryMusicItemViewModel>? RelatedTracks => RelatedLoad?.Result;
     public bool RelatedLoading => RelatedLoad?.IsLoading == true;
     public bool RelatedFailed => RelatedLoad?.HasFailed == true;
-    public bool ShowRelatedStatus => RelatedLoad is { Result: null or { Length: 0 } };
+    public bool ShowRelatedStatus => RelatedLoad is { IsLoading: false, Result: null or { Length: 0 } };
 
     internal string? SelectedDetailsSection => _detailsSection switch
     {
@@ -54,6 +54,7 @@ public partial class MusicPageViewModel
         OnPropertyChanged(nameof(IsCommentsDetailsSelected));
         OnPropertyChanged(nameof(IsRelatedSectionSelected));
         NotifyRelatedState();
+        OnPropertyChanged(nameof(SelectedDetailsSection));
     }
 
     private void ResetRelatedSections()
@@ -95,8 +96,16 @@ public partial class MusicPageViewModel
         return await LoadSelectedRelatedTracksAsync(token);
     }
 
-    internal Task<bool> RetryRelatedTracksAsync(CancellationToken token = default) =>
-        RelatedLoad is { HasFailed: true } ? LoadSelectedRelatedTracksAsync(token) : Task.FromResult(false);
+    internal Task<bool> RetrySelectedDetailsSectionAsync(CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (IsCommentsDetailsSelected)
+            return DiscussionLoadFailed && !DiscussionLoading
+                ? LoadMusicDiscussionAsync(DiscussionParentId, DiscussionSort, _failedDiscussionAppend, cancellationToken: token)
+                : Task.FromResult(false);
+
+        return RelatedLoad is { HasFailed: true } ? LoadSelectedRelatedTracksAsync(token) : Task.FromResult(false);
+    }
 
     private async Task<bool> LoadSelectedRelatedTracksAsync(CancellationToken token)
     {

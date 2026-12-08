@@ -449,6 +449,8 @@ namespace Mizon.Windows.Pages
             RefreshTrackDownloadButton();
             AttachWaveformMotion();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+            ViewModel.MusicDetailsComments.CollectionChanged += DiscussionRows_Changed;
+            QueueDetailsTabPresentation();
             Localization.PropertyChanged -= TrackDetailsLanguageChanged;
             Localization.PropertyChanged += TrackDetailsLanguageChanged;
             ObserveSelectedAudioOutput();
@@ -482,6 +484,9 @@ namespace Mizon.Windows.Pages
             CancelCommentNavigation();
             ViewModel.CancelDiscussionLoad();
             ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            ViewModel.MusicDetailsComments.CollectionChanged -= DiscussionRows_Changed;
+            ResetDetailsTabPresentation();
+            StopDiscussionPortraitLoads();
             _waveformAnimations.AnimationsEnabledChanged -= WaveformMotionChanged;
             ViewModel.SetWaveformProgressMotion(false);
             ViewModel.ClearWaveformHover();
@@ -500,7 +505,9 @@ namespace Mizon.Windows.Pages
 
         private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(ViewModel.DiscussionSort))
+            if (e.PropertyName is nameof(ViewModel.SelectedDetailsSection) or nameof(ViewModel.RelatedLoading) or nameof(ViewModel.DiscussionLoading))
+                QueueDetailsTabPresentation();
+            else if (e.PropertyName == nameof(ViewModel.DiscussionSort))
                 SyncDiscussionSort();
             else if (e.PropertyName == nameof(ViewModel.ServerWaveformIntensity))
                 CreateOrUpdateSpringAnimation(ViewModel.ServerWaveformIntensity);
@@ -591,7 +598,8 @@ namespace Mizon.Windows.Pages
             if (ViewModel.IsCommentsDetailsSelected && ViewModel.DiscussionHasSelection)
             {
                 e.Handled = true;
-                ShowAllMusicComments_Click(this, e);
+                if (ViewModel.DiscussionIsThread) ParentDiscussion_Click(this, e);
+                else ShowAllMusicComments_Click(this, e);
                 return;
             }
             if (gamepadBack && Frame?.CanGoBack == true)
