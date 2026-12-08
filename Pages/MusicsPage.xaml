@@ -878,9 +878,10 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled">
+                    <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled"
+                                  HorizontalContentAlignment="Stretch">
                         <Grid Style="{StaticResource TrackSegmentGroupStyle}" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="2"
-                              HorizontalAlignment="Left" FlowDirection="LeftToRight" XYFocusKeyboardNavigation="Enabled">
+                              HorizontalAlignment="Center" FlowDirection="LeftToRight" XYFocusKeyboardNavigation="Enabled">
                             <RadioButton x:Name="AlbumDetailsTab" Tag="album" Checked="DetailsTab_Checked"
                                          Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
                                          FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
