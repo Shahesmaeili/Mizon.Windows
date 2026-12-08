@@ -108,17 +108,6 @@
 		</ItemGroup>
 	</Target>
 
-	<!-- Native publish outputs already include the app, native dependencies and symbols.
-	     Managed build outputs duplicate the IL payload and collide with the native PDB. -->
-	<Target Name="UseNativeAotPackageOutputs" BeforeTargets="GetPackagingOutputs"
-	        Condition="'$(PublishAot)' == 'true' And '$(IncludePublishItemsOutputGroup)' == 'true'">
-		<PropertyGroup>
-			<IncludeBuiltProjectOutputGroup>false</IncludeBuiltProjectOutputGroup>
-			<IncludeCopyLocalFilesOutputGroup>false</IncludeCopyLocalFilesOutputGroup>
-			<IncludeDebugSymbolsProjectOutputGroup>false</IncludeDebugSymbolsProjectOutputGroup>
-		</PropertyGroup>
-	</Target>
-
 	<Target Name="ReleaseMizonExplorerCommandHost" BeforeTargets="BuildExplorerCommands" Condition="'$(DesignTimeBuild)' != 'true' And '$(MizonCompanionRid)' == '$(NETCoreSdkPortableRuntimeIdentifier)' And '$(SkipMizonExplorerHostRelease)' != 'true'">
 		<Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\StopExplorerCommandHost.ps1&quot;" />
 	</Target>
@@ -160,6 +149,13 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
 		<UseWinRT>true</UseWinRT>
+	</PropertyGroup>
+	<!-- Native publish supplies the package binaries and PDB. The managed build
+	     and copy-local groups duplicate them when producing an AOT MSIX. -->
+	<PropertyGroup Condition="'$(PublishAot)' == 'true' Or '$(PublishProfile)' == 'win-arm64' Or '$(PublishProfile)' == 'win-arm64.pubxml'">
+		<IncludeBuiltProjectOutputGroup>false</IncludeBuiltProjectOutputGroup>
+		<IncludeCopyLocalFilesOutputGroup>false</IncludeCopyLocalFilesOutputGroup>
+		<IncludeDebugSymbolsProjectOutputGroup>false</IncludeDebugSymbolsProjectOutputGroup>
 	</PropertyGroup>
 	<ItemGroup>
 		<None Remove="Assets\Animation.gif" />
