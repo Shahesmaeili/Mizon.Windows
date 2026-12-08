@@ -45,6 +45,30 @@ $binding = (Get-PnpDeviceProperty -InstanceId $AdapterInstance -KeyName DEVPKEY_
 if ($physical.Status -ne 'OK' -or $binding -ne 'BTHUSB') { throw 'The selected physical Bluetooth adapter must be healthy on its original driver.' }
 $binary = Get-Item -LiteralPath $PublishedExecutable
 if ($binary.Name -ne 'Mizon.AirPods.Service.exe' -or $binary.PSIsContainer) { throw 'Select the published Mizon service executable.' }
+$architecture = $env:PROCESSOR_ARCHITEW6432
+if (!$architecture) { $architecture = $env:PROCESSOR_ARCHITECTURE }
+$expectedMachine = switch ($architecture) {
+    'AMD64' { 0x8664 }
+    'ARM64' { 0xAA64 }
+    default { throw 'The AirPods service requires x64 or ARM64 Windows.' }
+}
+$reader = [IO.BinaryReader]::new([IO.File]::OpenRead($binary.FullName))
+try {
+    if ($reader.BaseStream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5A4D) {
+        throw 'The selected executable is not a Windows PE file.'
+    }
+    $reader.BaseStream.Position = 60
+    $header = $reader.ReadInt32()
+    if ($header -lt 64 -or $header -gt $reader.BaseStream.Length - 6) {
+        throw 'The selected executable has an invalid PE header.'
+    }
+    $reader.BaseStream.Position = $header
+    if ($reader.ReadUInt32() -ne 0x00004550 -or $reader.ReadUInt16() -ne $expectedMachine) {
+        throw "Publish the AirPods service for the native $architecture architecture of this installation."
+    }
+} finally {
+    $reader.Dispose()
+}
 if (!$PSCmdlet.ShouldProcess($serviceName, 'Install the Mizon Bluetooth service and configure automatic startup')) { return }
 
 [IO.Directory]::CreateDirectory($installDirectory) | Out-Null

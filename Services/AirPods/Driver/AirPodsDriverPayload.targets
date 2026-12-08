@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup Condition="'$(MizonPrivateAirPodsSources)' != ''">
+    <_AirPodsDriverArchitecture Condition="'$(RuntimeIdentifier)' == 'win-arm64' Or ('$(RuntimeIdentifier)' == '' And '$(Platform)' == 'ARM64')">arm64</_AirPodsDriverArchitecture>
+    <_AirPodsDriverArchitecture Condition="'$(_AirPodsDriverArchitecture)' == '' And ('$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And '$(Platform)' == 'x64'))">x64</_AirPodsDriverArchitecture>
+    <_AirPodsDriverArchive>$(MSBuildThisFileDirectory)usbip-win2-0.9.8.1-$(_AirPodsDriverArchitecture).zip</_AirPodsDriverArchive>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_AirPodsDriverArchitecture)' != ''">
+    <EmbeddedResource Include="$(_AirPodsDriverArchive)" LogicalName="Mizon.AirPods.SignedController" />
+    <Content Include="$(MSBuildThisFileDirectory)LICENSE.txt" Link="LICENSE.usbip-win2.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="VerifyAirPodsDriverPayload" BeforeTargets="PrepareForBuild" Condition="'$(MizonPrivateAirPodsSources)' != ''">
+    <Error Condition="'$(_AirPodsDriverArchitecture)' == ''" Text="The AirPods radio requires an explicit x64 or ARM64 target." />
+    <Error Condition="!Exists('$(_AirPodsDriverArchive)')" Text="The signed $(_AirPodsDriverArchitecture) USB/IP payload is missing." />
+  </Target>
+</Project>

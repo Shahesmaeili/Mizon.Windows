@@ -2,7 +2,10 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <PublishAot>true</PublishAot>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -15,8 +18,5 @@
     <Compile Include="../Services/AirPods/AirPodsAapCommands.cs;../Services/AirPods/AirPodsServiceWire.cs;../Services/AirPods/AirPodsRadioBinding.cs;../Services/AirPods/AirPodsRadioRecovery.cs;../Services/AirPods/AirPodsRadioLease.cs;../Services/AirPods/AirPodsUsbIpController.cs" Link="Shared/%(Filename)%(Extension)" />
     <Compile Include="../Services/AirPods/Driver/*.cs;../Services/AirPods/Transport/AirPodsKernelImport.cs;../Services/AirPods/Transport/AirPodsRadioPackets.cs;../Services/AirPods/Transport/AirPodsPrivateIntegration.cs" Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
-  <ItemGroup Condition="'$(MizonPrivateAirPodsSources)' != ''">
-    <EmbeddedResource Include="../Services/AirPods/Driver/usbip-win2-0.9.8.1-x64.zip" LogicalName="Mizon.AirPods.SignedController" />
-    <None Include="../Services/AirPods/Driver/LICENSE.txt" Link="LICENSE.usbip-win2.txt" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
+  <Import Project="../Services/AirPods/Driver/AirPodsDriverPayload.targets" />
 </Project>

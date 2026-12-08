@@ -20,7 +20,7 @@ The enabled service requires the pinned private build inputs described in
 [the AirPods task note](../docs/ai/tasks/2026-12-04-windows-airpods.md).
 Prepare the sources outside the repository. The transport is based on GPL-3.0
 WPods source and this private executable is for local evaluation. The service
-uses the prebuilt Microsoft-signed USB/IP packages. It adds no C or C++ sources
+uses the prebuilt Microsoft-signed USB/IP packages for x64 and ARM64. It adds no C or C++ sources
 to Mizon. A build without the private inputs can exercise the pipe protocol
 but exits without starting a radio.
 
@@ -29,6 +29,12 @@ but exits without starting a radio.
 dotnet publish AirPodsService/Mizon.AirPods.Service.csproj -c Debug -r win-x64 -p:MizonPrivateAirPodsSources=<private-source-directory>
 & '<publish-directory>/Mizon.AirPods.Service.exe' --check
 ```
+
+On Windows on Arm, publish the service with -r win-arm64 -p:Platform=ARM64.
+The installer checks the native machine type before registering the service.
+The [ARM64 USB/IP 0.9.8.1 release archive](https://static.ossign.org/signed/usbip-win2/USBip-0.9.8.1-arm64-release-attestation-drivers.zip)
+contains signed filter and controller packages. ARM64 build support does
+not extend enrollment beyond the validated Intel USB hardware ID.
 
 The installer needs one Windows administrator confirmation. Before installation
 the selected adapter must be healthy on its original driver. An installed

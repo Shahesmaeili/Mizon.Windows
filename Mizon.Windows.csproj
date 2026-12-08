@@ -420,10 +420,7 @@
 	</ItemGroup>
   <Import Project="Build\TaskbarPreviewXaml.targets" />
   <Import Project="Services\AirPods\Transport\AirPodsPrivate.targets" />
-  <ItemGroup Condition="'$(MizonPrivateAirPodsSources)' != ''">
-    <EmbeddedResource Include="Services\AirPods\Driver\usbip-win2-0.9.8.1-x64.zip" LogicalName="Mizon.AirPods.SignedController" />
-    <Content Include="Services\AirPods\Driver\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+  <Import Project="Services\AirPods\Driver\AirPodsDriverPayload.targets" />
 	<Target Name="SelectDeferredWindowsAppSdkInitializers" BeforeTargets="BeforeCompile">
 		<PropertyGroup>
 			<DefineConstants Condition="'$(WindowsAppSdkBootstrapInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_BOOTSTRAP</DefineConstants>
