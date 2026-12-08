@@ -71,6 +71,8 @@ public sealed partial class FeatureArtwork : UserControl
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        ImageReveal.SetIsEnabled(_outgoing, false);
+        ImageReveal.SetIsEnabled(_image, false);
         _imageHost.Children.Add(_shadowMask);
         _imageHost.Children.Add(_outgoing);
         _imageHost.Children.Add(_image);
@@ -214,10 +216,11 @@ public sealed partial class FeatureArtwork : UserControl
                 if (_colorOrder.Count > 12) _colors.Remove(_colorOrder.Dequeue());
             }
             _reveal.Finish();
-            var duration = _settings.AnimationsEnabled && _image.Source is not null
-                ? TimeSpan.FromMilliseconds(Math.Clamp(TransitionDuration.TotalMilliseconds, 0, 1000))
-                : TimeSpan.Zero;
-            if (duration > TimeSpan.Zero)
+            var replacesArtwork = _image.Source is not null;
+            var duration = !_settings.AnimationsEnabled ? TimeSpan.Zero
+                : replacesArtwork ? TimeSpan.FromMilliseconds(Math.Clamp(TransitionDuration.TotalMilliseconds, 0, 1000))
+                : ImageReveal.Duration;
+            if (replacesArtwork && duration > TimeSpan.Zero)
             {
                 _outgoing.Stretch = _image.Stretch;
                 _outgoing.Source = _image.Source;
@@ -225,7 +228,7 @@ public sealed partial class FeatureArtwork : UserControl
             _image.Stretch = Stretch;
             _image.Source = image;
             UpdateAppearance();
-            _reveal.Start(TransitionDirection, duration);
+            _reveal.Start(TransitionDirection, duration, animateScale: replacesArtwork);
             ImagePresented?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

@@ -323,7 +323,12 @@ public sealed partial class PersonProfilePage : Page, IMcpPersonProfilePage
             if (avatar)
             {
                 if (_portraitEntrance is not null) _pendingAvatar = image;
-                else Avatar.ProfilePicture = image;
+                else
+                {
+                    var reveal = Avatar.ProfilePicture is null;
+                    Avatar.ProfilePicture = image;
+                    if (reveal) ImageReveal.Play(Avatar);
+                }
                 if (Cover.ImageSource is null) Cover.ImageSource = image;
             }
             else Cover.ImageSource = image;

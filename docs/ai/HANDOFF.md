@@ -13,6 +13,17 @@ select packaged icons and server routes must resolve to declared, read-only
 Mizon page destinations. The Explorer menu MCP permission is independent
 of generic navigation and uses the same snapshot and route validation.
 
+## Image loading in WinUI
+
+`Common/ImageReveal` is the default for `Image` and `PersonPicture` in the
+Windows app. The taskbar companion uses it for the profile photo. Apply the
+same behavior to a dedicated image-only surface when using an `ImageBrush`.
+It starts a 190 ms Composition fade on decode, honors Windows animation
+preferences and avoids replaying the same decoded source when a view reattaches.
+Keep the existing cache and fallback path. Connected-animation layers and the
+hero crossfade own their presentation and must not also run the implicit effect.
+The bundled emoji atlas already displays decoded tiles as part of binding.
+
 ## Native ARM64 — 2026-12-08
 
 The Windows app, taskbar profile host, taskbar preview DLL/host, MCP companion

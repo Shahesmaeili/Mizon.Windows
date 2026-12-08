@@ -46,9 +46,11 @@
                                 <ColumnDefinition x:Name="ModelColumn" Width="430" />
                             </Grid.ColumnDefinitions>
                             <Grid Grid.ColumnSpan="2" Grid.RowSpan="2" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                <Grid.Background>
-                                    <ImageBrush x:Name="Cover" Stretch="UniformToFill" Opacity=".86" AlignmentY="Center" />
-                                </Grid.Background>
+                                <Grid common:ImageReveal.IsEnabled="True">
+                                    <Grid.Background>
+                                        <ImageBrush x:Name="Cover" Stretch="UniformToFill" Opacity=".86" AlignmentY="Center" />
+                                    </Grid.Background>
+                                </Grid>
                                 <Rectangle>
                                     <Rectangle.Fill>
                                         <LinearGradientBrush StartPoint="0,0.38" EndPoint="1,0.38">
@@ -78,7 +80,7 @@
                                     <Border x:Name="AvatarFrame" Width="126" Height="126" Padding="5" CornerRadius="63"
                                             Background="#202C3F5F" BorderBrush="#78D8E6FC" BorderThickness="1"
                                             HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <PersonPicture x:Name="Avatar" Width="112" Height="112"
+                                        <PersonPicture x:Name="Avatar" Width="112" Height="112" common:ImageReveal.IsEnabled="False"
                                             AutomationProperties.Name="{x:Bind Localization.GetString('PersonProfile/Photo', Localization.Revision), Mode=OneWay}" />
                                     </Border>
                                     <TextBlock x:Name="ArtistName" Grid.Column="1" FontSize="54" FontWeight="Bold"

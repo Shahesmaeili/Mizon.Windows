@@ -12,9 +12,9 @@ internal sealed class HeroMediaReveal(FrameworkElement layer, Action? onFinished
 {
     private CompositionScopedBatch? _batch;
     private Visual? _visual;
-    private Vector3 _originalCenter;
+    private Vector3? _originalCenter;
 
-    public void Start(int direction, TimeSpan duration, FrameworkElement? bounds = null)
+    public void Start(int direction, TimeSpan duration, FrameworkElement? bounds = null, bool animateScale = true)
     {
         Finish();
         if (duration <= TimeSpan.Zero) return;
@@ -23,24 +23,31 @@ internal sealed class HeroMediaReveal(FrameworkElement layer, Action? onFinished
         // Keep the pivot, scale and opacity on that same visual.
         var visual = _visual = ElementCompositionPreview.GetElementVisual(layer);
         var compositor = visual.Compositor;
-        bounds ??= layer;
-        _originalCenter = visual.CenterPoint;
-        visual.CenterPoint = new((float)bounds.ActualWidth * (direction < 0 ? .78f : .22f),
-            (float)bounds.ActualHeight / 2, 0);
         using var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(.18f, .72f), Vector2.One);
         using var fade = compositor.CreateScalarKeyFrameAnimation();
         fade.Duration = duration;
         fade.InsertKeyFrame(0, 0);
-        fade.InsertKeyFrame(.72f, .96f, easing);
-        fade.InsertKeyFrame(1, 1);
-        using var drift = compositor.CreateVector3KeyFrameAnimation();
-        drift.Duration = duration;
-        drift.InsertKeyFrame(0, new Vector3(1.055f, 1.055f, 1));
-        drift.InsertKeyFrame(1, Vector3.One, easing);
+        if (animateScale)
+        {
+            fade.InsertKeyFrame(.72f, .96f, easing);
+            fade.InsertKeyFrame(1, 1);
+        }
+        else fade.InsertKeyFrame(1, 1, easing);
         _batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
         _batch.Completed += Completed;
         visual.StartAnimation(nameof(Visual.Opacity), fade);
-        visual.StartAnimation(nameof(Visual.Scale), drift);
+        if (animateScale)
+        {
+            bounds ??= layer;
+            _originalCenter = visual.CenterPoint;
+            visual.CenterPoint = new((float)bounds.ActualWidth * (direction < 0 ? .78f : .22f),
+                (float)bounds.ActualHeight / 2, 0);
+            using var drift = compositor.CreateVector3KeyFrameAnimation();
+            drift.Duration = duration;
+            drift.InsertKeyFrame(0, new Vector3(1.055f, 1.055f, 1));
+            drift.InsertKeyFrame(1, Vector3.One, easing);
+            visual.StartAnimation(nameof(Visual.Scale), drift);
+        }
         _batch.End();
     }
 
@@ -59,10 +66,14 @@ internal sealed class HeroMediaReveal(FrameworkElement layer, Action? onFinished
         {
             _visual = null;
             visual.StopAnimation(nameof(Visual.Opacity));
-            visual.StopAnimation(nameof(Visual.Scale));
             visual.Opacity = 1;
-            visual.Scale = Vector3.One;
-            visual.CenterPoint = _originalCenter;
+            if (_originalCenter is { } originalCenter)
+            {
+                visual.StopAnimation(nameof(Visual.Scale));
+                visual.Scale = Vector3.One;
+                visual.CenterPoint = originalCenter;
+                _originalCenter = null;
+            }
         }
         onFinished?.Invoke();
     }

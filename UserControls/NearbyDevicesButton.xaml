@@ -2,6 +2,7 @@
     x:Class="Mizon.Windows.UserControls.NearbyDevicesButton"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="using:Mizon.Windows.Common"
     xmlns:local="using:Mizon.Windows.UserControls"
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
@@ -228,7 +229,7 @@
                                             </Border.Background>
                                         </Border>
                                         <icon:SymbolIcon Symbol="{x:Bind Symbol}" FontSize="15" Foreground="{x:Bind IconBrush}"/>
-                                        <Ellipse Visibility="{x:Bind AvatarVisibility, Mode=OneWay}">
+                                        <Ellipse common:ImageReveal.IsEnabled="True" Visibility="{x:Bind AvatarVisibility, Mode=OneWay}">
                                             <Ellipse.Fill>
                                                 <ImageBrush ImageSource="{x:Bind Avatar, Mode=OneWay}" Stretch="UniformToFill"/>
                                             </Ellipse.Fill>

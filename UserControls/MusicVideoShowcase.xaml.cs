@@ -130,8 +130,12 @@ public sealed partial class MusicVideoShowcase : UserControl
     private void RenderSelection(bool animate)
     {
         var previousArt = HeroArt.ImageSource;
+        var poster = _posters[SelectedIndex];
+        var crossFade = animate && CanPresent && _motion.AnimationsEnabled && previousArt is not null
+            && poster is { PixelWidth: > 0, PixelHeight: > 0 };
         StopTransition();
-        HeroArt.ImageSource = _posters[SelectedIndex];
+        ImageReveal.SetIsEnabled(HeroPhoto, !crossFade);
+        HeroArt.ImageSource = poster;
         var ink = InkFor(Selected.Id);
         var palette = (ResourceDictionary)Resources.ThemeDictionaries["Default"];
         ((SolidColorBrush)palette["SpotInk"]).Color = ink;
@@ -143,7 +147,7 @@ public sealed partial class MusicVideoShowcase : UserControl
             _sleeves[index].SetSelected(index == SelectedIndex);
         }
 
-        if (!animate || !CanPresent || !_motion.AnimationsEnabled || previousArt is null || HeroArt.ImageSource is null) return;
+        if (!crossFade) return;
         BackArt.ImageSource = previousArt;
         var transition = _transition = new();
         AddMotion(transition, FreshPrint, "Opacity", 0, 1, 330);
