@@ -99,6 +99,32 @@ try
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (args.Contains("--timestamp-playback"))
+    {
+        var start = TimeSpan.FromSeconds(5.2);
+        await player.PlayAsync(main, start);
+        VerifyPlayingAt(start, "Starting a stopped track at the comment time");
+
+        var seek = TimeSpan.FromSeconds(2.45);
+        player.SeekTo(seek);
+        VerifyPlayingAt(seek, "Seeking the running graph to the comment time");
+
+        await player.PauseAsync();
+        Check(player.AudioPlayerState == AudioPlayerState.Paused, "Audio graph is paused");
+        var resume = TimeSpan.FromSeconds(3.2);
+        player.SeekTo(resume);
+        await player.ResumeAsync();
+        VerifyPlayingAt(resume, "Resuming a paused track from the comment time");
+        await player.StopAsync();
+        return;
+
+        void VerifyPlayingAt(TimeSpan position, string label)
+        {
+            var difference = player.Position - position;
+            Check(player.AudioPlayerState == AudioPlayerState.Playing &&
+                difference.TotalMilliseconds is >= -50 and <= 400, label);
+        }
+    }
     if (spatialRecenter)
     {
         await SpatialRecenteringChecks.Run(player, main, args.Contains("--buds-output"), args.Contains("--uneven-hold"));

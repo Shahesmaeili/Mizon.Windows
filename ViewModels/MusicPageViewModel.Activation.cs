@@ -21,22 +21,35 @@ public partial class MusicPageViewModel
             BeginMusicLoad(musicPublicId);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _musicLoadCancellationTokenSource!.Token);
         var token = linked.Token;
-        await _musicLoadTask.WaitAsync(token);
-        var media = _musicMediaResponse;
-        if (!IsCurrentMusicLoad(musicPublicId, token) || media is null) return false;
-
-        if (action == MusicActivationAction.Download)
+        var timedPlayback = action == MusicActivationAction.Play && startPosition.HasValue;
+        if (!timedPlayback)
         {
-            await EnsureMusicDownloadAsync(media, musicPublicId).WaitAsync(token);
-            return IsCurrentMusicLoad(musicPublicId, token);
+            await _musicLoadTask.WaitAsync(token);
+            if (!IsCurrentMusicLoad(musicPublicId, token) || _musicMediaResponse is not { } loadedMedia) return false;
+            if (action == MusicActivationAction.Download)
+            {
+                await EnsureMusicDownloadAsync(loadedMedia, musicPublicId).WaitAsync(token);
+                return IsCurrentMusicLoad(musicPublicId, token);
+            }
+            if (action != MusicActivationAction.Play) return true;
         }
-        if (action != MusicActivationAction.Play) return true;
-        if (startPosition is TimeSpan position && (position < TimeSpan.Zero || position > _musicDuration)) return false;
 
-        // A pending on-page AudioGraph transition must finish before a protocol action.
-        while (_isPlaybackTransitioning || _isStemMixerSwitching) await Task.Delay(25, token);
-        token.ThrowIfCancellationRequested();
-        if (_playingMusicPublicId == musicPublicId)
+        bool hasLiveSource;
+        // Already playing or paused tracks can seek without waiting for any detail request.
+        while (true)
+        {
+            while (_isPlaybackTransitioning || _isStemMixerSwitching) await Task.Delay(25, token);
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentMusicLoad(musicPublicId, token)) return false;
+            hasLiveSource = HasCurrentTrackSource &&
+                _audioPlayerService.AudioPlayerState is AudioPlayerState.Playing or AudioPlayerState.Paused;
+            if (hasLiveSource || _musicMediaResponse is not null || _musicFileReadyTask.IsCompleted) break;
+            await _musicFileReadyTask.WaitAsync(token);
+        }
+
+        var duration = hasLiveSource ? _audioPlayerService.TrackDuration : _musicDuration;
+        if (startPosition is TimeSpan position && (position < TimeSpan.Zero || position > duration)) return false;
+        if (hasLiveSource)
         {
             if (_audioPlayerService.AudioPlayerState == AudioPlayerState.Playing)
             {
@@ -53,9 +66,10 @@ public partial class MusicPageViewModel
                 }
                 finally { _isPlaybackTransitioning = false; }
                 token.ThrowIfCancellationRequested();
-                return IsCurrentMusicLoad(musicPublicId, token);
+                return IsCurrentMusicLoad(musicPublicId, token) && _audioPlayerService.AudioPlayerState == AudioPlayerState.Playing;
             }
         }
+        if (_musicMediaResponse is not { } media) return false;
         // Hold the same guard as the on-page toggle across stop AND startup. In particular,
         // never let a toggle resume the previous source while AudioGraph is replacing it.
         _isPlaybackTransitioning = true;

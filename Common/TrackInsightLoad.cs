@@ -13,7 +13,8 @@ internal sealed class TrackInsightLoad<T> where T : class
     internal bool IsLoading => _pending is not null;
     internal bool HasFailed { get; private set; }
 
-    internal async Task ReadAsync(Func<CancellationToken, ValueTask<T?>> read, Action changed, Action<Exception> failed, CancellationToken cancellationToken = default)
+    internal async Task ReadAsync(Func<CancellationToken, ValueTask<T?>> read, Action changed, Action<Exception> failed,
+        CancellationToken cancellationToken = default, Func<CancellationToken, Task<bool>>? beforeRead = null)
     {
         Reset();
         using var request = cancellationToken.CanBeCanceled
@@ -22,6 +23,11 @@ internal sealed class TrackInsightLoad<T> where T : class
         changed();
         try
         {
+            if (beforeRead is not null)
+            {
+                if (!await beforeRead(request.Token)) return;
+                request.Token.ThrowIfCancellationRequested();
+            }
             var result = await read(request.Token);
             if (!ReferenceEquals(_pending, request) || request.IsCancellationRequested) return;
             Result = result;

@@ -450,6 +450,7 @@ namespace Mizon.Windows.Pages
             AttachWaveformMotion();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             ViewModel.MusicDetailsComments.CollectionChanged += DiscussionRows_Changed;
+            UpdateDetailsTabSelection();
             QueueDetailsTabPresentation();
             Localization.PropertyChanged -= TrackDetailsLanguageChanged;
             Localization.PropertyChanged += TrackDetailsLanguageChanged;
@@ -505,7 +506,12 @@ namespace Mizon.Windows.Pages
 
         private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is nameof(ViewModel.SelectedDetailsSection) or nameof(ViewModel.RelatedLoading) or nameof(ViewModel.DiscussionLoading))
+            if (e.PropertyName == nameof(ViewModel.SelectedDetailsSection))
+            {
+                UpdateDetailsTabSelection();
+                QueueDetailsTabPresentation();
+            }
+            else if (e.PropertyName is nameof(ViewModel.RelatedLoading) or nameof(ViewModel.DiscussionLoading))
                 QueueDetailsTabPresentation();
             else if (e.PropertyName == nameof(ViewModel.DiscussionSort))
                 SyncDiscussionSort();
@@ -699,7 +705,7 @@ namespace Mizon.Windows.Pages
             _coverShadow = _compositor.CreateDropShadow();
             _coverShadow.Mask = CoverShadowMask.GetAlphaMask();
             _coverShadow.BlurRadius = 28;
-            _coverShadow.Opacity = .4f;
+            _coverShadow.Opacity = .62f;
             _coverShadow.Offset = new Vector3(0, 9, 0);
             _coverShadowVisual = _compositor.CreateSpriteVisual();
             _coverShadowVisual.Shadow = _coverShadow;

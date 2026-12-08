@@ -25,7 +25,6 @@ public sealed partial class MainWindow : Window
         WindowOverlayHost.Children.Clear();
         WindowOverlayHost.Children.Add(overlay);
         WindowOverlayHost.Visibility = Visibility.Visible;
-        MainFrame.IsEnabled = false;
     }
 
     internal void HideWindowOverlay(UIElement overlay)
@@ -35,7 +34,14 @@ public sealed partial class MainWindow : Window
 
         WindowOverlayHost.Children.Clear();
         WindowOverlayHost.Visibility = Visibility.Collapsed;
-        MainFrame.IsEnabled = true;
+    }
+
+    private void MainFrame_GettingFocus(UIElement sender, Microsoft.UI.Xaml.Input.GettingFocusEventArgs args)
+    {
+        // The overlay handles pointer input. Keep keyboard and gamepad focus in it
+        // without pushing every control beneath it into the Disabled visual state.
+        if (WindowOverlayHost.Children.Count > 0 && WindowOverlayHost.Children[0].IsHitTestVisible)
+            args.TryCancel();
     }
 
     public MainWindow()

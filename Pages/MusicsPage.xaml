@@ -46,7 +46,7 @@
                 </Setter>
             </Style>
             <Style x:Key="DiscussionActionButtonStyle" TargetType="Button">
-                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}"/>
                 <Setter Property="MinWidth" Value="34"/>
                 <Setter Property="MinHeight" Value="34"/>
                 <Setter Property="Padding" Value="10,4"/>
@@ -58,13 +58,13 @@
                 <Setter Property="Padding" Value="0"/>
             </Style>
             <Style x:Key="DiscussionAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
-                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}"/>
                 <Setter Property="MinHeight" Value="34"/>
                 <Setter Property="Padding" Value="12,4"/>
                 <Setter Property="UseSystemFocusVisuals" Value="True"/>
             </Style>
             <Style x:Key="DiscussionVoteButtonStyle" TargetType="ToggleButton">
-                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}"/>
                 <Setter Property="MinWidth" Value="34"/>
                 <Setter Property="MinHeight" Value="34"/>
                 <Setter Property="Padding" Value="8,4"/>
@@ -143,7 +143,7 @@
                                     <Grid x:Name="CoverShadowHost"/>
                                     <Grid CornerRadius="8">
                                         <Rectangle x:Name="CoverShadowMask" RadiusX="8" RadiusY="8"
-                                                   Fill="{ThemeResource CardBackgroundFillColorSecondary}"/>
+                                                   Fill="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"/>
                                         <Border x:Name="TrackCoverSkeleton" CornerRadius="8"
                                                 Style="{StaticResource DiscoverySkeletonBlockStyle}"
                                                 IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
@@ -953,23 +953,36 @@
                         <Grid x:Name="TrackDiscussionPanel" MaxWidth="860" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                               Visibility="{x:Bind ViewModel.IsCommentsDetailsSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                               FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" XYFocusKeyboardNavigation="Enabled">
-                            <StackPanel Spacing="10">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
-                                    <Border Width="38" Height="38" CornerRadius="12" Background="{ThemeResource ControlFillColorSecondaryBrush}"
-                                            AutomationProperties.AccessibilityView="Raw">
-                                        <SymbolIcon Symbol="Comment" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                            <StackPanel Spacing="12">
+                                <Grid CornerRadius="16" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                      Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                                    <Border Opacity="0.14" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="{ThemeResource SystemAccentColor}" Offset="0"/>
+                                                <GradientStop Color="{ThemeResource SystemAccentColor}" Offset="0.20"/>
+                                                <GradientStop Color="Transparent" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
                                     </Border>
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"
-                                               FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                </Grid>
-                                <WrapPanel LineSpacing="7" ItemSpacing="8">
+                                    <StackPanel Padding="14" Spacing="12">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
+                                            <Border Width="36" Height="36" CornerRadius="9" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                    AutomationProperties.AccessibilityView="Raw">
+                                                <SymbolIcon Symbol="Comment" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"
+                                                       FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                       AutomationProperties.HeadingLevel="Level2"/>
+                                        </Grid>
+                                        <WrapPanel LineSpacing="7" ItemSpacing="8">
                                     <controls:FeatureButton Click="NewDiscussionComment_Click" Style="{StaticResource DiscussionAccentButtonStyle}">
                                         <StackPanel Orientation="Horizontal" Spacing="7">
                                             <SymbolIcon Symbol="Add" AutomationProperties.AccessibilityView="Raw"/>
                                             <TextBlock Text="{x:Bind DiscussionWriteLabel(ViewModel.DiscussionIsThread, Localization.Revision), Mode=OneWay}"/>
                                         </StackPanel>
                                     </controls:FeatureButton>
-                                    <ComboBox x:Name="DiscussionSortPicker" SelectedIndex="0" MinWidth="0" MinHeight="34" CornerRadius="10"
+                                    <ComboBox x:Name="DiscussionSortPicker" SelectedIndex="0" MinWidth="0" MinHeight="34" CornerRadius="{ThemeResource ControlCornerRadius}"
                                               SelectionChanged="DiscussionSort_Changed"
                                               AutomationProperties.Name="{x:Bind Text('CommentSort', Localization.Revision), Mode=OneWay}">
                                         <ComboBoxItem Tag="newest" Content="{x:Bind Text('CommentNewest', Localization.Revision), Mode=OneWay}"/>
@@ -980,8 +993,10 @@
                                     <controls:FeatureButton Style="{StaticResource DiscussionActionButtonStyle}" Click="ShowAllMusicComments_Click"
                                         Visibility="{x:Bind ViewModel.DiscussionHasSelection, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                                         Content="{x:Bind Text('ShowAllComments', Localization.Revision), Mode=OneWay}"/>
-                                </WrapPanel>
-                                <Grid Padding="12,10" CornerRadius="12" ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:Name="DiscussionThreadHeader" Padding="12,10" CornerRadius="12" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10"
                                       Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                                       BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                                       Visibility="{x:Bind ViewModel.DiscussionIsThread, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -990,10 +1005,15 @@
                                         ToolTipService.ToolTip="{x:Bind Text('CommentParentThread', Localization.Revision), Mode=OneWay}">
                                         <SymbolIcon Symbol="Back" AutomationProperties.AccessibilityView="Raw"/>
                                     </controls:FeatureButton>
-                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                    <Border Grid.Column="1" Width="2" CornerRadius="1" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                            AutomationProperties.AccessibilityView="Raw"/>
+                                    <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind Text('CommentThread', Localization.Revision), Mode=OneWay}"
+                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="11" FontWeight="SemiBold"
+                                                   AutomationProperties.HeadingLevel="Level3"/>
                                         <TextBlock Text="{x:Bind ViewModel.DiscussionParentComment.FullName, Mode=OneWay}" FontWeight="SemiBold"
                                                    TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{x:Bind ViewModel.DiscussionParentComment.Text, Mode=OneWay}" MaxLines="2"
+                                        <TextBlock Text="{x:Bind ViewModel.DiscussionParentComment.Text, Mode=OneWay}" MaxLines="2" IsTextSelectionEnabled="True"
                                                    TextReadingOrder="DetectFromContent" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                     </StackPanel>
@@ -1018,7 +1038,7 @@
                                         <TextBlock x:Name="DiscussionTimestampText" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                     </WrapPanel>
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                                        <ComboBox x:Name="DiscussionTagType" MinWidth="0" MaxWidth="130" MinHeight="34" CornerRadius="10" SelectedIndex="0"
+                                        <ComboBox x:Name="DiscussionTagType" MinWidth="0" MaxWidth="130" MinHeight="34" CornerRadius="{ThemeResource ControlCornerRadius}" SelectedIndex="0"
                                             AutomationProperties.Name="{x:Bind Text('CommentTagType', Localization.Revision), Mode=OneWay}">
                                             <ComboBoxItem Tag="person" Content="{x:Bind Text('CommentTagPerson', Localization.Revision), Mode=OneWay}"/>
                                             <ComboBoxItem Tag="client" Content="{x:Bind Text('CommentTagClient', Localization.Revision), Mode=OneWay}"/>
@@ -1071,7 +1091,8 @@
                             </Border>
                             <StackPanel Grid.Row="2" Spacing="5" Margin="0,10,0,0">
                                 <TextBlock Text="{x:Bind Text('CommentEmpty', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
-                                    Visibility="{x:Bind ViewModel.DiscussionEmpty, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    Visibility="{x:Bind ViewModel.DiscussionEmpty, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" Padding="12,7" AutomationProperties.LiveSetting="Polite"/>
                                 <TextBlock Text="{x:Bind Text('CommentsRetry', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
                                     Visibility="{x:Bind ViewModel.DiscussionLoadFailed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                 <controls:FeatureButton Click="DetailsTab_Retry" HorizontalAlignment="Left" Style="{StaticResource DiscussionActionButtonStyle}"
@@ -1082,7 +1103,7 @@
                                 WidgetName="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"
                                 LoadingText="{x:Bind Text('CommentsLoading', Localization.Revision), Mode=OneWay}"
                                 HasError="{x:Bind ViewModel.DiscussionLoadFailed, Mode=OneWay}" ErrorText="{x:Bind Text('CommentsRetry', Localization.Revision), Mode=OneWay}">
-                            <ScrollViewer MaxHeight="620" IsTabStop="True" VerticalScrollBarVisibility="Auto"
+                            <ScrollViewer x:Name="DiscussionListScroller" MaxHeight="620" IsTabStop="True" VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
                                 <ItemsRepeater x:Name="MusicDetailsCommentsRepeater" ItemsSource="{x:Bind ViewModel.MusicDetailsComments}"
                                                VerticalCacheLength="0.5" ElementPrepared="DiscussionComment_Prepared" ElementClearing="DiscussionComment_Clearing">
@@ -1092,27 +1113,39 @@
                                             <ContentControl HorizontalContentAlignment="Stretch" IsTabStop="{x:Bind IsActivityTarget, Mode=OneWay}"
                                                             UseSystemFocusVisuals="True" AutomationProperties.Name="{x:Bind AutomationName(Localization.Revision), Mode=OneWay}">
                                                 <Grid>
-                                                    <Grid Padding="14" CornerRadius="16" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                    <Grid Padding="12" CornerRadius="14" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                                                           BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                                                          ColumnDefinitions="Auto,*" ColumnSpacing="9" RowDefinitions="Auto,Auto" RowSpacing="10">
-                                                        <PersonPicture Width="36" Height="36" VerticalAlignment="Top"
-                                                                       DisplayName="{x:Bind FullName}" ProfilePicture="{x:Bind ProfileImage, Mode=OneWay}"
-                                                                       AutomationProperties.AccessibilityView="Raw"/>
+                                                          ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto" RowSpacing="9">
+                                                        <Border Width="36" Height="36" CornerRadius="18"
+                                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Padding="2"
+                                                                AutomationProperties.AccessibilityView="Raw" VerticalAlignment="Center">
+                                                            <PersonPicture Width="30" Height="30"
+                                                                           DisplayName="{x:Bind FullName}" ProfilePicture="{x:Bind ProfileImage, Mode=OneWay}"
+                                                                           AutomationProperties.AccessibilityView="Raw"/>
+                                                        </Border>
                                                         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                                             <TextBlock Text="{x:Bind FullName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                                        TextReadingOrder="DetectFromContent"/>
                                                             <WrapPanel LineSpacing="3" ItemSpacing="7">
                                                                 <TextBlock Text="{x:Bind Username}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
                                                                            TextTrimming="CharacterEllipsis" MaxWidth="145"/>
-                                                                <FontIcon Glyph="{x:Bind PlatformGlyph}" FontSize="13" Margin="0,0,5,0"
-                                                                          ToolTipService.ToolTip="{x:Bind PlatformLabel(Localization.Revision), Mode=OneWay}"
-                                                                          AutomationProperties.Name="{x:Bind PlatformLabel(Localization.Revision), Mode=OneWay}"/>
+                                                                <Grid Width="14" Height="14" VerticalAlignment="Center"
+                                                                      Visibility="{x:Bind HasPlatformIcon, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                                      ToolTipService.ToolTip="{x:Bind PlatformLabel}"
+                                                                      AutomationProperties.Name="{x:Bind PlatformLabel}">
+                                                                    <Image Source="{x:Bind PlatformLogo}" AutomationProperties.AccessibilityView="Raw"/>
+                                                                    <icon:SymbolIcon Symbol="Globe" FontSize="13" AutomationProperties.AccessibilityView="Raw"
+                                                                        Visibility="{x:Bind IsWebPlatform, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                                </Grid>
                                                                 <TextBlock Text="{x:Bind CommentDate(Localization.Revision), Mode=OneWay}" FontSize="11"
                                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                                             </WrapPanel>
                                                         </StackPanel>
                                                         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="9">
-                                                            <TextBlock Text="{x:Bind Text}" FontSize="14" LineHeight="22" TextWrapping="Wrap" TextReadingOrder="DetectFromContent"/>
+                                                            <Border Padding="11,8" CornerRadius="8" Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
+                                                                <TextBlock Text="{x:Bind Text}" FontSize="14" LineHeight="23" TextWrapping="Wrap" TextReadingOrder="DetectFromContent"
+                                                                           IsTextSelectionEnabled="True"/>
+                                                            </Border>
                                                             <ItemsControl ItemsSource="{x:Bind Tags}"
                                                                           Visibility="{x:Bind HasTags, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel LineSpacing="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -1123,9 +1156,10 @@
                                                                     </DataTemplate>
                                                                 </ItemsControl.ItemTemplate>
                                                             </ItemsControl>
-                                                            <Border HorizontalAlignment="Left" CornerRadius="12" Padding="4"
-                                                                    Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
-                                                                <WrapPanel LineSpacing="4" ItemSpacing="4">
+                                                        </StackPanel>
+                                                        <Border Grid.Row="2" Grid.ColumnSpan="2" BorderThickness="0,1,0,0" Padding="0,7,0,0"
+                                                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                                                                <WrapPanel LineSpacing="5" ItemSpacing="5">
                                                                     <controls:FeatureButton Style="{StaticResource DiscussionActionButtonStyle}" Padding="8,4" Click="PlayDiscussionTimestamp_Click"
                                                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                                                         Visibility="{x:Bind HasTimestamp, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -1155,11 +1189,11 @@
                                                                     <controls:FeatureButton Click="OpenDiscussionReplies_Click" Style="{StaticResource DiscussionActionButtonStyle}" Padding="8,4"
                                                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                                                         Visibility="{x:Bind HasReplies, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                                        AutomationProperties.Name="{x:Bind RepliesLabel(Localization.Revision), Mode=OneWay}"
-                                                                        ToolTipService.ToolTip="{x:Bind RepliesLabel(Localization.Revision), Mode=OneWay}">
+                                                                        AutomationProperties.Name="{x:Bind OpenRepliesLabel(Localization.Revision), Mode=OneWay}"
+                                                                        ToolTipService.ToolTip="{x:Bind OpenRepliesLabel(Localization.Revision), Mode=OneWay}">
                                                                         <StackPanel Orientation="Horizontal" Spacing="5">
                                                                             <SymbolIcon Symbol="Comment" AutomationProperties.AccessibilityView="Raw"/>
-                                                                            <TextBlock Text="{x:Bind ReplyCount}"/>
+                                                                            <TextBlock Text="{x:Bind RepliesLabel(Localization.Revision), Mode=OneWay}"/>
                                                                         </StackPanel>
                                                                     </controls:FeatureButton>
                                                                     <controls:FeatureButton Click="DiscussionTranslation_Click" Style="{StaticResource DiscussionIconButtonStyle}"
@@ -1167,16 +1201,20 @@
                                                                         ToolTipService.ToolTip="{x:Bind Label('CommentTranslate', Localization.Revision), Mode=OneWay}">
                                                                         <icon:SymbolIcon Symbol="Translate" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
                                                                     </controls:FeatureButton>
+                                                                    <controls:FeatureButton Click="CopyDiscussionText_Click" Style="{StaticResource DiscussionIconButtonStyle}"
+                                                                        AutomationProperties.Name="{x:Bind Label('CommentCopyText', Localization.Revision), Mode=OneWay}"
+                                                                        ToolTipService.ToolTip="{x:Bind Label('CommentCopyText', Localization.Revision), Mode=OneWay}">
+                                                                        <SymbolIcon Symbol="Copy" AutomationProperties.AccessibilityView="Raw"/>
+                                                                    </controls:FeatureButton>
                                                                     <controls:FeatureButton Click="CopyDiscussionLink_Click" Style="{StaticResource DiscussionIconButtonStyle}"
-                                                                        AutomationProperties.Name="{x:Bind Label('CopyLink', Localization.Revision), Mode=OneWay}"
-                                                                        ToolTipService.ToolTip="{x:Bind Label('CopyLink', Localization.Revision), Mode=OneWay}">
+                                                                        AutomationProperties.Name="{x:Bind Label('CommentCopyLink', Localization.Revision), Mode=OneWay}"
+                                                                        ToolTipService.ToolTip="{x:Bind Label('CommentCopyLink', Localization.Revision), Mode=OneWay}">
                                                                         <icon:SymbolIcon Symbol="Link" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
                                                                     </controls:FeatureButton>
                                                                 </WrapPanel>
-                                                            </Border>
-                                                        </StackPanel>
+                                                        </Border>
                                                     </Grid>
-                                                    <Border BorderBrush="{ThemeResource SystemAccentColor}" BorderThickness="1" CornerRadius="16"
+                                                    <Border BorderBrush="{ThemeResource SystemAccentColor}" BorderThickness="1" CornerRadius="14"
                                                             IsHitTestVisible="False" Opacity="{x:Bind ActivityHighlightOpacity, Mode=OneWay}">
                                                         <Border.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Border.OpacityTransition>
                                                     </Border>

@@ -355,8 +355,8 @@ public sealed partial class MusicPage : Page
         viewer.CloseRequested += Story_Closed;
         try
         {
-            // Capture the live thumbnail before the full-window overlay disables
-            // the page. The viewer owns decoding and the destination animation.
+            // Capture the live thumbnail before the overlay covers the page.
+            // The viewer owns decoding and the destination animation.
             window.ShowWindowOverlay(viewer);
             transitionHandedOff = true;
             await viewer.OpenWithTransitionAsync(ViewModel, stories, index, transition, System.Threading.CancellationToken.None);

@@ -9,11 +9,16 @@ mouse, keyboard, controller and scoped MCP access. The frame entry remembers
 the selected track for a return from another page. The staged artwork loader
 is bounded and owned by the active rail. Details
 tabs and view periods use a shared moving selection surface. An in-place track change keeps the selected related tab and the
-last known album layout until the destination metadata resolves. Each details
-tab has a loading placeholder and can retry its own failed request. Comments
-keep their existing paging, posting, voting and links. Reply threads show
-their parent comment and can return one level at a time. Comment portraits
-load for realized rows only. Deep-linked comments continue to select the
+last known album layout until the destination metadata resolves. Selection motion
+runs on the input turn and the read can start independently on a subsequent
+dispatcher turn. Each details tab has a loading placeholder and can retry its own failed request. Comments
+keep paging, posting, voting and links. Reply threads show the parent and reset
+the reply list to its beginning. Comment text supports native selection and a
+controller-accessible copy action. Platform logos appear for recognized sources.
+A timestamp uses the current audio source when available and awaits only file
+metadata when starting a stopped track. Comment portraits load for realized rows
+only. The shared story overlay keeps page controls enabled and manages pointer
+input and focus while it is open. Deep-linked comments continue to select the
 discussion section. Remixes stay hidden pending the
 database relationship and backend endpoint.
 

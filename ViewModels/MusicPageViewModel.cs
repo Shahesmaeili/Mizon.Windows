@@ -865,7 +865,7 @@ public partial class MusicPageViewModel : MainViewModel
         _ = MizonSocket.LeaveEntityAsync();
     }
 
-    private async Task LoadMusicAsync(Guid musicPublicId, CancellationToken cancellationToken)
+    private async Task LoadMusicAsync(Guid musicPublicId, CancellationToken cancellationToken, TaskCompletionSource fileReady)
     {
         try
         {
@@ -876,6 +876,7 @@ public partial class MusicPageViewModel : MainViewModel
             _viewRecording = (musicPublicId, ViewAsync(musicPublicId, cancellationToken));
 
             await GetMusicFileAsync(musicPublicId, cancellationToken);
+            fileReady.TrySetResult();
             if (!IsCurrentMusicLoad(musicPublicId, cancellationToken))
                 return;
 
@@ -906,6 +907,7 @@ public partial class MusicPageViewModel : MainViewModel
         }
         finally
         {
+            fileReady.TrySetResult();
             FinishTrackTimelineLoad(musicPublicId, cancellationToken);
         }
     }

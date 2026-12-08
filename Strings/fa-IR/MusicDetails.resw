@@ -182,6 +182,8 @@
   <data name="CommentTagMusic" xml:space="preserve"><value>آهنگ</value></data>
   <data name="CommentTagSearch" xml:space="preserve"><value>جستجوی تگ</value></data>
   <data name="CommentEmpty" xml:space="preserve"><value>هنوز نظری در این بخش ثبت نشده است.</value></data>
+  <data name="CommentThread" xml:space="preserve"><value>گفت‌وگوی این نظر</value></data>
+  <data name="CommentOpenReplies" xml:space="preserve"><value>نمایش پاسخ‌ها ({0})</value></data>
   <data name="CommentMore" xml:space="preserve"><value>نمایش نظرهای بیشتر</value></data>
   <data name="CommentUnknownPlatform" xml:space="preserve"><value>پلتفرم نامشخص</value></data>
   <data name="CommentPlayPosition" xml:space="preserve"><value>پخش از زمان نظر</value></data>
@@ -199,6 +201,11 @@
   <data name="CommentTagNone" xml:space="preserve"><value>نتیجه‌ای پیدا نشد.</value></data>
   <data name="CommentTagLimit" xml:space="preserve"><value>می‌توانی تا ۸ تگ اضافه کنی.</value></data>
   <data name="CommentLinkCopied" xml:space="preserve"><value>لینک این نظر کپی شد.</value></data>
+  <data name="CommentCopyText" xml:space="preserve"><value>کپی متن نظر</value></data>
+  <data name="CommentTextCopied" xml:space="preserve"><value>متن نظر کپی شد.</value></data>
+  <data name="CommentCopyLink" xml:space="preserve"><value>کپی لینک نظر</value></data>
+  <data name="CommentCopyFailed" xml:space="preserve"><value>کپی در حافظهٔ موقت انجام نشد.</value></data>
+  <data name="CommentPlaybackFailed" xml:space="preserve"><value>پخش آهنگ از زمان این نظر انجام نشد.</value></data>
   <data name="AudioOutputSwitching" xml:space="preserve"><value>در حال تعویض دستگاه پخش</value></data>
   <data name="AudioOutputVolumeApplying" xml:space="preserve"><value>در حال تغییر صدای دستگاه</value></data>
   <data name="EarbudApplyingNoiseCancellation" xml:space="preserve"><value>در انتظار تأیید تغییر حذف نویز از هدفون</value></data>

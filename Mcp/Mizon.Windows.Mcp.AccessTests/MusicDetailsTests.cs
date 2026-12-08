@@ -60,6 +60,7 @@ internal static partial class Program
         ViewChartBucketSelection();
         TrackTabsKeepLayoutUntilAlbumIsKnown();
         await IndependentInsightReadsAsync();
+        await TabReadsWaitForLayoutWithoutBlockingSelectionAsync();
         await TrackStoryActionHonorsCancellationAsync();
         await RelatedTrackStateFollowsSelectionAsync();
         var path = Path.Combine(StorageRoot, "music-details", "grants.dat");
@@ -365,6 +366,36 @@ internal static partial class Program
             "Detaching an insight suppresses late off-page UI updates");
     }
 
+    private static async Task TabReadsWaitForLayoutWithoutBlockingSelectionAsync()
+    {
+        var load = new TrackInsightLoad<string>();
+        var layout = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var response = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var obsoleteRead = false;
+        var old = load.ReadAsync(_ =>
+        {
+            obsoleteRead = true;
+            return ValueTask.FromResult<string?>("old");
+        }, static () => { }, static error => throw error, beforeRead: token => layout.Task.WaitAsync(token));
+
+        Assert(load.IsLoading && load.Result is null && !obsoleteRead, "Pending state is published before starting the tab request");
+        var latest = load.ReadAsync(_ =>
+        {
+            reading.TrySetResult();
+            return new(response.Task);
+        }, static () => { }, static error => throw error, beforeRead: token => layout.Task.WaitAsync(token));
+
+        await old;
+        Assert(!obsoleteRead && !reading.Task.IsCompleted, "A superseded tab never starts a request while awaiting layout");
+        layout.SetResult(true);
+        await reading.Task;
+        Assert(load.IsLoading && load.Result is null, "A slow tab response leaves the selected tab pending");
+        response.SetResult("latest");
+        await latest;
+        Assert(load.Result == "latest" && !load.IsLoading, "Only the latest tab settles after the server returns");
+    }
+
     private static void CoverPreviewEndpoints()
     {
         Verify(new(420, 108, 720, 600), new(48, 36, 280, 280), new(0, 0, 1440, 780),
@@ -401,17 +432,21 @@ internal static partial class Program
             Operation = "manage_music_discussion",
             MusicDiscussion = new() { Action = "vote", CommentPublicId = SyntheticMusicDetails.CommentId, Vote = 1 }
         };
+        var play = vote with { MusicDiscussion = new() { Action = "play_timestamp", CommentPublicId = SyntheticMusicDetails.CommentId } };
         await using (var host = await Host.StartAsync(path))
         {
             await using var peer = await host.ConnectAsync(proof);
             var id = peer.Hello.Connection!.Id;
             await host.Approve(id, true, true, true, detailsRead: true, detailsControl: true);
-            Assert(!(await peer.Call("get_music_discussion")).Success && !(await peer.Call(vote)).Success,
+            Assert(!(await peer.Call("get_music_discussion")).Success && !(await peer.Call(vote)).Success && !(await peer.Call(play)).Success,
                 "Existing grants never authorize the track discussion");
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, discussionControl: true);
             Assert((await peer.Call(vote)) is { Success: true, MusicDiscussion: null },
                 "Control performs a scoped action without disclosing comments");
+            Assert((await peer.Call(play)) is { Success: true, MusicDiscussion: null } &&
+                host.MusicDetailsPage.LastPlayedCommentTimestamp == 1234,
+                "The approved action dispatches the loaded comment's exact timestamp without disclosing comments");
             Assert((await peer.Call(vote with { MusicDiscussion = vote.MusicDiscussion! with { Vote = 9 } })).Code == "invalid_arguments",
                 "Invalid desired vote is rejected before dispatch");
             Assert((await peer.Call(vote with { MusicDiscussion = vote.MusicDiscussion! with { CommentPublicId = Guid.NewGuid() } })).Code == "comment_unavailable",
@@ -432,7 +467,8 @@ internal static partial class Program
             await host.Approve(id, false, false, false, discussionRead: true);
             Assert((await peer.Call("get_music_discussion")).MusicDiscussion is { Comments: [{ MyVote: 1 }] },
                 "Read consent returns the active track's actual synthetic vote");
-            Assert(!(await peer.Call(vote)).Success && !(await peer.Call(up)).Success, "Read cannot modify votes or navigate threads");
+            Assert(!(await peer.Call(vote)).Success && !(await peer.Call(up)).Success && !(await peer.Call(play)).Success,
+                "Read cannot modify votes, navigate threads, or control playback");
             await host.Ui(() => host.MusicDetailsPage.Active = false);
             Assert((await peer.Call("get_music_discussion")).Code == "page_unavailable", "Leaving the track stops discussion access");
             using var cancelled = new CancellationTokenSource();
@@ -589,6 +625,7 @@ internal static partial class Program
         public bool Downloaded { get; private set; }
         public string? Audience { get; private set; }
         public Guid? Preview { get; private set; }
+        internal long? LastPlayedCommentTimestamp { get; private set; }
         private int _discussionVote;
         private int _discussionDepth;
         internal static readonly Guid ReplyId = Guid.NewGuid();
@@ -620,6 +657,9 @@ internal static partial class Program
                     break;
                 case "vote" when request.CommentPublicId == CommentId && _discussionDepth == 0:
                     _discussionVote = request.Vote!.Value;
+                    break;
+                case "play_timestamp" when ReadDiscussion().Comments is [var row] && row.PublicId == request.CommentPublicId:
+                    LastPlayedCommentTimestamp = row.TimestampMilliseconds;
                     break;
                 default:
                     return Task.FromResult(new McpResponse { Code = "comment_unavailable" });

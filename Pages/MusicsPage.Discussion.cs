@@ -217,21 +217,34 @@ public sealed partial class MusicsPage
     private async void OpenDiscussionReplies_Click(object sender, RoutedEventArgs args)
     {
         if (CommentFrom(sender) is not { } parent) return;
-        CancelCommentNavigation();
-        var track = MusicPublicId;
-        await RunDiscussionActionAsync(() => ViewModel.OpenDiscussionRepliesAsync(parent));
-        if (IsMusicDetailsActive && MusicPublicId == track && ViewModel.IsCommentsDetailsSelected &&
-            ViewModel.DiscussionParentId == parent.PublicId)
-            DiscussionSortPicker.Focus(FocusState.Programmatic);
+        await RunDiscussionActionAsync(() => ChangeDiscussionThreadAsync(parent, CancellationToken.None));
     }
 
     private async void ParentDiscussion_Click(object sender, RoutedEventArgs args)
     {
-        var track = MusicPublicId;
+        await RunDiscussionActionAsync(() => ChangeDiscussionThreadAsync(null, CancellationToken.None));
+    }
+
+    private async Task<bool> ChangeDiscussionThreadAsync(MusicDetailsCommentItemViewModel? parent, CancellationToken token)
+    {
+        if (!IsMusicDetailsActive || !ViewModel.IsCommentsDetailsSelected ||
+            parent is null && !ViewModel.DiscussionIsThread) return false;
+
         CancelCommentNavigation();
-        await RunDiscussionActionAsync(() => ViewModel.OpenParentDiscussionAsync());
-        if (IsMusicDetailsActive && MusicPublicId == track && ViewModel.IsCommentsDetailsSelected)
-            DiscussionSortPicker.Focus(FocusState.Programmatic);
+        CommentNavigationNotice.IsOpen = false;
+        // Move focus out of the old rows before their thread scope removes them.
+        DiscussionSortPicker.Focus(FocusState.Programmatic);
+        DiscussionListScroller.ChangeView(null, 0, null, disableAnimation: true);
+        var load = parent is null
+            ? ViewModel.OpenParentDiscussionAsync(token)
+            : ViewModel.OpenDiscussionRepliesAsync(parent, token);
+        var anchor = ViewModel.DiscussionIsThread ? (FrameworkElement)DiscussionThreadHeader : DiscussionSortPicker;
+        anchor.StartBringIntoView(new BringIntoViewOptions
+        {
+            AnimationDesired = _waveformAnimations.AnimationsEnabled,
+            VerticalAlignmentRatio = .15
+        });
+        return await load;
     }
 
     private void SyncDiscussionSort()
@@ -257,22 +270,44 @@ public sealed partial class MusicsPage
 
     private async void PlayDiscussionTimestamp_Click(object sender, RoutedEventArgs args)
     {
-        if (CommentFrom(sender)?.Timestamp is not TimeSpan timestamp) return;
-        await RunDiscussionActionAsync(() => ViewModel.ActivateMusicAsync(MusicPublicId, MusicActivationAction.Play,
-            CancellationToken.None, timestamp));
+        if (CommentFrom(sender) is not { HasTimestamp: true } comment) return;
+        await RunDiscussionActionAsync(() => PlayDiscussionTimestampAsync(comment, CancellationToken.None), "CommentPlaybackFailed");
     }
+
+    private Task<bool> PlayDiscussionTimestampAsync(MusicDetailsCommentItemViewModel comment, CancellationToken token) =>
+        IsMusicDetailsActive && ViewModel.IsCommentsDetailsSelected && comment.Timestamp is TimeSpan timestamp
+            ? ViewModel.ActivateMusicAsync(MusicPublicId, MusicActivationAction.Play, token, timestamp)
+            : Task.FromResult(false);
 
     private void DiscussionTranslation_Click(object sender, RoutedEventArgs args) => ShowDiscussionStatus("CommentTranslationSoon");
 
     private void CopyDiscussionLink_Click(object sender, RoutedEventArgs args)
     {
-        if (CommentFrom(sender) is not { } comment) return;
+        if (!IsMusicDetailsActive || CommentFrom(sender) is not { } comment) return;
         var uri = new AppActivationRequest(MusicPublicId: MusicPublicId, MusicCommentPublicId: comment.PublicId).ToUri();
-        if (uri is null) return;
-        var package = new DataPackage();
-        package.SetText(uri);
-        Clipboard.SetContent(package);
-        ShowDiscussionStatus("CommentLinkCopied");
+        if (uri is not null) CopyDiscussionToClipboard(uri, "CommentLinkCopied");
+    }
+
+    private void CopyDiscussionText_Click(object sender, RoutedEventArgs args)
+    {
+        if (IsMusicDetailsActive && CommentFrom(sender) is { } comment)
+            CopyDiscussionToClipboard(comment.Text, "CommentTextCopied");
+    }
+
+    private void CopyDiscussionToClipboard(string text, string statusKey)
+    {
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(text);
+            Clipboard.SetContent(package);
+            ShowDiscussionStatus(statusKey);
+        }
+        catch (Exception error)
+        {
+            AppLog.Error("Copying a track discussion item failed.", error);
+            ShowDiscussionStatus("CommentCopyFailed");
+        }
     }
 
     private async void OpenDiscussionTag_Click(object sender, RoutedEventArgs args)
@@ -290,19 +325,19 @@ public sealed partial class MusicsPage
         if (destination is not null) await RunDiscussionActionAsync(() => home.OpenDestinationAsync(destination));
     }
 
-    private async Task RunDiscussionActionAsync(Func<Task<bool>> operation)
+    private async Task RunDiscussionActionAsync(Func<Task<bool>> operation, string failureKey = "CommentsRetry")
     {
         if (!IsMusicDetailsActive) return;
         var track = MusicPublicId;
         try
         {
-            if (!await operation() && IsMusicDetailsActive && MusicPublicId == track) ShowDiscussionStatus("CommentsRetry");
+            if (!await operation() && IsMusicDetailsActive && MusicPublicId == track) ShowDiscussionStatus(failureKey);
         }
         catch (OperationCanceledException) { }
         catch (Exception error)
         {
             AppLog.Error("Track discussion operation failed.", error);
-            if (IsMusicDetailsActive && MusicPublicId == track) ShowDiscussionStatus("CommentsRetry");
+            if (IsMusicDetailsActive && MusicPublicId == track) ShowDiscussionStatus(failureKey);
         }
     }
 

@@ -1,6 +1,7 @@
 using Mizon.Windows.Services;
 using System;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Mizon.Windows.Common;
 using Mizon.API.Client.Responses.Musics;
 using System.Collections.Generic;
@@ -18,7 +19,32 @@ public sealed class MusicDetailsCommentItemViewModel : ViewModelBase
     public TimeSpan? Timestamp { get; init; }
     public Guid? ProfileMediaPublicId { get; init; }
     public Guid? ParentPublicId { get; init; }
-    public string? Platform { get; init; }
+    public string? Platform
+    {
+        get;
+        init
+        {
+            field = value?.Trim();
+            var platform = field?.ToLowerInvariant();
+            IsWebPlatform = platform is "web" or "browser" or "web browser";
+            PlatformLogo = platform switch
+            {
+                "windows" or "windows desktop" or "winui" => _windowsLogo ??= LoadPlatformLogo("windows"),
+                "mac" or "macos" or "mac os" or "os x" or "ios" or "iphone" or "ipados" or "ipad" or "watchos" or "apple watch" or "tvos" =>
+                    _appleLogo ??= LoadPlatformLogo("apple"),
+                "android" or "android tv" or "google tv" or "wear os" or "wearos" =>
+                    _androidLogo ??= LoadPlatformLogo("android2"),
+                _ => null
+            };
+        }
+    }
+
+    private static SvgImageSource? _windowsLogo, _appleLogo, _androidLogo;
+    private static SvgImageSource LoadPlatformLogo(string name) => new(new Uri($"ms-appx:///Assets/PlatformLogos/{name}.svg"));
+    public ImageSource? PlatformLogo { get; private init; }
+    public bool IsWebPlatform { get; private init; }
+    public bool HasPlatformIcon => PlatformLogo is not null || IsWebPlatform;
+    public string PlatformLabel => Platform ?? string.Empty;
     public DateTimeOffset CreatedAt { get; init; }
     public int ReplyCount { get; init; }
     public bool HasReplies => ReplyCount > 0;
@@ -53,17 +79,6 @@ public sealed class MusicDetailsCommentItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(Liked));
         OnPropertyChanged(nameof(Disliked));
     }
-    public string PlatformLabel(int revision) => string.IsNullOrWhiteSpace(Platform)
-        ? Localization.GetString("MusicDetails/CommentUnknownPlatform", revision) : Platform;
-    public string PlatformGlyph => Platform?.ToLowerInvariant() switch
-    {
-        "windows" => "\uE7F4",
-        "mac" or "macos" => "\uE770",
-        "ios" or "iphone" => "\uE8EA",
-        "android" => "\uE8CC",
-        "web" => "\uE774",
-        _ => "\uE897"
-    };
     public string CommentDate(int revision) => CreatedAt == default ? string.Empty :
         CreatedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.GetCultureInfo(Localization.LanguageTag));
     public bool IsActivityTarget
@@ -79,6 +94,7 @@ public sealed class MusicDetailsCommentItemViewModel : ViewModelBase
     public LocalizationService Localization => LocalizationService.Current;
     public string Label(string key, int revision) => Localization.GetString("MusicDetails/" + key, revision);
     public string RepliesLabel(int revision) => Localization.Format("MusicDetails/CommentReplies", ReplyCount);
+    public string OpenRepliesLabel(int revision) => Localization.Format("MusicDetails/CommentOpenReplies", ReplyCount);
     public string TimestampAutomationName(int revision) => Localization.Format("MusicDetails/CommentPlayAt", TimestampText);
     public string AutomationName(int revision) => Timestamp is null
         ? Localization.Format("MusicDetails/CommentBy", FullName, Text)

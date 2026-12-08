@@ -51,19 +51,20 @@ public partial class MusicPageViewModel
         var previous = _detailsTabs;
         if (previous == next) return;
         var selectionChanged = previous.Selection != next.Selection;
-        // Keep a finished rail for this track while canceling an abandoned read.
-        if (selectionChanged && RelatedLoad is { IsLoading: true } abandoned) abandoned.Reset();
+        var previousLoad = RelatedLoad;
         _detailsTabs = next;
 
         if (previous.AlbumAvailable != next.AlbumAvailable) OnPropertyChanged(nameof(HasMusicAlbum));
         if (previous.AlbumVisible != next.AlbumVisible) OnPropertyChanged(nameof(AlbumDetailsTabVisible));
         if (!selectionChanged) return;
+        OnPropertyChanged(nameof(SelectedDetailsSection));
+        // Keep a finished rail for this track while canceling an abandoned read.
+        if (previousLoad is { IsLoading: true }) previousLoad.Reset();
         OnPropertyChanged(nameof(IsAlbumDetailsSelected));
         OnPropertyChanged(nameof(IsContributorDetailsSelected));
         OnPropertyChanged(nameof(IsCommentsDetailsSelected));
         OnPropertyChanged(nameof(IsRelatedSectionSelected));
         NotifyRelatedState();
-        OnPropertyChanged(nameof(SelectedDetailsSection));
     }
 
     private void ResetRelatedSections(bool retainRelatedTab)
@@ -101,9 +102,9 @@ public partial class MusicPageViewModel
             _ => DetailsSection.None
         };
         if (requested == DetailsSection.None) return false;
+        SetDetailsSection(requested);
         CancelDiscussionLoad();
         ClearFocusedMusicComment();
-        SetDetailsSection(requested);
         return await LoadSelectedRelatedTracksAsync(token);
     }
 
@@ -126,7 +127,8 @@ public partial class MusicPageViewModel
         var trackToken = TrackCommentToken;
         var album = IsAlbumDetailsSelected;
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(trackToken, token);
-        await load.ReadAsync(LoadAsync, NotifyRelatedState, error => AppLog.Error("Related tracks could not be loaded.", error), lifetime.Token);
+        await load.ReadAsync(LoadAsync, NotifyRelatedState, error => AppLog.Error("Related tracks could not be loaded.", error),
+            lifetime.Token, _dispatcherQueue.YieldForLayoutAsync);
         token.ThrowIfCancellationRequested();
         return IsCurrentMusicLoad(track, trackToken) && ReferenceEquals(RelatedLoad, load) && load.Result is not null;
 

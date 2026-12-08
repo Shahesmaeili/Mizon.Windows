@@ -239,12 +239,11 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
                     "load" => await ViewModel.LoadMusicDiscussionAsync(null, request.Sort ?? ViewModel.DiscussionSort, false, cancellationToken: token),
                     "next" when ViewModel.IsCommentsDetailsSelected => await ViewModel.LoadMusicDiscussionAsync(
                         ViewModel.DiscussionParentId, ViewModel.DiscussionSort, true, cancellationToken: token),
-                    "replies" when comment is not null => await ViewModel.OpenDiscussionRepliesAsync(comment, token),
-                    "up" when ViewModel.IsCommentsDetailsSelected => await ViewModel.OpenParentDiscussionAsync(token),
+                    "replies" when comment is not null => await ChangeDiscussionThreadAsync(comment, token),
+                    "up" when ViewModel.IsCommentsDetailsSelected => await ChangeDiscussionThreadAsync(null, token),
                     "focus" when request.CommentPublicId is Guid target => await OpenCommentAsync(target, token),
                     "vote" when comment is not null => await ViewModel.VoteOnMusicCommentAsync(comment, request.Vote!.Value, token),
-                    "play_timestamp" when comment?.Timestamp is TimeSpan timestamp =>
-                        await ViewModel.ActivateMusicAsync(track, MusicActivationAction.Play, token, timestamp),
+                    "play_timestamp" when comment is not null => await PlayDiscussionTimestampAsync(comment, token),
                     _ => false
                 };
                 if (applied) return new() { Success = true, Code = "ok", Message = "Track discussion updated." };
