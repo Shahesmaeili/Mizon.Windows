@@ -3,6 +3,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Mizon.Windows.Common;
 using Mizon.Windows.Services;
@@ -68,7 +69,6 @@ public sealed partial class MusicsPage
         MainGrid.UpdateLayout();
         if (wasHidden) CoverPreviewScrollViewer.ChangeView(0, 0, 1f, disableAnimation: true);
         if (restoreFocus) CloseCoverButton.Focus(FocusState.Programmatic);
-        DetailsScroller.IsEnabled = false;
 
         if (!animate || !TryGetThumbnailPose(out var thumbnailPose) ||
             !StartCoverPreviewMotion(thumbnailPose, CoverPreviewPose.AtRest))
@@ -77,8 +77,7 @@ public sealed partial class MusicsPage
 
     private void CloseCoverPreview(bool animate)
     {
-        // Keep the detail scroller still during the flight. Focus is restored after
-        // the frame reaches the thumbnail, so it cannot change the measured endpoint.
+        // Restore thumbnail focus after the flight so it cannot scroll the return anchor mid-animation.
         CoverPreviewOverlay.IsHitTestVisible = false;
         CoverPreviewChrome.Opacity = 0;
         MainGrid.UpdateLayout();
@@ -201,11 +200,18 @@ public sealed partial class MusicsPage
             CoverPreviewOverlay.IsHitTestVisible = false;
             CoverPreviewOverlay.Visibility = Visibility.Collapsed;
             ExpandedCoverImage.Source = null;
-            DetailsScroller.IsEnabled = true;
             if (_restoreCoverFocus && _pageActive) RestoreCoverFocus();
             _restoreCoverFocus = false;
         }
         ApplyCoverPose(CoverPreviewPose.AtRest);
+    }
+
+    private void DetailsScroller_GettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        if (_isCoverPreviewOpen)
+            args.TryCancel();
+        else if (CoverPreviewOverlay.Visibility == Visibility.Visible)
+            _restoreCoverFocus = false; // Respect focus the user chose during dismissal.
     }
 
     private void RestoreCoverFocus(bool suppressScroll = false)

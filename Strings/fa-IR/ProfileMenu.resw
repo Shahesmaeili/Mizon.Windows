@@ -15,4 +15,6 @@
   <data name="PresenceOnline" xml:space="preserve"><value>آنلاین</value></data>
   <data name="PresenceOffline" xml:space="preserve"><value>آفلاین</value></data>
   <data name="AccountMenuFor" xml:space="preserve"><value>منوی حساب {0}</value></data>
+  <data name="AccountBusy" xml:space="preserve"><value>در حال انجام عملیات حساب</value></data>
+  <data name="MoodSaving" xml:space="preserve"><value>در حال ذخیرهٔ حال‌وهوا</value></data>
 </root>

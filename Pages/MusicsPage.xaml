@@ -5,6 +5,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="ms-appx:///UserControls/MusicSupportStyles.xaml"/>
                 <ResourceDictionary Source="ms-appx:///Controls/TrackDetails/EdgeLighting.xaml"/>
+                <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <converters:BoolToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
             <Style x:Key="TrackMenuButtonStyle" TargetType="DropDownButton">
@@ -103,7 +104,8 @@
         </ResourceDictionary>
     </Page.Resources>
     <Grid x:Name="MainGrid" MaxWidth="1920" Background="Transparent" XYFocusKeyboardNavigation="Enabled" PreviewKeyDown="MusicDetails_PreviewKeyDown">
-        <ScrollViewer x:Name="DetailsScroller" VerticalScrollBarVisibility="Hidden" VerticalScrollMode="Auto" HorizontalScrollMode="Disabled">
+        <ScrollViewer x:Name="DetailsScroller" VerticalScrollBarVisibility="Hidden" VerticalScrollMode="Auto"
+                      HorizontalScrollMode="Disabled" GettingFocus="DetailsScroller_GettingFocus">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="auto"/>
@@ -259,15 +261,25 @@
                                                     <TextBlock Margin="8,0,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" FontSize="14" Text="{Binding Duration, Mode=OneWay}"/>
                                                 </WrapPanel>
                                             </StackPanel>
-                                            <StackPanel x:Name="TrackMetadataSkeleton" Spacing="7" MaxWidth="220"
-                                                        HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                <Border Height="17" MinWidth="112" CornerRadius="5" Style="{StaticResource DiscoverySkeletonBlockStyle}"
-                                                        AutomationProperties.AccessibilityView="Raw"/>
-                                                <Border Height="9" Width="72" CornerRadius="4" HorizontalAlignment="Left"
-                                                        Style="{StaticResource DiscoverySkeletonBlockStyle}" AutomationProperties.AccessibilityView="Raw"/>
-                                                <TextBlock x:Name="TrackLoadingStatus" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                           Text="{x:Bind Text('LoadingTrack', Localization.Revision), Mode=OneWay}"
-                                                           AutomationProperties.LiveSetting="Polite"/>
+                                            <StackPanel x:Name="TrackMetadataSkeleton" IsHitTestVisible="False"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                        AutomationProperties.Name="{x:Bind Text('LoadingTrack', Localization.Revision), Mode=OneWay}"
+                                                        AutomationProperties.LiveSetting="Polite">
+                                                <WrapPanel LineSpacing="6" ItemSpacing="16" AutomationProperties.AccessibilityView="Raw">
+                                                    <Border x:Name="TrackTitleSkeleton" Height="26" Width="156" CornerRadius="5" VerticalAlignment="Center"
+                                                            Style="{StaticResource DiscoverySkeletonBlockStyle}"/>
+                                                    <Grid Height="36" Width="90" CornerRadius="9" ColumnDefinitions="*,1,*" BorderThickness="1"
+                                                          BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                                        <Border Style="{StaticResource TrackSkeletonBlock}" Width="22" Height="10"/>
+                                                        <Border Grid.Column="1" Margin="0,7" Background="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                                                        <Border Grid.Column="2" Style="{StaticResource TrackSkeletonBlock}" Width="16" Height="10"/>
+                                                    </Grid>
+                                                </WrapPanel>
+                                                <WrapPanel LineSpacing="4" ItemSpacing="4" AutomationProperties.AccessibilityView="Raw">
+                                                    <Border Style="{StaticResource TrackSkeletonBlock}" Height="22" Width="51" CornerRadius="8"/>
+                                                    <Border Style="{StaticResource TrackSkeletonBlock}" Height="22" Width="44" CornerRadius="8"/>
+                                                    <Border Style="{StaticResource TrackSkeletonBlock}" Height="13" Width="42" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                </WrapPanel>
                                             </StackPanel>
                                             <TextBlock x:Name="TrackMetadataError" Visibility="Collapsed" TextWrapping="Wrap"
                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -313,11 +325,36 @@
                                             <RowDefinition Height="6*" x:Name="WaveformSeekRow"/>
                                             <RowDefinition Height="3*"/>
                                         </Grid.RowDefinitions>
-                                        <Path x:Name="TrackWaveformSkeleton" Grid.RowSpan="2" Stretch="Fill" Margin="0,19,0,19"
+                                        <Path x:Name="TrackWaveformSkeleton" Grid.RowSpan="2" Stretch="None"
                                               Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="2" Opacity="0.19"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                               controls:SkeletonShimmer.IsEnabled="True"
                                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"
-                                              Data="M0,27 L0,44 M4,18 L4,49 M8,4 L8,56 M12,12 L12,52 M16,24 L16,46 M20,16 L20,49 M24,3 L24,57 M28,10 L28,53 M32,21 L32,48 M36,28 L36,44 M40,19 L40,49 M44,6 L44,54 M48,15 L48,51 M52,24 L52,46 M56,6 L56,54 M60,2 L60,57 M64,13 L64,54 M68,20 L68,49 M72,27 L72,44 M76,16 L76,49 M80,4 L80,56 M84,8 L84,53 M88,21 L88,48 M92,15 L92,49 M96,7 L96,55 M100,13 L100,51 M104,22 L104,48 M108,10 L108,52 M112,6 L112,54 M116,15 L116,51 M120,26 L120,44 M124,20 L124,48 M128,12 L128,52 M132,4 L132,57 M136,10 L136,53 M140,21 L140,48 M144,26 L144,44 M148,18 L148,48 M152,8 L152,54 M156,15 L156,49 M160,26 L160,44 M164,18 L164,48 M168,5 L168,57 M172,11 L172,53 M176,23 L176,47 M180,16 L180,49 M184,5 L184,56 M188,13 L188,51 M192,25 L192,47 M196,22 L196,48 M200,9 L200,54 M204,20 L204,47 M208,26 L208,43"/>
+                                              Data="M3,38v35 M3,79v16 M9,21v52 M9,79v23 M15,29v44 M15,79v20 M21,19v54 M21,79v24 M27,13v60 M27,79v27 M33,32v41 M33,79v18 M39,15v58 M39,79v26 M45,22v51 M45,79v23 M51,34v39 M51,79v18 M57,22v51 M57,79v23
+                                                    M63,31v42 M63,79v19 M69,26v47 M69,79v21 M75,21v52 M75,79v23 M81,36v37 M81,79v17 M87,29v44 M87,79v20 M93,35v38 M93,79v17 M99,46v27 M99,79v12 M105,47v26 M105,79v12 M111,49v24 M111,79v11 M117,49v24 M117,79v11
+                                                    M123,48v25 M123,79v11 M129,46v27 M129,79v12 M135,41v32 M135,79v14 M141,39v34 M141,79v15 M147,44v29 M147,79v13 M153,37v36 M153,79v16 M159,39v34 M159,79v15 M165,34v39 M165,79v18 M171,22v51 M171,79v23 M177,31v42 M177,79v19
+                                                    M183,19v54 M183,79v24 M189,18v55 M189,79v25 M195,33v40 M195,79v18 M201,19v54 M201,79v24 M207,29v44 M207,79v20 M213,28v45 M213,79v20 M219,15v58 M219,79v26 M225,28v45 M225,79v20 M231,18v55 M231,79v25 M237,18v55 M237,79v25
+                                                    M243,36v37 M243,79v17 M249,26v47 M249,79v21 M255,36v37 M255,79v17 M261,41v32 M261,79v14 M267,34v39 M267,79v18 M273,41v32 M273,79v14 M279,39v34 M279,79v15 M285,41v32 M285,79v14 M291,48v25 M291,79v11 M297,51v22 M297,79v10
+                                                    M303,51v22 M303,79v10 M309,53v20 M309,79v9 M315,42v31 M315,79v14 M321,41v32 M321,79v14 M327,33v40 M327,79v18 M333,26v47 M333,79v21 M339,37v36 M339,79v16 M345,23v50 M345,79v23 M351,27v46 M351,79v21 M357,37v36 M357,79v16
+                                                    M363,22v51 M363,79v23 M369,28v45 M369,79v20 M375,21v52 M375,79v23 M381,12v61 M381,79v27 M387,30v43 M387,79v19 M393,15v58 M393,79v26 M399,20v53 M399,79v24 M405,35v38 M405,79v17 M411,25v48 M411,79v22 M417,32v41 M417,79v18
+                                                    M423,30v43 M423,79v19 M429,24v49 M429,79v22 M435,36v37 M435,79v17 M441,31v42 M441,79v19 M447,36v37 M447,79v17 M453,47v26 M453,79v12 M459,49v24 M459,79v11 M465,53v20 M465,79v9 M471,52v21 M471,79v9 M477,46v27 M477,79v12
+                                                    M483,44v29 M483,79v13 M489,38v35 M489,79v16 M495,35v38 M495,79v17 M501,42v31 M501,79v14 M507,33v40 M507,79v18 M513,38v35 M513,79v16 M519,34v39 M519,79v18 M525,21v52 M525,79v23 M531,30v43 M531,79v19 M537,18v55 M537,79v25
+                                                    M543,15v58 M543,79v26 M549,34v39 M549,79v18 M555,17v56 M555,79v25 M561,27v46 M561,79v21 M567,32v41 M567,79v18 M573,17v56 M573,79v25 M579,28v45 M579,79v20 M585,21v52 M585,79v23 M591,19v54 M591,79v24 M597,37v36 M597,79v16
+                                                    M603,27v46 M603,79v21 M609,36v37 M609,79v17 M615,45v28 M615,79v13 M621,38v35 M621,79v16 M627,43v30 M627,79v14 M633,42v31 M633,79v14 M639,44v29 M639,79v13 M645,48v25 M645,79v11 M651,47v26 M651,79v12 M657,47v26 M657,79v12
+                                                    M663,50v23 M663,79v10 M669,41v32 M669,79v14 M675,39v34 M675,79v15 M681,33v40 M681,79v18 M687,24v49 M687,79v22 M693,34v39 M693,79v18 M699,21v52 M699,79v23 M705,23v50 M705,79v23 M711,36v37 M711,79v17 M717,22v51 M717,79v23
+                                                    M723,27v46 M723,79v21 M729,23v50 M729,79v23 M735,12v61 M735,79v27 M741,29v44 M741,79v20 M747,16v57 M747,79v26 M753,19v54 M753,79v24 M759,36v37 M759,79v17 M765,26v47 M765,79v21 M771,34v39 M771,79v18 M777,34v39 M777,79v18
+                                                    M783,27v46 M783,79v21 M789,37v36 M789,79v16 M795,34v39 M795,79v18 M801,38v35 M801,79v16 M807,47v26 M807,79v12 M813,50v23 M813,79v10 M819,57v16 M819,79v7 M825,52v21 M825,79v9 M831,44v29 M831,79v13 M837,42v31 M837,79v14
+                                                    M843,35v38 M843,79v17 M849,31v42 M849,79v19 M855,41v32 M855,79v14 M861,29v44 M861,79v20 M867,34v39 M867,79v18 M873,36v37 M873,79v17 M879,20v53 M879,79v24 M885,28v45 M885,79v20 M891,19v54 M891,79v24 M897,13v60 M897,79v27
+                                                    M903,33v40 M903,79v18 M909,17v56 M909,79v25 M915,24v49 M915,79v22 M921,35v38 M921,79v17 M927,19v54 M927,79v24 M933,29v44 M933,79v20 M939,24v49 M939,79v22 M945,20v53 M945,79v24 M951,36v37 M951,79v17 M957,29v44 M957,79v20
+                                                    M963,36v37 M963,79v17 M969,47v26 M969,79v12 M975,43v30 M975,79v14 M981,46v27 M981,79v12 M987,46v27 M987,79v12 M993,47v26 M993,79v12 M999,47v26 M999,79v12 M1005,43v30 M1005,79v14 M1011,42v31 M1011,79v14 M1017,47v26 M1017,79v12
+                                                    M1023,39v34 M1023,79v15 M1029,38v35 M1029,79v16 M1035,33v40 M1035,79v18 M1041,22v51 M1041,79v23 M1047,32v41 M1047,79v18 M1053,20v53 M1053,79v24 M1059,20v53 M1059,79v24 M1065,35v38 M1065,79v17 M1071,21v52 M1071,79v23 M1077,27v46 M1077,79v21
+                                                    M1083,26v47 M1083,79v21 M1089,13v60 M1089,79v27 M1095,27v46 M1095,79v21 M1101,18v55 M1101,79v25 M1107,18v55 M1107,79v25 M1113,37v36 M1113,79v16 M1119,27v46 M1119,79v21 M1125,36v37 M1125,79v17 M1131,38v35 M1131,79v16 M1137,30v43 M1137,79v19
+                                                    M1143,38v35 M1143,79v16 M1149,37v36 M1149,79v16 M1155,40v33 M1155,79v15 M1161,48v25 M1161,79v11 M1167,52v21 M1167,79v9 M1173,55v18 M1173,79v8 M1179,51v22 M1179,79v10 M1185,42v31 M1185,79v14 M1191,40v33 M1191,79v15 M1197,34v39 M1197,79v18
+                                                    M1203,28v45 M1203,79v20 M1209,39v34 M1209,79v15 M1215,26v47 M1215,79v21 M1221,30v43 M1221,79v19 M1227,38v35 M1227,79v16 M1233,20v53 M1233,79v24 M1239,27v46 M1239,79v21 M1245,20v53 M1245,79v24 M1251,12v61 M1251,79v27 M1257,31v42 M1257,79v19
+                                                    M1263,16v57 M1263,79v26 M1269,22v51 M1269,79v23 M1275,37v36 M1275,79v16 M1281,22v51 M1281,79v23 M1287,29v44 M1287,79v20 M1293,27v46 M1293,79v21 M1299,22v51 M1299,79v23 M1305,36v37 M1305,79v17 M1311,31v42 M1311,79v19 M1317,37v36 M1317,79v16
+                                                    M1323,48v25 M1323,79v11 M1329,48v25 M1329,79v11 M1335,49v24 M1335,79v11 M1341,49v24 M1341,79v11 M1347,47v26 M1347,79v12 M1353,45v28 M1353,79v13 M1359,40v33 M1359,79v15 M1365,38v35 M1365,79v16 M1371,45v28 M1371,79v13 M1377,37v36 M1377,79v16
+                                                    M1383,37v36 M1383,79v16 M1389,33v40 M1389,79v18 M1395,20v53 M1395,79v24 M1401,29v44 M1401,79v20 M1407,19v54 M1407,79v24 M1413,17v56 M1413,79v25 M1419,35v38 M1419,79v17 M1425,20v53 M1425,79v24 M1431,27v46 M1431,79v21 M1437,29v44 M1437,79v20
+                                                    M1443,14v59 M1443,79v27 M1449,27v46 M1449,79v21 M1455,20v53 M1455,79v24 M1461,18v55 M1461,79v25 M1467,38v35 M1467,79v16 M1473,28v45 M1473,79v20 M1479,37v36 M1479,79v16 M1485,42v31 M1485,79v14 M1491,34v39 M1491,79v18 M1497,40v33 M1497,79v15"/>
                                         <Grid x:Name="TrackWaveformLayer" Grid.RowSpan="2" UseLayoutRounding="False">
                                             <ItemsRepeater x:Name="WaveformBars" ItemsSource="{x:Bind ViewModel.Bars}"
                                                            UseLayoutRounding="False">
@@ -386,6 +423,17 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <!-- markerهای کامنت دقیقاً روی قسمت پایینی waveform قرار می‌گیرند. -->
+                                        <Canvas x:Name="TrackCommentSkeleton" Grid.RowSpan="2" IsHitTestVisible="False"
+                                                AutomationProperties.AccessibilityView="Raw">
+                                            <Border Canvas.Left="57" Canvas.Top="79.333" Width="28" Height="28" CornerRadius="14"
+                                                    Style="{StaticResource TrackSkeletonBlock}" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                                            <Border Canvas.Left="192" Canvas.Top="79.333" Width="28" Height="28" CornerRadius="14"
+                                                    Style="{StaticResource TrackSkeletonBlock}" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                                            <Border Canvas.Left="418" Canvas.Top="79.333" Width="28" Height="28" CornerRadius="14"
+                                                    Style="{StaticResource TrackSkeletonBlock}" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                                            <Border Canvas.Left="728" Canvas.Top="79.333" Width="28" Height="28" CornerRadius="14"
+                                                    Style="{StaticResource TrackSkeletonBlock}" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                                        </Canvas>
                                         <Grid x:Name="TrackCommentLayer" Grid.RowSpan="2">
                                             <FlyoutBase.AttachedFlyout>
                                                 <Flyout x:Name="WaveformCommentPreviewFlyout" Placement="Top"
@@ -817,7 +865,9 @@
                                 </Grid>
                             </StackPanel>
                         </Grid>
-                        <Expander Grid.Row="2" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch" Padding="0" Visibility="{x:Bind ViewModel.ShowLyricsOrStemMixer, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalContentAlignment="Stretch">
+                        <Expander Grid.Row="2" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch"
+                                  Padding="0" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}">
                             <Expander.Header>
                                 <Grid x:Name="LyricsHeader">
                                     <Grid.RowDefinitions>
@@ -829,8 +879,9 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel HorizontalAlignment="Left" Orientation="Horizontal" Visibility="{x:Bind ViewModel.HasLyrics, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <icon:SymbolIcon Opacity="0.6" Foreground="White" FontSize="20" Symbol="TextAlignCenter"/>
+                                    <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+                                        <icon:SymbolIcon Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="20" Symbol="TextAlignCenter"
+                                                         AutomationProperties.AccessibilityView="Raw"/>
                                         <TextBlock Opacity="0.8" VerticalAlignment="Center" Margin="8,0,0,0" Text="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"/>
                                     </StackPanel>
                                     <TextBlock Text="{Binding CurrentLyricText}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxWidth="420" x:Name="CurrentLyricText" Grid.Column="1"/>
@@ -854,8 +905,13 @@
                                 </Grid>
                             </Expander.Header>
                             <Expander.Content>
-                                <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                    <ItemsRepeater ItemsSource="{Binding Lyrics}" Margin="16,8,16,16">
+                                <Grid>
+                                    <TextBlock Margin="16,8,16,16" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Text="{x:Bind Text('LyricsUnavailable', Localization.Revision), Mode=OneWay}"
+                                               Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}"/>
+                                    <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsTabStop="True"
+                                                  Visibility="{x:Bind LyricsContentVisibility(ViewModel.Lyrics.Count), Mode=OneWay}">
+                                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Lyrics}" Margin="16,8,16,16">
                                         <ItemsRepeater.ItemTemplate>
                                             <DataTemplate x:DataType="viewmodelsItems:MusicLyricLineItemViewModel">
                                                 <Border Background="{Binding Background}" CornerRadius="8" Padding="10,8" Margin="0,3">
@@ -884,8 +940,9 @@
                                         <ItemsRepeater.Layout>
                                             <StackLayout Spacing="4"/>
                                         </ItemsRepeater.Layout>
-                                    </ItemsRepeater>
-                                </ScrollViewer>
+                                        </ItemsRepeater>
+                                    </ScrollViewer>
+                                </Grid>
                             </Expander.Content>
                         </Expander>
                     </Grid>
@@ -932,7 +989,7 @@
                         </Grid>
                     </ScrollViewer>
                     <Grid Grid.Row="1" Margin="0,16,0,0">
-                        <controls:WidgetLoadHost x:Name="RelatedTracksLoadHost" SkeletonHeight="245"
+                        <controls:WidgetLoadHost x:Name="RelatedTracksLoadHost" SkeletonTemplate="{StaticResource TrackRelatedSkeletonTemplate}"
                             Visibility="{x:Bind ViewModel.IsRelatedSectionSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                             WidgetName="{x:Bind RelatedSectionLabel(ViewModel.IsAlbumDetailsSelected, Localization.Revision), Mode=OneWay}"
                             LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingMusic', Localization.Revision), Mode=OneWay}"
@@ -1099,7 +1156,7 @@
                                     Visibility="{x:Bind ViewModel.DiscussionLoadFailed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}"/>
                             </StackPanel>
-                            <controls:WidgetLoadHost x:Name="DiscussionLoadHost" Grid.Row="3" Margin="0,8,0,0" SkeletonHeight="185"
+                            <controls:WidgetLoadHost x:Name="DiscussionLoadHost" Grid.Row="3" Margin="0,8,0,0" SkeletonTemplate="{StaticResource TrackDiscussionSkeletonTemplate}"
                                 WidgetName="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"
                                 LoadingText="{x:Bind Text('CommentsLoading', Localization.Revision), Mode=OneWay}"
                                 HasError="{x:Bind ViewModel.DiscussionLoadFailed, Mode=OneWay}" ErrorText="{x:Bind Text('CommentsRetry', Localization.Revision), Mode=OneWay}">
@@ -1250,7 +1307,7 @@
             </Grid>
         </ScrollViewer>
         <!-- نمایش بزرگ کاور: از همان فایل کش‌شدهٔ موسیقی استفاده می‌کند و به هیچ asset نمونه‌ای وابسته نیست. -->
-        <Grid x:Name="CoverPreviewOverlay" Visibility="Collapsed" XYFocusKeyboardNavigation="Enabled"
+        <Grid x:Name="CoverPreviewOverlay" Visibility="Collapsed" XYFocusKeyboardNavigation="Enabled" TabFocusNavigation="Cycle"
               SizeChanged="CoverPreviewOverlay_SizeChanged">
             <Grid.Clip>
                 <RectangleGeometry x:Name="CoverPreviewClip"/>

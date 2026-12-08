@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Mizon.API.Client.Responses.Clients;
 using Mizon.Windows.Common;
 using Mizon.Windows.Controls;
+using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -27,6 +28,7 @@ public sealed partial class MoodPicker : UserControl, IDisposable
     private bool _disposed, _loading, _saving;
     private int _loadRevision;
     public event EventHandler? SelectionSaved;
+    public LocalizationService Localization => LocalizationService.Current;
 
     internal MoodPicker(HomePageViewModel model, MoodEmojiPreviewCache previews)
     {
@@ -240,7 +242,7 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         _saving = true;
         EmojiGrid.IsEnabled = SearchInput.IsEnabled = false;
         StatusText.Visibility = Visibility.Collapsed;
-        SavingBar.Visibility = Visibility.Visible;
+        SetSavingIndicator(true);
         try
         {
             var saved = await _model.SaveMoodAsync(mood, token);
@@ -273,10 +275,16 @@ public sealed partial class MoodPicker : UserControl, IDisposable
             if (!_disposed)
             {
                 EmojiGrid.IsEnabled = SearchInput.IsEnabled = true;
-                SavingBar.Visibility = Visibility.Collapsed;
+                SetSavingIndicator(false);
                 SynchronizeSelection();
             }
         }
+    }
+
+    private void SetSavingIndicator(bool saving)
+    {
+        SavingRing.IsActive = saving;
+        SavingRing.Visibility = saving ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void Retry_Click(object sender, RoutedEventArgs args) { if (!_loading) await LoadAsync(); }
@@ -292,6 +300,7 @@ public sealed partial class MoodPicker : UserControl, IDisposable
         _lifetime?.Dispose();
         _lifetime = null;
         SetLoading(false);
+        SetSavingIndicator(false);
     }
 
     public void Dispose()

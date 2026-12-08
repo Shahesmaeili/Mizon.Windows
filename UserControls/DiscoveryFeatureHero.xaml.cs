@@ -130,6 +130,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
     {
         if (IsLoaded || !_loaded) return;
         _loaded = false;
+        UpdateVideoLoadingIndicator();
         Localization.PropertyChanged -= HeroLocalizationChanged;
         Bindings.StopTracking();
         MediaOptionsFlyout.Hide();
@@ -416,7 +417,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
             ? _sourceLoading || _media?.IsLoading == true || _media?.WantsToPlay == true || (_videoEnded && CanAdvance)
             : CanAdvance;
         if (CanPresent && _selected is not null && needsClock) _timer?.Start(); else _timer?.Stop();
-        if (!CanPresent) DownloadProgress.IsIndeterminate = false;
+        UpdateVideoLoadingIndicator();
     }
 
     private void Timer_Tick(DispatcherQueueTimer sender, object args)
@@ -444,7 +445,6 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         var video = item.IsVideo;
         var duration = video ? _media?.Duration.TotalSeconds ?? 0 : Math.Clamp(item.DisplaySeconds, 3, 120);
         var position = video ? _media?.Position.TotalSeconds ?? 0 : _imagePosition;
-        var loading = _sourceLoading || _media?.IsLoading == true;
         var playing = video ? _media?.WantsToPlay == true : _playRequested;
         PlayPauseIcon.Symbol = playing ? Symbol.Pause : Symbol.Play;
         PlayPauseButton.IsEnabled = !video || _media?.IsReady == true;
@@ -460,9 +460,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         FullscreenMenuItem.IsEnabled = video && _media?.IsReady == true;
         SaveMenuItem.IsEnabled = !_saving;
         UpdateVideoStage(video && _media?.IsReady == true);
-        DownloadProgress.Visibility = video && loading ? Visibility.Visible : Visibility.Collapsed;
-        DownloadProgress.IsIndeterminate = video && loading && (_sourceLoading || _media?.DownloadProgress <= 0) && CanPresent && _settings.AnimationsEnabled;
-        DownloadProgress.Value = _media?.DownloadProgress ?? 0;
+        UpdateVideoLoadingIndicator();
         if (!_seeking)
         {
             _updatingPosition = true;
@@ -476,6 +474,19 @@ public sealed partial class DiscoveryFeatureHero : UserControl
             finally { _updatingPosition = false; }
         }
         PositionText.Text = $"{TimeText(_seeking ? PositionSlider.Value : position)} / {TimeText(duration)}";
+    }
+
+    private void UpdateVideoLoadingIndicator()
+    {
+        var active = CanPresent && _selected?.IsVideo == true && (_sourceLoading || _media?.IsLoading == true);
+        if (active)
+        {
+            var progress = _sourceLoading ? 0 : _media?.DownloadProgress ?? 0;
+            VideoLoadingRing.IsIndeterminate = progress is <= 0 or >= 100;
+            VideoLoadingRing.Value = progress;
+        }
+        VideoLoadingRing.IsActive = active;
+        VideoLoadingRing.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string TimeText(double seconds) => TimeSpan.FromSeconds(Math.Max(0, double.IsFinite(seconds) ? seconds : 0)).ToString(@"m\:ss", CultureInfo.InvariantCulture);

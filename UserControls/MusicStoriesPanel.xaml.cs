@@ -53,6 +53,9 @@ public sealed partial class MusicStoriesPanel : UserControl
         set => SetValue(UseTrackStoriesProperty, value);
     }
 
+    private DataTemplate? TrackSkeleton(bool useTrackStories) =>
+        useTrackStories ? (DataTemplate)Resources["TrackStorySkeletonTemplate"] : null;
+
     private ObservableCollection<StoryItemViewModel>? Stories => UseTrackStories ? ViewModel?.Stories : ViewModel?.HomeStories;
     private bool IsLoading => ViewModel is { } model && (UseTrackStories ? model.IsTrackStoriesLoading : model.IsHomeStoriesLoading);
 

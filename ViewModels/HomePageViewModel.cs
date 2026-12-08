@@ -95,12 +95,6 @@ public partial class HomePageViewModel : MainViewModel
     }
 
 
-    public bool IsIndeterminateTopProgressBar
-    {
-        get => field;
-        set => SetField(ref field, value);
-    }
-
     public ObservableCollection<object> MainSearch { get; set; } = new();
 
     public async IAsyncEnumerable<object> SearchAsync(
@@ -192,7 +186,6 @@ public partial class HomePageViewModel : MainViewModel
             _shellCancellation?.Cancel();
             _shellCancellation?.Dispose();
             _shellCancellation = null;
-            MizonSocket.HubConnectionStateChanged -= MizonSocket_HubConnectionStateChanged;
             MizonSocket.SessionRevoked -= SessionRevoked;
             MizonSocket.NewSessionUnconfirmed -= NewSessionUnconfirmed;
             _socketStopTask = StopSocketAsync();
@@ -206,8 +199,6 @@ public partial class HomePageViewModel : MainViewModel
                 _shellCancellation?.Cancel();
                 _shellCancellation?.Dispose();
                 _shellCancellation = new CancellationTokenSource();
-                MizonSocket.HubConnectionStateChanged -= MizonSocket_HubConnectionStateChanged;
-                MizonSocket.HubConnectionStateChanged += MizonSocket_HubConnectionStateChanged;
                 MizonSocket.SessionRevoked -= SessionRevoked;
                 MizonSocket.SessionRevoked += SessionRevoked;
                 MizonSocket.NewSessionUnconfirmed -= NewSessionUnconfirmed;
@@ -293,14 +284,4 @@ public partial class HomePageViewModel : MainViewModel
         }
     }
 
-
-    private void MizonSocket_HubConnectionStateChanged(object? sender, Microsoft.AspNetCore.SignalR.Client.HubConnectionState e)
-    {
-        _dispatcherQueue.TryEnqueue(() =>
-        {
-            if (e is Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected)
-                IsIndeterminateTopProgressBar = false;
-            else IsIndeterminateTopProgressBar = true;
-        });
-    }
 }

@@ -124,6 +124,7 @@
   <data name="Echo" xml:space="preserve"><value>اکو</value></data>
   <data name="Mute" xml:space="preserve"><value>بی‌صدا</value></data>
   <data name="Lyrics" xml:space="preserve"><value>متن آهنگ</value></data>
+  <data name="LyricsUnavailable" xml:space="preserve"><value>متن این آهنگ در دسترس نیست.</value></data>
   <data name="AddStory" xml:space="preserve"><value>افزودن استوری</value></data>
   <data name="SelectedComment" xml:space="preserve"><value>نظر موردنظر</value></data>
   <data name="ShowAllComments" xml:space="preserve"><value>نمایش همهٔ نظرات</value></data>

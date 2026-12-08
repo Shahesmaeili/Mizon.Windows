@@ -9,6 +9,10 @@
     FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
     <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
         <Style x:Key="StoryButton" TargetType="controls:StoryActionButton">
             <Setter Property="Padding" Value="0"/>
             <Setter Property="CornerRadius" Value="10"/>
@@ -181,8 +185,9 @@
         </Border>
       </controls:StoryActionButton>
     </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
-    <controls:WidgetLoadHost x:Name="StoriesLoadHost"
+    <controls:WidgetLoadHost x:Name="StoriesLoadHost" SkeletonTemplate="{x:Bind TrackSkeleton(UseTrackStories), Mode=OneWay}"
         SkeletonHeight="230" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingStories', Localization.Revision), Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/Stories', Localization.Revision), Mode=OneWay}">
         <StackPanel Spacing="9">
             <controls:FeatureButton x:Name="StoryRetryButton" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}" Click="Retry_Click" Style="{StaticResource DiscoverySectionActionButton}"

@@ -237,7 +237,6 @@ public partial class MusicPageViewModel : MainViewModel
         {
             if (!SetField(ref field, value)) return;
             OnPropertyChanged(nameof(CanToggleStemMixer));
-            OnPropertyChanged(nameof(ShowLyricsOrStemMixer));
         }
     }
 
@@ -252,7 +251,6 @@ public partial class MusicPageViewModel : MainViewModel
     }
 
     public bool CanToggleStemMixer => IsStemMixAvailable && !IsStemMixerLoading;
-    public bool ShowLyricsOrStemMixer => HasLyrics || IsStemMixAvailable;
 
     private bool HasCurrentTrackSource => _musicPublicId != Guid.Empty && _playingMusicPublicId == _musicPublicId;
     internal bool IsStemMixerActive => HasCurrentTrackSource && _audioPlayerService.IsStemMixing &&
@@ -520,16 +518,6 @@ public partial class MusicPageViewModel : MainViewModel
     public ObservableCollection<MusicContributorItemViewModel> Contributors { get; } = new();
     public ObservableCollection<MusicPlaylistItemViewModel> MusicPlaylists { get; } = [];
     public ObservableCollection<MusicLyricLineItemViewModel> Lyrics { get; } = [];
-
-    public bool HasLyrics
-    {
-        get => field;
-        private set
-        {
-            if (SetField(ref field, value))
-                OnPropertyChanged(nameof(ShowLyricsOrStemMixer));
-        }
-    }
 
     public string CurrentLyricText
     {
@@ -869,7 +857,6 @@ public partial class MusicPageViewModel : MainViewModel
     {
         try
         {
-            _ = GetMusicLyricAsync(musicPublicId, cancellationToken);
             _ = GetMusicContributorsAsync(musicPublicId, cancellationToken);
             _ = GetMusicReactionsAsync(musicPublicId, cancellationToken);
             _ = GetMusicStoriesAsync(musicPublicId, cancellationToken);
@@ -978,7 +965,6 @@ public partial class MusicPageViewModel : MainViewModel
         Reactions.Clear();
         MusicPlaylists.Clear();
         Lyrics.Clear();
-        HasLyrics = false;
         CurrentLyricText = string.Empty;
         _activeLyricLine = null;
         _activeLyricWord = null;
@@ -2132,80 +2118,9 @@ public partial class MusicPageViewModel : MainViewModel
         }
     }
 
-    private async Task GetMusicLyricAsync(Guid musicPublicId, CancellationToken cancellationToken)
-    {
-        HasLyrics = true;
-        //var baseApiResponse = await MizonApi.SendRequestAsync(new MusicLyricOperation(new()
-        //{
-        //    MusicPublicId = musicPublicId,
-        //}), cancellationToken);
-
-        //if (!baseApiResponse.IsSuccess || baseApiResponse.Content is null || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
-        //    return;
-
-        //// Persian is preferred when it exists; otherwise a music can still expose its
-        //// only available lyric language without any client-side special case.
-        //var lyric = baseApiResponse.Content.MusicLyricLanguages
-        //    .OrderByDescending(item => string.Equals(item.LanguagePersianTitle, "فارسی", StringComparison.Ordinal) ||
-        //                               string.Equals(item.LanguageTitle, "Persian", StringComparison.OrdinalIgnoreCase))
-        //    .ThenBy(item => item.LanguageTitle)
-        //    .FirstOrDefault();
-
-        //if (lyric is null)
-        //    return;
-
-        //var linesResponse = await MizonApi.SendRequestAsync(new MusicLyricLineOperation(new()
-        //{
-        //    MusicLyricPublicId = lyric.MusicLyricPublicId,
-        //}), cancellationToken);
-
-        //if (!linesResponse.IsSuccess || linesResponse.Content is null || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
-        //    return;
-
-        //var lyricLines = linesResponse.Content.MusicLyricLines
-        //    .OrderBy(line => line.LineOrder)
-        //    .Select(line =>
-        //    {
-        //        var item = new MusicLyricLineItemViewModel
-        //        {
-        //            StartTimeInMilliseconds = line.StartTimeInMilliseconds,
-        //            EndTimeInMilliseconds = line.EndTimeInMilliseconds,
-        //            LineOrder = line.LineOrder,
-        //            Text = line.Text,
-        //        };
-
-        //        foreach (var word in line.MusicLyricLineWords.OrderBy(word => word.WordOrder))
-        //        {
-        //            item.Words.Add(new()
-        //            {
-        //                StartTimeInMilliseconds = word.StartTimeInMilliseconds,
-        //                EndTimeInMilliseconds = word.EndTimeInMilliseconds,
-        //                WordOrder = word.WordOrder,
-        //                Text = word.Text,
-        //            });
-        //        }
-
-        //        return item;
-        //    })
-        //    .ToList();
-
-        //_dispatcherQueue.TryEnqueue(() =>
-        //{
-        //    if (!IsCurrentMusicLoad(musicPublicId, cancellationToken))
-        //        return;
-
-        //    Lyrics.Clear();
-        //    foreach (var line in lyricLines)
-        //        Lyrics.Add(line);
-
-        //    HasLyrics = Lyrics.Count > 0;
-        //    UpdateLyricPlaybackState((int)Math.Max(0, _lastMusicPosition.TotalMilliseconds));
-        //});
-    }
-
     private void UpdateLyricPlaybackState(int positionInMilliseconds)
     {
-        if (!HasLyrics)
+        if (Lyrics.Count == 0)
             return;
 
         var activeLine = Lyrics.FirstOrDefault(line =>

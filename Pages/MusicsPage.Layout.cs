@@ -72,7 +72,8 @@ public sealed partial class MusicsPage
         }
 
         var titleWidth = Math.Max(1, informationWidth - 82);
-        TrackTitleText.MaxWidth = titleWidth;
+        TrackTitleText.MaxWidth = TrackMetadataSkeleton.MaxWidth = titleWidth;
+        TrackTitleSkeleton.Width = Math.Min(156, titleWidth);
         TrackPersianTitleText.MaxWidth = TrackAlbumText.MaxWidth = Math.Max(1, titleWidth - 8);
         GenreRail.MaxWidth = LabelLink.MaxWidth = titleWidth;
         ViewsStatusButton.MaxWidth = Math.Max(1, titleWidth - 16);

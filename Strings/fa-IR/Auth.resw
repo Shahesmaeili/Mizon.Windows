@@ -18,7 +18,6 @@
   <data name="WelcomeConnectionErrorTitle" xml:space="preserve"><value>ارتباط برقرار نشد</value></data>
   <data name="WelcomeConnectionErrorDetail" xml:space="preserve"><value>اتصال اینترنت یا سرور را بررسی کن و دوباره امتحان کن.</value></data>
   <data name="WelcomeAccountProgress" xml:space="preserve"><value>در حال آماده‌سازی حساب</value></data>
-  <data name="WelcomeAppProgress" xml:space="preserve"><value>در حال آماده‌سازی میزون</value></data>
   <data name="WelcomeLogin" xml:space="preserve"><value>ورود به حساب</value></data>
   <data name="WelcomeRetry" xml:space="preserve"><value>تلاش دوباره</value></data>
   <data name="ShowcaseMusicTitle" xml:space="preserve"><value>برای شنیدن و دیدن</value></data>

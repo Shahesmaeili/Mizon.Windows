@@ -5,6 +5,13 @@
     xmlns:controls="using:Mizon.Windows.Controls"
     xmlns:icon="using:FluentIcons.WinUI"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
     <controls:TrackInsightsPanel x:Name="InsightCards">
         <Grid Height="100" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondary}"
               AutomationProperties.Name="{x:Bind Text('HeartRate', Localization.Revision), Mode=OneWay}">
@@ -27,6 +34,9 @@
                                               Data="M 17,1.5 A 15.5,15.5 0 1 0 30.583,24.467"/>
                                     </Grid>
                                     <TextBlock x:Name="PulseMetric" FontSize="10" Opacity="0.8" Text="—" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border x:Name="PulseMetricSkeleton" Width="16" Height="8" Visibility="Collapsed"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource TrackSkeletonBlock}"
+                                            IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                 </Grid>
                                 <TextBlock HorizontalAlignment="Center" Opacity="0.8" Margin="0,4,0,0" Text="HR"/>
                             </StackPanel>
@@ -57,8 +67,13 @@
                         </StackPanel>
                         <StackPanel FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" HorizontalAlignment="Right" Orientation="Horizontal">
                             <icon:SymbolIcon Opacity="0.6" VerticalAlignment="Center" Margin="16,0,0,0" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="10" Symbol="Note"/>
-                            <TextBlock x:Name="PulseSummary" Margin="4,0,0,0" Opacity="0.6" FontSize="10"
-                                       FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
+                            <Grid Margin="4,0,0,0" MinHeight="14" VerticalAlignment="Center">
+                                <TextBlock x:Name="PulseSummary" Opacity="0.6" FontSize="10"
+                                           FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
+                                <Border x:Name="PulseSummarySkeleton" Width="75" Height="8" VerticalAlignment="Center" Visibility="Collapsed"
+                                        Style="{StaticResource DiscoverySkeletonBlockStyle}" CornerRadius="4"
+                                        IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                            </Grid>
                         </StackPanel>
                     </StackPanel>
                 </Viewbox>
@@ -83,8 +98,13 @@
                             FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
                     <TextBlock Text="{x:Bind Text('ListenerVoices', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
                                FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
-                    <TextBlock x:Name="CommentsSummary" FontSize="11" Opacity="0.8" TextWrapping="Wrap"
-                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
+                    <Grid MinHeight="16">
+                        <TextBlock x:Name="CommentsSummary" FontSize="11" Opacity="0.8" TextWrapping="Wrap"
+                                   FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
+                        <Border x:Name="CommentsSummarySkeleton" MaxWidth="88" Height="9" VerticalAlignment="Center" Visibility="Collapsed"
+                                Style="{StaticResource DiscoverySkeletonBlockStyle}" CornerRadius="4"
+                                IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
                 </StackPanel>
                 <Button Grid.Column="2" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"
                         x:Name="CommentsMore" Tag="comments" Click="More_Click" UseSystemFocusVisuals="True"
@@ -155,8 +175,11 @@
                         <TextBlock x:Name="ViewReadoutValue" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                    FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
                     </Border>
-                    <ProgressRing x:Name="ViewsProgress" Width="14" Height="14" VerticalAlignment="Top" Visibility="Collapsed"
-                                  IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    <Path x:Name="ViewsChartSkeleton" Visibility="Collapsed" Stretch="Fill" Margin="7,17,7,17"
+                          Stroke="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.26" StrokeThickness="2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"
+                          AutomationProperties.AccessibilityView="Raw" controls:SkeletonShimmer.IsEnabled="True"
+                          Data="M0,32 C7,32 11,22 17,22 S27,27 33,24 S42,8 49,8 S60,19 67,14 S74,2 81,2 S93,10 100,7"/>
                     <TextBlock x:Name="ViewsStatus" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"
                                FontSize="11" TextWrapping="Wrap" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
                 </Grid>
@@ -198,8 +221,13 @@
                             FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
                     <TextBlock Text="{x:Bind Text('ListeningPattern', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
                                FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
-                    <TextBlock x:Name="ListeningSummary" FontSize="11" Opacity="0.8" TextWrapping="Wrap"
-                               FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
+                    <Grid MinHeight="16">
+                        <TextBlock x:Name="ListeningSummary" FontSize="11" Opacity="0.8" TextWrapping="Wrap"
+                                   FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
+                        <Border x:Name="ListeningSummarySkeleton" MaxWidth="88" Height="9" VerticalAlignment="Center" Visibility="Collapsed"
+                                Style="{StaticResource DiscoverySkeletonBlockStyle}" CornerRadius="4"
+                                IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
                 </StackPanel>
                 <Button Grid.Column="2" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"
                         x:Name="ListeningMore" Tag="listening" Click="More_Click" UseSystemFocusVisuals="True"

@@ -163,8 +163,9 @@
                     <StackPanel Grid.Column="1" Spacing="3"><TextBlock Text="خروج از حساب" FontSize="12"/><TextBlock Text="از این دستگاه" FontSize="10" Opacity="0.7"/></StackPanel>
                 </Grid>
             </controls:AuthActionButton>
-            <ProgressBar IsIndeterminate="{x:Bind ViewModel.HasProfileActivity, Mode=OneWay}" Visibility="{x:Bind ViewModel.ProfileBusyVisibility, Mode=OneWay}"
-                         Margin="12,4" AutomationProperties.Name="در حال انجام عملیات حساب"/>
+            <ProgressRing IsActive="{x:Bind ViewModel.HasProfileActivity, Mode=OneWay}" Visibility="{x:Bind ViewModel.ProfileBusyVisibility, Mode=OneWay}"
+                          Width="20" Height="20" Margin="12,4" IsHitTestVisible="False"
+                          AutomationProperties.Name="{x:Bind ProfileText('AccountBusy', Localization.Revision), Mode=OneWay}"/>
             <TextBlock x:Name="StatusText" Text="{x:Bind ViewModel.ProfileStatus, Mode=OneWay}" Visibility="{x:Bind ViewModel.ProfileStatusVisibility, Mode=OneWay}"
                        TextWrapping="Wrap" FontSize="11" Margin="12,6" AutomationProperties.LiveSetting="Polite" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
