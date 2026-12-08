@@ -228,7 +228,8 @@ public sealed partial class FeatureArtwork : UserControl
             _image.Stretch = Stretch;
             _image.Source = image;
             UpdateAppearance();
-            _reveal.Start(TransitionDirection, duration, animateScale: replacesArtwork);
+            if (replacesArtwork) _reveal.Start(TransitionDirection, duration);
+            else if (duration > TimeSpan.Zero) ImageReveal.Play(_image);
             ImagePresented?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

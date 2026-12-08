@@ -1,11 +1,10 @@
-using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using System;
-using System.Numerics;
 using System.Runtime.CompilerServices;
 using Windows.UI.ViewManagement;
 
@@ -35,62 +34,44 @@ public static class ImageReveal
             Presentations.Remove(element);
         }
 
-        if (args.NewValue is not true) return;
+        if (args.NewValue is true) CreatePresentation(element, automatic: true);
+    }
+
+    private static Presentation? CreatePresentation(FrameworkElement element, bool automatic)
+    {
         Presentation? presentation = element switch
         {
-            Image image => new ImagePresentation(image),
-            PersonPicture portrait => new PortraitPresentation(portrait),
-            Shape shape => new BrushPresentation(shape, Shape.FillProperty),
-            Panel panel => new BrushPresentation(panel, Panel.BackgroundProperty),
+            Image image => new ImagePresentation(image, automatic),
+            PersonPicture portrait => new PortraitPresentation(portrait, automatic),
+            Shape shape when automatic => new BrushPresentation(shape, Shape.FillProperty),
+            Panel panel when automatic => new BrushPresentation(panel, Panel.BackgroundProperty),
             _ => null
         };
-        if (presentation is null) return;
+        if (presentation is null) return null;
         Presentations.Add(element, presentation);
         presentation.Attach();
+        return presentation;
     }
 
-    // Surfaces with their own image handoff can use this only for an unanimated first paint.
+    // Surfaces with their own handoff use the same dispatcher/lifetime rules.
     internal static void Play(FrameworkElement element)
     {
-        using var fade = Start(element);
-    }
-
-    private static ScalarKeyFrameAnimation? Start(FrameworkElement element)
-    {
-        if (element.Opacity <= 0 || element.XamlRoot?.IsHostVisible != true
-            || !(_settings ??= new()).AnimationsEnabled) return null;
-
-        ScalarKeyFrameAnimation? fade = null;
-        try
-        {
-            var compositor = CompositionTarget.GetCompositorForCurrentThread();
-            fade = compositor.CreateScalarKeyFrameAnimation();
-            fade.Target = nameof(UIElement.Opacity);
-            fade.Duration = Duration;
-            fade.StopBehavior = AnimationStopBehavior.SetToFinalValue;
-            using var easing = compositor.CreateCubicBezierEasingFunction(new Vector2(.18f, .55f), new Vector2(.36f, 1));
-            fade.InsertKeyFrame(0, 0);
-            fade.InsertKeyFrame(1, (float)element.Opacity, easing);
-            // Use the XAML composition interop without reserving the element's transform.
-            element.StartAnimation(fade);
-            return fade;
-        }
-        catch (Exception error) when (IsUnavailable(error))
-        {
-            // Native navigation/teardown can temporarily own the visual. Let XAML draw it.
-            fade?.Dispose();
-            return null;
-        }
+        var presentation = Presentations.TryGetValue(element, out var existing)
+            ? existing : CreatePresentation(element, automatic: false);
+        presentation?.Play();
     }
 
     private static bool IsUnavailable(Exception error) =>
         error.HResult is unchecked((int)0x80070005) or unchecked((int)0x80000013); // E_ACCESSDENIED / RO_E_CLOSED
 
-    private abstract class Presentation(FrameworkElement element)
+    private abstract class Presentation(FrameworkElement element, bool automatic)
     {
         private WeakReference<ImageSource>? _lastPresented;
         private ImageSource? _current;
-        private ScalarKeyFrameAnimation? _fade;
+        private ImageSource? _pending;
+        private XamlRoot? _pendingRoot;
+        private Storyboard? _fade;
+        private bool _queued;
         private bool _active;
 
         protected FrameworkElement Element => element;
@@ -139,11 +120,16 @@ public static class ImageReveal
         protected void RefreshSource()
         {
             // Sources provided by the cache can already be decoded when bound.
-            if (ObserveSource() is BitmapSource { PixelWidth: > 0, PixelHeight: > 0 } ready)
+            if (ObserveSource() is BitmapSource { PixelWidth: > 0, PixelHeight: > 0 } ready && automatic)
                 Reveal(ready);
         }
 
         protected void ImageOpened()
+        {
+            if (automatic) Play();
+        }
+
+        internal void Play()
         {
             // Read the active source, since a recycled control may receive an old notification.
             if (ObserveSource() is { } source and not (BitmapSource { PixelWidth: <= 0 } or BitmapSource { PixelHeight: <= 0 }))
@@ -165,23 +151,76 @@ public static class ImageReveal
         private void Reveal(ImageSource source)
         {
             if (_lastPresented?.TryGetTarget(out var previous) == true && ReferenceEquals(previous, source)) return;
+            _pending = source;
+            _pendingRoot = element.XamlRoot;
+            // Decode, template and binding callbacks can run inside WinUI layout.
+            // Start the opacity animation after those callbacks have unwound.
+            if (!_queued)
+            {
+                _queued = element.DispatcherQueue.TryEnqueue(StartPending);
+                if (!_queued) ClearPending();
+            }
+        }
+
+        private void StartPending()
+        {
+            _queued = false;
+            var source = _pending;
+            var root = _pendingRoot;
+            ClearPending();
+            if (!_active || !element.IsLoaded || source is null || root?.IsHostVisible != true
+                || !ReferenceEquals(element.XamlRoot, root) || !ReferenceEquals(Source, source)) return;
+
             // Keep reattachment/scrolling stable without holding a decoded bitmap in the cache.
             if (_lastPresented is null) _lastPresented = new(source);
             else _lastPresented.SetTarget(source);
-            _fade = Start(element);
+
+            var opacity = element.Opacity;
+            if (opacity <= 0 || element.Visibility != Visibility.Visible
+                || !(_settings ??= new()).AnimationsEnabled) return;
+
+            var motion = new DoubleAnimation
+            {
+                From = 0,
+                To = opacity,
+                Duration = new Duration(Duration),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            // UIElement.Opacity is an independent XAML animation. This does not
+            // acquire or change the native composition facade of the image.
+            Storyboard.SetTarget(motion, element);
+            Storyboard.SetTargetProperty(motion, nameof(UIElement.Opacity));
+            var fade = _fade = new Storyboard();
+            fade.Children.Add(motion);
+            fade.Completed += FadeCompleted;
+            try { fade.Begin(); }
+            catch (Exception error) when (IsUnavailable(error)) { Stop(); }
+        }
+
+        private void FadeCompleted(object? sender, object args)
+        {
+            if (ReferenceEquals(sender, _fade)) Stop();
+        }
+
+        private void ClearPending()
+        {
+            _pending = null;
+            _pendingRoot = null;
         }
 
         private void Stop()
         {
+            ClearPending();
             if (_fade is not { } fade) return;
             _fade = null;
-            try { element.StopAnimation(fade); }
+            fade.Completed -= FadeCompleted;
+            try { fade.Stop(); }
             catch (Exception error) when (IsUnavailable(error)) { }
-            finally { fade.Dispose(); }
         }
     }
 
-    private sealed class ImagePresentation(Image image) : Presentation(image)
+    private sealed class ImagePresentation(Image image, bool automatic) : Presentation(image, automatic)
     {
         private long _sourceToken;
         protected override ImageSource? Source => image.Source;
@@ -203,7 +242,7 @@ public static class ImageReveal
     }
 
     // Observe the actual photo without replacing the native PersonPicture template.
-    private sealed class PortraitPresentation(PersonPicture portrait) : Presentation(portrait)
+    private sealed class PortraitPresentation(PersonPicture portrait, bool automatic) : Presentation(portrait, automatic)
     {
         private BitmapImage? _bitmap;
         private long _sourceToken;
@@ -243,7 +282,7 @@ public static class ImageReveal
         }
     }
 
-    private sealed class BrushPresentation(FrameworkElement target, DependencyProperty property) : Presentation(target)
+    private sealed class BrushPresentation(FrameworkElement target, DependencyProperty property) : Presentation(target, automatic: true)
     {
         private ImageBrush? _brush;
         private long _brushToken;
