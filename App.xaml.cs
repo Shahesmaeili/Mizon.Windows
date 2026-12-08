@@ -109,6 +109,7 @@ public partial class App : Application
     private bool _initialized;
     private AppActionsService? _appActions;
     private JumpListService? _jumpList;
+    private ExplorerMenuService? _explorerMenu;
     private NearbyDeviceDiscoveryService? _discoveryService;
     private AppDeepLinkResultDispatcher? _deepLinkResults;
     private AppActivationEnvelope? _pendingResultActivation;
@@ -250,6 +251,7 @@ public partial class App : Application
 
         // The first activation is queued before initialization. Restore the session
         // before honoring its page, and do not briefly load a different page first.
+        _explorerMenu = new ExplorerMenuService(mizonApi, navigationService, localStorageService, MainMizonWindow!.DispatcherQueue);
         var authentication = new McpAuthenticationService(navigationService, localStorageService);
         var deepLinkNavigation = new AppDeepLinkNavigation(navigationService, localStorageService, authentication);
         _deepLinkResults = new AppDeepLinkResultDispatcher(deepLinkNavigation);
@@ -289,7 +291,8 @@ public partial class App : Application
                     var (available, received, uploaded) = Services.GetRequiredService<WindowsPeerMediaExchange>().ReadTransferState();
                     return new(available, received, uploaded);
                 }),
-            readDeviceSessions: ReadMcpDeviceSessionsAsync);
+            readDeviceSessions: ReadMcpDeviceSessionsAsync,
+            explorerMenu: new McpExplorerMenuService(ExplorerMenuStore.Read, deepLinkNavigation.OpenAsync));
         MainMizonWindow.Closed += MainWindow_Closed;
         if (_pendingResultActivation is { } pendingResult)
         {
@@ -312,6 +315,8 @@ public partial class App : Application
         _appActions = null;
         _jumpList?.Dispose();
         _jumpList = null;
+        _explorerMenu?.Dispose();
+        _explorerMenu = null;
         _discoveryService?.Dispose();
         _discoveryService = null;
         ClearPendingActivation();

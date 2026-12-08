@@ -15,10 +15,8 @@ internal partial interface IExplorerClassFactory
 
 internal static unsafe partial class ExplorerCommandExports
 {
-    private static readonly Guid FileCommandsId = new("E72D6A3B-29A8-4B1F-B0FB-D78D3DF8B8B7");
-    private static readonly Guid DesktopCommandId = new("C1B40E19-79ED-4A8A-A099-9F7B4A5DD7E3");
-    private static readonly ExplorerClassFactory FileCommands = new(desktop: false);
-    private static readonly ExplorerClassFactory DesktopCommand = new(desktop: true);
+    internal static readonly Guid MenuClassId = new("E72D6A3B-29A8-4B1F-B0FB-D78D3DF8B8B7");
+    private static readonly ExplorerClassFactory MenuFactory = new();
     private static string? _moduleDirectory;
     internal static string ModuleDirectory => _moduleDirectory ?? AppContext.BaseDirectory;
 
@@ -28,8 +26,7 @@ internal static unsafe partial class ExplorerCommandExports
         if (result == null) return unchecked((int)0x80004003); // E_POINTER
         *result = 0;
         if (classId == null || iid == null) return unchecked((int)0x80004003);
-        var factory = *classId == FileCommandsId ? FileCommands : *classId == DesktopCommandId ? DesktopCommand : null;
-        if (factory is null) return unchecked((int)0x80040111); // CLASS_E_CLASSNOTAVAILABLE
+        if (*classId != MenuClassId) return unchecked((int)0x80040111); // CLASS_E_CLASSNOTAVAILABLE
         try
         {
             // A NativeAOT COM server must stay loaded for the life of its surrogate.
@@ -44,7 +41,7 @@ internal static unsafe partial class ExplorerCommandExports
                 }
             }
 
-            var pointer = ComInterfaceMarshaller<IExplorerClassFactory>.ConvertToUnmanaged(factory);
+            var pointer = ComInterfaceMarshaller<IExplorerClassFactory>.ConvertToUnmanaged(MenuFactory);
             try { return Marshal.QueryInterface((nint)pointer, in *iid, out *result); }
             finally { ComInterfaceMarshaller<IExplorerClassFactory>.Free(pointer); }
         }
@@ -63,13 +60,13 @@ internal static unsafe partial class ExplorerCommandExports
 }
 
 [GeneratedComClass]
-internal sealed unsafe partial class ExplorerClassFactory(bool desktop) : IExplorerClassFactory
+internal sealed unsafe partial class ExplorerClassFactory : IExplorerClassFactory
 {
     public int CreateInstance(nint outer, in Guid iid, out nint result)
     {
         result = 0;
         if (outer != 0) return unchecked((int)0x80040110); // CLASS_E_NOAGGREGATION
-        IExplorerCommand command = desktop ? new SiloDesktopExplorerCommand() : new MizonExplorerCommand();
+        IExplorerCommand command = new MizonExplorerCommand();
         var pointer = ComInterfaceMarshaller<IExplorerCommand>.ConvertToUnmanaged(command);
         try { return Marshal.QueryInterface((nint)pointer, in iid, out result); }
         finally { ComInterfaceMarshaller<IExplorerCommand>.Free(pointer); }

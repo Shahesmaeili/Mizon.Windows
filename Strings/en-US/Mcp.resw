@@ -153,4 +153,6 @@
   <data name="PermissionSpatialAudioControl" xml:space="preserve"><value>Control head-tracked playback</value></data>
   <data name="PermissionSpatialAudioControlHint" xml:space="preserve"><value>Turn 360 Audio on or off for the supported headset selected in the open playback device picker.</value></data>
   <data name="ChangeHeadsetSpatialAudio" xml:space="preserve"><value>Changing head-tracked playback</value></data>
+  <data name="PermissionExplorerMenu" xml:space="preserve"><value>Explorer menu</value></data>
+  <data name="PermissionExplorerMenuHint" xml:space="preserve"><value>Read the Mizon context menu and open one of its listed destinations.</value></data>
 </root>

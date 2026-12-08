@@ -72,10 +72,6 @@
 							Id="E72D6A3B-29A8-4B1F-B0FB-D78D3DF8B8B7"
 							Path="ExplorerCommands\Mizon.Windows.ExplorerCommands.comhost.dll"
 							ThreadingModel="STA" />
-						<com:Class
-							Id="C1B40E19-79ED-4A8A-A099-9F7B4A5DD7E3"
-							Path="ExplorerCommands\Mizon.Windows.ExplorerCommands.comhost.dll"
-							ThreadingModel="STA" />
 					</com:SurrogateServer>
 				</com:ComServer>
 			</com:Extension>
@@ -102,8 +98,8 @@
 					</desktop5:ItemType>
 					<desktop5:ItemType Type="Directory\Background">
 						<desktop5:Verb
-							Id="MizonSiloDesktop"
-							Clsid="C1B40E19-79ED-4A8A-A099-9F7B4A5DD7E3" />
+							Id="MizonBackground"
+							Clsid="E72D6A3B-29A8-4B1F-B0FB-D78D3DF8B8B7" />
 					</desktop5:ItemType>
 				</desktop4:FileExplorerContextMenus>
 			</desktop4:Extension>

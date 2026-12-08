@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Mizon.Windows.Mcp.Contracts\Mizon.Windows.Mcp.Contracts.csproj" />
     <Compile Include="..\..\Services\McpAccessService.cs" Link="Production\McpAccessService.cs" />
+    <Compile Include="..\..\Services\ExplorerMenuSnapshot.cs;..\..\Services\McpExplorerMenuService.cs" Link="Production\%(Filename)%(Extension)" />
     <Compile Include="..\..\Services\IMcpAppearanceService.cs" Link="Production\IMcpAppearanceService.cs" />
     <Compile Include="..\..\Services\IMcpNavigationService.cs" Link="Production\IMcpNavigationService.cs" />
     <Compile Include="..\..\Services\IMcpTaskbarPinService.cs" Link="Production\IMcpTaskbarPinService.cs" />

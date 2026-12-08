@@ -22,6 +22,7 @@ public sealed record McpRequest
     public McpPersonProfileRequest? PersonProfile { get; init; }
     public McpMusicDetailsRequest? MusicDetails { get; init; }
     public McpMusicDiscussionRequest? MusicDiscussion { get; init; }
+    public string? ExplorerMenuItemKey { get; init; }
 }
 
 // Input only. Never include this object in a response, diagnostic or exception log.
@@ -50,6 +51,7 @@ public sealed record McpResponse
     public McpPresenceState? Presence { get; init; }
     public McpNearbyDevicesState? NearbyDevices { get; init; }
     public McpDeviceSessionsState? DeviceSessions { get; init; }
+    public McpExplorerMenuState? ExplorerMenu { get; init; }
     public McpWindowPresentationState? Window { get; init; }
     public McpVpnState? Vpn { get; init; }
     public McpPersonProfileState? PersonProfile { get; init; }
@@ -59,6 +61,10 @@ public sealed record McpResponse
 }
 
 public sealed record McpDeviceSessionsState(int ActiveCount, int OnlineCount, int InactivityDays);
+
+public sealed record McpExplorerMenuState(string Language, McpExplorerMenuItem[] Items);
+
+public sealed record McpExplorerMenuItem(string Key, string Title, string Route, string Logo);
 
 public sealed record McpConnectionStatus
 {
@@ -80,6 +86,7 @@ public sealed record McpConnectionStatus
     public bool AllowPresenceRead { get; init; }
     public bool AllowNearbyDevicesRead { get; init; }
     public bool AllowDeviceSessionsRead { get; init; }
+    public bool AllowExplorerMenu { get; init; }
     public bool AllowHeadsetControl { get; init; }
     public bool AllowSpatialAudioControl { get; init; }
     public bool AllowWindowRead { get; init; }

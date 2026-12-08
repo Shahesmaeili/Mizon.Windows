@@ -16,9 +16,8 @@
     <AssemblyName>Mizon.Windows.ExplorerCommands.comhost</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\..\Mizon.API\Mizon.API.Client\Mizon.API.Client.csproj" />
-    <Compile Include="..\Services\AppLanguagePreference.cs" Link="Integration\AppLanguagePreference.cs" />
+    <Compile Include="..\Services\AppLanguagePreference.cs;..\Services\AppActivationRoute.cs;..\Services\AppDeepLinkCatalog.cs;..\Services\ExplorerMenuSnapshot.cs;..\Services\ExplorerMenuStore.cs" Link="Integration\%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.1-experimental" />
-    <Content Include="Assets\Silo.ico" TargetPath="Silo.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\Music.ico;Assets\Playlists.ico" TargetPath="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
