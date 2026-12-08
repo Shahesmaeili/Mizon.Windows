@@ -13,7 +13,8 @@ namespace Mizon.Windows.Services.AirPods;
 internal sealed unsafe partial class AirPodsDriverProvisioning : IDisposable
 {
     private const string ResourceName = "Mizon.AirPods.SignedController";
-    private const string ArchiveDigest = "7BE934771198C17B6CDD656B3864AF5D8974F49941A8068595ABB51B70A19342";
+    private const string X64ArchiveDigest = "7BE934771198C17B6CDD656B3864AF5D8974F49941A8068595ABB51B70A19342";
+    private const string Arm64ArchiveDigest = "4F781AECA99DA5BA835E0A0B344498E30EB7EA7AC668E60C4EF8FF4A8071C341";
     private static readonly string[] PackageFiles =
         ["usbip2_filter.inf", "usbip2_filter.sys", "usbip2_filter.cat", "usbip2_ude.inf", "usbip2_ude.sys", "usbip2_ude.cat"];
     private readonly List<string> _stagedHere = new(2);
@@ -22,6 +23,11 @@ internal sealed unsafe partial class AirPodsDriverProvisioning : IDisposable
     internal static bool TryPrepare(out IDisposable? cleanup)
     {
         cleanup = null;
+        var architecture = RuntimeInformation.OSArchitecture;
+        if (architecture != RuntimeInformation.ProcessArchitecture || architecture is not (Architecture.X64 or Architecture.Arm64))
+            return false;
+
+        string archiveDigest = architecture == Architecture.Arm64 ? Arm64ArchiveDigest : X64ArchiveDigest;
         var owner = new AirPodsDriverProvisioning();
         try
         {
@@ -41,7 +47,7 @@ internal sealed unsafe partial class AirPodsDriverProvisioning : IDisposable
             {
                 using var resource = typeof(AirPodsDriverProvisioning).Assembly.GetManifestResourceStream(ResourceName)
                     ?? throw new InvalidDataException("The signed driver resource is missing.");
-                if (!SHA256.HashData(resource).AsSpan().SequenceEqual(Convert.FromHexString(ArchiveDigest)))
+                if (!SHA256.HashData(resource).AsSpan().SequenceEqual(Convert.FromHexString(archiveDigest)))
                     throw new InvalidDataException("The signed driver archive has changed.");
                 resource.Position = 0;
                 using var archive = new ZipArchive(resource);
