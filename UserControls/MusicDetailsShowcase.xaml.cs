@@ -112,7 +112,8 @@ public sealed partial class MusicDetailsShowcase : UserControl
         if (_viewModel is not { } model) return Task.CompletedTask;
         var track = _track;
         var period = Period;
-        return Views.ReadAsync(token => model.ReadViewHistoryAsync(track, period, token), RenderViews, WriteError);
+        return Views.ReadAsync(token => model.ReadViewHistoryAsync(track, period, token), RenderViews, WriteError,
+            beforeRead: DispatcherQueue.YieldForLayoutAsync);
     }
 
     private Task RefreshCommentsAsync()

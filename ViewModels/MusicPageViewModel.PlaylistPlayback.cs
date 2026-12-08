@@ -9,6 +9,7 @@ namespace Mizon.Windows.ViewModels;
 public partial class MusicPageViewModel
 {
     private Task _musicLoadTask = Task.CompletedTask;
+    private Task _musicFileReadyTask = Task.CompletedTask;
     private Task<bool> _musicDetailsTask = Task.FromResult(false);
     public bool IsTrackMetadataLoading { get => field; private set => SetField(ref field, value); }
     public bool TrackMetadataLoadFailed { get => field; private set => SetField(ref field, value); }
@@ -37,15 +38,18 @@ public partial class MusicPageViewModel
             _lastMusicPosition = _audioPlayerService.Position;
         var details = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _musicDetailsTask = details.Task;
-        _musicLoadTask = LoadMusicAfterNavigationAsync(musicPublicId, _musicLoadCancellationTokenSource.Token, details);
+        var fileReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _musicFileReadyTask = fileReady.Task;
+        _musicLoadTask = LoadMusicAfterNavigationAsync(musicPublicId, _musicLoadCancellationTokenSource.Token, details, fileReady);
     }
 
     private async Task LoadMusicAfterNavigationAsync(Guid musicPublicId, CancellationToken token,
-        TaskCompletionSource<bool> details)
+        TaskCompletionSource<bool> details, TaskCompletionSource fileReady)
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ready.TrySetResult()))
         {
+            fileReady.TrySetResult();
             details.TrySetResult(false);
             FinishTrackMetadataLoad(musicPublicId, token, loaded: false);
             FinishTrackTimelineLoad(musicPublicId, token);
@@ -58,11 +62,13 @@ public partial class MusicPageViewModel
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            fileReady.TrySetResult();
             details.TrySetResult(false);
             return;
         }
         if (!IsCurrentMusicLoad(musicPublicId, token))
         {
+            fileReady.TrySetResult();
             details.TrySetResult(false);
             return;
         }
@@ -71,7 +77,7 @@ public partial class MusicPageViewModel
         // load alongside the metadata that will resolve album availability.
         if (RelatedLoad is { HasFailed: false }) _ = LoadSelectedRelatedTracksAsync(default);
         _ = LoadMusicDetailsAsync(musicPublicId, token, details);
-        await LoadMusicAsync(musicPublicId, token);
+        await LoadMusicAsync(musicPublicId, token, fileReady);
     }
 
     private async Task LoadMusicDetailsAsync(Guid musicPublicId, CancellationToken token, TaskCompletionSource<bool> details)

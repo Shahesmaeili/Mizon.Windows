@@ -584,7 +584,7 @@ public sealed partial class StoryViewer : UserControl, IDisposable
         _playback?.Pause();
         _clientDialog?.Hide();
         LoadingRing.IsActive = false;
-        ViewerCard.IsHitTestVisible = false;
+        IsHitTestVisible = false;
         CancelOpeningTransition(clearPreview: false);
     }
 

@@ -173,7 +173,7 @@ public sealed partial class StoryViewer
             motion.Dispose(stopAnimations: true);
         }
         ReleaseRetiredMotion();
-        ViewerRoot.Opacity = 1;
+        ViewerRoot.Opacity = _closing ? 0 : 1;
         ViewerCard.Scale = Vector3.One;
         ViewerCard.CenterPoint = Vector3.Zero;
     }

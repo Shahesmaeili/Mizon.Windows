@@ -70,6 +70,8 @@ public partial class MusicPageViewModel
         bool IsCurrent() => IsCurrentMusicLoad(musicId, token) && version == _commentDetailsRequestVersion && IsCommentsDetailsSelected;
         try
         {
+            if (!append && focus is null) UpdateScope(parent);
+            if (!await _dispatcherQueue.YieldForLayoutAsync(token) || !IsCurrent()) return false;
             MusicCommentItemResponse? selected = null;
             if (focus.HasValue)
             {
@@ -81,25 +83,7 @@ public partial class MusicPageViewModel
                     return false;
                 selected = match;
                 parent = match.ParentMusicCommentPublicId;
-            }
-            if (!append)
-            {
-                if (DiscussionParentId != parent || DiscussionSort != sort)
-                {
-                    _nextDiscussionComment = null;
-                    DiscussionHasMore = false;
-                    ClearFocusedMusicComment();
-                    MusicDetailsComments.Clear();
-                }
-                DiscussionParentId = parent;
-                if (DiscussionParentComment?.PublicId != parent) DiscussionParentComment = openedParent;
-                if (DiscussionSort != sort)
-                {
-                    DiscussionSort = sort;
-                    OnPropertyChanged(nameof(DiscussionSort));
-                }
-                OnPropertyChanged(nameof(DiscussionIsThread));
-                OnPropertyChanged(nameof(DiscussionHasSelection));
+                UpdateScope(parent);
             }
 
             var response = await MizonApi.SendRequestAsync(new MusicCommentsOperation(new()
@@ -129,13 +113,38 @@ public partial class MusicPageViewModel
             var loaded = MusicDetailsComments.Select(row => row.PublicId).ToHashSet();
             foreach (var comment in page.MusicComments)
                 if (loaded.Add(comment.PublicId)) Add(comment, focused: false);
-            if (parent is Guid parentId && DiscussionParentComment is null)
-                await LoadDiscussionParentContextAsync(musicId, parentId, version, token);
-            if (!IsCurrent()) return false;
             _nextDiscussionComment = page.Next;
             DiscussionHasMore = page.Next.HasValue;
             DiscussionEmpty = !DiscussionLoadFailed && MusicDetailsComments.Count == 0;
-            return true;
+            DiscussionLoading = false;
+            if (parent is Guid parentId && DiscussionParentComment is null)
+                await LoadDiscussionParentContextAsync(musicId, parentId, version, token);
+            return IsCurrent();
+
+            void UpdateScope(Guid? requestedParent)
+            {
+                var parentChanged = DiscussionParentId != requestedParent;
+                var sortChanged = DiscussionSort != sort;
+                if (parentChanged || sortChanged)
+                {
+                    _nextDiscussionComment = null;
+                    DiscussionHasMore = false;
+                    ClearFocusedMusicComment();
+                    MusicDetailsComments.Clear();
+                }
+                if (parentChanged)
+                {
+                    DiscussionParentId = requestedParent;
+                    DiscussionParentComment = openedParent;
+                    OnPropertyChanged(nameof(DiscussionIsThread));
+                    OnPropertyChanged(nameof(DiscussionHasSelection));
+                }
+                if (sortChanged)
+                {
+                    DiscussionSort = sort;
+                    OnPropertyChanged(nameof(DiscussionSort));
+                }
+            }
 
             void Add(MusicCommentItemResponse comment, bool focused)
             {

@@ -48,7 +48,7 @@ public sealed partial class TrackSegmentIndicator : Grid
     }
 
     private static void SelectionChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args) =>
-        ((TrackSegmentIndicator)sender).InvalidatePlacement();
+        ((TrackSegmentIndicator)sender).UpdatePlacement();
 
     private void Indicator_Loaded(object sender, RoutedEventArgs args)
     {
@@ -82,12 +82,15 @@ public sealed partial class TrackSegmentIndicator : Grid
     internal void InvalidatePlacement()
     {
         if (_host is null || _queued) return;
-        _queued = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, UpdatePlacement);
+        _queued = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            _queued = false;
+            UpdatePlacement();
+        });
     }
 
     private void UpdatePlacement()
     {
-        _queued = false;
         if (_host is not { } host) return;
         if (SelectedElement is not { IsLoaded: true, Visibility: Visibility.Visible } selected
             || !ReferenceEquals(selected.XamlRoot, XamlRoot) || selected.XamlRoot is null

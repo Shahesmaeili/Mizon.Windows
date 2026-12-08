@@ -31,7 +31,7 @@
 
         <!--<Grid Background="Red" x:Name="DragAreaOverlayGrid" IsHitTestVisible="False" HorizontalAlignment="Stretch" Height="48" VerticalAlignment="Top"/>-->
 
-        <Frame x:Name="MainFrame"/>
+        <Frame x:Name="MainFrame" GettingFocus="MainFrame_GettingFocus"/>
 
         <Canvas x:Name="AccountCaptionFocusLayer" Visibility="Collapsed" IsHitTestVisible="False"
                 FlowDirection="LeftToRight" Canvas.ZIndex="9999" AutomationProperties.AccessibilityView="Raw">

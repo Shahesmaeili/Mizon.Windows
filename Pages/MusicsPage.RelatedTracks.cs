@@ -36,6 +36,9 @@ public sealed partial class MusicsPage
     private void DetailsTabLayout_Changed(object sender, SizeChangedEventArgs args) =>
         DetailsTabSelection?.InvalidatePlacement();
 
+    private void UpdateDetailsTabSelection() =>
+        DetailsTabSelection.SelectedElement = SelectedDetailsButton(ViewModel.SelectedDetailsSection);
+
     private void DiscussionRows_Changed(object? sender, NotifyCollectionChangedEventArgs args)
     {
         if (args.Action != NotifyCollectionChangedAction.Reset) return;
@@ -57,7 +60,6 @@ public sealed partial class MusicsPage
         var changed = _presentedDetailsTrack != MusicPublicId || _presentedDetailsTab != section;
         _presentedDetailsTrack = MusicPublicId;
         _presentedDetailsTab = section;
-        DetailsTabSelection.SelectedElement = SelectedDetailsButton(section);
         if (changed && section != "comments") StopDiscussionPortraitLoads();
 
         if (section is "album" or "artists")
