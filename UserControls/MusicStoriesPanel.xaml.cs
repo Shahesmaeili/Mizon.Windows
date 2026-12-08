@@ -8,6 +8,7 @@ using Mizon.Windows.ViewModels.Items;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,6 +30,8 @@ public sealed partial class MusicStoriesPanel : UserControl
     private readonly Dictionary<StoryActionButton, CancellationTokenSource> _loads = [];
     private readonly UISettings _settings = new();
     private MusicPageViewModel? _observed;
+    private ObservableCollection<StoryItemViewModel>? _observedStories;
+    private Guid _presentedTrack;
     private ImageLoadSession? _session;
     private bool _initialized;
     private bool _loaded;
@@ -53,11 +56,10 @@ public sealed partial class MusicStoriesPanel : UserControl
         set => SetValue(UseTrackStoriesProperty, value);
     }
 
-    private DataTemplate? TrackSkeleton(bool useTrackStories) =>
-        useTrackStories ? (DataTemplate)Resources["TrackStorySkeletonTemplate"] : null;
-
     private ObservableCollection<StoryItemViewModel>? Stories => UseTrackStories ? ViewModel?.Stories : ViewModel?.HomeStories;
-    private bool IsLoading => ViewModel is { } model && (UseTrackStories ? model.IsTrackStoriesLoading : model.IsHomeStoriesLoading);
+    private bool IsLoading => ViewModel is not { } model || (UseTrackStories
+        ? model.CurrentMusicPublicId == Guid.Empty || model.IsTrackStoriesLoading
+        : model.IsHomeStoriesLoading);
 
     public event EventHandler<StoryRequestedEventArgs>? StoryRequested;
     public event EventHandler? AddRequested;
@@ -72,6 +74,8 @@ public sealed partial class MusicStoriesPanel : UserControl
         panel.StoryItems.ItemsSource = null;
         panel._realized.Clear();
         panel.Bindings.Update();
+        panel.StoriesLoadHost.IsLoading = true;
+        panel.StoriesLoadHost.ResetPresentation();
         if (panel._loaded) panel.AttachSource();
     }
 
@@ -103,17 +107,28 @@ public sealed partial class MusicStoriesPanel : UserControl
     {
         DetachSource();
         _observed = ViewModel;
-        StoryItems.ItemsSource = Stories;
-        PresentStatus();
-        if (_observed is null) return;
-        _observed.PropertyChanged += SourceChanged;
+        _observedStories = Stories;
+        if (_observed is not null) _observed.PropertyChanged += SourceChanged;
+        if (_observedStories is not null) _observedStories.CollectionChanged += StoriesChanged;
+        StoryItems.ItemsSource = _observedStories;
+        PresentStatus(reset: IsLoading && _observedStories?.Count == 0);
         if (!IsLoading) StartImages();
     }
 
     private void DetachSource()
     {
         if (_observed is not null) _observed.PropertyChanged -= SourceChanged;
+        if (_observedStories is not null) _observedStories.CollectionChanged -= StoriesChanged;
         _observed = null;
+        _observedStories = null;
+    }
+
+    private void StoriesChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        // Track replacement clears the rail after setting the loading flag.
+        // A refresh with retained cards keeps its current presentation.
+        if (args.Action == NotifyCollectionChangedAction.Reset && IsLoading && _observedStories?.Count == 0)
+            PresentStatus(reset: true);
     }
 
     private void SourceChanged(object? sender, PropertyChangedEventArgs args)
@@ -123,13 +138,15 @@ public sealed partial class MusicStoriesPanel : UserControl
         {
             // A refresh can keep the same card containers. Resume their existing image leases.
             StopImages(releaseImages: false);
-            if (!IsLoading) StartImages();
-        }
-        else if (UseTrackStories ? args.PropertyName != nameof(MusicPageViewModel.TrackStoriesLoadFailed)
-                     : args.PropertyName is not (nameof(MusicPageViewModel.HomeStoriesMessage) or nameof(MusicPageViewModel.HomeStoriesRetryVisibility)))
+            var loading = IsLoading;
+            PresentStatus(reset: loading && _observedStories?.Count == 0);
+            if (!loading) StartImages();
             return;
+        }
 
-        PresentStatus();
+        if (UseTrackStories ? args.PropertyName == nameof(MusicPageViewModel.TrackStoriesLoadFailed)
+                : args.PropertyName is nameof(MusicPageViewModel.HomeStoriesMessage) or nameof(MusicPageViewModel.HomeStoriesRetryVisibility))
+            PresentStatus();
     }
 
     private void LanguageChanged(object? sender, PropertyChangedEventArgs args)
@@ -139,14 +156,18 @@ public sealed partial class MusicStoriesPanel : UserControl
         PresentStatus();
     }
 
-    private void PresentStatus()
+    private void PresentStatus(bool reset = false)
     {
-        StoriesLoadHost.IsLoading = IsLoading;
+        var loading = IsLoading;
+        var track = UseTrackStories ? ViewModel?.CurrentMusicPublicId ?? Guid.Empty : Guid.Empty;
+        StoriesLoadHost.IsLoading = loading;
+        if (reset || track != _presentedTrack) StoriesLoadHost.ResetPresentation();
+        _presentedTrack = track;
         if (UseTrackStories)
         {
             var failed = ViewModel?.TrackStoriesLoadFailed == true;
-            StoryRetryButton.Visibility = failed && !IsLoading ? Visibility.Visible : Visibility.Collapsed;
-            StoryRailMessage.Text = IsLoading ? string.Empty : failed ? Localization.GetString("MusicHome/StoriesFailed")
+            StoryRetryButton.Visibility = failed && !loading ? Visibility.Visible : Visibility.Collapsed;
+            StoryRailMessage.Text = loading ? string.Empty : failed ? Localization.GetString("MusicHome/StoriesFailed")
                 : Stories?.Count == 0 ? Localization.GetString("MusicHome/NoStories") : string.Empty;
             return;
         }

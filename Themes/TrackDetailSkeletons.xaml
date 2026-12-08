@@ -56,42 +56,44 @@
         </ScrollViewer>
     </DataTemplate>
 
-    <DataTemplate x:Key="TrackStoryCardSkeleton">
+    <DataTemplate x:Key="MusicStoryCardSkeleton">
         <Border Style="{StaticResource TrackSkeletonCard}" Width="132" Height="216" Margin="0,7" CornerRadius="10">
             <Grid RowDefinitions="162,*">
                 <Border Style="{StaticResource DiscoverySkeletonBlockStyle}" CornerRadius="9,9,0,0"/>
-                <Border Style="{StaticResource TrackSkeletonBlock}" Width="27" Height="27" CornerRadius="14"
-                        Margin="10" VerticalAlignment="Top" HorizontalAlignment="Left"/>
-                <StackPanel Grid.Row="1" Margin="10,0" Spacing="5" VerticalAlignment="Center">
-                    <Border Style="{StaticResource TrackSkeletonBlock}" Width="72" Height="11" HorizontalAlignment="Left"/>
-                    <Border Style="{StaticResource TrackSkeletonBlock}" Width="49" Height="8" HorizontalAlignment="Left"/>
-                </StackPanel>
+                <Border Style="{StaticResource TrackSkeletonBlock}" Width="44" Height="14" CornerRadius="5"
+                        Margin="8" VerticalAlignment="Top" HorizontalAlignment="Left"/>
+                <Border Style="{StaticResource TrackSkeletonBlock}" Width="40" Height="40" CornerRadius="13"
+                        Margin="0,0,0,-20" VerticalAlignment="Bottom" HorizontalAlignment="Center" Canvas.ZIndex="1"/>
+                <Border Grid.Row="1" Style="{StaticResource TrackSkeletonBlock}" Width="65" Height="9"
+                        Margin="0,25,0,0" VerticalAlignment="Top" HorizontalAlignment="Center"/>
+                <Border Grid.Row="1" Style="{StaticResource TrackSkeletonBlock}" Width="18" Height="2" CornerRadius="1"
+                        Margin="0,0,0,5" VerticalAlignment="Bottom" HorizontalAlignment="Center"/>
             </Grid>
         </Border>
     </DataTemplate>
-    <DataTemplate x:Key="TrackStorySkeletonTemplate">
+    <DataTemplate x:Key="MusicStoryRailSkeleton">
         <ScrollViewer Height="230" IsTabStop="False" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                       VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Border Style="{StaticResource TrackSkeletonCard}" Width="112" Height="216" Margin="0,7" CornerRadius="8">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-                        <Border Style="{StaticResource TrackSkeletonBlock}" Width="46" Height="46" CornerRadius="14"/>
-                        <Border Style="{StaticResource TrackSkeletonBlock}" Width="61" Height="10"/>
+                        <Border Style="{StaticResource DiscoverySkeletonBlockStyle}" Width="38" Height="38" CornerRadius="8"/>
+                        <Border Style="{StaticResource TrackSkeletonBlock}" Width="61" Height="11"/>
                     </StackPanel>
                 </Border>
-                <ContentPresenter Content="1" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="2" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="3" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="4" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="5" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="6" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="7" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="8" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="9" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="10" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="11" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="12" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
-                <ContentPresenter Content="13" ContentTemplate="{StaticResource TrackStoryCardSkeleton}"/>
+                <ContentPresenter Content="1" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="2" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="3" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="4" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="5" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="6" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="7" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="8" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="9" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="10" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="11" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="12" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
+                <ContentPresenter Content="13" ContentTemplate="{StaticResource MusicStoryCardSkeleton}"/>
             </StackPanel>
         </ScrollViewer>
     </DataTemplate>
