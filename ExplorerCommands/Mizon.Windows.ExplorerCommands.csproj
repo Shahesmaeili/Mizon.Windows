@@ -1,43 +1,24 @@
-<Project>
-  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Build/MizonArchitecture.props" />
   <PropertyGroup>
     <TargetFramework>net11.0-windows10.0.22621.0</TargetFramework>
-    <EnableComHosting>true</EnableComHosting>
-    <EnableRegFreeCom>true</EnableRegFreeCom>
-    <Platforms>x64</Platforms>
-    <PlatformTarget>x64</PlatformTarget>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <WindowsSdkPackageVersion>10.0.22621.87</WindowsSdkPackageVersion>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(MizonCompanionRid)</RuntimeIdentifier>
+    <Platforms>x64;ARM64</Platforms>
+    <PlatformTarget>$(MizonCompanionPlatform)</PlatformTarget>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
+    <WindowsAppSdkAutoInitialize>false</WindowsAppSdkAutoInitialize>
     <Nullable>enable</Nullable>
     <LangVersion>preview</LangVersion>
-    <AssemblyName>Mizon.Windows.ExplorerCommands</AssemblyName>
+    <AssemblyName>Mizon.Windows.ExplorerCommands.comhost</AssemblyName>
   </PropertyGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\..\..\Mizon.API\Mizon.API.Client\Mizon.API.Client.csproj" />
     <Compile Include="..\Services\AppLanguagePreference.cs" Link="Integration\AppLanguagePreference.cs" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.1-experimental" />
+    <Content Include="Assets\Silo.ico" TargetPath="Silo.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="Assets\Silo.ico">
-      <TargetPath>Silo.ico</TargetPath>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
-
-  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
-
-  <!-- SDK 11 COM generation requires its matching HostModel dependencies.
-       VS 18's full-framework task loader can bind incompatible metadata types;
-       the supported .NET TaskHost keeps these tasks in the SDK's own runtime.
-       dotnet CLI builds already use that runtime and keep their normal path. -->
-  <UsingTask TaskName="GenerateClsidMap" Override="true" Runtime="NET" TaskFactory="TaskHostFactory"
-             AssemblyFile="$(MicrosoftNETBuildTasksDirectoryRoot)net11.0\Microsoft.NET.Build.Tasks.dll"
-             Condition="'$(MSBuildRuntimeType)' == 'Full'" />
-  <UsingTask TaskName="GenerateRegFreeComManifest" Override="true" Runtime="NET" TaskFactory="TaskHostFactory"
-             AssemblyFile="$(MicrosoftNETBuildTasksDirectoryRoot)net11.0\Microsoft.NET.Build.Tasks.dll"
-             Condition="'$(MSBuildRuntimeType)' == 'Full'" />
-  <UsingTask TaskName="CreateComHost" Override="true" Runtime="NET" TaskFactory="TaskHostFactory"
-             AssemblyFile="$(MicrosoftNETBuildTasksDirectoryRoot)net11.0\Microsoft.NET.Build.Tasks.dll"
-             Condition="'$(MSBuildRuntimeType)' == 'Full'" />
 </Project>

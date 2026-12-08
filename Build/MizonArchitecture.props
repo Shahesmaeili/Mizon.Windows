@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <MizonCompanionPlatform Condition="'$(RuntimeIdentifier)' == 'win-arm64' Or '$(Platform)' == 'ARM64' Or '$(PublishProfile)' == 'win-arm64' Or '$(PublishProfile)' == 'win-arm64.pubxml'">ARM64</MizonCompanionPlatform>
+    <MizonCompanionPlatform Condition="'$(MizonCompanionPlatform)' == ''">x64</MizonCompanionPlatform>
+    <MizonCompanionRid>win-$(MizonCompanionPlatform.ToLowerInvariant())</MizonCompanionRid>
+  </PropertyGroup>
+</Project>
