@@ -94,6 +94,7 @@ namespace Mizon.Windows.Pages
         private SpriteVisual? _coverShadowVisual;
         private DropShadow? _coverShadow;
         private bool _pageActive;
+        private Dictionary<string, object>? _trackNavigationParameters;
         public Guid MusicPublicId { get; private set; }
         internal Task<bool> WaitForDetailsAsync(CancellationToken token) =>
             ViewModel.WaitForMusicDetailsAsync(MusicPublicId, token);
@@ -102,6 +103,7 @@ namespace Mizon.Windows.Pages
         private bool _coverTransitionStarted, _coverTransitionCompleted, _destinationCoverReady;
         private CancellationTokenSource? _coverPreviewCancellation;
         private bool _navigationPreviewReady;
+        private bool _coverWaitingForScrollTop;
     public MusicsPage()
         {
             var started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -120,7 +122,8 @@ namespace Mizon.Windows.Pages
             ResetDiscussionComposer();
             CancelCommentNavigation();
             ClearCoverTransition();
-            if (args.Parameter is not Dictionary<string, object> parameters) return;
+            _trackNavigationParameters = args.Parameter as Dictionary<string, object>;
+            if (_trackNavigationParameters is not { } parameters) return;
             MusicPublicId = parameters.TryGetValue(PageConstants.MUSIC_ID, out var value)
                 && Guid.TryParse(value?.ToString(), out var id) ? id : Guid.Empty;
             _pendingCommentPublicId = parameters.TryGetValue(PageConstants.MUSIC_COMMENT_ID, out var comment)
@@ -131,8 +134,14 @@ namespace Mizon.Windows.Pages
             RefreshTrackLoadingPresentation();
             if (!parameters.Remove(MusicCoverTransition.ParameterKey, out var payload)
                 || payload is not MusicCoverTransition transition) return;
+            BeginCoverTransition(transition);
+        }
 
+        private void BeginCoverTransition(MusicCoverTransition transition, bool waitForScrollTop = false)
+        {
             _coverTransition = transition;
+            _coverWaitingForScrollTop = waitForScrollTop;
+            if (waitForScrollTop) DetailsScroller.ViewChanged += CoverTransition_ViewChanged;
             _coverNavigationSettled = new(TaskCreationOptions.RunContinuationsAsynchronously);
             // Hide both cached and newly-arriving destination content before the first
             // frame. Only the connected animation may reveal the incoming artwork.
@@ -190,6 +199,7 @@ namespace Mizon.Windows.Pages
             CancelCommentNavigation();
             ResetCoverPreview();
             ClearCoverTransition();
+            _trackNavigationParameters = null;
             base.OnNavigatedFrom(args);
         }
 
@@ -203,10 +213,17 @@ namespace Mizon.Windows.Pages
         private void NavigationCoverImage_Ready(object sender, RoutedEventArgs args) => TryStartCoverAnimation();
         private void NavigationCoverImage_SizeChanged(object sender, SizeChangedEventArgs args) => TryStartCoverAnimation();
 
+        private void CoverTransition_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+        {
+            if (!args.IsIntermediate) TryStartCoverAnimation();
+        }
+
         private void TryStartCoverAnimation()
         {
             if (!_pageActive || _coverTransition is null || _coverTransitionStarted || !_navigationPreviewReady
-                || NavigationCoverImage.ActualWidth <= 0 || NavigationCoverImage.ActualHeight <= 0) return;
+                || NavigationCoverImage.ActualWidth <= 0 || NavigationCoverImage.ActualHeight <= 0
+                || (_coverWaitingForScrollTop && DetailsScroller.VerticalOffset > 0.5)) return;
+            StopWaitingForCoverScroll();
             _coverTransitionStarted = true;
             try
             {
@@ -254,6 +271,7 @@ namespace Mizon.Windows.Pages
             _coverPreviewCancellation?.Dispose();
             _coverPreviewCancellation = null;
             StopCoverTransitionTimeout();
+            StopWaitingForCoverScroll();
             if (_coverTransition is not null)
             {
                 _coverTransition.Animation.Completed -= CoverTransition_Completed;
@@ -267,6 +285,13 @@ namespace Mizon.Windows.Pages
             NavigationCoverImage.Visibility = Visibility.Collapsed;
             _navigationPreviewReady = false;
             _coverTransitionStarted = _coverTransitionCompleted = _destinationCoverReady = false;
+        }
+
+        private void StopWaitingForCoverScroll()
+        {
+            if (!_coverWaitingForScrollTop) return;
+            _coverWaitingForScrollTop = false;
+            DetailsScroller.ViewChanged -= CoverTransition_ViewChanged;
         }
 
         private void StopCoverTransitionTimeout()

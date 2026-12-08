@@ -858,14 +858,17 @@ public partial class MusicPageViewModel : MainViewModel
         {
             // Library/list navigation must not cancel a background queue's song load.
             _musicLoadCancellationTokenSource?.Cancel();
-            _musicListenerPositionTimer.Stop();
+            LeaveMusicPresence();
             MusicListeners.Clear();
             _musicListenerAvatarMediaIds.Clear();
             _musicListenerAvatarPaths.Clear();
-            // leave current entity group
-            _ = MizonSocket.LeaveEntityAsync();
-
         }
+    }
+
+    private void LeaveMusicPresence()
+    {
+        _musicListenerPositionTimer.Stop();
+        _ = MizonSocket.LeaveEntityAsync();
     }
 
     private async Task LoadMusicAsync(Guid musicPublicId, CancellationToken cancellationToken)
@@ -1718,7 +1721,7 @@ public partial class MusicPageViewModel : MainViewModel
         }
     }
 
-    private async Task<bool> GetMusicAsync(Guid musicPublicId, CancellationToken cancellationToken)
+    private async Task<bool> GetMusicAsync(Guid musicPublicId, bool preferArtistTracks, CancellationToken cancellationToken)
     {
         var baseApiResponse = await MizonApi.SendRequestAsync(new MusicOperation(new()
         {
@@ -1767,7 +1770,7 @@ public partial class MusicPageViewModel : MainViewModel
             // An explicit activity/comment destination or a tab selected while metadata
             // was loading takes precedence over the initial default tab.
             if (_detailsSection == DetailsSection.None)
-                _ = SelectTrackDetailsSectionAsync(HasMusicAlbum ? "album" : "artists");
+                _ = SelectTrackDetailsSectionAsync(HasMusicAlbum && !preferArtistTracks ? "album" : "artists");
             await UpdateNowPlayingMetadataAsync();
             return IsCurrentMusicLoad(musicPublicId, cancellationToken);
         }

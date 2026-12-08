@@ -105,8 +105,9 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
                 ? new() { Code = "story_unavailable", Message = "The story action is unavailable on the active track." }
                 : new() { Code = "related_unavailable", Message = "The section or track is unavailable on the active page." };
 
+        var expectedTrack = !story && Guid.TryParseExact(action, "D", out var relatedTrack) ? relatedTrack : track;
         var state = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
-        return new() { Success = true, Code = "ok", Message = "Updated track details.", MusicDetails = state?.MusicPublicId == track ? state : null };
+        return new() { Success = true, Code = "ok", Message = "Updated track details.", MusicDetails = state?.MusicPublicId == expectedTrack ? state : null };
     }
 
     private async Task<McpResponse> SetHeadsetActionAsync(McpRequest request, CancellationToken token)

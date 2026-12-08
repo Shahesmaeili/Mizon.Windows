@@ -15,7 +15,13 @@ public partial class MusicPageViewModel
     public bool IsTrackWaveformLoading { get => field; private set => SetField(ref field, value); }
     public bool IsTrackCommentsLoading { get => field; private set => SetField(ref field, value); }
 
-    private void BeginMusicLoad(Guid musicPublicId)
+    internal void SwitchDisplayedTrack(Guid musicPublicId, bool preferArtistTracks)
+    {
+        BeginMusicLoad(musicPublicId, preferArtistTracks);
+        LeaveMusicPresence();
+    }
+
+    private void BeginMusicLoad(Guid musicPublicId, bool preferArtistTracks = false)
     {
         _musicLoadCancellationTokenSource?.Cancel();
         _musicLoadCancellationTokenSource?.Dispose();
@@ -31,10 +37,10 @@ public partial class MusicPageViewModel
             _lastMusicPosition = _audioPlayerService.Position;
         var details = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _musicDetailsTask = details.Task;
-        _musicLoadTask = LoadMusicAfterNavigationAsync(musicPublicId, _musicLoadCancellationTokenSource.Token, details);
+        _musicLoadTask = LoadMusicAfterNavigationAsync(musicPublicId, preferArtistTracks, _musicLoadCancellationTokenSource.Token, details);
     }
 
-    private async Task LoadMusicAfterNavigationAsync(Guid musicPublicId, CancellationToken token,
+    private async Task LoadMusicAfterNavigationAsync(Guid musicPublicId, bool preferArtistTracks, CancellationToken token,
         TaskCompletionSource<bool> details)
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -61,14 +67,14 @@ public partial class MusicPageViewModel
             return;
         }
 
-        _ = LoadMusicDetailsAsync(musicPublicId, token, details);
+        _ = LoadMusicDetailsAsync(musicPublicId, preferArtistTracks, token, details);
         await LoadMusicAsync(musicPublicId, token);
     }
 
-    private async Task LoadMusicDetailsAsync(Guid musicPublicId, CancellationToken token, TaskCompletionSource<bool> details)
+    private async Task LoadMusicDetailsAsync(Guid musicPublicId, bool preferArtistTracks, CancellationToken token, TaskCompletionSource<bool> details)
     {
         var loaded = false;
-        try { loaded = await GetMusicAsync(musicPublicId, token); }
+        try { loaded = await GetMusicAsync(musicPublicId, preferArtistTracks, token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
         {

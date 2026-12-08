@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mizon.Windows.Common;
@@ -48,13 +49,50 @@ public sealed partial class MusicsPage
     }
 
     private void RelatedTrack_Requested(object? sender, DiscoveryMusicItemViewModel item) =>
-        OpenRelatedTrack(item.PublicId);
+        OpenRelatedTrack(item.PublicId, moveFocusToCover: true);
 
-    private bool OpenRelatedTrack(Guid id)
+    private bool OpenRelatedTrack(Guid id, bool moveFocusToCover = false)
     {
-        if (!IsMusicDetailsActive || id == Guid.Empty || ViewModel.RelatedTracks?.Any(track => track.PublicId == id) != true) return false;
+        if (!IsMusicDetailsActive || id == Guid.Empty || _trackNavigationParameters is not { } parameters
+            || ViewModel.RelatedTracks?.FirstOrDefault(track => track.PublicId == id) is not { } track) return false;
         if (id == MusicPublicId) return true;
-        ViewModel.NavigationService.InternalNavigate(typeof(MusicsPage), new() { [PageConstants.MUSIC_ID] = id });
+
+        // Snapshot the realized card before scrolling or replacing the rail's items.
+        var transition = MusicCoverTransition.Prepare(RelatedTracksRail.GetRealizedCover(track),
+            previewFilePath: track.CoverImagePath);
+
+        var preferArtistTracks = ViewModel.IsContributorDetailsSelected;
+        MusicPublicId = id;
+        // The frame keeps one entry for the details page. Reentering it after
+        // another page should restore the selected song and leave old comments behind.
+        parameters[PageConstants.MUSIC_ID] = id;
+        parameters.Remove(PageConstants.MUSIC_COMMENT_ID);
+        _pendingCommentPublicId = Guid.Empty;
+        CommentNavigationNotice.IsOpen = false;
+
+        CloseTrackAudience();
+        CloseWaveformCommentPreview();
+        ClearWaveformCommentEmphasis();
+        ViewModel.ClearWaveformHover();
+        ResetDiscussionComposer();
+        CancelCommentNavigation();
+        CloseTrackStorySurfaces();
+        ResetCoverPreview();
+        ClearCoverTransition();
+
+        if (moveFocusToCover) RestoreCoverFocus(suppressScroll: true);
+        ((App)App.Current).Services.GetRequiredService<MusicPlaylistPlaybackService>().TrackDisplayed(id);
+        ViewModel.SwitchDisplayedTrack(id, preferArtistTracks);
+        TrackInsights.Attach(id, ViewModel);
+        RefreshTrackTitle();
+        RefreshTrackLoadingPresentation();
+        ViewModel.GetCompletedMusicDownloadPath();
+        RefreshTrackDownloadButton();
+
+        // The rail is below the fold. Align the existing viewport with the
+        // destination before letting ConnectedAnimation take over its cover.
+        if (transition is not null) BeginCoverTransition(transition, waitForScrollTop: true);
+        DetailsScroller.ChangeView(null, 0, null, disableAnimation: true);
         return true;
     }
 }

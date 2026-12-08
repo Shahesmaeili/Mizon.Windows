@@ -164,6 +164,13 @@ public sealed partial class MusicDiscoveryRail : UserControl
         foreach (var request in canceled) request.Cancel();
     }
 
+    internal Image? GetRealizedCover(DiscoveryMusicItemViewModel track)
+    {
+        foreach (var card in _realized)
+            if (ReferenceEquals(card.Tag, track) && card.ArtworkElement is Image { IsLoaded: true } cover) return cover;
+        return null;
+    }
+
     public void ResetInteraction(bool animate = false)
     {
         foreach (var button in _realized) button.ResetInteraction(animate);
@@ -212,8 +219,8 @@ public sealed partial class MusicDiscoveryRail : UserControl
     private void Music_Click(object sender, RoutedEventArgs args)
     {
         CloseProfile();
-        ResetInteraction();
         if (sender is FeatureButton { Tag: DiscoveryMusicItemViewModel item }) MusicRequested?.Invoke(this, item);
+        ResetInteraction();
     }
 
     private void Profile_Click(object sender, RoutedEventArgs args)
