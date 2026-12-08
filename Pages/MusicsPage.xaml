@@ -880,24 +880,26 @@
                     </Grid.RowDefinitions>
                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled"
                                   HorizontalContentAlignment="Stretch">
-                        <Grid Style="{StaticResource TrackSegmentGroupStyle}" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="2"
+                        <Grid Style="{StaticResource TrackSegmentGroupStyle}"
                               HorizontalAlignment="Center" FlowDirection="LeftToRight" XYFocusKeyboardNavigation="Enabled">
-                            <RadioButton x:Name="AlbumDetailsTab" Tag="album" Checked="DetailsTab_Checked"
-                                         Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
-                                         FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
-                                         IsChecked="{x:Bind ViewModel.IsAlbumDetailsSelected, Mode=OneWay}"
-                                         Visibility="{x:Bind ViewModel.HasMusicAlbum, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                         MaxWidth="155" ToolTipService.ToolTip="{x:Bind ViewModel.AlbumTitle, Mode=OneWay}" Content="{x:Bind Text('RelatedAlbum', Localization.Revision), Mode=OneWay}"/>
-                            <RadioButton x:Name="ContributorDetailsTab" Grid.Column="1" Tag="artists" Checked="DetailsTab_Checked"
-                                         Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
-                                         FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
-                                         IsChecked="{x:Bind ViewModel.IsContributorDetailsSelected, Mode=OneWay}"
-                                         Content="{x:Bind Text('ArtistTracks', Localization.Revision), Mode=OneWay}"/>
-                            <RadioButton x:Name="CommentsDetailsTab" Grid.Column="2" Tag="comments" Checked="DetailsTab_Checked"
-                                         Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
-                                         FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
-                                         IsChecked="{x:Bind ViewModel.IsCommentsDetailsSelected, Mode=OneWay}"
-                                         Content="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <RadioButton x:Name="AlbumDetailsTab" Tag="album" Checked="DetailsTab_Checked"
+                                             Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                             FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                             IsChecked="{x:Bind ViewModel.IsAlbumDetailsSelected, Mode=OneWay}"
+                                             Visibility="{x:Bind ViewModel.HasMusicAlbum, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                             MaxWidth="155" ToolTipService.ToolTip="{x:Bind ViewModel.AlbumTitle, Mode=OneWay}" Content="{x:Bind Text('RelatedAlbum', Localization.Revision), Mode=OneWay}"/>
+                                <RadioButton x:Name="ContributorDetailsTab" Tag="artists" Checked="DetailsTab_Checked"
+                                             Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                             FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                             IsChecked="{x:Bind ViewModel.IsContributorDetailsSelected, Mode=OneWay}"
+                                             Content="{x:Bind Text('ArtistTracks', Localization.Revision), Mode=OneWay}"/>
+                                <RadioButton x:Name="CommentsDetailsTab" Tag="comments" Checked="DetailsTab_Checked"
+                                             Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                             FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                             IsChecked="{x:Bind ViewModel.IsCommentsDetailsSelected, Mode=OneWay}"
+                                             Content="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"/>
+                            </StackPanel>
                         </Grid>
                     </ScrollViewer>
                     <Grid Grid.Row="1" Margin="0,16,0,0">
