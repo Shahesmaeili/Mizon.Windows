@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0-windows</TargetFramework>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(MizonCompanionRid)</RuntimeIdentifier>
+    <Platforms>x64;ARM64</Platforms>
     <PlatformTarget>$(MizonCompanionPlatform)</PlatformTarget>
     <SelfContained>true</SelfContained>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
