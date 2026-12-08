@@ -880,22 +880,25 @@
                     </Grid.RowDefinitions>
                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled"
                                   HorizontalContentAlignment="Stretch">
-                        <Grid Style="{StaticResource TrackSegmentGroupStyle}"
+                        <Grid Style="{StaticResource TrackSegmentGroupStyle}" SizeChanged="DetailsTabLayout_Changed"
                               HorizontalAlignment="Center" FlowDirection="LeftToRight" XYFocusKeyboardNavigation="Enabled">
+                            <Canvas IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+                                <controls:TrackSegmentIndicator x:Name="DetailsTabSelection" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
+                            </Canvas>
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <RadioButton x:Name="AlbumDetailsTab" Tag="album" Checked="DetailsTab_Checked"
-                                             Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                <RadioButton x:Name="AlbumDetailsTab" Tag="album" Checked="DetailsTab_Checked" SizeChanged="DetailsTabLayout_Changed"
+                                             Style="{StaticResource TrackSegmentButtonStyle}" Background="Transparent" Padding="12,3" MinHeight="30"
                                              FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                              IsChecked="{x:Bind ViewModel.IsAlbumDetailsSelected, Mode=OneWay}"
                                              Visibility="{x:Bind ViewModel.HasMusicAlbum, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                                              MaxWidth="155" ToolTipService.ToolTip="{x:Bind ViewModel.AlbumTitle, Mode=OneWay}" Content="{x:Bind Text('RelatedAlbum', Localization.Revision), Mode=OneWay}"/>
-                                <RadioButton x:Name="ContributorDetailsTab" Tag="artists" Checked="DetailsTab_Checked"
-                                             Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                <RadioButton x:Name="ContributorDetailsTab" Tag="artists" Checked="DetailsTab_Checked" SizeChanged="DetailsTabLayout_Changed"
+                                             Style="{StaticResource TrackSegmentButtonStyle}" Background="Transparent" Padding="12,3" MinHeight="30"
                                              FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                              IsChecked="{x:Bind ViewModel.IsContributorDetailsSelected, Mode=OneWay}"
                                              Content="{x:Bind Text('ArtistTracks', Localization.Revision), Mode=OneWay}"/>
-                                <RadioButton x:Name="CommentsDetailsTab" Tag="comments" Checked="DetailsTab_Checked"
-                                             Style="{StaticResource TrackSegmentButtonStyle}" Padding="12,3" MinHeight="30"
+                                <RadioButton x:Name="CommentsDetailsTab" Tag="comments" Checked="DetailsTab_Checked" SizeChanged="DetailsTabLayout_Changed"
+                                             Style="{StaticResource TrackSegmentButtonStyle}" Background="Transparent" Padding="12,3" MinHeight="30"
                                              FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                              IsChecked="{x:Bind ViewModel.IsCommentsDetailsSelected, Mode=OneWay}"
                                              Content="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"/>
@@ -903,29 +906,44 @@
                         </Grid>
                     </ScrollViewer>
                     <Grid Grid.Row="1" Margin="0,16,0,0">
-                        <Grid Visibility="{x:Bind ViewModel.IsRelatedSectionSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <detail:MusicDiscoveryRail x:Name="RelatedTracksRail" ItemsSource="{x:Bind ViewModel.RelatedTracks, Mode=OneWay}"
-                                MusicRequested="RelatedTrack_Requested" AutomationProperties.Name="{x:Bind RelatedSectionLabel(ViewModel.IsAlbumDetailsSelected, Localization.Revision), Mode=OneWay}"/>
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,22"
-                                        Visibility="{x:Bind ViewModel.ShowRelatedStatus, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <ProgressRing Width="20" Height="20" IsActive="{x:Bind ViewModel.RelatedLoading, Mode=OneWay}"
-                                              Visibility="{x:Bind ViewModel.RelatedLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                <TextBlock Text="{x:Bind RelatedStatusText(ViewModel.RelatedLoading, ViewModel.RelatedFailed, Localization.Revision), Mode=OneWay}"
-                                           HorizontalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                                <controls:FeatureButton Click="RelatedTracks_Retry" HorizontalAlignment="Center" UseSystemFocusVisuals="True"
-                                    Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}"
-                                    Visibility="{x:Bind ViewModel.RelatedFailed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                            </StackPanel>
-                        </Grid>
-                        <Grid x:Name="TrackDiscussionPanel" MaxWidth="760" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                        <controls:WidgetLoadHost x:Name="RelatedTracksLoadHost" SkeletonHeight="245"
+                            Visibility="{x:Bind ViewModel.IsRelatedSectionSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            WidgetName="{x:Bind RelatedSectionLabel(ViewModel.IsAlbumDetailsSelected, Localization.Revision), Mode=OneWay}"
+                            LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingMusic', Localization.Revision), Mode=OneWay}"
+                            HasError="{x:Bind ViewModel.RelatedFailed, Mode=OneWay}" ErrorText="{x:Bind Text('RelatedFailed', Localization.Revision), Mode=OneWay}">
+                            <Grid>
+                                <detail:MusicDiscoveryRail x:Name="RelatedTracksRail" ItemsSource="{x:Bind ViewModel.RelatedTracks, Mode=OneWay}"
+                                    MusicRequested="RelatedTrack_Requested" AutomationProperties.Name="{x:Bind RelatedSectionLabel(ViewModel.IsAlbumDetailsSelected, Localization.Revision), Mode=OneWay}"/>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,22"
+                                            Visibility="{x:Bind ViewModel.ShowRelatedStatus, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Text="{x:Bind RelatedStatusText(ViewModel.RelatedFailed, Localization.Revision), Mode=OneWay}"
+                                               HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                                    <controls:FeatureButton Click="DetailsTab_Retry" HorizontalAlignment="Center" UseSystemFocusVisuals="True"
+                                        Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}"
+                                        Visibility="{x:Bind ViewModel.RelatedFailed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                </StackPanel>
+                            </Grid>
+                        </controls:WidgetLoadHost>
+                        <Grid x:Name="TrackDiscussionPanel" MaxWidth="860" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                               Visibility="{x:Bind ViewModel.IsCommentsDetailsSelected, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                               FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}" XYFocusKeyboardNavigation="Enabled">
                             <StackPanel Spacing="10">
-                                <TextBlock Text="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}" FontSize="20" FontWeight="SemiBold"/>
-                                <WrapPanel LineSpacing="6">
-                                    <controls:FeatureButton Margin="0,0,8,0" Click="NewDiscussionComment_Click"
-                                        Content="{x:Bind Text('CommentNew', Localization.Revision), Mode=OneWay}"/>
-                                    <ComboBox x:Name="DiscussionSortPicker" Margin="0,0,8,0" SelectedIndex="0"
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
+                                    <Border Width="38" Height="38" CornerRadius="12" Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                            AutomationProperties.AccessibilityView="Raw">
+                                        <SymbolIcon Symbol="Comment" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"
+                                               FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </Grid>
+                                <WrapPanel LineSpacing="7" ItemSpacing="8">
+                                    <controls:FeatureButton Click="NewDiscussionComment_Click" Style="{StaticResource AccentButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <SymbolIcon Symbol="Add" AutomationProperties.AccessibilityView="Raw"/>
+                                            <TextBlock Text="{x:Bind DiscussionWriteLabel(ViewModel.DiscussionIsThread, Localization.Revision), Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </controls:FeatureButton>
+                                    <ComboBox x:Name="DiscussionSortPicker" SelectedIndex="0" MinWidth="0"
                                               SelectionChanged="DiscussionSort_Changed"
                                               AutomationProperties.Name="{x:Bind Text('CommentSort', Localization.Revision), Mode=OneWay}">
                                         <ComboBoxItem Tag="newest" Content="{x:Bind Text('CommentNewest', Localization.Revision), Mode=OneWay}"/>
@@ -937,6 +955,23 @@
                                         Visibility="{x:Bind ViewModel.DiscussionHasSelection, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                                         Content="{x:Bind Text('ShowAllComments', Localization.Revision), Mode=OneWay}"/>
                                 </WrapPanel>
+                                <Grid Padding="12,10" CornerRadius="12" ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                                      Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                      Visibility="{x:Bind ViewModel.DiscussionIsThread, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <controls:FeatureButton Click="ParentDiscussion_Click" Width="34" Height="34" Padding="0"
+                                        AutomationProperties.Name="{x:Bind Text('CommentParentThread', Localization.Revision), Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind Text('CommentParentThread', Localization.Revision), Mode=OneWay}">
+                                        <SymbolIcon Symbol="Back" AutomationProperties.AccessibilityView="Raw"/>
+                                    </controls:FeatureButton>
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind ViewModel.DiscussionParentComment.FullName, Mode=OneWay}" FontWeight="SemiBold"
+                                                   TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{x:Bind ViewModel.DiscussionParentComment.Text, Mode=OneWay}" MaxLines="2"
+                                                   TextReadingOrder="DetectFromContent" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                    </StackPanel>
+                                </Grid>
                                 <InfoBar x:Name="CommentNavigationNotice" IsOpen="False" IsClosable="True" Severity="Informational"
                                          Title="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"/>
                             </StackPanel>
@@ -944,7 +979,8 @@
                                     CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                                 <StackPanel Spacing="9">
-                                    <TextBlock x:Name="DiscussionComposerTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="DiscussionComposerTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                     <TextBox x:Name="DiscussionInput" AcceptsReturn="True" MaxLength="2000" MinHeight="82" TextWrapping="Wrap"
                                              TextChanged="DiscussionInput_Changed" PreviewKeyDown="DiscussionInput_PreviewKeyDown"
                                              PlaceholderText="{x:Bind Text('CommentPlaceholder', Localization.Revision), Mode=OneWay}"
@@ -955,24 +991,24 @@
                                                   Content="{x:Bind Text('CommentAttachPosition', Localization.Revision), Mode=OneWay}"/>
                                         <TextBlock x:Name="DiscussionTimestampText" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                     </WrapPanel>
-                                    <WrapPanel LineSpacing="6">
-                                        <ComboBox x:Name="DiscussionTagType" Margin="0,0,6,0" SelectedIndex="0"
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                        <ComboBox x:Name="DiscussionTagType" MinWidth="0" MaxWidth="130" SelectedIndex="0"
                                             AutomationProperties.Name="{x:Bind Text('CommentTagType', Localization.Revision), Mode=OneWay}">
                                             <ComboBoxItem Tag="person" Content="{x:Bind Text('CommentTagPerson', Localization.Revision), Mode=OneWay}"/>
                                             <ComboBoxItem Tag="client" Content="{x:Bind Text('CommentTagClient', Localization.Revision), Mode=OneWay}"/>
                                             <ComboBoxItem Tag="music" Content="{x:Bind Text('CommentTagMusic', Localization.Revision), Mode=OneWay}"/>
                                             <ComboBoxItem Tag="music-video" Content="{x:Bind Text('MusicVideo', Localization.Revision), Mode=OneWay}"/>
                                         </ComboBox>
-                                        <TextBox x:Name="DiscussionTagQuery" Width="168" Margin="0,0,6,0" MaxLength="80"
+                                        <TextBox x:Name="DiscussionTagQuery" Grid.Column="1" MinWidth="0" MaxLength="80"
                                                  PreviewKeyDown="DiscussionInput_PreviewKeyDown"
                                                  PlaceholderText="{x:Bind Text('CommentTagSearch', Localization.Revision), Mode=OneWay}"
                                                  AutomationProperties.Name="{x:Bind Text('CommentTagSearch', Localization.Revision), Mode=OneWay}"/>
-                                        <controls:FeatureButton x:Name="DiscussionTagSearchButton" Click="SearchDiscussionTags_Click"
+                                        <controls:FeatureButton x:Name="DiscussionTagSearchButton" Grid.Column="2" Width="34" Padding="0" Click="SearchDiscussionTags_Click"
                                             AutomationProperties.Name="{x:Bind Text('CommentTagSearch', Localization.Revision), Mode=OneWay}"
                                             ToolTipService.ToolTip="{x:Bind Text('CommentTagSearch', Localization.Revision), Mode=OneWay}">
                                             <SymbolIcon Symbol="Find" AutomationProperties.AccessibilityView="Raw"/>
                                         </controls:FeatureButton>
-                                    </WrapPanel>
+                                    </Grid>
                                     <ItemsControl ItemsSource="{x:Bind DiscussionTagResults}">
                                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel LineSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
@@ -995,7 +1031,8 @@
                                     </ItemsControl>
                                     <WrapPanel LineSpacing="6">
                                         <controls:FeatureButton x:Name="DiscussionSubmit" IsEnabled="False" Click="SubmitDiscussionComment_Click"
-                                            Margin="0,0,8,0" Content="{x:Bind Text('PostWaveformComment', Localization.Revision), Mode=OneWay}"/>
+                                            Margin="0,0,8,0" Style="{StaticResource AccentButtonStyle}"
+                                            Content="{x:Bind Text('PostWaveformComment', Localization.Revision), Mode=OneWay}"/>
                                         <controls:FeatureButton Click="CancelDiscussionComment_Click"
                                             Content="{x:Bind Text('Cancel', Localization.Revision), Mode=OneWay}"/>
                                     </WrapPanel>
@@ -1003,39 +1040,49 @@
                                 </StackPanel>
                             </Border>
                             <StackPanel Grid.Row="2" Spacing="5" Margin="0,10,0,0">
-                                <ProgressBar IsIndeterminate="True"
-                                    Visibility="{x:Bind ViewModel.DiscussionLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                    AutomationProperties.Name="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"/>
                                 <TextBlock Text="{x:Bind Text('CommentEmpty', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
                                     Visibility="{x:Bind ViewModel.DiscussionEmpty, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                <controls:FeatureButton Click="RetryDiscussion_Click"
+                                <TextBlock Text="{x:Bind Text('CommentsRetry', Localization.Revision), Mode=OneWay}" TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.DiscussionLoadFailed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                <controls:FeatureButton Click="DetailsTab_Retry" HorizontalAlignment="Left" UseSystemFocusVisuals="True"
                                     Visibility="{x:Bind ViewModel.DiscussionLoadFailed, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                    Content="{x:Bind Text('CommentsRetry', Localization.Revision), Mode=OneWay}"/>
+                                    Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}"/>
                             </StackPanel>
-                            <ScrollViewer Grid.Row="3" MaxHeight="620" Margin="0,8,0,0" IsTabStop="True" VerticalScrollBarVisibility="Auto"
+                            <controls:WidgetLoadHost x:Name="DiscussionLoadHost" Grid.Row="3" Margin="0,8,0,0" SkeletonHeight="185"
+                                WidgetName="{x:Bind Text('Comments', Localization.Revision), Mode=OneWay}"
+                                LoadingText="{x:Bind Text('CommentsLoading', Localization.Revision), Mode=OneWay}"
+                                HasError="{x:Bind ViewModel.DiscussionLoadFailed, Mode=OneWay}" ErrorText="{x:Bind Text('CommentsRetry', Localization.Revision), Mode=OneWay}">
+                            <ScrollViewer MaxHeight="620" IsTabStop="True" VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsRepeater x:Name="MusicDetailsCommentsRepeater" ItemsSource="{x:Bind ViewModel.MusicDetailsComments}">
-                                    <ItemsRepeater.Layout><StackLayout Spacing="8"/></ItemsRepeater.Layout>
+                                <ItemsRepeater x:Name="MusicDetailsCommentsRepeater" ItemsSource="{x:Bind ViewModel.MusicDetailsComments}"
+                                               VerticalCacheLength="0.5" ElementPrepared="DiscussionComment_Prepared" ElementClearing="DiscussionComment_Clearing">
+                                    <ItemsRepeater.Layout><StackLayout Spacing="10"/></ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="viewmodelsItems:MusicDetailsCommentItemViewModel">
                                             <ContentControl HorizontalContentAlignment="Stretch" IsTabStop="{x:Bind IsActivityTarget, Mode=OneWay}"
                                                             UseSystemFocusVisuals="True" AutomationProperties.Name="{x:Bind AutomationName(Localization.Revision), Mode=OneWay}">
                                                 <Grid>
-                                                    <Grid Padding="12" CornerRadius="10" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                                                          ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                    <Grid Padding="13" CornerRadius="14" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                          BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                                          ColumnDefinitions="Auto,*" ColumnSpacing="9" RowDefinitions="Auto,Auto" RowSpacing="10">
                                                         <PersonPicture Width="36" Height="36" VerticalAlignment="Top"
                                                                        DisplayName="{x:Bind FullName}" ProfilePicture="{x:Bind ProfileImage, Mode=OneWay}"
                                                                        AutomationProperties.AccessibilityView="Raw"/>
-                                                        <StackPanel Grid.Column="1" Spacing="7">
-                                                            <WrapPanel LineSpacing="4">
-                                                                <TextBlock Text="{x:Bind FullName}" FontWeight="SemiBold" Margin="0,0,8,0"/>
-                                                                <TextBlock Text="{x:Bind Username}" Opacity="0.7" FontSize="12" Margin="0,0,8,0"/>
+                                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                                            <TextBlock Text="{x:Bind FullName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                                       TextReadingOrder="DetectFromContent"/>
+                                                            <WrapPanel LineSpacing="3" ItemSpacing="7">
+                                                                <TextBlock Text="{x:Bind Username}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
+                                                                           TextTrimming="CharacterEllipsis" MaxWidth="145"/>
                                                                 <FontIcon Glyph="{x:Bind PlatformGlyph}" FontSize="13" Margin="0,0,5,0"
                                                                           ToolTipService.ToolTip="{x:Bind PlatformLabel(Localization.Revision), Mode=OneWay}"
                                                                           AutomationProperties.Name="{x:Bind PlatformLabel(Localization.Revision), Mode=OneWay}"/>
-                                                                <TextBlock Text="{x:Bind CommentDate(Localization.Revision), Mode=OneWay}" FontSize="11" Opacity="0.72"/>
+                                                                <TextBlock Text="{x:Bind CommentDate(Localization.Revision), Mode=OneWay}" FontSize="11"
+                                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                                             </WrapPanel>
-                                                            <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" TextReadingOrder="DetectFromContent"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="9">
+                                                            <TextBlock Text="{x:Bind Text}" FontSize="14" LineHeight="22" TextWrapping="Wrap" TextReadingOrder="DetectFromContent"/>
                                                             <ItemsControl ItemsSource="{x:Bind Tags}"
                                                                           Visibility="{x:Bind HasTags, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel LineSpacing="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -1045,8 +1092,11 @@
                                                                     </DataTemplate>
                                                                 </ItemsControl.ItemTemplate>
                                                             </ItemsControl>
-                                                            <WrapPanel LineSpacing="6">
-                                                                <controls:FeatureButton Margin="0,0,6,0" Click="PlayDiscussionTimestamp_Click"
+                                                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" IsHitTestVisible="False"
+                                                                    AutomationProperties.AccessibilityView="Raw"/>
+                                                            <WrapPanel LineSpacing="5" ItemSpacing="6">
+                                                                <controls:FeatureButton Padding="8,4" Click="PlayDiscussionTimestamp_Click"
+                                                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                                                     Visibility="{x:Bind HasTimestamp, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                                     ToolTipService.ToolTip="{x:Bind Label('CommentPlayPosition', Localization.Revision), Mode=OneWay}"
                                                                     AutomationProperties.Name="{x:Bind TimestampAutomationName(Localization.Revision), Mode=OneWay}">
@@ -1054,13 +1104,13 @@
                                                                         <SymbolIcon Symbol="Play" AutomationProperties.AccessibilityView="Raw"/><TextBlock Text="{x:Bind TimestampText}"/>
                                                                     </StackPanel>
                                                                 </controls:FeatureButton>
-                                                                <ToggleButton Margin="0,0,6,0" Tag="like" Click="DiscussionVote_Click" IsChecked="{x:Bind Liked, Mode=OneWay}" IsEnabled="{x:Bind CanVote, Mode=OneWay}"
+                                                                <ToggleButton Padding="8,4" Tag="like" Click="DiscussionVote_Click" IsChecked="{x:Bind Liked, Mode=OneWay}" IsEnabled="{x:Bind CanVote, Mode=OneWay}"
                                                                     AutomationProperties.Name="{x:Bind Label('CommentLike', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Label('CommentLike', Localization.Revision), Mode=OneWay}">
                                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                                         <SymbolIcon Symbol="Like" AutomationProperties.AccessibilityView="Raw"/><TextBlock Text="{x:Bind Likes, Mode=OneWay}"/>
                                                                     </StackPanel>
                                                                 </ToggleButton>
-                                                                <ToggleButton Margin="0,0,6,0" Tag="dislike" Click="DiscussionVote_Click" IsChecked="{x:Bind Disliked, Mode=OneWay}" IsEnabled="{x:Bind CanVote, Mode=OneWay}"
+                                                                <ToggleButton Padding="8,4" Tag="dislike" Click="DiscussionVote_Click" IsChecked="{x:Bind Disliked, Mode=OneWay}" IsEnabled="{x:Bind CanVote, Mode=OneWay}"
                                                                     AutomationProperties.Name="{x:Bind Label('CommentDislike', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Label('CommentDislike', Localization.Revision), Mode=OneWay}">
                                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                                         <SymbolIcon Symbol="Dislike" AutomationProperties.AccessibilityView="Raw"/><TextBlock Text="{x:Bind Dislikes, Mode=OneWay}"/>
@@ -1068,12 +1118,12 @@
                                                                 </ToggleButton>
                                                                 <controls:FeatureButton Margin="0,0,6,0" Click="ReplyToDiscussionComment_Click"
                                                                     Content="{x:Bind Label('CommentReply', Localization.Revision), Mode=OneWay}"/>
-                                                                <controls:FeatureButton Margin="0,0,6,0" Click="OpenDiscussionReplies_Click"
+                                                                <controls:FeatureButton Padding="8,4" Click="OpenDiscussionReplies_Click" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                                                     Visibility="{x:Bind HasReplies, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                                     Content="{x:Bind RepliesLabel(Localization.Revision), Mode=OneWay}"/>
                                                                 <controls:FeatureButton Margin="0,0,6,0" Click="DiscussionTranslation_Click"
                                                                     Content="{x:Bind Label('CommentTranslate', Localization.Revision), Mode=OneWay}"/>
-                                                                <controls:FeatureButton Click="CopyDiscussionLink_Click"
+                                                                <controls:FeatureButton Padding="8,4" Click="CopyDiscussionLink_Click"
                                                                     AutomationProperties.Name="{x:Bind Label('CopyLink', Localization.Revision), Mode=OneWay}"
                                                                     ToolTipService.ToolTip="{x:Bind Label('CopyLink', Localization.Revision), Mode=OneWay}">
                                                                     <SymbolIcon Symbol="Copy" AutomationProperties.AccessibilityView="Raw"/>
@@ -1091,6 +1141,7 @@
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>
                             </ScrollViewer>
+                            </controls:WidgetLoadHost>
                             <controls:FeatureButton Grid.Row="4" HorizontalAlignment="Center" Margin="0,8,0,0" Click="LoadMoreDiscussion_Click"
                                 Visibility="{x:Bind ViewModel.DiscussionHasMore, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                                 Content="{x:Bind Text('CommentMore', Localization.Revision), Mode=OneWay}"/>

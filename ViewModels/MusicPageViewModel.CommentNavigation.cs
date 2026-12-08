@@ -13,9 +13,19 @@ public partial class MusicPageViewModel
 {
     private int _commentDetailsRequestVersion;
     private Guid? _nextDiscussionComment;
+    private bool _failedDiscussionAppend;
     private CancellationTokenSource? _discussionLoad;
     private CancellationToken TrackCommentToken => _musicLoadCancellationTokenSource?.Token ?? CancellationToken.None;
     internal Guid? DiscussionParentId { get; private set; }
+    public MusicDetailsCommentItemViewModel? DiscussionParentComment { get => field; private set => SetField(ref field, value); }
+
+    internal Task<bool> OpenDiscussionRepliesAsync(MusicDetailsCommentItemViewModel parent, CancellationToken token = default) =>
+        LoadMusicDiscussionAsync(parent.PublicId, DiscussionSort, append: false, cancellationToken: token, openedParent: parent);
+
+    internal Task<bool> OpenParentDiscussionAsync(CancellationToken token = default) =>
+        DiscussionIsThread
+            ? LoadMusicDiscussionAsync(DiscussionParentComment?.ParentPublicId, DiscussionSort, append: false, cancellationToken: token)
+            : Task.FromResult(false);
     internal string DiscussionSort { get; private set; } = "newest";
     internal TimeSpan? DiscussionPlaybackPosition => HasCurrentTrackSource && _musicDuration > TimeSpan.Zero
         ? _audioPlayerService.Position : null;
@@ -40,7 +50,7 @@ public partial class MusicPageViewModel
     }
 
     internal async Task<bool> LoadMusicDiscussionAsync(Guid? parent, string sort, bool append,
-        Guid? focus = null, CancellationToken cancellationToken = default)
+        Guid? focus = null, CancellationToken cancellationToken = default, MusicDetailsCommentItemViewModel? openedParent = null)
     {
         var musicId = _musicPublicId;
         if (musicId == Guid.Empty || (append && (_nextDiscussionComment is null || DiscussionLoading))) return false;
@@ -54,6 +64,7 @@ public partial class MusicPageViewModel
         var version = ++_commentDetailsRequestVersion;
         DiscussionLoading = true;
         DiscussionLoadFailed = DiscussionEmpty = false;
+        _failedDiscussionAppend = false;
 
         bool IsCurrent() => IsCurrentMusicLoad(musicId, token) && version == _commentDetailsRequestVersion && IsCommentsDetailsSelected;
         try
@@ -80,6 +91,7 @@ public partial class MusicPageViewModel
                     MusicDetailsComments.Clear();
                 }
                 DiscussionParentId = parent;
+                if (DiscussionParentComment?.PublicId != parent) DiscussionParentComment = openedParent;
                 if (DiscussionSort != sort)
                 {
                     DiscussionSort = sort;
@@ -97,6 +109,7 @@ public partial class MusicPageViewModel
             if (!IsCurrent()) return false;
             if (!response.IsSuccess || response.Content is not { } page)
             {
+                _failedDiscussionAppend = append;
                 DiscussionLoadFailed = true;
                 if (selected is null) return false;
                 page = new();
@@ -115,6 +128,9 @@ public partial class MusicPageViewModel
             var loaded = MusicDetailsComments.Select(row => row.PublicId).ToHashSet();
             foreach (var comment in page.MusicComments)
                 if (loaded.Add(comment.PublicId)) Add(comment, focused: false);
+            if (parent is Guid parentId && DiscussionParentComment is null)
+                await LoadDiscussionParentContextAsync(musicId, parentId, version, token);
+            if (!IsCurrent()) return false;
             _nextDiscussionComment = page.Next;
             DiscussionHasMore = page.Next.HasValue;
             DiscussionEmpty = !DiscussionLoadFailed && MusicDetailsComments.Count == 0;
@@ -125,15 +141,38 @@ public partial class MusicPageViewModel
                 var item = CreateCommentItem(comment);
                 item.IsActivityTarget = focused;
                 MusicDetailsComments.Add(item);
-                if (item.ProfileMediaPublicId is Guid mediaId && mediaId != Guid.Empty)
-                    _ = LoadMusicDetailsCommentProfileAsync(item, mediaId, TrackCommentToken);
             }
+        }
+        catch (Exception error) when (error is not OperationCanceledException && IsCurrent())
+        {
+            Mizon.Windows.Services.AppLog.Error("Track discussion could not be loaded.", error);
+            _failedDiscussionAppend = append;
+            DiscussionLoadFailed = true;
+            return false;
         }
         finally
         {
             if (ReferenceEquals(_discussionLoad, linked)) _discussionLoad = null;
             if (version == _commentDetailsRequestVersion) DiscussionLoading = false;
         }
+    }
+
+    private async Task LoadDiscussionParentContextAsync(Guid musicId, Guid parentId, int version, CancellationToken token)
+    {
+        try
+        {
+            var response = await MizonApi.SendRequestAsync(new MusicCommentsOperation(new()
+            {
+                MusicPublicId = musicId, MusicCommentPublicId = parentId
+            }), token);
+            if (IsCurrentMusicLoad(musicId, token) && version == _commentDetailsRequestVersion &&
+                IsCommentsDetailsSelected && DiscussionParentId == parentId &&
+                response is { IsSuccess: true, Content: { } content } &&
+                content.MusicComments.FirstOrDefault() is { } parent)
+                DiscussionParentComment = CreateCommentItem(parent);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) { Mizon.Windows.Services.AppLog.Error("Track discussion context could not be loaded.", error); }
     }
 
     internal void CancelDiscussionLoad()
@@ -167,7 +206,9 @@ public partial class MusicPageViewModel
     {
         CancelDiscussionLoad();
         _nextDiscussionComment = null;
+        _failedDiscussionAppend = false;
         DiscussionParentId = null;
+        DiscussionParentComment = null;
         DiscussionHasMore = DiscussionLoading = DiscussionLoadFailed = DiscussionEmpty = false;
         OnPropertyChanged(nameof(DiscussionIsThread));
         OnPropertyChanged(nameof(DiscussionHasSelection));

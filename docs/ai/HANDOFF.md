@@ -8,8 +8,12 @@ animation from the realized tile to its cover. The same selection path backs
 mouse, keyboard, controller and scoped MCP access. The frame entry remembers
 the selected track for a return from another page. The staged artwork loader
 is bounded and owned by the active rail. Details
-tabs and the view history use the same radio styles. Deep-linked comments
-continue to select the discussion section. Remixes stay hidden pending the
+tabs and view periods use a shared moving selection surface. Each details
+tab has a loading placeholder and can retry its own failed request. Comments
+keep their existing paging, posting, voting and links. Reply threads show
+their parent comment and can return one level at a time. Comment portraits
+load for realized rows only. Deep-linked comments continue to select the
+discussion section. Remixes stay hidden pending the
 database relationship and backend endpoint.
 
 

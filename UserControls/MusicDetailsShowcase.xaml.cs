@@ -26,7 +26,11 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private TextBlock? _popupTitle, _popupSummary;
     private string? _panel;
 
-    public MusicDetailsShowcase() => InitializeComponent();
+    public MusicDetailsShowcase()
+    {
+        InitializeComponent();
+        ViewPeriodSelection.SelectedElement = MonthlyViewsButton;
+    }
 
     public LocalizationService Localization => LocalizationService.Current;
 
@@ -82,6 +86,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         if (PeriodButton(Period) is { } previous) AutomationProperties.SetItemStatus(previous, string.Empty);
         Period = period;
         button.IsChecked = true;
+        ViewPeriodSelection.SelectedElement = button;
         _ = RefreshViewsAsync();
         return true;
     }
@@ -98,6 +103,9 @@ public sealed partial class MusicDetailsShowcase : UserControl
     {
         if (sender is RadioButton { Tag: string period } && period != Period) SetPeriod(period);
     }
+
+    private void PeriodButton_SizeChanged(object sender, SizeChangedEventArgs args) =>
+        ViewPeriodSelection?.InvalidatePlacement();
 
     private Task RefreshViewsAsync()
     {

@@ -88,15 +88,7 @@ public sealed class MusicDetailsCommentItemViewModel : ViewModelBase
     public string TimestampText => Timestamp is not { } position ? string.Empty :
         position.ToString(position.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
 
-    public string? ProfileImagePath
-    {
-        get => field;
-        set
-        {
-            if (!SetField(ref field, value)) return;
-            ProfileImage = ImageSourceFactory.Create(value, 96);
-        }
-    }
+    internal void SetProfileImage(ImageSource image) => ProfileImage = image;
 
     public ImageSource? ProfileImage
     {

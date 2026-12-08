@@ -92,7 +92,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         TrackStories = new(ViewModel.IsTrackStoriesLoading, ViewModel.TrackStoriesLoadFailed,
             ViewModel.Stories.Take(64).Select(story => story.PublicId).ToArray(),
             _storyViewer?.CurrentStoryPublicId, _addStoryPreview is not null),
-        Related = new(ViewModel.SelectedDetailsSection, ViewModel.HasMusicAlbum, ViewModel.RelatedLoading, ViewModel.RelatedFailed,
+        Related = new(ViewModel.SelectedDetailsSection, ViewModel.HasMusicAlbum,
+            ViewModel.IsCommentsDetailsSelected ? ViewModel.DiscussionLoading : ViewModel.RelatedLoading,
+            ViewModel.IsCommentsDetailsSelected ? ViewModel.DiscussionLoadFailed : ViewModel.RelatedFailed,
             ViewModel.RelatedTracks?.Take(30).Select(music => music.PublicId).ToArray() ?? [])
     };
 
@@ -123,7 +125,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         return action switch
         {
             "album" or "artists" or "comments" => SelectTrackSectionAsync(action, token),
-            "retry" when IsMusicDetailsActive => ViewModel.RetryRelatedTracksAsync(token),
+            "retry" when IsMusicDetailsActive => ViewModel.RetrySelectedDetailsSectionAsync(token),
             _ => Task.FromResult(Guid.TryParseExact(action, "D", out var id) && OpenRelatedTrack(id))
         };
     }
@@ -237,8 +239,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
                     "load" => await ViewModel.LoadMusicDiscussionAsync(null, request.Sort ?? ViewModel.DiscussionSort, false, cancellationToken: token),
                     "next" when ViewModel.IsCommentsDetailsSelected => await ViewModel.LoadMusicDiscussionAsync(
                         ViewModel.DiscussionParentId, ViewModel.DiscussionSort, true, cancellationToken: token),
-                    "replies" when comment is not null => await ViewModel.LoadMusicDiscussionAsync(
-                        comment.PublicId, ViewModel.DiscussionSort, false, cancellationToken: token),
+                    "replies" when comment is not null => await ViewModel.OpenDiscussionRepliesAsync(comment, token),
+                    "up" when ViewModel.IsCommentsDetailsSelected => await ViewModel.OpenParentDiscussionAsync(token),
                     "focus" when request.CommentPublicId is Guid target => await OpenCommentAsync(target, token),
                     "vote" when comment is not null => await ViewModel.VoteOnMusicCommentAsync(comment, request.Vote!.Value, token),
                     "play_timestamp" when comment?.Timestamp is TimeSpan timestamp =>

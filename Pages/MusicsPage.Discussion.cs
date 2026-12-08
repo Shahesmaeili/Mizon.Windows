@@ -30,8 +30,13 @@ public sealed partial class MusicsPage
     private string? _discussionStatus;
     private bool _postingDiscussion;
 
-    private async void NewDiscussionComment_Click(object sender, RoutedEventArgs args) =>
-        await StartDiscussionComposerAsync(null, null);
+    private string DiscussionWriteLabel(bool isThread, int revision) => Text(isThread ? "CommentReply" : "CommentNew", revision);
+
+    private async void NewDiscussionComment_Click(object sender, RoutedEventArgs args)
+    {
+        if (ViewModel.IsCommentsDetailsSelected && ViewModel.DiscussionIsThread && ViewModel.DiscussionParentComment is null) return;
+        await StartDiscussionComposerAsync(ViewModel.DiscussionParentComment, null);
+    }
 
     private async void ReplyToDiscussionComment_Click(object sender, RoutedEventArgs args)
     {
@@ -213,8 +218,20 @@ public sealed partial class MusicsPage
     {
         if (CommentFrom(sender) is not { } parent) return;
         CancelCommentNavigation();
-        await RunDiscussionActionAsync(() => ViewModel.LoadMusicDiscussionAsync(parent.PublicId, ViewModel.DiscussionSort, append: false));
-        if (IsMusicDetailsActive) DiscussionSortPicker.Focus(FocusState.Programmatic);
+        var track = MusicPublicId;
+        await RunDiscussionActionAsync(() => ViewModel.OpenDiscussionRepliesAsync(parent));
+        if (IsMusicDetailsActive && MusicPublicId == track && ViewModel.IsCommentsDetailsSelected &&
+            ViewModel.DiscussionParentId == parent.PublicId)
+            DiscussionSortPicker.Focus(FocusState.Programmatic);
+    }
+
+    private async void ParentDiscussion_Click(object sender, RoutedEventArgs args)
+    {
+        var track = MusicPublicId;
+        CancelCommentNavigation();
+        await RunDiscussionActionAsync(() => ViewModel.OpenParentDiscussionAsync());
+        if (IsMusicDetailsActive && MusicPublicId == track && ViewModel.IsCommentsDetailsSelected)
+            DiscussionSortPicker.Focus(FocusState.Programmatic);
     }
 
     private void SyncDiscussionSort()
@@ -228,9 +245,6 @@ public sealed partial class MusicsPage
         if (!ViewModel.DiscussionLoading)
             await RunDiscussionActionAsync(() => ViewModel.LoadMusicDiscussionAsync(ViewModel.DiscussionParentId, ViewModel.DiscussionSort, append: true));
     }
-
-    private async void RetryDiscussion_Click(object sender, RoutedEventArgs args) =>
-        await RunDiscussionActionAsync(() => ViewModel.LoadMusicDiscussionAsync(ViewModel.DiscussionParentId, ViewModel.DiscussionSort, append: false));
 
     private async void DiscussionVote_Click(object sender, RoutedEventArgs args)
     {

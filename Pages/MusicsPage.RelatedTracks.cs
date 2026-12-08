@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using System.Collections.Specialized;
 using Mizon.Windows.Common;
 using Mizon.Windows.Services;
 using Mizon.Windows.ViewModels.Items;
@@ -15,9 +17,73 @@ public sealed partial class MusicsPage
 {
     private string RelatedSectionLabel(bool album, int revision) => Text(album ? "RelatedAlbum" : "ArtistTracks", revision);
 
-    private string RelatedStatusText(bool loading, bool failed, int revision) =>
-        loading ? Localization.GetString("MusicHome/LoadingMusic", revision)
-            : Text(failed ? "RelatedFailed" : "RelatedEmpty", revision);
+    private string RelatedStatusText(bool failed, int revision) =>
+        Text(failed ? "RelatedFailed" : "RelatedEmpty", revision);
+
+    private bool _detailsPresentationQueued;
+    private bool _discussionRowsReplaced;
+    private string? _presentedDetailsTab;
+    private Guid _presentedDetailsTrack;
+
+    private RadioButton? SelectedDetailsButton(string? section) => section switch
+    {
+        "album" => AlbumDetailsTab,
+        "artists" => ContributorDetailsTab,
+        "comments" => CommentsDetailsTab,
+        _ => null
+    };
+
+    private void DetailsTabLayout_Changed(object sender, SizeChangedEventArgs args) =>
+        DetailsTabSelection?.InvalidatePlacement();
+
+    private void DiscussionRows_Changed(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        if (args.Action != NotifyCollectionChangedAction.Reset) return;
+        _discussionRowsReplaced = true;
+        QueueDetailsTabPresentation();
+    }
+
+    private void QueueDetailsTabPresentation()
+    {
+        if (!_pageActive || _detailsPresentationQueued) return;
+        _detailsPresentationQueued = DispatcherQueue.TryEnqueue(RefreshDetailsTabPresentation);
+    }
+
+    private void RefreshDetailsTabPresentation()
+    {
+        _detailsPresentationQueued = false;
+        if (!IsMusicDetailsActive) return;
+        var section = ViewModel.SelectedDetailsSection;
+        var changed = _presentedDetailsTrack != MusicPublicId || _presentedDetailsTab != section;
+        _presentedDetailsTrack = MusicPublicId;
+        _presentedDetailsTab = section;
+        DetailsTabSelection.SelectedElement = SelectedDetailsButton(section);
+        if (changed && section != "comments") StopDiscussionPortraitLoads();
+
+        if (section is "album" or "artists")
+        {
+            var loading = ViewModel.RelatedLoading;
+            var reset = changed || loading && !RelatedTracksLoadHost.IsLoading;
+            RelatedTracksLoadHost.IsLoading = loading;
+            if (reset) RelatedTracksLoadHost.ResetPresentation();
+        }
+        else if (section == "comments")
+        {
+            DiscussionLoadHost.IsLoading = ViewModel.DiscussionLoading;
+            if (changed || _discussionRowsReplaced) DiscussionLoadHost.ResetPresentation();
+            if (changed)
+                foreach (var comment in _visibleDiscussionRows.Values) RequestDiscussionPortrait(comment);
+        }
+        _discussionRowsReplaced = false;
+    }
+
+    private void ResetDetailsTabPresentation()
+    {
+        _presentedDetailsTrack = Guid.Empty;
+        _presentedDetailsTab = null;
+        _discussionRowsReplaced = false;
+        DetailsTabSelection.SelectedElement = null;
+    }
 
     private async void DetailsTab_Checked(object sender, RoutedEventArgs args)
     {
@@ -43,9 +109,19 @@ public sealed partial class MusicsPage
         }
     }
 
-    private async void RelatedTracks_Retry(object sender, RoutedEventArgs args)
+    private async void DetailsTab_Retry(object sender, RoutedEventArgs args)
     {
-        if (IsMusicDetailsActive) await ViewModel.RetryRelatedTracksAsync();
+        if (!IsMusicDetailsActive) return;
+        if (XamlRoot is { } root && ReferenceEquals(FocusManager.GetFocusedElement(root), sender)
+            && SelectedDetailsButton(ViewModel.SelectedDetailsSection) is { } tab)
+        {
+            var bringIntoView = DetailsScroller.BringIntoViewOnFocusChange;
+            DetailsScroller.BringIntoViewOnFocusChange = false;
+            try { tab.Focus(FocusState.Programmatic); }
+            finally { DetailsScroller.BringIntoViewOnFocusChange = bringIntoView; }
+        }
+
+        await ViewModel.RetrySelectedDetailsSectionAsync();
     }
 
     private void RelatedTrack_Requested(object? sender, DiscoveryMusicItemViewModel item) =>

@@ -916,31 +916,11 @@ public partial class MusicPageViewModel : MainViewModel
         }
     }
 
-    private async Task LoadMusicDetailsCommentProfileAsync(MusicDetailsCommentItemViewModel comment, Guid mediaPublicId, CancellationToken cancellationToken)
+    internal async Task LoadMusicDetailsCommentProfileAsync(MusicDetailsCommentItemViewModel comment, Guid mediaPublicId, CancellationToken token)
     {
-        try
-        {
-            var mediaResponse = await MizonApi.SendRequestAsync(new MediaOperation(new MediaRequest
-            {
-                MediaPublicId = mediaPublicId
-            }), cancellationToken);
-
-            if (!mediaResponse.IsSuccess || mediaResponse.Content is null)
-                return;
-
-            var imagePath = await _mediaDownloader.DownloadToCacheAsync(
-                mediaResponse.Content,
-                new Uri(mediaResponse.Content.StoragePath),
-                cancellationToken: cancellationToken);
-
-            _dispatcherQueue.TryEnqueue(() =>
-            {
-                if (!cancellationToken.IsCancellationRequested && MusicDetailsComments.Contains(comment))
-                    comment.ProfileImagePath = imagePath;
-            });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch (Exception exception) { AppLog.Error("Music comment profile image could not be loaded.", exception); }
+        var profile = await ProfileImageLoader.LoadAsync(MizonApi, _mediaDownloader, mediaPublicId, token, decodePixelWidth: 96);
+        token.ThrowIfCancellationRequested();
+        comment.SetProfileImage(profile.Image);
     }
 
     private bool IsCurrentMusicLoad(Guid musicPublicId, CancellationToken cancellationToken) =>

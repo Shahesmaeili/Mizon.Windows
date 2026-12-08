@@ -29,7 +29,7 @@ public sealed record McpMusicDiscussionRequest
             "tag_search" => !hasPostFields && CommentPublicId is null && Sort is null && Vote is null &&
                 IsTagType(TagType) && Query?.Trim() is { Length: >= 2 and <= 80 },
             "load" => !hasPostFields && !hasLookup && CommentPublicId is null && Vote is null,
-            "next" => !hasPostFields && !hasLookup && CommentPublicId is null && Vote is null && Sort is null,
+            "next" or "up" => !hasPostFields && !hasLookup && CommentPublicId is null && Vote is null && Sort is null,
             "replies" or "focus" or "play_timestamp" => !hasPostFields && !hasLookup && CommentPublicId.HasValue && Vote is null && Sort is null,
             "vote" => !hasPostFields && !hasLookup && CommentPublicId.HasValue && Vote.HasValue && Sort is null,
             _ => false

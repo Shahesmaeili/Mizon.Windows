@@ -129,6 +129,8 @@
   <data name="ShowAllComments" xml:space="preserve"><value>نمایش همهٔ نظرات</value></data>
   <data name="SelectedCommentUnavailable" xml:space="preserve"><value>این نظر در دسترس نیست یا دریافت آن انجام نشد.</value></data>
   <data name="SelectedCommentRetry" xml:space="preserve"><value>باز کردن نظر انجام نشد. دوباره تلاش کنید.</value></data>
+  <data name="CommentParentThread" xml:space="preserve"><value>بازگشت به سطح قبلی گفتگو</value></data>
+  <data name="CommentsLoading" xml:space="preserve"><value>در حال دریافت نظرات</value></data>
   <data name="CommentsRetry" xml:space="preserve"><value>دریافت نظرات انجام نشد. دوباره تلاش کنید.</value></data>
   <data name="SelectedCommentOpened" xml:space="preserve"><value>نظر موردنظر نمایش داده شد.</value></data>
   <data name="CommentBy" xml:space="preserve"><value>نظر {0}، {1}</value></data>

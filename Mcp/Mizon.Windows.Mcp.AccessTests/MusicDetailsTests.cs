@@ -393,11 +393,23 @@ internal static partial class Program
                 "Invalid desired vote is rejected before dispatch");
             Assert((await peer.Call(vote with { MusicDiscussion = vote.MusicDiscussion! with { CommentPublicId = Guid.NewGuid() } })).Code == "comment_unavailable",
                 "A comment from another track cannot receive a vote");
+            var replies = vote with { MusicDiscussion = new() { Action = "replies", CommentPublicId = SyntheticMusicDetails.CommentId } };
+            var up = vote with { MusicDiscussion = new() { Action = "up" } };
+            Assert((await peer.Call(replies)) is { Success: true, MusicDiscussion: null }
+                && (await peer.Call(replies with { MusicDiscussion = new() { Action = "replies", CommentPublicId = SyntheticMusicDetails.ReplyId } })).Success,
+                "The discussion control can open nested replies without exposing a read snapshot");
+            Assert((await peer.Call(up with { MusicDiscussion = new() { Action = "up", CommentPublicId = SyntheticMusicDetails.CommentId } })).Code
+                == "invalid_arguments", "Moving up cannot be redirected by a supplied comment ID");
+            Assert((await peer.Call(up)).Success &&
+                host.MusicDetailsPage.ReadDiscussion().ParentCommentPublicId == SyntheticMusicDetails.CommentId,
+                "Moving up within nested replies returns to the immediate parent thread");
+            Assert((await peer.Call(up)).Success && !(await peer.Call(up)).Success, "Moving up stops at the root list");
+
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, discussionRead: true);
             Assert((await peer.Call("get_music_discussion")).MusicDiscussion is { Comments: [{ MyVote: 1 }] },
                 "Read consent returns the active track's actual synthetic vote");
-            Assert(!(await peer.Call(vote)).Success, "Read cannot modify votes");
+            Assert(!(await peer.Call(vote)).Success && !(await peer.Call(up)).Success, "Read cannot modify votes or navigate threads");
             await host.Ui(() => host.MusicDetailsPage.Active = false);
             Assert((await peer.Call("get_music_discussion")).Code == "page_unavailable", "Leaving the track stops discussion access");
             using var cancelled = new CancellationTokenSource();
@@ -505,6 +517,16 @@ internal static partial class Program
             service.Execute(new() { Operation = "get_music_details" }, default).MusicDetails?.MusicPublicId == SyntheticMusicDetails.RelatedId,
             "Both related-track readback and subsequent reads identify the newly selected track on the same page");
 
+        foreach (var section in new[] { "album", "artists", "comments" })
+        {
+            await service.ExecuteAsync(command with { MusicDetails = new() { TrackRelated = section } }, default);
+            page.DetailsTabFailed = true;
+            var retry = command with { MusicDetails = new() { TrackRelated = "retry" } };
+            Assert((await service.ExecuteAsync(retry, default)).MusicDetails?.Related is { Failed: false, Section: var active } &&
+                active == section && !(await service.ExecuteAsync(retry, default)).Success,
+                "Retry refreshes only the selected failed tab and becomes unavailable after success");
+        }
+
         page.Active = false;
         Assert((await service.ExecuteAsync(command, default)).Code == "page_unavailable",
             "A related-track action cannot reopen details after its surface has closed");
@@ -515,6 +537,7 @@ internal static partial class Program
         internal static readonly Guid StoryId = Guid.NewGuid();
         internal static readonly Guid RelatedId = Guid.NewGuid();
         private string _related = "album";
+        internal bool DetailsTabFailed { get; set; }
         private Guid? _openStory;
         private bool _storyRetryNeeded = true, _addStoryPreview;
         internal static readonly Guid ContributorId = Guid.Parse("da15f7a4-d68e-4e75-9432-89a40981338e");
@@ -544,17 +567,40 @@ internal static partial class Program
         public string? Audience { get; private set; }
         public Guid? Preview { get; private set; }
         private int _discussionVote;
+        private int _discussionDepth;
+        internal static readonly Guid ReplyId = Guid.NewGuid();
+        private static readonly Guid NestedReplyId = Guid.NewGuid();
         public bool SpatialAudio { get; private set; }
 
-        public McpMusicDiscussionState ReadDiscussion() => new(_id, true, "newest", null, false, false,
-            [new(CommentId, "Synthetic comment", "Synthetic author", "Windows", 1234, _discussionVote, 0, _discussionVote, 0, null, [])]);
+        public McpMusicDiscussionState ReadDiscussion()
+        {
+            var (parent, visible) = _discussionDepth switch
+            {
+                2 => ((Guid?)ReplyId, NestedReplyId),
+                1 => ((Guid?)CommentId, ReplyId),
+                _ => ((Guid?)null, CommentId)
+            };
+            return new(_id, true, "newest", parent, false, false,
+                [new(visible, "Synthetic comment", "Synthetic author", "Windows", 1234, _discussionVote, 0, _discussionVote, 0, null, [])]);
+        }
 
         public Task<McpResponse> ExecuteDiscussionAsync(McpMusicDiscussionRequest request, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (request.Action != "vote" || request.CommentPublicId != CommentId)
-                return Task.FromResult(new McpResponse { Code = "comment_unavailable" });
-            _discussionVote = request.Vote!.Value;
+            switch (request.Action)
+            {
+                case "replies" when _discussionDepth < 2 && request.CommentPublicId == (_discussionDepth == 0 ? CommentId : ReplyId):
+                    _discussionDepth++;
+                    break;
+                case "up" when _discussionDepth > 0:
+                    _discussionDepth--;
+                    break;
+                case "vote" when request.CommentPublicId == CommentId && _discussionDepth == 0:
+                    _discussionVote = request.Vote!.Value;
+                    break;
+                default:
+                    return Task.FromResult(new McpResponse { Code = "comment_unavailable" });
+            }
             return Task.FromResult(new McpResponse { Success = true, Code = "ok" });
         }
 
@@ -598,7 +644,7 @@ internal static partial class Program
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
             WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview,
             TrackStories = new(false, _storyRetryNeeded, [StoryId], _openStory, _addStoryPreview),
-            Related = new(_related, true, false, false, [RelatedId])
+            Related = new(_related, true, false, DetailsTabFailed, _related == "comments" ? [] : [RelatedId])
         };
 
         public Task<bool> ApplyTrackRelatedAsync(string action, CancellationToken token)
@@ -607,6 +653,12 @@ internal static partial class Program
             if (action is "album" or "artists" or "comments")
             {
                 _related = action;
+                return Task.FromResult(true);
+            }
+            if (action == "retry")
+            {
+                if (!DetailsTabFailed) return Task.FromResult(false);
+                DetailsTabFailed = false;
                 return Task.FromResult(true);
             }
             if (action != RelatedId.ToString("D")) return Task.FromResult(false);
