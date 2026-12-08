@@ -54,7 +54,7 @@ namespace Microsoft.UI.Xaml
     }
 }
 
-namespace WinRT.Interop
+namespace Mizon.Windows.Features.Music.Playback.WinRT.Interop
 {
     internal static class WindowNative { internal static nint GetWindowHandle(object window) => 0; }
 }
