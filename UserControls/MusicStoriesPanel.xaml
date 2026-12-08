@@ -187,8 +187,8 @@
     </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
-    <controls:WidgetLoadHost x:Name="StoriesLoadHost" SkeletonTemplate="{x:Bind TrackSkeleton(UseTrackStories), Mode=OneWay}"
-        SkeletonHeight="230" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingStories', Localization.Revision), Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/Stories', Localization.Revision), Mode=OneWay}">
+    <controls:WidgetLoadHost x:Name="StoriesLoadHost" IsLoading="True" SkeletonTemplate="{StaticResource MusicStoryRailSkeleton}"
+        LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingStories', Localization.Revision), Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/Stories', Localization.Revision), Mode=OneWay}">
         <StackPanel Spacing="9">
             <controls:FeatureButton x:Name="StoryRetryButton" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}" Click="Retry_Click" Style="{StaticResource DiscoverySectionActionButton}"
                 HorizontalAlignment="Left" Visibility="Collapsed"

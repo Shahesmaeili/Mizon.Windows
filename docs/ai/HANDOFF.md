@@ -86,6 +86,13 @@ Loading uses skeletons, circular indicators, or status text without a linear
 indicator. Account, mood saving and featured video use rings. Featured video
 still displays a measured transfer percentage when available.
 
+The music home and track details story rails use the same card-sized
+placeholder and widget entrance. Start the rail pending before its first
+binding and reset the placeholder when a new track clears the previous cards.
+Keep populated rails visible on refresh and preserve cached back navigation.
+A native offscreen WinUI fixture passed 32 assertions for delayed results,
+track replacement, warm refresh and back navigation, errors and empty lists.
+
 ## Track details audio
 
 Track details uses the native decoder clock for ordinary playback. Mixer stems
