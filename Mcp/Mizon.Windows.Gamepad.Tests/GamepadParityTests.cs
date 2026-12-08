@@ -1,5 +1,5 @@
+using Mizon.Windows.Features.Authentication.Gamepad;
 using System.Text.Json;
-using Mizon.Windows.Services.Gamepad;
 
 internal static class GamepadParityTests
 {

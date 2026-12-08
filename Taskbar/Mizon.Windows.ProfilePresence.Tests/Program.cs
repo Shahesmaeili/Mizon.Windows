@@ -1,5 +1,6 @@
+using Mizon.Windows.Features.Profiles.Presence;
+using Mizon.Windows.Integrations.Taskbar;
 using System.Text.Json;
-using Mizon.Windows.Services;
 
 var count = 0;
 void Check(bool condition, string message)
@@ -348,7 +349,7 @@ internal sealed class TestClock : TimeProvider
     }
 }
 
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Infrastructure.Diagnostics
 {
     internal static class AppLog { internal static void Information(string message) { } }
 }

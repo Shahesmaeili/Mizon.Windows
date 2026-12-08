@@ -1,7 +1,7 @@
 # Artist scene recovery across display changes
 
-Codex owns the Windows changes in `Common/RenderDisplayLifetime.cs` and
-`Controls/ArtistModelView.cs`. Integration base `7086f1d`.
+Codex owns the Windows changes in `Shell/RenderDisplayLifetime.cs` and
+`Features/Music/Discovery/ArtistModelView.cs`. Integration base `7086f1d`.
 
 The last packaged client failure was a native access violation in NVIDIA's
 user-mode graphics driver. Windows recorded it 49 seconds after waking from

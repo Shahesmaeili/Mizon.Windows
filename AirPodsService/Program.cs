@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Principal;
 using System.ServiceProcess;
-using Mizon.Windows.Services.AirPods;
+using Mizon.Windows.Integrations.Audio.AirPods;
 
 if (args is ["--check"])
     return await AirPodsServiceChecks.RunAsync();

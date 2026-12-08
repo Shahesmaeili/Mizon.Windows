@@ -1,7 +1,8 @@
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Integrations.Audio.GalaxyBuds;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics;
-using Mizon.Windows.Services;
 
 internal static class HeadTrackingPoseChecks
 {

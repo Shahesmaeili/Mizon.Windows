@@ -8,7 +8,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Services/AppDeepLinkResult.cs" Link="Production/AppDeepLinkResult.cs" />
+    <Compile Include="../../Shell/Navigation/AppDeepLinkResult.cs" Link="Production/AppDeepLinkResult.cs" />
     <Compile Include="../Mizon.Windows.Taskbar/ProfileSnapshot.cs" Link="Production/ProfileSnapshot.cs" />
     <Compile Include="../Mizon.Windows.Taskbar/TaskbarProfileActivation.cs" Link="Production/TaskbarProfileActivation.cs" />
     <Compile Include="../Mizon.Windows.Taskbar/TaskbarActivationText.cs" Link="Production/TaskbarActivationText.cs" />

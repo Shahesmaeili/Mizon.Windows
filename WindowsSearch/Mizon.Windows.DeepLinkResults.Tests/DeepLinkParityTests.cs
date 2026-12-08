@@ -1,5 +1,5 @@
+using Mizon.Windows.Shell.Navigation;
 using System.Text.Json;
-using Mizon.Windows.Services;
 
 internal static class DeepLinkParityTests
 {

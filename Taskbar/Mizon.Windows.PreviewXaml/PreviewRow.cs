@@ -1,5 +1,5 @@
-using Mizon.Windows.Services;
 
+using Mizon.Windows.Integrations.Taskbar;
 namespace Mizon.Windows.PreviewXaml;
 
 internal sealed unsafe class PreviewRow : IDisposable

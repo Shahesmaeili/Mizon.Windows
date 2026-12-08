@@ -15,9 +15,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Services/AppDeepLinkResult.cs" Link="AppDeepLinkResult.cs" />
-    <Compile Include="../../Services/TaskbarPreviewDeepLink.cs" Link="TaskbarPreviewDeepLink.cs" />
-    <Compile Include="../../Services/TaskbarOnlineSnapshot.cs" Link="TaskbarOnlineSnapshot.cs" />
+    <Compile Include="../../Shell/Navigation/AppDeepLinkResult.cs" Link="AppDeepLinkResult.cs" />
+    <Compile Include="../../Integrations/Taskbar/TaskbarPreviewDeepLink.cs" Link="TaskbarPreviewDeepLink.cs" />
+    <Compile Include="../../Integrations/Taskbar/TaskbarOnlineSnapshot.cs" Link="TaskbarOnlineSnapshot.cs" />
     <Compile Include="../Mizon.Windows.PreviewXaml/Native.cs" Link="Native.cs" />
     <Compile Include="../Mizon.Windows.PreviewXaml/PreviewConfiguration.cs" Link="PreviewConfiguration.cs" />
   </ItemGroup>

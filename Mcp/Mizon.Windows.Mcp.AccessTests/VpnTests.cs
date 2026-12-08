@@ -1,5 +1,5 @@
+using Mizon.Windows.Integrations.Mcp;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services;
 
 internal static partial class Program
 {

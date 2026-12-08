@@ -7,13 +7,13 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\Services\JumpListService.cs" Link="JumpListService.cs" />
-    <Compile Include="..\..\Services\AppLanguagePreference.cs" Link="AppLanguagePreference.cs" />
+    <Compile Include="..\..\Integrations\Taskbar\JumpListService.cs" Link="JumpListService.cs" />
+    <Compile Include="..\..\Infrastructure\Localization\AppLanguagePreference.cs" Link="AppLanguagePreference.cs" />
     <None Include="..\..\Strings\en-US\JumpList.resw" Link="Fixtures\en-US\JumpList.resw" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Strings\fa-IR\JumpList.resw" Link="Fixtures\fa-IR\JumpList.resw" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Include="..\..\Services\AppActivationRoute.cs" Link="AppActivationRoute.cs" />
-    <Compile Include="..\..\Services\AppDeepLinkCatalog.cs" Link="AppDeepLinkCatalog.cs" />
-    <Compile Include="..\..\Services\AppActionCatalog.cs" Link="AppActionCatalog.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppActivationRoute.cs" Link="AppActivationRoute.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppDeepLinkCatalog.cs" Link="AppDeepLinkCatalog.cs" />
+    <Compile Include="..\..\Integrations\AppActions\AppActionCatalog.cs" Link="AppActionCatalog.cs" />
     <None Include="..\..\Package.appxmanifest" Link="Fixtures\Package.appxmanifest" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Assets\AppActions\registration.json" Link="Fixtures\Assets\AppActions\registration.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Assets\JumpList\FullSize\Person.png" Link="Fixtures\Assets\JumpList\FullSize\Person.png" CopyToOutputDirectory="PreserveNewest" />

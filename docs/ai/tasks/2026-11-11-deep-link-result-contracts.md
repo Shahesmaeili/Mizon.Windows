@@ -4,7 +4,7 @@
 - Owner: Codex `music_home_contracts`
 - Repository/branch: Mizon.Windows, `codex/deep-link-result-contracts`
 - Base: `3b75ffc`
-- Owned: `Services/AppDeepLinkResult.cs`, MCP navigation adapter/redaction,
+- Owned: `Shell/Navigation/AppDeepLinkResult.cs`, MCP navigation adapter/redaction,
   contracts/schema/descriptions, related protocol/access tests and this note
 - Parent owns native protocol launch/results, Program/App/Home/route readiness,
   taskbar behavior and `AppDeepLinkNavigationContracts.cs`

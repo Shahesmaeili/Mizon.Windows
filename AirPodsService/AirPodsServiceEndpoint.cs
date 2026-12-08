@@ -6,7 +6,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 
-namespace Mizon.Windows.Services.AirPods;
+namespace Mizon.Windows.Integrations.Audio.AirPods;
 
 internal static partial class AirPodsServiceEndpoint
 {

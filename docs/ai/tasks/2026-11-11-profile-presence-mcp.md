@@ -15,7 +15,7 @@ presence snapshot without writes, activation, connections or arbitrary IDs.
 `AllowPresenceRead` is a separate default-denied user grant, persisted with the
 existing protected identity and redacted independently on all responses.
 
-The root-owned `Services/ProfilePresenceContracts.cs` supplies
+The root-owned `Features/Profiles/Presence/ProfilePresenceContracts.cs` supplies
 `IProfilePresenceService.ReadState()` and `ProfilePresenceState`. The production
 test project links that file. The adapter owns no subscriptions or background
 work and never disposes the shared service.

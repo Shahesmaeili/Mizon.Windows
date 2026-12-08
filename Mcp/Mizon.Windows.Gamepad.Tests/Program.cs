@@ -1,7 +1,7 @@
+using Mizon.Windows.Features.Authentication.Gamepad;
+using Mizon.Windows.Features.Music.Discovery;
 using Microsoft.UI.Xaml;
 using System.Numerics;
-using Mizon.Windows.Common;
-using Mizon.Windows.Services.Gamepad;
 using Windows.Gaming.Input;
 using Windows.System;
 

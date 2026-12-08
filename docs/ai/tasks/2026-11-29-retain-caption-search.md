@@ -3,7 +3,7 @@
 - Owner: Codex
 - Date: 2026-11-29
 - Windows baseline: 7e7afc43bc1ca7d374ffe712313187469f3219c9
-- Owned files: Controls/HomeHeaderPanel.cs and this handoff
+- Owned files: Shell/HomeHeaderPanel.cs and this handoff
 
 The header first moves section navigation to its own lower row. Search
 uses the width left by the current native caption insets and account

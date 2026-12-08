@@ -1,7 +1,7 @@
+using Mizon.Windows.Shell.Navigation;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services;
 
 namespace Mizon.Windows.Mcp.Tests;
 

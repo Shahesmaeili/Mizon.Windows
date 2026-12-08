@@ -1,5 +1,7 @@
-using Mizon.Windows.Services;
-using Mizon.Windows.ViewModels.Items;
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Integrations.Audio;
+using Mizon.Windows.Integrations.Audio.GalaxyBuds;
+
 
 internal static class SamsungCasePowerTests
 {

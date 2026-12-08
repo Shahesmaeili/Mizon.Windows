@@ -11,15 +11,15 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Mizon.Windows.Mcp.Contracts\Mizon.Windows.Mcp.Contracts.csproj" />
-    <Compile Include="..\..\Services\Discovery\McpNearbyDevicesService.cs" Link="Production\McpNearbyDevicesService.cs" />
-    <Compile Include="..\..\Services\Discovery\NearbyDevice.cs" Link="Production\NearbyDevice.cs" />
-    <Compile Include="..\..\Services\Discovery\NearbyDeviceDiscoveryService.cs" Link="Production\NearbyDeviceDiscoveryService.cs" />
+    <Compile Include="..\..\Integrations\Discovery\McpNearbyDevicesService.cs" Link="Production\McpNearbyDevicesService.cs" />
+    <Compile Include="..\..\Integrations\Discovery\NearbyDevice.cs" Link="Production\NearbyDevice.cs" />
+    <Compile Include="..\..\Integrations\Discovery\NearbyDeviceDiscoveryService.cs" Link="Production\NearbyDeviceDiscoveryService.cs" />
     <ProjectReference Include="..\..\..\..\Mizon.API\Mizon.API.Client\Mizon.API.Client.csproj" />
-    <Compile Include="..\..\Services\Discovery\PublicPeerMediaIndex.cs" Link="Production\PublicPeerMediaIndex.cs" />
-    <Compile Include="..\..\Services\Discovery\WindowsPeerMediaExchange.cs" Link="Production\WindowsPeerMediaExchange.cs" />
-    <Compile Include="..\..\Services\Discovery\WindowsPeerMediaExchange.Session.cs" Link="Production\WindowsPeerMediaExchange.Session.cs" />
-    <Compile Include="..\..\Services\Discovery\WindowsMediaDnsBrowser.cs" Link="Production\WindowsMediaDnsBrowser.cs" />
-    <Compile Include="..\..\Services\Discovery\NearbyMediaSession.cs" Link="Production\NearbyMediaSession.cs" />
-    <Compile Include="..\..\Services\Discovery\WindowsNearbyDeviceTransport.cs" Link="Production\WindowsNearbyDeviceTransport.cs" />
+    <Compile Include="..\..\Integrations\Discovery\PublicPeerMediaIndex.cs" Link="Production\PublicPeerMediaIndex.cs" />
+    <Compile Include="..\..\Integrations\Discovery\WindowsPeerMediaExchange.cs" Link="Production\WindowsPeerMediaExchange.cs" />
+    <Compile Include="..\..\Integrations\Discovery\WindowsPeerMediaExchange.Session.cs" Link="Production\WindowsPeerMediaExchange.Session.cs" />
+    <Compile Include="..\..\Integrations\Discovery\WindowsMediaDnsBrowser.cs" Link="Production\WindowsMediaDnsBrowser.cs" />
+    <Compile Include="..\..\Integrations\Discovery\NearbyMediaSession.cs" Link="Production\NearbyMediaSession.cs" />
+    <Compile Include="..\..\Integrations\Discovery\WindowsNearbyDeviceTransport.cs" Link="Production\WindowsNearbyDeviceTransport.cs" />
   </ItemGroup>
 </Project>

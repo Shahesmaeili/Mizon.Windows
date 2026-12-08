@@ -19,12 +19,12 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\Common\ImageReveal.cs" Link="Common\ImageReveal.cs" />
-    <Compile Include="..\..\Services\AppDeepLinkResult.cs" Link="Services\AppDeepLinkResult.cs" />
-    <Compile Include="..\..\Controls\AuthActionButton.cs" Link="Controls\AuthActionButton.cs" />
-    <Compile Include="..\..\Controls\PresenceAvatar.cs" Link="Controls\PresenceAvatar.cs" />
-    <Compile Include="..\..\Controls\PresenceAvatarMetrics.cs" Link="Controls\PresenceAvatarMetrics.cs" />
-    <Compile Include="..\..\Controls\AnimatedMoodEmoji.cs" Link="Controls\AnimatedMoodEmoji.cs" />
+    <Compile Include="..\..\Shared\Imaging\ImageReveal.cs" Link="Shared\Imaging\ImageReveal.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppDeepLinkResult.cs" Link="Shell\Navigation\AppDeepLinkResult.cs" />
+    <Compile Include="..\..\Shared\Controls\AuthActionButton.cs" Link="Shared\Controls\AuthActionButton.cs" />
+    <Compile Include="..\..\Features\Profiles\PresenceAvatar.cs" Link="Features\Profiles\PresenceAvatar.cs" />
+    <Compile Include="..\..\Features\Profiles\PresenceAvatarMetrics.cs" Link="Features\Profiles\PresenceAvatarMetrics.cs" />
+    <Compile Include="..\..\Features\Profiles\Mood\AnimatedMoodEmoji.cs" Link="Features\Profiles\Mood\AnimatedMoodEmoji.cs" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.1-experimental" />
     <PackageReference Include="CommunityToolkit.WinUI.Lottie" Version="8.2.250604" />
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />

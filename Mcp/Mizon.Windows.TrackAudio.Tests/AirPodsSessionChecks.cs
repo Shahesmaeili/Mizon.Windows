@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Threading.Channels;
-using Mizon.Windows.Services;
-using Mizon.Windows.Services.AirPods;
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Integrations.Audio;
+using Mizon.Windows.Integrations.Taskbar;
+using Mizon.Windows.Integrations.Audio.AirPods;
 
 internal static class AirPodsSessionChecks
 {

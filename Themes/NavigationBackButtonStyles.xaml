@@ -2,7 +2,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
-    xmlns:mizon="using:Mizon.Windows.Controls">
+    xmlns:mizon="using:Mizon.Windows.Features.Authentication">
     <!-- WinUI's navigation back-button templates, with a cursor-owning surface.
          Preserve native states, animated arrow, RTL mirroring and keyboard focus.
          AuthInputActionSurface releases its InputSystemCursor when unloaded. -->

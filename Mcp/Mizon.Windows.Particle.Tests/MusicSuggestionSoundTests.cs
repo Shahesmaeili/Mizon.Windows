@@ -1,4 +1,5 @@
-using Mizon.Windows.Common;
+using Mizon.Windows.Features.Music.Suggestions;
+
 
 internal static class MusicSuggestionSoundTests
 {

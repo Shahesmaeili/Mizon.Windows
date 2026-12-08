@@ -5,8 +5,8 @@
 - Date: 2026-11-11.
 - Repository/branch: Mizon.Windows / `codex/taskbar-deep-link-results`.
 - Base: `3b75ffcb0bcf508069b9b5d615031791ff94ca0e`.
-- Owned: taskbar profile companion, its focused checks, `Services/TaskbarProfileBridge.cs`.
-- Dependency: parent-owned shared `Services/AppDeepLinkResult.cs`, main activation,
+- Owned: taskbar profile companion, its focused checks, `Integrations/Taskbar/TaskbarProfileBridge.cs`.
+- Dependency: parent-owned shared `Shell/Navigation/AppDeepLinkResult.cs`, main activation,
   protocol manifest, result completion and MCP integration.
 
 ## Behavior

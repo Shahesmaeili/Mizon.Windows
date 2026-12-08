@@ -1,8 +1,8 @@
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Shared.Composition;
 using System.Diagnostics;
-using Mizon.Windows.Controls;
-using Mizon.Windows.Services;
 
-namespace Mizon.Windows.ViewModels;
+namespace Mizon.Windows.Features.Music.Details;
 
 // Bind the production transport presentation to a controllable audio fade.
 public partial class MusicPageViewModel

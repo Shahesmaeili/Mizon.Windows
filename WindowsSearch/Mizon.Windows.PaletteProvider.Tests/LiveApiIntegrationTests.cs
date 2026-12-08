@@ -1,7 +1,7 @@
+using Mizon.Windows.Shell.Search;
 using Mizon.API.Client.Operations.Media;
 using Mizon.API.Client.Responses.Search;
 using Mizon.Windows.PaletteProvider;
-using Mizon.Windows.SearchIntegration;
 using System.Security.Cryptography;
 
 internal static class LiveApiIntegrationTests

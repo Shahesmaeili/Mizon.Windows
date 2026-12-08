@@ -9,8 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Exercise real submission, validation, cancellation and outcome ordering. -->
-    <Compile Include="$(AuthOutcomeSourceRoot)/ViewModels/LoginPageViewModel.cs" Link="Production/LoginPageViewModel.cs" />
-    <Compile Include="$(AuthOutcomeSourceRoot)/Services/AuthSubmissionCompletedEventArgs.cs" Link="Production/AuthSubmissionCompletedEventArgs.cs" />
-    <Compile Include="$(AuthOutcomeSourceRoot)/Services/AuthIdentifierInput.cs" Link="Production/AuthIdentifierInput.cs" />
+    <Compile Include="$(AuthOutcomeSourceRoot)/Features/Authentication/LoginPageViewModel.cs" Link="Production/LoginPageViewModel.cs" />
+    <Compile Include="$(AuthOutcomeSourceRoot)/Features/Authentication/AuthSubmissionCompletedEventArgs.cs" Link="Production/AuthSubmissionCompletedEventArgs.cs" />
+    <Compile Include="$(AuthOutcomeSourceRoot)/Features/Authentication/AuthIdentifierInput.cs" Link="Production/AuthIdentifierInput.cs" />
   </ItemGroup>
 </Project>

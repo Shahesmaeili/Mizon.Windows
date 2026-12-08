@@ -1,3 +1,8 @@
+using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Infrastructure.Storage;
+using Mizon.Windows.Shell;
+using Mizon.Windows.Shell.Navigation;
 using Mizon.Windows.Mcp.Contracts;
 
 // Synthetic UI/session fixtures. Production authentication adapter is source-linked.
@@ -28,7 +33,7 @@ namespace Mizon.Windows
     internal sealed class SyntheticDispatcher { internal bool HasThreadAccess { get; set; } = true; }
 }
 
-namespace Mizon.Windows.ViewModels
+namespace Mizon.Windows.Features.Authentication
 {
     internal sealed class LoginPageViewModel
     {
@@ -50,6 +55,7 @@ namespace Mizon.Windows.ViewModels
         public string RegistrationConfirmPassword { get; set; } = "synthetic-secret-never-returned";
         public void ClearSensitiveInputs() => Password = RegistrationPassword = RegistrationConfirmPassword = string.Empty;
     }
+
     internal sealed class WelcomePageViewModel
     {
         public string StageCode { get; set; } = "ready";
@@ -58,10 +64,14 @@ namespace Mizon.Windows.ViewModels
         public string DisplayName { get; set; } = "Fixture";
         public object? ProfileImage { get; set; }
     }
+}
+
+namespace Mizon.Windows.Shell
+{
     internal sealed class HomePageViewModel { public bool IsSigningOut { get; set; } }
 }
 
-namespace Mizon.Windows.Pages
+namespace Mizon.Windows.Features.Authentication
 {
     internal class GamepadPage : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -78,30 +88,40 @@ namespace Mizon.Windows.Pages
             return Action?.Invoke(action, token) ?? Task.FromResult(true);
         }
     }
+
     internal sealed class LoginPage : GamepadPage
     {
-        internal ViewModels.LoginPageViewModel ViewModel { get; } = new();
+        internal LoginPageViewModel ViewModel { get; } = new();
         internal int Submissions { get; private set; }
         internal Task<bool> SelectMcpModeAsync(bool register, CancellationToken token) { ViewModel.IsRegistrationMode = register; return Task.FromResult(true); }
         internal Task SubmitMcpFormAsync(CancellationToken token) { Submissions++; return Task.CompletedTask; }
     }
+
     internal sealed class WelcomePage : GamepadPage
     {
-        internal ViewModels.WelcomePageViewModel ViewModel { get; } = new();
+        internal WelcomePageViewModel ViewModel { get; } = new();
         internal bool IsMcpInitializing { get; set; }
         internal int Retries { get; private set; }
         internal Task<bool> RetryMcpWelcomeAsync(CancellationToken token) { Retries++; return Task.FromResult(true); }
     }
-    internal sealed class HomePage : Microsoft.UI.Xaml.FrameworkElement { internal ViewModels.HomePageViewModel ViewModel { get; } = new(); }
 }
 
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Shell
+{
+    internal sealed class HomePage : Microsoft.UI.Xaml.FrameworkElement { internal HomePageViewModel ViewModel { get; } = new(); }
+}
+
+namespace Mizon.Windows.Shell.Navigation
 {
     internal sealed class NavigationService
     {
         internal Microsoft.UI.Xaml.FrameworkElement? CurrentMainPage { get; set; }
         internal void MainNavigate(Type page) => throw new InvalidOperationException("No real navigation is authorized by this fixture.");
     }
+}
+
+namespace Mizon.Windows.Infrastructure.Storage
+{
     internal sealed class LocalStorageService
     {
         internal event EventHandler<bool>? AuthenticationChanged;
@@ -109,6 +129,10 @@ namespace Mizon.Windows.Services
         internal string? GetJwtToken() => null;
         internal void ChangeSession(bool present) => AuthenticationChanged?.Invoke(this, present);
     }
+}
+
+namespace Mizon.Windows.Infrastructure.Localization
+{
     internal sealed class LocalizationService
     {
         internal static LocalizationService Current { get; } = new();

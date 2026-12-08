@@ -1,3 +1,4 @@
+using Mizon.Windows.Integrations.Explorer;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -5,7 +6,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Security.Cryptography;
 using System.Text;
-using Mizon.Windows.Services;
 
 namespace Mizon.Windows.ExplorerCommands;
 

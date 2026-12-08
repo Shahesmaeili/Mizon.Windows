@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:controls="using:Mizon.Windows.Controls" xmlns:icon="using:FluentIcons.WinUI">
+                    xmlns:controls="using:Mizon.Windows.Features.Authentication" xmlns:icon="using:FluentIcons.WinUI">
     <Style x:Key="AuthClearInputAction" TargetType="Button">
         <Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="9"/>
         <Setter Property="UseSystemFocusVisuals" Value="True"/>

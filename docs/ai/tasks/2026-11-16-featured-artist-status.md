@@ -1,7 +1,7 @@
 # Featured artist status after a successful load
 
 - Owner: Codex, branch `codex/fix-featured-artist-status`, base `b30073b`.
-- Owned path: `ViewModels/FeaturedArtistsViewModel.cs`.
+- Owned path: `Features/Music/Discovery/FeaturedArtistsViewModel.cs`.
 
 The packaged WinUI crash log identified the compiled MusicPage binding's
 read of `StatusText` after loading featured artists. A populated successful

@@ -12,11 +12,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
   </PropertyGroup>
-  <Import Project="../Services/AirPods/Transport/AirPodsPrivate.targets" />
+  <Import Project="../Integrations/Audio/AirPods/Transport/AirPodsPrivate.targets" />
   <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
-    <Compile Include="../Services/AirPods/AirPodsAapCommands.cs;../Services/AirPods/AirPodsServiceWire.cs;../Services/AirPods/AirPodsRadioBinding.cs;../Services/AirPods/AirPodsRadioRecovery.cs;../Services/AirPods/AirPodsRadioLease.cs;../Services/AirPods/AirPodsUsbIpController.cs" Link="Shared/%(Filename)%(Extension)" />
-    <Compile Include="../Services/AirPods/Driver/*.cs;../Services/AirPods/Transport/AirPodsKernelImport.cs;../Services/AirPods/Transport/AirPodsRadioPackets.cs;../Services/AirPods/Transport/AirPodsPrivateIntegration.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../Integrations/Audio/AirPods/AirPodsAapCommands.cs;../Integrations/Audio/AirPods/AirPodsServiceWire.cs;../Integrations/Audio/AirPods/AirPodsRadioBinding.cs;../Integrations/Audio/AirPods/AirPodsRadioRecovery.cs;../Integrations/Audio/AirPods/AirPodsRadioLease.cs;../Integrations/Audio/AirPods/AirPodsUsbIpController.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../Integrations/Audio/AirPods/Driver/*.cs;../Integrations/Audio/AirPods/Transport/AirPodsKernelImport.cs;../Integrations/Audio/AirPods/Transport/AirPodsRadioPackets.cs;../Integrations/Audio/AirPods/Transport/AirPodsPrivateIntegration.cs" Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
-  <Import Project="../Services/AirPods/Driver/AirPodsDriverPayload.targets" />
+  <Import Project="../Integrations/Audio/AirPods/Driver/AirPodsDriverPayload.targets" />
 </Project>

@@ -1,0 +1,135 @@
+// Adapted from DevWinUI 10.4.1 (30a7bbb), MIT. See LICENSE.DevWinUI.txt.
+using System.Numerics;
+using Microsoft.UI;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
+using Windows.UI;
+
+using Microsoft.UI.Xaml.Input;
+
+namespace Mizon.Windows.Features.Music.Details.Controls;
+
+public partial class RippleLight : XamlLight
+{
+    private static readonly string Id = typeof(RippleLight).FullName ?? nameof(RippleLight);
+
+    private const float OffsetZRatio = 2.0f;
+    private float _rippleOffsetZ;
+    private Vector3KeyFrameAnimation? _lightRippleOffsetAnimation;
+
+    public Color Color
+    {
+        get => (Color)GetValue(ColorProperty);
+        set => SetValue(ColorProperty, value);
+    }
+    public static readonly DependencyProperty ColorProperty =
+        DependencyProperty.Register(nameof(Color), typeof(Color), typeof(RippleLight), new PropertyMetadata(Colors.White, (s, e) =>
+        {
+            var self = (RippleLight)s;
+            var newColor = (Color)e.NewValue;
+
+            if (self.CompositionLight is SpotLight spotLight)
+            {
+                spotLight.InnerConeColor = newColor;
+                spotLight.OuterConeColor = newColor;
+            }
+        }));
+
+    protected override void OnConnected(UIElement newElement)
+    {
+        var compositor = CompositionTarget.GetCompositorForCurrentThread();
+
+        var spotLight = CreateSpotLight();
+        CompositionLight = spotLight;
+
+        _lightRippleOffsetAnimation = compositor.CreateVector3KeyFrameAnimation();
+        _lightRippleOffsetAnimation.Duration = TimeSpan.FromMilliseconds(1200);
+
+        SubscribeToPointerEvents();
+
+        AddTargetElement(GetId(), newElement);
+
+        SpotLight CreateSpotLight()
+        {
+            var light = compositor.CreateSpotLight();
+
+            light.InnerConeColor = light.OuterConeColor = Color;
+            light.InnerConeAngleInDegrees = 90.0f;
+            light.OuterConeAngleInDegrees = 0.0f;
+            //light.LinearAttenuation = 0.2f;
+            //light.QuadraticAttenuation = 0.1f;
+            _rippleOffsetZ = CalculateRippleOffsetZOnDesizedSize(newElement);
+            light.Offset = new Vector3(0.0f, 0.0f, _rippleOffsetZ);
+
+            return light;
+        }
+
+        void SubscribeToPointerEvents()
+        {
+            if (newElement is FrameworkElement element)
+            {
+                element.SizeChanged += OnElementSizeChanged;
+            }
+            newElement.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressed), true);
+        }
+    }
+
+    protected override void OnDisconnected(UIElement oldElement)
+    {
+        UnsubscribeFromPointerEvents();
+
+        RemoveTargetElement(GetId(), oldElement);
+        CompositionLight?.Dispose();
+        CompositionLight = null;
+
+        _lightRippleOffsetAnimation?.Dispose();
+        _lightRippleOffsetAnimation = null;
+
+        void UnsubscribeFromPointerEvents()
+        {
+            if (oldElement is FrameworkElement element)
+            {
+                element.SizeChanged -= OnElementSizeChanged;
+            }
+            oldElement.RemoveHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressed));
+        }
+    }
+
+    protected override string GetId() => Id;
+
+    private void OnElementSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.PreviousSize.Equals(e.NewSize)) return;
+
+        _rippleOffsetZ = CalculateRippleOffsetZOnRenderSize((FrameworkElement)sender);
+    }
+
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e) =>
+        StartLightRippleOffsetAnimation(ToVector2(e.GetCurrentPoint((UIElement)sender).Position));
+
+    private void StartLightRippleOffsetAnimation(Vector2 position)
+    {
+        if (_lightRippleOffsetAnimation is not { } animation || CompositionLight is not { } light)
+            return;
+        animation.InsertKeyFrame(0.0f, new Vector3(position, 0.0f));
+        animation.InsertKeyFrame(1.0f, new Vector3(position.X, position.Y, _rippleOffsetZ));
+        light.StartAnimation("Offset", animation);
+    }
+
+    private float CalculateRippleOffsetZOnDesizedSize(UIElement element)
+    {
+        var desiredSize = element.DesiredSize;
+        return (float)Math.Max(desiredSize.Width, desiredSize.Height) * OffsetZRatio;
+    }
+
+    private float CalculateRippleOffsetZOnRenderSize(UIElement element)
+    {
+        var desiredSize = ToVector2(element.RenderSize);
+        return Math.Max(desiredSize.X, desiredSize.Y) * OffsetZRatio;
+    }
+    private static Vector2 ToVector2(global::Windows.Foundation.Point point) => new((float)point.X, (float)point.Y);
+    private static Vector2 ToVector2(global::Windows.Foundation.Size size) => new((float)size.Width, (float)size.Height);
+}

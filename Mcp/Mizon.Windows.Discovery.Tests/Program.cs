@@ -1,5 +1,5 @@
+using Mizon.Windows.Integrations.Discovery;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services.Discovery;
 using System.Collections.Concurrent;
 using System.Text;
 

@@ -1,7 +1,7 @@
 #if MIZON_PRIVATE_AIRPODS_RADIO
 using System.Text;
 
-namespace Mizon.Windows.Services.AirPods;
+namespace Mizon.Windows.Integrations.Audio.AirPods;
 
 // Service shutdown can outlive Windows's shutdown budget. Keep the enrollment
 // snapshot in the administrator-owned install directory until PnP verifies the

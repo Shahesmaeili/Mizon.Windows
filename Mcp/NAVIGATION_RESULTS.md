@@ -34,7 +34,7 @@ and exposes the pending destination, independent of which preview is visible.
 It stays behind navigation read permission and does not expose the companion's
 private UI, credentials or additional business data.
 
-The app/taskbar result transport shares `Services/AppDeepLinkResult.cs`. Its
+The app/taskbar result transport shares `Shell/Navigation/AppDeepLinkResult.cs`. Its
 source-generated camel-case JSON rejects unknown/duplicate properties, missing
 required fields, mismatched/empty request UUIDs, other protocol versions and
 responses over 16 KiB UTF-8. The result keys are `mizon.response`,

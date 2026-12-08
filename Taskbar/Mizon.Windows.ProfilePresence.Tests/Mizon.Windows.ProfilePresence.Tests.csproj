@@ -8,8 +8,8 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Services/ProfilePresenceContracts.cs" Link="Production/ProfilePresenceContracts.cs" />
-    <Compile Include="../../Services/ProfilePresenceService.cs" Link="Production/ProfilePresenceService.cs" />
-    <Compile Include="../../Services/TaskbarProfileBridge.cs" Link="Production/TaskbarProfileBridge.cs" />
+    <Compile Include="../../Features/Profiles/Presence/ProfilePresenceContracts.cs" Link="Production/ProfilePresenceContracts.cs" />
+    <Compile Include="../../Features/Profiles/Presence/ProfilePresenceService.cs" Link="Production/ProfilePresenceService.cs" />
+    <Compile Include="../../Integrations/Taskbar/TaskbarProfileBridge.cs" Link="Production/TaskbarProfileBridge.cs" />
   </ItemGroup>
 </Project>

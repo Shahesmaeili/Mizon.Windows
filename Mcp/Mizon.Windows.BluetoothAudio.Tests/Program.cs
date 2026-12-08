@@ -1,9 +1,9 @@
-using Mizon.Windows.Services;
+using Mizon.Windows.Integrations.Audio;
 using System.Diagnostics;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 using Windows.Media.Devices;
-using static Mizon.Windows.Services.BluetoothBatteryReader;
+using static Mizon.Windows.Integrations.Audio.BluetoothBatteryReader;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 

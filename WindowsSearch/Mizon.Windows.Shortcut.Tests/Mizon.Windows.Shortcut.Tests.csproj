@@ -12,7 +12,7 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\Services\ShortcutService.cs;..\..\Services\ShellLinkNative.cs;..\..\Services\AppActivationRoute.cs;..\..\Services\AppDeepLinkCatalog.cs" Link="Production\%(Filename)%(Extension)" />
+    <Compile Include="..\..\Integrations\Explorer\ShortcutService.cs;..\..\Integrations\Explorer\ShellLinkNative.cs;..\..\Shell\Navigation\AppActivationRoute.cs;..\..\Shell\Navigation\AppDeepLinkCatalog.cs" Link="Production\%(Filename)%(Extension)" />
     <Content Include="..\..\Assets\AppIcon\Mizon.ico" Link="Assets\AppIcon\Mizon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\Assets\photo.jpg;..\..\Assets\image3.jpeg" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

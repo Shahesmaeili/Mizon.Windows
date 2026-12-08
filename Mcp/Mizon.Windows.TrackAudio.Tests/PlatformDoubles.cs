@@ -1,3 +1,6 @@
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Integrations.Taskbar;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -17,7 +20,7 @@ namespace Microsoft.UI.Dispatching
                 {
                     foreach (var callback in _callbacks.GetConsumingEnumerable()) callback();
                 }
-                finally { Mizon.Windows.Services.WinRT.Interop.WindowNative.CloseThreadWindow(); }
+                finally { global::Mizon.Windows.Features.Music.Playback.WinRT.Interop.WindowNative.CloseThreadWindow(); }
             }) { IsBackground = true, Name = "Track audio test dispatcher" };
             _thread.Start();
         }
@@ -57,7 +60,7 @@ namespace Microsoft.UI.Xaml
     }
 }
 
-namespace Mizon.Windows.Services.WinRT.Interop
+namespace Mizon.Windows.Features.Music.Playback.WinRT.Interop
 {
     internal static partial class WindowNative
     {
@@ -65,7 +68,7 @@ namespace Mizon.Windows.Services.WinRT.Interop
 
         internal static nint GetWindowHandle(object window)
         {
-            if (!SystemMediaTransportControlsInterop.UseDesktopInterop) return 0;
+            if (!global::Mizon.Windows.SystemMediaTransportControlsInterop.UseDesktopInterop) return 0;
             if (_handle != 0) return _handle;
             _handle = CreateWindow(0, "STATIC", "Mizon audio fixture", 0x80000000, 0, 0, 1, 1, 0, 0, 0, 0);
             if (_handle == 0) throw new Win32Exception(Marshal.GetLastPInvokeError());
@@ -87,14 +90,10 @@ namespace Mizon.Windows.Services.WinRT.Interop
         private static partial bool DestroyWindow(nint hwnd);
     }
 }
-namespace Mizon.Windows.Services
+namespace Mizon.Windows
 {
     internal static class App { internal static Microsoft.UI.Xaml.Window MainMizonWindow { get; } = new(); }
-    internal static class AppLog
-    {
-        internal static void Information(string message) => Console.WriteLine(message);
-        internal static void Error(string message, Exception error) => Console.Error.WriteLine($"{message} {error}");
-    }
+
     internal static class SystemMediaTransportControlsInterop
     {
         private static global::Windows.Media.Playback.MediaPlayer? _player;
@@ -104,13 +103,28 @@ namespace Mizon.Windows.Services
             : (_player ??= new()).SystemMediaTransportControls;
         internal static void DisposePlayer() => Interlocked.Exchange(ref _player, null)?.Dispose();
     }
+}
+
+namespace Mizon.Windows.Infrastructure.Diagnostics
+{
+    internal static class AppLog
+    {
+        internal static void Information(string message) => Console.WriteLine(message);
+        internal static void Error(string message, Exception error) => Console.Error.WriteLine($"{message} {error}");
+    }
+}
+
+namespace Mizon.Windows.Integrations.Taskbar
+{
     public enum TaskbarProgressState { Normal, Paused }
+
     public interface ITaskbarService
     {
         void SetProgress(double percentage, TaskbarProgressState state);
         void ClearProgress();
         void SetPlaybackButtonState(AudioPlayerState state);
     }
+
     public sealed class Taskbar : ITaskbarService
     {
         public void SetProgress(double percentage, TaskbarProgressState state) { }

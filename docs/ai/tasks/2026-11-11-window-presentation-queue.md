@@ -4,7 +4,7 @@
 - Owner: Codex `music_home_contracts`
 - Repository/branch: Mizon.Windows, `codex/window-transition-queue`
 - Base: `bd514ec`
-- Owned files: `Services/WindowPresentationTransition.cs`, AccessTests project/entry point/new transition tests, this note
+- Owned files: `Shell/WindowPresentationTransition.cs`, AccessTests project/entry point/new transition tests, this note
 - Related work: parent owns MainWindow fullscreen and HomePage crash fix
 
 ## Request and behavior

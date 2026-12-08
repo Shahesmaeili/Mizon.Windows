@@ -4,7 +4,7 @@
 - Date: 2026-11-29
 - Windows baseline: 7e7afc43bc1ca7d374ffe712313187469f3219c9
 - Reference: [Apple feature layout at 8ee5455](https://github.com/Shahesmaeili/Mizon.Apple/blob/8ee5455fd8ded5cbbf77013770751ccc1f496a5f/Sources/MizonAppleUI/Pages/MusicHomePage.swift#L855)
-- Owned files: UserControls/DiscoveryFeatureHero.xaml and this handoff
+- Owned files: Features/Music/Discovery/DiscoveryFeatureHero.xaml and this handoff
 
 WinUI state groups live on the UserControl layout root so its existing
 width check can enter the compact state below a 560-DIP media surface.

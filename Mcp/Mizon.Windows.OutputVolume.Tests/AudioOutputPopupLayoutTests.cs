@@ -1,4 +1,5 @@
-using Mizon.Windows.Services;
+using Mizon.Windows.Features.Music.Details;
+
 
 internal static class AudioOutputPopupLayoutTests
 {

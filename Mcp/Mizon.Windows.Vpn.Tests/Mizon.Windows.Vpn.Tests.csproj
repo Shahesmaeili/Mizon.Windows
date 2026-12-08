@@ -8,7 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\Services\VpnPageContracts.cs" Link="Production\VpnPageContracts.cs" />
-    <Compile Include="..\..\ViewModels\VPNPageViewModel.cs" Link="Production\VPNPageViewModel.cs" />
+    <Compile Include="..\..\Features\Vpn\VpnPageContracts.cs" Link="Production\VpnPageContracts.cs" />
+    <Compile Include="..\..\Features\Vpn\VPNPageViewModel.cs" Link="Production\VPNPageViewModel.cs" />
   </ItemGroup>
 </Project>

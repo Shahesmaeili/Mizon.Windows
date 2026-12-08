@@ -1,10 +1,10 @@
+using Mizon.Windows.Integrations.Discovery;
 using System.Net;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Caching.Memory;
 using Mizon.API;
 using Mizon.API.Client.Operations.Media;
 using Mizon.API.Client.Responses.Media;
-using Mizon.Windows.Services.Discovery;
 
 internal static class NativeMediaFixture
 {

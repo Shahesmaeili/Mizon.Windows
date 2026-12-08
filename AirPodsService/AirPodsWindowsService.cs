@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Security.Principal;
 using System.ServiceProcess;
 
-namespace Mizon.Windows.Services.AirPods;
+namespace Mizon.Windows.Integrations.Audio.AirPods;
 
 internal sealed class AirPodsWindowsService : ServiceBase
 {

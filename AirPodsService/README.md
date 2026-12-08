@@ -25,7 +25,7 @@ to Mizon. A build without the private inputs can exercise the pipe protocol
 but exits without starting a radio.
 
 ```powershell
-./Services/AirPods/Transport/PreparePrivateRadio.ps1 -UpstreamCheckout <wpods-checkout> -OutputDirectory <private-source-directory>
+./Integrations/Audio/AirPods/Transport/PreparePrivateRadio.ps1 -UpstreamCheckout <wpods-checkout> -OutputDirectory <private-source-directory>
 dotnet publish AirPodsService/Mizon.AirPods.Service.csproj -c Debug -r win-x64 -p:MizonPrivateAirPodsSources=<private-source-directory>
 & '<publish-directory>/Mizon.AirPods.Service.exe' --check
 ```

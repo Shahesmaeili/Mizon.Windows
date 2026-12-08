@@ -1,5 +1,5 @@
-using Mizon.Windows.Services;
-using Mizon.Windows.ViewModels;
+using Mizon.Windows.Features.Vpn;
+
 
 var passed = 0;
 await Check("active lifetime owns observers and honors reduced motion", () =>

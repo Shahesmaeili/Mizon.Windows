@@ -1,4 +1,4 @@
-namespace Mizon.Windows.Services;
+namespace Mizon.Windows.Infrastructure.Diagnostics;
 
 internal static class AppLog
 {

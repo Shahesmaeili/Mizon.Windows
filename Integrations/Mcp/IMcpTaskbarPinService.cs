@@ -1,0 +1,10 @@
+using System.Threading;
+using System.Threading.Tasks;
+using Mizon.Windows.Mcp.Contracts;
+
+namespace Mizon.Windows.Integrations.Mcp;
+
+internal interface IMcpTaskbarPinService
+{
+    Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token);
+}

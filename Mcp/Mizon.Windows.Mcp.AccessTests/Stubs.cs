@@ -1,3 +1,7 @@
+using Mizon.Windows.Features.Settings;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Integrations.Mcp;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using Mizon.Windows.Mcp.Contracts;
@@ -51,10 +55,11 @@ namespace Microsoft.Windows.Storage
     }
 }
 
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Integrations.Mcp
 {
-    // Compiled only in this test project. The production service's SID lookup
+// Compiled only in this test project. The production service's SID lookup
     // resolves here so its real Start/listener runs on an isolated pipe.
+
     internal sealed class WindowsIdentity : IDisposable
     {
         public static WindowsIdentity GetCurrent() => new();
@@ -62,16 +67,7 @@ namespace Mizon.Windows.Services
         public void Dispose() { }
         internal sealed class TestUser { public string Value => Program.PipeSuffix; }
     }
-    public sealed class LocalizationService : INotifyPropertyChanged
-    {
-        public static LocalizationService Current { get; } = new();
-        public string LanguageTag => "en-US";
-        public int Revision => 0;
-        public event PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
-        public string Format(string key, params object[] values) => key;
-        public string GetString(string key) => key;
-    }
-    public static class AppLog { public static void Information(string text) => Console.WriteLine(text); }
+
     internal sealed class McpAuthenticationService : IDisposable
     {
         public Func<McpRequest, CancellationToken, Task<McpResponse>> Handler { get; set; } =
@@ -82,9 +78,51 @@ namespace Mizon.Windows.Services
 
     // Synthetic preference backend only; production access dispatcher and appearance
     // adapter are source-linked. These types never enter the real application build.
+
+    internal sealed class SyntheticAppearanceService(AppearanceSettingsService preferences) : IMcpAppearanceService
+    {
+        private readonly McpAppearanceService _adapter = new(preferences);
+        public Func<McpRequest, CancellationToken, Task<McpResponse>>? Handler { get; set; }
+        public Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token) =>
+            Handler is null ? _adapter.ExecuteAsync(request, token) : Handler(request, token);
+    }
+}
+
+namespace Mizon.Windows.Infrastructure.Localization
+{
+// Compiled only in this test project. The production service's SID lookup
+    // resolves here so its real Start/listener runs on an isolated pipe.
+
+    public sealed class LocalizationService : INotifyPropertyChanged
+    {
+        public static LocalizationService Current { get; } = new();
+        public string LanguageTag => "en-US";
+        public int Revision => 0;
+        public event PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
+        public string Format(string key, params object[] values) => key;
+        public string GetString(string key) => key;
+    }
+}
+
+namespace Mizon.Windows.Infrastructure.Diagnostics
+{
+// Compiled only in this test project. The production service's SID lookup
+    // resolves here so its real Start/listener runs on an isolated pipe.
+
+    public static class AppLog { public static void Information(string text) => Console.WriteLine(text); }
+}
+
+namespace Mizon.Windows.Features.Settings
+{
+// Compiled only in this test project. The production service's SID lookup
+    // resolves here so its real Start/listener runs on an isolated pipe.
+
     public enum AppearanceThemeMode { System, Light, Dark }
+
     public enum AppearanceBackdropMode { Acrylic, AcrylicBase, AcrylicThin, Mica, MicaAlt }
+
     public enum AppearanceFallbackReason { None, WindowUnavailable, HighContrast, TransparencyDisabled, Unsupported, Unavailable }
+
     public sealed record AppearanceState
     {
         public AppearanceThemeMode ThemeMode { get; init; }
@@ -99,6 +137,7 @@ namespace Mizon.Windows.Services
         public bool IsPreferenceSaved { get; init; } = true;
         public bool IsWindowAttached { get; init; } = true;
     }
+
     public sealed class AppearanceSettingsService
     {
         public AppearanceState State { get; set; } = new();
@@ -116,12 +155,5 @@ namespace Mizon.Windows.Services
                 EffectiveBackdrop = State.FallbackReason == AppearanceFallbackReason.None ? backdropMode ?? State.BackdropMode : null
             };
         }
-    }
-    internal sealed class SyntheticAppearanceService(AppearanceSettingsService preferences) : IMcpAppearanceService
-    {
-        private readonly McpAppearanceService _adapter = new(preferences);
-        public Func<McpRequest, CancellationToken, Task<McpResponse>>? Handler { get; set; }
-        public Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token) =>
-            Handler is null ? _adapter.ExecuteAsync(request, token) : Handler(request, token);
     }
 }

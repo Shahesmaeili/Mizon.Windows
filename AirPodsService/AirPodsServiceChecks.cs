@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Security.Principal;
 
-namespace Mizon.Windows.Services.AirPods;
+namespace Mizon.Windows.Integrations.Audio.AirPods;
 
 internal static class AirPodsServiceChecks
 {

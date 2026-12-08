@@ -16,7 +16,7 @@
     <AssemblyName>Mizon.Windows.ExplorerCommands.comhost</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\Services\AppLanguagePreference.cs;..\Services\AppActivationRoute.cs;..\Services\AppDeepLinkCatalog.cs;..\Services\ExplorerMenuSnapshot.cs;..\Services\ExplorerMenuStore.cs" Link="Integration\%(Filename)%(Extension)" />
+    <Compile Include="..\Infrastructure\Localization\AppLanguagePreference.cs;..\Shell\Navigation\AppActivationRoute.cs;..\Shell\Navigation\AppDeepLinkCatalog.cs;..\Integrations\Explorer\ExplorerMenuSnapshot.cs;..\Integrations\Explorer\ExplorerMenuStore.cs" Link="Integration\%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.1-experimental" />
     <Content Include="Assets\Music.ico;Assets\Playlists.ico" TargetPath="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

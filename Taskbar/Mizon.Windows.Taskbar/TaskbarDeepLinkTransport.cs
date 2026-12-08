@@ -1,4 +1,4 @@
-using Mizon.Windows.Services;
+using Mizon.Windows.Shell.Navigation;
 using System.Runtime.InteropServices;
 using Windows.Foundation;
 using Windows.Foundation.Collections;

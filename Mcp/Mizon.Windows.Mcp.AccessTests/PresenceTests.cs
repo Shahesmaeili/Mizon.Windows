@@ -1,5 +1,7 @@
+using Mizon.Windows.Features.Profiles.Presence;
+using Mizon.Windows.Integrations.Mcp;
+using Mizon.Windows.Integrations.Taskbar;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services;
 
 internal static partial class Program
 {

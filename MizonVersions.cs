@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace Mizon.Windows;
+﻿namespace Mizon.Windows;
 
 internal sealed class MizonVersions
 {

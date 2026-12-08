@@ -1,6 +1,6 @@
+using Mizon.Windows.Features.Music.Video;
+using Mizon.Windows.Integrations.Mcp;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Common;
-using Mizon.Windows.Services;
 
 internal static partial class Program
 {

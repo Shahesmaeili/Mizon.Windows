@@ -6,8 +6,8 @@
 - Repository and branch: Mizon.Windows, `codex/auth-result-haptics-engine`
 - Base commit: `70049c6cde3b31e810fa1b055e62f930c31ec00e`
 - Related task: root integration branch `codex/auth-result-haptics`
-- Owned files: `Services/Gamepad/AuthGamepadSession.cs`, new
-  `Services/Gamepad/AuthGamepadFeedback.cs`, `Mcp/Mizon.Windows.Gamepad.Tests/**`,
+- Owned files: `Features/Authentication/Gamepad/AuthGamepadSession.cs`, new
+  `Features/Authentication/Gamepad/AuthGamepadFeedback.cs`, `Mcp/Mizon.Windows.Gamepad.Tests/**`,
   and this note. No pages, view models, navigation or MCP contracts edited here.
 
 ## Request and acceptance criteria

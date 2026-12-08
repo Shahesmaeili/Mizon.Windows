@@ -77,7 +77,7 @@ The host's `AdaptiveCardContentHeight` defaults to **300**, clamped to **64..512
 
 ## Authentication
 
-The main application publishes its current API address and access token through `Services/PaletteAuthenticationStore.cs`. The token is protected with Windows DPAPI CurrentUser and stored outside packaged AppData virtualization:
+The main application publishes its current API address and access token through `Shell/Search/PaletteAuthenticationStore.cs`. The token is protected with Windows DPAPI CurrentUser and stored outside packaged AppData virtualization:
 
 ```text
 %USERPROFILE%\.mizon\WindowsPaletteProvider\Auth\session.dat

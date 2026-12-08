@@ -7,7 +7,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\Services\TaskbarPinContracts.cs" Link="TaskbarPinContracts.cs" />
-    <Compile Include="..\..\Services\TaskbarPinService.cs" Link="TaskbarPinService.cs" />
+    <Compile Include="..\..\Integrations\Taskbar\TaskbarPinContracts.cs" Link="TaskbarPinContracts.cs" />
+    <Compile Include="..\..\Integrations\Taskbar\TaskbarPinService.cs" Link="TaskbarPinService.cs" />
   </ItemGroup>
 </Project>
