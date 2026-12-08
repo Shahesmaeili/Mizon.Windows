@@ -108,6 +108,15 @@
 		</ItemGroup>
 	</Target>
 
+	<Target Name="UseNativeAotOutputsForVisualStudioPackaging" AfterTargets="EnableIncludePublishItemsOutputGroup"
+	        Condition="'$(PublishAot)' == 'true'">
+		<PropertyGroup>
+			<IncludeBuiltProjectOutputGroup>false</IncludeBuiltProjectOutputGroup>
+			<IncludeCopyLocalFilesOutputGroup>false</IncludeCopyLocalFilesOutputGroup>
+			<IncludeDebugSymbolsProjectOutputGroup>false</IncludeDebugSymbolsProjectOutputGroup>
+		</PropertyGroup>
+	</Target>
+
 	<Target Name="ReleaseMizonExplorerCommandHost" BeforeTargets="BuildExplorerCommands" Condition="'$(DesignTimeBuild)' != 'true' And '$(MizonCompanionRid)' == '$(NETCoreSdkPortableRuntimeIdentifier)' And '$(SkipMizonExplorerHostRelease)' != 'true'">
 		<Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\StopExplorerCommandHost.ps1&quot;" />
 	</Target>
@@ -152,7 +161,7 @@
 	</PropertyGroup>
 	<!-- Native publish supplies the package binaries and PDB. The managed build
 	     and copy-local groups duplicate them when producing an AOT MSIX. -->
-	<PropertyGroup Condition="'$(PublishAot)' == 'true' Or '$(PublishProfile)' == 'win-arm64' Or '$(PublishProfile)' == 'win-arm64.pubxml'">
+	<PropertyGroup Condition="'$(GenerateAppxPackageOnBuild)' == 'true' And ('$(PublishAot)' == 'true' Or ('$(Configuration)' != 'Debug' And ('$(PublishProfile)' == 'win-arm64' Or '$(PublishProfile)' == 'win-arm64.pubxml')))">
 		<IncludeBuiltProjectOutputGroup>false</IncludeBuiltProjectOutputGroup>
 		<IncludeCopyLocalFilesOutputGroup>false</IncludeCopyLocalFilesOutputGroup>
 		<IncludeDebugSymbolsProjectOutputGroup>false</IncludeDebugSymbolsProjectOutputGroup>
