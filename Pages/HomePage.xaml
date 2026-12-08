@@ -192,8 +192,5 @@ Color="Transparent" />
             </Grid>
         </controls:HomeHeaderPanel>
         <Frame x:Name="InternalFrame" Grid.Row="1"/>
-
-        <ProgressBar Background="Transparent" IsIndeterminate="{Binding Path=IsIndeterminateTopProgressBar, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Top"/>
-
     </Grid>
 </Page>

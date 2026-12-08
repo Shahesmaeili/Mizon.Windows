@@ -124,6 +124,7 @@
   <data name="Echo" xml:space="preserve"><value>Echo</value></data>
   <data name="Mute" xml:space="preserve"><value>Mute</value></data>
   <data name="Lyrics" xml:space="preserve"><value>Lyrics</value></data>
+  <data name="LyricsUnavailable" xml:space="preserve"><value>Lyrics are unavailable for this track.</value></data>
   <data name="AddStory" xml:space="preserve"><value>Add story</value></data>
   <data name="SelectedComment" xml:space="preserve"><value>Selected comment</value></data>
   <data name="ShowAllComments" xml:space="preserve"><value>Show all comments</value></data>

@@ -18,6 +18,9 @@ public sealed partial class WidgetLoadHost : Grid
 {
     public static readonly DependencyProperty WidgetProperty = DependencyProperty.Register(
         nameof(Widget), typeof(UIElement), typeof(WidgetLoadHost), new PropertyMetadata(null, Changed));
+    public static readonly DependencyProperty SkeletonTemplateProperty = DependencyProperty.Register(
+        nameof(SkeletonTemplate), typeof(DataTemplate), typeof(WidgetLoadHost),
+        new PropertyMetadata(null, static (sender, _) => ((WidgetLoadHost)sender).SkeletonTemplateChanged()));
     public static readonly DependencyProperty IsLoadingProperty = DependencyProperty.Register(
         nameof(IsLoading), typeof(bool), typeof(WidgetLoadHost), new PropertyMetadata(false, Changed));
     public static readonly DependencyProperty SkeletonHeightProperty = DependencyProperty.Register(
@@ -36,7 +39,6 @@ public sealed partial class WidgetLoadHost : Grid
     private readonly ContentPresenter _body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Border _skeleton;
     private readonly TextBlock _status;
-    private readonly ProgressBar _progress = new() { Height = 2, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
     private static readonly global::Windows.UI.ViewManagement.UISettings AccessibilitySettings = new();
     private bool _hasPresented;
     private bool _wasLoading;
@@ -60,17 +62,15 @@ public sealed partial class WidgetLoadHost : Grid
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
-        // The progress is decorative; its arbitrary fallback value is not a download percentage.
-        AutomationProperties.SetAccessibilityView(_progress, AccessibilityView.Raw);
-        _progress.Value = 35;
         _skeleton = new Border
         {
             CornerRadius = new CornerRadius(16), Padding = new Thickness(16),
             Style = (Style)Application.Current.Resources["DiscoverySkeletonSurfaceStyle"]
         };
+        AutomationProperties.SetAccessibilityView(_skeleton, AccessibilityView.Raw);
+        _skeleton.IsHitTestVisible = false;
         Children.Add(_body);
         Children.Add(_skeleton);
-        Children.Add(_progress);
         Loaded += Host_Loaded;
         Unloaded += Host_Unloaded;
         EffectiveViewportChanged += Host_EffectiveViewportChanged;
@@ -82,6 +82,11 @@ public sealed partial class WidgetLoadHost : Grid
     {
         // Local-data widgets never allocate the placeholder rows.
         if (_skeleton.Child is not null) return;
+        if (SkeletonTemplate?.LoadContent() is UIElement placeholder)
+        {
+            _skeleton.Child = placeholder;
+            return;
+        }
         var lines = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
         lines.Children.Add(_status);
         for (var i = 0; i < 3; i++)
@@ -104,6 +109,21 @@ public sealed partial class WidgetLoadHost : Grid
     }
 
     public UIElement? Widget { get => (UIElement?)GetValue(WidgetProperty); set => SetValue(WidgetProperty, value); }
+    public DataTemplate? SkeletonTemplate { get => (DataTemplate?)GetValue(SkeletonTemplateProperty); set => SetValue(SkeletonTemplateProperty, value); }
+
+    private void SkeletonTemplateChanged()
+    {
+        if (_skeleton is null) return;
+        var custom = SkeletonTemplate is not null;
+        _skeleton.Child = null;
+        _skeleton.Padding = new Thickness(custom ? 0 : 16);
+        _skeleton.CornerRadius = new CornerRadius(custom ? 0 : 16);
+        if (custom) _skeleton.Background = null;
+        else _skeleton.ClearValue(Border.BackgroundProperty);
+        UpdateLanguage();
+        ApplyState();
+    }
+
     public bool IsLoading { get => (bool)GetValue(IsLoadingProperty); set => SetValue(IsLoadingProperty, value); }
     public double SkeletonHeight { get => (double)GetValue(SkeletonHeightProperty); set => SetValue(SkeletonHeightProperty, value); }
     public string LoadingText { get => (string)GetValue(LoadingTextProperty); set => SetValue(LoadingTextProperty, value); }
@@ -161,7 +181,6 @@ public sealed partial class WidgetLoadHost : Grid
         if (_root is not null) _root.Changed -= Root_Changed;
         _root = null;
         ReleaseEntrance();
-        _progress.IsIndeterminate = false;
     }
 
     private string EffectiveLoadingText => string.IsNullOrWhiteSpace(LoadingText)
@@ -181,7 +200,7 @@ public sealed partial class WidgetLoadHost : Grid
         _status.FlowDirection = localization.FlowDirection;
         // Only the placeholder follows reading order; the widget keeps its own layout.
         // Existing rows inherit this value without rebuilding or replaying the entrance.
-        _skeleton.FlowDirection = localization.FlowDirection;
+        _skeleton.FlowDirection = SkeletonTemplate is null ? localization.FlowDirection : FlowDirection;
         UpdateStatusText();
     }
 
@@ -218,13 +237,12 @@ public sealed partial class WidgetLoadHost : Grid
         // Refresh changes state, not the content's visual tree or focus.
         if (!ReferenceEquals(_body.Content, Widget)) _body.Content = Widget;
         UpdateStatusText();
-        var skeletonHeight = double.IsFinite(SkeletonHeight) ? Math.Max(0, SkeletonHeight) : 180;
+        var skeletonHeight = SkeletonTemplate is not null ? 0 : double.IsFinite(SkeletonHeight) ? Math.Max(0, SkeletonHeight) : 180;
         if (_skeleton.MinHeight != skeletonHeight) _skeleton.MinHeight = skeletonHeight;
         var initial = IsLoading && !_hasPresented;
         if (initial) EnsureSkeleton();
         SetVisible(_skeleton, initial);
         SetVisible(_body, !initial);
-        SetVisible(_progress, IsLoading);
         if (!_loaded) return;
 
         if (IsLoading != _wasLoading) _pendingLoadingAnnouncement = IsLoading;
@@ -251,8 +269,6 @@ public sealed partial class WidgetLoadHost : Grid
     {
         var animationsEnabled = AccessibilitySettings.AnimationsEnabled;
         var canAnimate = IsVisibleToUser && animationsEnabled;
-        var indeterminate = IsLoading && canAnimate;
-        if (_progress.IsIndeterminate != indeterminate) _progress.IsIndeterminate = indeterminate;
         if (!canAnimate)
         {
             ReleaseEntrance();

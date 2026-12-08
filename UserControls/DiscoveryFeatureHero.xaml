@@ -606,7 +606,8 @@
             Content="{x:Bind Localization.GetString('MusicHome/Retry', Localization.Revision), Mode=OneWay}" Click="Retry_Click" AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/RetryMedia', Localization.Revision), Mode=OneWay}" />
         </Grid>
       </Border>
-      <ProgressBar x:Name="DownloadProgress" VerticalAlignment="Top" Height="2" Minimum="0" Maximum="100"
+      <ProgressRing x:Name="VideoLoadingRing" Width="28" Height="28" Minimum="0" Maximum="100"
+        VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="White" IsActive="False" IsHitTestVisible="False"
         Visibility="Collapsed" AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/DownloadingVideo', Localization.Revision), Mode=OneWay}" />
     </Grid>
     <Grid x:Name="HeroSpectrumHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />

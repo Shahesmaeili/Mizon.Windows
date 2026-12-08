@@ -66,7 +66,9 @@
                 <TextBlock x:Name="EmptyText" Text="ایموجی‌ای پیدا نشد" FontSize="12" TextWrapping="Wrap" TextAlignment="Center"/>
                 <controls:AuthActionButton x:Name="RetryButton" Content="تلاش دوباره" Click="Retry_Click" Visibility="Collapsed" HorizontalAlignment="Center" CornerRadius="8"/>
             </StackPanel>
-            <ProgressBar x:Name="SavingBar" Height="2" VerticalAlignment="Bottom" IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.Name="ذخیرهٔ حال‌وهوا"/>
+            <ProgressRing x:Name="SavingRing" Width="22" Height="22" IsActive="False" Visibility="Collapsed"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                          AutomationProperties.Name="{x:Bind Localization.GetString('ProfileMenu/MoodSaving', Localization.Revision), Mode=OneWay}"/>
         </Grid>
         <StackPanel Grid.Row="3" Spacing="6">
             <TextBlock x:Name="StatusText" FontSize="11" TextWrapping="Wrap" FlowDirection="LeftToRight" TextAlignment="Right" Visibility="Collapsed"

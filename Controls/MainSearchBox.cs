@@ -49,7 +49,6 @@ public sealed partial class MainSearchBox : Control
     private ColumnDefinition? _previewColumn;
     private ContentControl? _preview;
     private Button? _previewOpen;
-    private ProgressBar? _busyIndicator;
     private object? _previewItem;
     private ToggleButton? _all, _music, _people, _like, _dislike;
     private SystemBackdropElement? _backdrop;
@@ -137,7 +136,6 @@ public sealed partial class MainSearchBox : Control
         _previewColumn = GetTemplateChild("PreviewColumn") as ColumnDefinition;
         _preview = GetTemplateChild("SearchPreview") as ContentControl;
         _previewOpen = GetTemplateChild("PreviewOpen") as Button;
-        _busyIndicator = GetTemplateChild("SearchBusyIndicator") as ProgressBar;
         _header = GetTemplateChild("SearchHeader") as FrameworkElement;
         _footer = GetTemplateChild("SearchFooter") as FrameworkElement;
         _body = GetTemplateChild("SearchBody") as Grid ?? _previewPane?.Parent as Grid;
@@ -278,11 +276,6 @@ public sealed partial class MainSearchBox : Control
             "people" => "پروفایل‌ها",
             _ => "همهٔ نتایج"
         };
-        if (_busyIndicator is not null)
-        {
-            _busyIndicator.IsIndeterminate = _busy && _popup?.IsOpen == true;
-            _busyIndicator.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
-        }
         UpdateFilterButtons();
     }
 
@@ -582,7 +575,6 @@ public sealed partial class MainSearchBox : Control
         _dismissed = true;
         if (_popup is not null) _popup.IsOpen = false;
         ReleaseAnimations();
-        if (_busyIndicator is not null) _busyIndicator.IsIndeterminate = false;
     }
 
     private void InputKeyDown(object sender, KeyRoutedEventArgs args)
@@ -786,7 +778,6 @@ public sealed partial class MainSearchBox : Control
     private void ReleaseBackdrop()
     {
         ReleaseAnimations();
-        if (_busyIndicator is not null) _busyIndicator.IsIndeterminate = false;
         if (_backdrop is not null)
         {
             _backdrop.SystemBackdrop = null;

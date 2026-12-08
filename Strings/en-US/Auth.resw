@@ -18,7 +18,6 @@
   <data name="WelcomeConnectionErrorTitle" xml:space="preserve"><value>Couldn't connect</value></data>
   <data name="WelcomeConnectionErrorDetail" xml:space="preserve"><value>Check your internet or server connection and try again.</value></data>
   <data name="WelcomeAccountProgress" xml:space="preserve"><value>Preparing your account</value></data>
-  <data name="WelcomeAppProgress" xml:space="preserve"><value>Getting Mizon ready</value></data>
   <data name="WelcomeLogin" xml:space="preserve"><value>Sign in</value></data>
   <data name="WelcomeRetry" xml:space="preserve"><value>Try again</value></data>
   <data name="ShowcaseMusicTitle" xml:space="preserve"><value>For listening and watching</value></data>

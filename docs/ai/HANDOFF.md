@@ -20,9 +20,12 @@ controller-accessible copy action. Platform logos appear for recognized sources.
 A timestamp uses the current audio source when available and awaits only file
 metadata when starting a stopped track. Comment portraits load for realized rows
 only. The shared story overlay keeps page controls enabled and manages pointer
-input and focus while it is open. Deep-linked comments continue to select the
-discussion section. Remixes stay hidden pending the
-database relationship and backend endpoint.
+input and focus while it is open. The cover preview likewise keeps the track
+controls enabled, contains keyboard/controller focus while open, and gives
+Escape or Xbox B priority over the underlying discussion. Deep-linked comments
+continue to select the discussion section. Remixes stay hidden pending the
+database relationship and backend endpoint. The lyrics expander is present from
+the initial layout, with an empty state when no lyric lines are available.
 
 ## AirPods USB/IP playback evaluation
 
@@ -40,6 +43,14 @@ change and physical head motion. The WinUI player subsequently rendered continuo
 44.1 kHz stereo. See the [service setup](../../AirPodsService/README.md) and
 the [hardware verification](tasks/2026-12-04-windows-airpods.md) for what was
 measured and remaining limits.
+
+## Loading indicators
+
+Track details uses the cover and metadata layout, the two-band waveform,
+the existing insight cards, and matching rail and discussion placeholders.
+Loading uses skeletons, circular indicators, or status text without a linear
+indicator. Account, mood saving and featured video use rings. Featured video
+still displays a measured transfer percentage when available.
 
 ## Track details audio
 

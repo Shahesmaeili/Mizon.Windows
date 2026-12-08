@@ -194,8 +194,8 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private void RenderViews()
     {
         var series = Views.Result;
-        ViewsProgress.IsActive = Views.IsLoading;
-        ViewsProgress.Visibility = Views.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+        ViewsChartSkeleton.Visibility = Views.IsLoading && _displayedViewSeries?.Buckets.Length is not > 0
+            ? Visibility.Visible : Visibility.Collapsed;
         ViewsStatus.Text = Views.HasFailed ? Text("InsightsUnavailable") : string.Empty;
         PresentViewSeries(series);
         if (PeriodButton(Period) is { } button)
@@ -207,7 +207,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
     {
         var result = Comments.Result;
         CommentsSummary.Text = result is null ? ReadStatus(Comments) : Format("InsightCommentTotal", result.Total);
-        AutomationProperties.SetItemStatus(CommentsMore, CommentsSummary.Text);
+        PresentInsightSummary(CommentsSummary, CommentsSummarySkeleton, CommentsMore, Comments.IsLoading);
         if (_panel == "comments") RenderPanel();
     }
 
@@ -215,7 +215,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
     {
         var result = Listening.Result;
         ListeningSummary.Text = result is null ? ReadStatus(Listening) : Format("InsightPlayTotal", result.Plays);
-        AutomationProperties.SetItemStatus(ListeningMore, ListeningSummary.Text);
+        PresentInsightSummary(ListeningSummary, ListeningSummarySkeleton, ListeningMore, Listening.IsLoading);
         if (_panel == "listening") RenderPanel();
     }
 
@@ -225,8 +225,16 @@ public sealed partial class MusicDetailsShowcase : UserControl
         PulseMetric.Text = result?.AverageBpm is { } bpm ? bpm.ToString("0.#", Culture) : "—";
         PulseSummary.Text = result is null ? ReadStatus(Pulse)
             : result.SampleCount == 0 ? Text("InsightsNoHeartRate") : Format("InsightPulseSamples", result.SampleCount);
-        AutomationProperties.SetItemStatus(PulseMore, PulseSummary.Text);
+        PresentInsightSummary(PulseSummary, PulseSummarySkeleton, PulseMore, Pulse.IsLoading);
+        PresentInsightSummary(PulseMetric, PulseMetricSkeleton, null, Pulse.IsLoading);
         if (_panel == "pulse") RenderPanel();
+    }
+
+    private static void PresentInsightSummary(TextBlock text, FrameworkElement skeleton, Button? details, bool loading)
+    {
+        text.Visibility = loading ? Visibility.Collapsed : Visibility.Visible;
+        skeleton.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+        if (details is not null) AutomationProperties.SetItemStatus(details, text.Text);
     }
 
     private void RenderPanel()

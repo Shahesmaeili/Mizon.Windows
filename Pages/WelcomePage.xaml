@@ -135,11 +135,6 @@
                                 </Border>
                             </Grid>
                         </Grid>
-                        <!-- Reserve only the existing two-pixel track and its spacing, not a loading panel. -->
-                        <Grid Height="2" IsHitTestVisible="False">
-                            <ProgressBar x:Name="WelcomeProgress" Height="2" IsIndeterminate="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Visibility="{x:Bind ViewModel.BusyVisibility, Mode=OneWay}"
-                                         Foreground="{ThemeResource AuthAccentBrush}" Background="{ThemeResource AuthAccentWashBrush}" AutomationProperties.Name="{x:Bind Localization.GetString('WelcomeAppProgress', Localization.Revision), Mode=OneWay}" />
-                        </Grid>
                         <Grid ColumnSpacing="8" Visibility="{x:Bind ViewModel.ErrorVisibility, Mode=OneWay}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <controls:AuthActionButton x:Name="WelcomeLoginButton" Grid.Column="0" Style="{StaticResource WelcomeAction}" Click="Login_Click"

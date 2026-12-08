@@ -54,6 +54,7 @@ public sealed partial class MusicsPage
         var waveformPending = !trackIsCurrent || ViewModel.IsTrackWaveformLoading;
         var commentsPending = !trackIsCurrent || ViewModel.IsTrackCommentsLoading;
         TrackWaveformSkeleton.Visibility = waveformPending ? Visibility.Visible : Visibility.Collapsed;
+        TrackCommentSkeleton.Visibility = commentsPending ? Visibility.Visible : Visibility.Collapsed;
         WaveformScroller.IsTabStop = !waveformPending && ViewModel.Bars.Count > 0;
         if (waveformPending && !_trackWaveformPending)
             StopTrackTimelineTransitions();

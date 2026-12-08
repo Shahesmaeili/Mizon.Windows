@@ -263,9 +263,7 @@
                                                 <StackPanel Orientation="Horizontal" Spacing="7"><icon:SymbolIcon Symbol="Person" FontSize="13"/><TextBlock Text="پروفایل‌ها"/><TextBlock x:Name="PeopleCount" FontFamily="Segoe UI" FontSize="10" Opacity="0.55" VerticalAlignment="Center"/></StackPanel>
                                             </ToggleButton>
                                         </StackPanel>
-                                        <Grid Grid.Row="2" Height="2" Background="{ThemeResource DividerStrokeColorDefaultBrush}">
-                                            <ProgressBar x:Name="SearchBusyIndicator" Height="2" MinHeight="0" Foreground="{StaticResource SearchCyan}" IsIndeterminate="False" Visibility="Collapsed"/>
-                                        </Grid>
+                                        <Border Grid.Row="2" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
                                     </Grid>
                                     <Grid x:Name="SearchBody" Grid.Row="1" FlowDirection="LeftToRight" Margin="14,0,14,12" ColumnSpacing="14">
                                         <Grid.ColumnDefinitions><ColumnDefinition x:Name="PreviewColumn" Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

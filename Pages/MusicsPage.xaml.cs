@@ -570,6 +570,12 @@ namespace Mizon.Windows.Pages
             e.Handled = e.KeyStatus.WasKeyDown || ViewModel.SeekRelative(seconds);
         }
 
+        private Visibility LyricsContentVisibility(int lineCount) =>
+            lineCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        private Visibility LyricsEmptyVisibility(int lineCount) =>
+            lineCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+
         private void MusicDetails_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
             var gamepadBack = e.OriginalKey == VirtualKey.GamepadB;
@@ -586,6 +592,11 @@ namespace Mizon.Windows.Pages
                 e.Handled = gamepadBack || _isCoverPreviewOpen || _previewComment is not null;
                 return;
             }
+            if (_isCoverPreviewOpen)
+            {
+                e.Handled = SetCoverPreview(false, restoreFocus: true);
+                return;
+            }
             if (CloseWaveformCommentPreview())
             {
                 e.Handled = true;
@@ -594,11 +605,6 @@ namespace Mizon.Windows.Pages
             if (CloseDiscussionComposer())
             {
                 e.Handled = true;
-                return;
-            }
-            if (_isCoverPreviewOpen)
-            {
-                e.Handled = SetCoverPreview(false, restoreFocus: true);
                 return;
             }
             if (ViewModel.IsCommentsDetailsSelected && ViewModel.DiscussionHasSelection)
