@@ -58,3 +58,31 @@ public sealed partial class FeatureToggleButton : ToggleButton
         _cursor = null;
     }
 }
+
+// Retains the native RadioButton focus, selection and automation behavior.
+public sealed partial class FeatureRadioButton : RadioButton
+{
+    private InputSystemCursor? _cursor;
+
+    public FeatureRadioButton()
+    {
+        DefaultStyleKey = typeof(RadioButton);
+        Loaded += (_, _) => UpdateCursor();
+        IsEnabledChanged += (_, _) => UpdateCursor();
+        Unloaded += Radio_Unloaded;
+    }
+
+    private void UpdateCursor()
+    {
+        if (!IsLoaded) return;
+        ProtectedCursor = IsEnabled ? _cursor ??= InputSystemCursor.Create(InputSystemCursorShape.Hand) : null;
+    }
+
+    private void Radio_Unloaded(object sender, RoutedEventArgs args)
+    {
+        if (IsLoaded) return;
+        ProtectedCursor = null;
+        _cursor?.Dispose();
+        _cursor = null;
+    }
+}

@@ -137,7 +137,6 @@ public sealed partial class MusicsPage
         var transition = MusicCoverTransition.Prepare(RelatedTracksRail.GetRealizedCover(track),
             previewFilePath: track.CoverImagePath);
 
-        var preferArtistTracks = ViewModel.IsContributorDetailsSelected;
         MusicPublicId = id;
         // The frame keeps one entry for the details page. Reentering it after
         // another page should restore the selected song and leave old comments behind.
@@ -158,7 +157,7 @@ public sealed partial class MusicsPage
 
         if (moveFocusToCover) RestoreCoverFocus(suppressScroll: true);
         ((App)App.Current).Services.GetRequiredService<MusicPlaylistPlaybackService>().TrackDisplayed(id);
-        ViewModel.SwitchDisplayedTrack(id, preferArtistTracks);
+        ViewModel.SwitchDisplayedTrack(id);
         TrackInsights.Attach(id, ViewModel);
         RefreshTrackTitle();
         RefreshTrackLoadingPresentation();

@@ -15,13 +15,13 @@ public partial class MusicPageViewModel
     public bool IsTrackWaveformLoading { get => field; private set => SetField(ref field, value); }
     public bool IsTrackCommentsLoading { get => field; private set => SetField(ref field, value); }
 
-    internal void SwitchDisplayedTrack(Guid musicPublicId, bool preferArtistTracks)
+    internal void SwitchDisplayedTrack(Guid musicPublicId)
     {
-        BeginMusicLoad(musicPublicId, preferArtistTracks);
+        BeginMusicLoad(musicPublicId, retainRelatedTab: true);
         LeaveMusicPresence();
     }
 
-    private void BeginMusicLoad(Guid musicPublicId, bool preferArtistTracks = false)
+    private void BeginMusicLoad(Guid musicPublicId, bool retainRelatedTab = false)
     {
         _musicLoadCancellationTokenSource?.Cancel();
         _musicLoadCancellationTokenSource?.Dispose();
@@ -30,17 +30,17 @@ public partial class MusicPageViewModel
         TrackMetadataLoadFailed = false;
         IsTrackWaveformLoading = true;
         IsTrackCommentsLoading = true;
-        ResetMusicPresentation();
+        ResetMusicPresentation(retainRelatedTab);
         _musicPublicId = musicPublicId;
         UpdateTrackPlaybackPresentation();
         if (HasCurrentTrackSource)
             _lastMusicPosition = _audioPlayerService.Position;
         var details = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _musicDetailsTask = details.Task;
-        _musicLoadTask = LoadMusicAfterNavigationAsync(musicPublicId, preferArtistTracks, _musicLoadCancellationTokenSource.Token, details);
+        _musicLoadTask = LoadMusicAfterNavigationAsync(musicPublicId, _musicLoadCancellationTokenSource.Token, details);
     }
 
-    private async Task LoadMusicAfterNavigationAsync(Guid musicPublicId, bool preferArtistTracks, CancellationToken token,
+    private async Task LoadMusicAfterNavigationAsync(Guid musicPublicId, CancellationToken token,
         TaskCompletionSource<bool> details)
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -67,14 +67,17 @@ public partial class MusicPageViewModel
             return;
         }
 
-        _ = LoadMusicDetailsAsync(musicPublicId, preferArtistTracks, token, details);
+        // Related reads only need the new track ID, so a retained tab can
+        // load alongside the metadata that will resolve album availability.
+        if (RelatedLoad is { HasFailed: false }) _ = LoadSelectedRelatedTracksAsync(default);
+        _ = LoadMusicDetailsAsync(musicPublicId, token, details);
         await LoadMusicAsync(musicPublicId, token);
     }
 
-    private async Task LoadMusicDetailsAsync(Guid musicPublicId, bool preferArtistTracks, CancellationToken token, TaskCompletionSource<bool> details)
+    private async Task LoadMusicDetailsAsync(Guid musicPublicId, CancellationToken token, TaskCompletionSource<bool> details)
     {
         var loaded = false;
-        try { loaded = await GetMusicAsync(musicPublicId, preferArtistTracks, token); }
+        try { loaded = await GetMusicAsync(musicPublicId, token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
         {
@@ -92,6 +95,12 @@ public partial class MusicPageViewModel
         if (!IsCurrentMusicLoad(musicPublicId, token)) return;
         TrackMetadataLoadFailed = !loaded;
         IsTrackMetadataLoading = false;
+        if (!loaded && AlbumDetailsTabVisible && !HasMusicAlbum)
+        {
+            ApplyDetailsTabs(_detailsTabs.ResolveAlbum(available: false));
+            if (RelatedLoad is { HasFailed: false }) _ = LoadSelectedRelatedTracksAsync(default);
+        }
+        NotifyRelatedState();
     }
 
     private void FinishTrackTimelineLoad(Guid musicPublicId, CancellationToken token)

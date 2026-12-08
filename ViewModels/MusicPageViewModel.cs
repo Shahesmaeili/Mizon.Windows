@@ -521,12 +521,6 @@ public partial class MusicPageViewModel : MainViewModel
     public ObservableCollection<MusicPlaylistItemViewModel> MusicPlaylists { get; } = [];
     public ObservableCollection<MusicLyricLineItemViewModel> Lyrics { get; } = [];
 
-    public bool HasMusicAlbum
-    {
-        get => field;
-        private set => SetField(ref field, value);
-    }
-
     public bool HasLyrics
     {
         get => field;
@@ -926,7 +920,7 @@ public partial class MusicPageViewModel : MainViewModel
     private bool IsCurrentMusicLoad(Guid musicPublicId, CancellationToken cancellationToken) =>
         !cancellationToken.IsCancellationRequested && _musicPublicId == musicPublicId;
 
-    private void ResetMusicPresentation()
+    private void ResetMusicPresentation(bool retainRelatedTab)
     {
         IsMusicDownloading = false;
         HasDownloadedMusic = false;
@@ -977,8 +971,7 @@ public partial class MusicPageViewModel : MainViewModel
         MusicDetailsComments.Clear();
         HasFocusedMusicComment = false;
         ResetMusicDiscussion();
-        HasMusicAlbum = false;
-        ResetRelatedSections();
+        ResetRelatedSections(retainRelatedTab);
         Contributors.Clear();
         Reactions.Clear();
         MusicPlaylists.Clear();
@@ -1701,7 +1694,7 @@ public partial class MusicPageViewModel : MainViewModel
         }
     }
 
-    private async Task<bool> GetMusicAsync(Guid musicPublicId, bool preferArtistTracks, CancellationToken cancellationToken)
+    private async Task<bool> GetMusicAsync(Guid musicPublicId, CancellationToken cancellationToken)
     {
         var baseApiResponse = await MizonApi.SendRequestAsync(new MusicOperation(new()
         {
@@ -1725,7 +1718,7 @@ public partial class MusicPageViewModel : MainViewModel
             LikesCount = musicResponse.LikesCount;
             AlbumTitle = musicResponse.MusicAlbum?.Title;
             AlbumPublicId = musicResponse.MusicAlbum?.PublicId;
-            HasMusicAlbum = AlbumPublicId is not null;
+            ApplyDetailsTabs(_detailsTabs.ResolveAlbum(AlbumPublicId is not null));
             LableTitle = musicResponse.MusicLabel?.Title;
             LablePublicId = musicResponse.MusicLabel?.PublicId;
             
@@ -1747,10 +1740,7 @@ public partial class MusicPageViewModel : MainViewModel
 
             if (musicResponse.MusicCover is { } cover)
                 _ = GetMusicCoverFileAsync(musicPublicId, cover.MediaPublicId, cancellationToken);
-            // An explicit activity/comment destination or a tab selected while metadata
-            // was loading takes precedence over the initial default tab.
-            if (_detailsSection == DetailsSection.None)
-                _ = SelectTrackDetailsSectionAsync(HasMusicAlbum && !preferArtistTracks ? "album" : "artists");
+            if (RelatedLoad is { HasFailed: false }) _ = LoadSelectedRelatedTracksAsync(default);
             await UpdateNowPlayingMetadataAsync();
             return IsCurrentMusicLoad(musicPublicId, cancellationToken);
         }

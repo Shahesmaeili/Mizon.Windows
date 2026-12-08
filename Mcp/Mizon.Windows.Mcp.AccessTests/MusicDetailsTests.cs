@@ -31,11 +31,34 @@ internal static partial class Program
             "Directional focus is free to leave the chart at either end");
     }
 
+    private static void TrackTabsKeepLayoutUntilAlbumIsKnown()
+    {
+        var artistTab = new TrackDetailsTabState(DetailsSection.Artists, AlbumVisible: true, AlbumAvailable: true);
+        var pending = artistTab.BeginTrack(retainRelatedTab: true);
+        Assert(pending is { Selection: DetailsSection.Artists, AlbumVisible: true, AlbumAvailable: false },
+            "Switching songs from the artist rail retains selection and album space during metadata loading");
+        Assert(pending.BeginTrack(retainRelatedTab: true) == pending && pending.ResolveAlbum(available: true) == artistTab,
+            "Rapid switches and another album track keep the selector geometry");
+        Assert(pending.ResolveAlbum(available: false) is { Selection: DetailsSection.Artists, AlbumVisible: false, AlbumAvailable: false },
+            "An absent album hides its tab only once the destination has resolved");
+        Assert((pending with { Selection = DetailsSection.Comments }).ResolveAlbum(available: true).Selection == DetailsSection.Comments,
+            "A later comments selection stays selected when the metadata completes");
+
+        var albumTab = artistTab with { Selection = DetailsSection.Album };
+        Assert(albumTab.BeginTrack(retainRelatedTab: true).ResolveAlbum(available: true) == albumTab &&
+            albumTab.BeginTrack(retainRelatedTab: true).ResolveAlbum(available: false).Selection == DetailsSection.Artists,
+            "An album selection falls back to artists only when it is unavailable on the destination");
+        Assert(artistTab.BeginTrack(retainRelatedTab: false) == default &&
+            default(TrackDetailsTabState).ResolveAlbum(available: true).Selection == DetailsSection.Album,
+            "Entering a new details page still starts from that track's default selection");
+    }
+
     private static async Task MusicDetailsScopesAndLifetime()
     {
         WaveformTimestampRoundTrip();
         CoverPreviewEndpoints();
         ViewChartBucketSelection();
+        TrackTabsKeepLayoutUntilAlbumIsKnown();
         await IndependentInsightReadsAsync();
         await TrackStoryActionHonorsCancellationAsync();
         await RelatedTrackStateFollowsSelectionAsync();
