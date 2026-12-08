@@ -10,7 +10,7 @@
     xmlns:usercontrols="using:Mizon.Windows.UserControls"
     xmlns:themes="using:Mizon.Windows.Themes"
     NavigationCacheMode="Enabled"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:icon="using:FluentIcons.WinUI" xmlns:media="using:CommunityToolkit.WinUI.Media" xmlns:datatemplateselectors="using:Mizon.Windows.Pages.DataTemplateSelectors" xmlns:lottie="using:CommunityToolkit.WinUI.Lottie" xmlns:viewmodels="using:Mizon.Windows.ViewModels" d:DataContext="{d:DesignInstance Type=viewmodels:HomePageViewModel}"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:icon="using:FluentIcons.WinUI" xmlns:datatemplateselectors="using:Mizon.Windows.Pages.DataTemplateSelectors" xmlns:viewmodels="using:Mizon.Windows.ViewModels" d:DataContext="{d:DesignInstance Type=viewmodels:HomePageViewModel}"
     mc:Ignorable="d">
 
     <Page.Resources>
