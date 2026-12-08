@@ -36,6 +36,7 @@ internal static partial class Program
             await PresenceScopesAndState();
             await PresenceLifetimeAndRestoration();
             await NearbyDevicesConsentAndState();
+            await ExplorerMenuConsentAndLifecycle();
             await PersonProfileScopesAndLifetime();
             await MusicDetailsScopesAndLifetime();
             await MusicDiscussionScopesAndLifetime();
@@ -207,6 +208,9 @@ internal static partial class Program
         public SyntheticPresence PresenceBackend { get; } = new();
         public McpPresenceService Presence { get; }
         public Func<NearbyDiscoveryState> ReadNearby { get; set; } = () => NearbyDiscoveryState.Empty(NearbyDiscoveryStatus.Off);
+        public Func<ExplorerMenuSnapshot?> ReadExplorerMenu { get; set; } = static () => null;
+        public Func<AppActivationRequest, CancellationToken, Task<AppNavigationOutcome>> OpenExplorerMenu { get; set; } =
+            static (_, _) => Task.FromResult(new AppNavigationOutcome(false, "unavailable", ""));
         public SyntheticWindow WindowBackend { get; } = new();
         public McpWindowPresentationService Window { get; }
         public SyntheticVpnPage VpnPage { get; } = new();
@@ -235,7 +239,8 @@ internal static partial class Program
         public static async Task<Host> StartAsync(string path)
         {
             var host = new Host(path);
-            await host.Ui(() => host.Service.Start(host._ui, host.Auth, host.Appearance, host.Navigation, host.Taskbar, host.MusicHome, host.Presence, host.Window, host.Vpn, host.PersonProfile, host.MusicDetails, new McpNearbyDevicesService(() => host.ReadNearby(), static () => new(true, 262144, 524288))));
+            await host.Ui(() => host.Service.Start(host._ui, host.Auth, host.Appearance, host.Navigation, host.Taskbar, host.MusicHome, host.Presence, host.Window, host.Vpn, host.PersonProfile, host.MusicDetails, new McpNearbyDevicesService(() => host.ReadNearby(), static () => new(true, 262144, 524288)),
+                explorerMenu: new McpExplorerMenuService(() => host.ReadExplorerMenu(), (request, token) => host.OpenExplorerMenu(request, token))));
             return host;
         }
         public McpConnectionItemViewModel Item(string id) => Service.Connections.Single(item => item.Id == id);
@@ -245,7 +250,7 @@ internal static partial class Program
             bool windowRead = false, bool windowControl = false, bool vpnRead = false, bool vpnControl = false,
             bool personRead = false, bool personControl = false, bool detailsRead = false, bool detailsControl = false,
             bool discussionRead = false, bool discussionControl = false, bool nearbyRead = false, bool headsetControl = false,
-            bool spatialAudioControl = false) => Ui(async () =>
+            bool spatialAudioControl = false, bool explorerMenu = false) => Ui(async () =>
         {
             var item = Item(id); item.AllowRead = read; item.AllowControl = control; item.AllowSubmit = submit;
             item.AllowAppearanceRead = appearanceRead; item.AllowAppearanceControl = appearanceControl;
@@ -254,6 +259,7 @@ internal static partial class Program
             item.AllowMusicHomeRead = musicRead; item.AllowMusicHomeControl = musicControl; item.AllowMusicHomeSubmit = musicSubmit;
             item.AllowPresenceRead = presenceRead;
             item.AllowNearbyDevicesRead = nearbyRead;
+            item.AllowExplorerMenu = explorerMenu;
             item.AllowHeadsetControl = headsetControl;
             item.AllowSpatialAudioControl = spatialAudioControl;
             item.AllowWindowRead = windowRead; item.AllowWindowControl = windowControl;

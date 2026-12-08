@@ -153,4 +153,6 @@
   <data name="PermissionSpatialAudioControl" xml:space="preserve"><value>کنترل پخش با ردیابی سر</value></data>
   <data name="PermissionSpatialAudioControlHint" xml:space="preserve"><value>صدای ۳۶۰ هدفون سازگارِ انتخاب‌شده را در منوی باز دستگاه پخش روشن یا خاموش کند.</value></data>
   <data name="ChangeHeadsetSpatialAudio" xml:space="preserve"><value>در حال تغییر پخش با ردیابی سر</value></data>
+  <data name="PermissionExplorerMenu" xml:space="preserve"><value>منوی کلیک راست ویندوز</value></data>
+  <data name="PermissionExplorerMenuHint" xml:space="preserve"><value>خواندن منوی میزون و باز کردن یکی از مقصدهای موجود در فهرست.</value></data>
 </root>

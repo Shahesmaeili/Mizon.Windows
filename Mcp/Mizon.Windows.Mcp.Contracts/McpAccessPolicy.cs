@@ -21,6 +21,7 @@ public sealed class McpAccessPolicy
     public bool AllowPresenceRead { get; private set; }
     public bool AllowNearbyDevicesRead { get; private set; }
     public bool AllowDeviceSessionsRead { get; private set; }
+    public bool AllowExplorerMenu { get; private set; }
     public bool AllowHeadsetControl { get; private set; }
     public bool AllowSpatialAudioControl { get; private set; }
     public bool AllowWindowRead { get; private set; }
@@ -42,7 +43,7 @@ public sealed class McpAccessPolicy
         bool personProfileRead = false, bool personProfileControl = false,
         bool musicDetailsRead = false, bool musicDetailsControl = false,
         bool musicDiscussionRead = false, bool musicDiscussionControl = false, bool nearbyDevicesRead = false,
-        bool deviceSessionsRead = false, bool headsetControl = false, bool spatialAudioControl = false)
+        bool deviceSessionsRead = false, bool headsetControl = false, bool spatialAudioControl = false, bool explorerMenu = false)
     {
         if (Status == "disconnected") return;
         AllowRead = read;
@@ -60,6 +61,7 @@ public sealed class McpAccessPolicy
         AllowPresenceRead = presenceRead;
         AllowNearbyDevicesRead = nearbyDevicesRead;
         AllowDeviceSessionsRead = deviceSessionsRead;
+        AllowExplorerMenu = explorerMenu;
         AllowHeadsetControl = headsetControl;
         AllowSpatialAudioControl = spatialAudioControl;
         AllowWindowRead = windowRead;
@@ -96,6 +98,7 @@ public sealed class McpAccessPolicy
         "get_presence_state" => Status == "approved" && AllowPresenceRead,
         "get_nearby_devices" => Status == "approved" && AllowNearbyDevicesRead,
         "get_device_sessions" => Status == "approved" && AllowDeviceSessionsRead,
+        "get_explorer_menu" or "open_explorer_menu_item" => Status == "approved" && AllowExplorerMenu,
         "set_headset_noise_cancellation" => Status == "approved" && AllowHeadsetControl,
         "set_headset_spatial_audio" => Status == "approved" && AllowSpatialAudioControl,
         "get_music_details" => Status == "approved" && AllowMusicDetailsRead,
@@ -124,6 +127,7 @@ public sealed class McpAccessPolicy
         AllowMusicHomeRead = AllowMusicHomeControl = AllowMusicHomeSubmit = false;
         AllowPresenceRead = AllowNearbyDevicesRead = false;
         AllowDeviceSessionsRead = false;
+        AllowExplorerMenu = false;
         AllowHeadsetControl = false;
         AllowSpatialAudioControl = false;
         AllowWindowRead = AllowWindowControl = false;

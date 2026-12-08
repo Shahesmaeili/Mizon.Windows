@@ -1,5 +1,10 @@
 # MCP is part of feature development
 
+The separate Explorer menu consent grants mizon_get_explorer_menu and
+mizon_open_explorer_menu_item. The read uses the current account and language's
+local menu snapshot. Opening takes one listed key and calls declared in-app
+navigation. Authentication and navigation grants do not imply this permission.
+
 The user requires every new or changed user-facing Mizon feature/page to be
 accessible through narrowly scoped MCP read-state/actions and to receive meaningful
 MCP integration verification. This is a standing development requirement, not a

@@ -1,156 +1,88 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
-using System.Threading;
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Windows.Storage;
-using Mizon.API;
-using Mizon.API.Client.Operations.Clients;
+using System.Security.Cryptography;
+using System.Text;
+using Mizon.Windows.Services;
 
 namespace Mizon.Windows.ExplorerCommands;
 
 [GeneratedComClass]
 public sealed partial class MizonExplorerCommand : IExplorerCommand
 {
-    public int GetTitle(IntPtr _, out IntPtr title)
-        => Copy($"Mizon · {ExplorerCommandCurrentUser.GetFullName()}", out title);
-    public int GetIcon(IntPtr _, out IntPtr icon) => Copy("shell32.dll,-16769", out icon);
-    public int GetToolTip(IntPtr _, out IntPtr tooltip) { tooltip = IntPtr.Zero; return unchecked((int)0x80004001); }
-    public int GetCanonicalName(out Guid canonicalName) { canonicalName = Guid.Empty; return 0; }
-    public int GetState(IntPtr _, bool __, out ExplorerCommandState state) { state = ExplorerCommandState.Enabled; return 0; }
-    public int Invoke(IntPtr _, IntPtr __) => 0;
+    public int GetTitle(nint items, out nint title) => ExplorerCommandText.Copy("Mizon", out title);
+    public int GetIcon(nint items, out nint icon) => ExplorerCommandText.Copy(
+        $"{Path.GetFullPath(Path.Combine(ExplorerCommandExports.ModuleDirectory, "..", "Assets", "Mizon.ico"))},0", out icon);
+    public int GetToolTip(nint items, out nint tip) { tip = 0; return unchecked((int)0x80004001); }
+    public int GetCanonicalName(out Guid name) { name = ExplorerCommandExports.MenuClassId; return 0; }
+
+    public int GetState(nint items, bool okToBeSlow, out ExplorerCommandState state)
+    {
+        state = ExplorerMenuStore.Read()?.Items is { Length: > 0 } ? ExplorerCommandState.Enabled : ExplorerCommandState.Hidden;
+        return 0;
+    }
+
+    public int Invoke(nint items, nint bindContext) => 0;
+
     public int GetFlags(out ExplorerCommandFlags flags) { flags = ExplorerCommandFlags.HasSubCommands; return 0; }
-    public int EnumSubCommands(out IEnumExplorerCommand commands) { commands = new MizonCommandEnumerator(); return 0; }
-    private static int Copy(string value, out IntPtr result) { result = Marshal.StringToCoTaskMemUni(value); return 0; }
 
-}
-
-/// <summary>
-/// Command shown only when the user right-clicks an empty area of the desktop.
-/// It intentionally has no subcommands, so Explorer invokes it immediately.
-/// </summary>
-[GeneratedComClass]
-public sealed partial class SiloDesktopExplorerCommand : IExplorerCommand
-{
-    public int GetTitle(IntPtr _, out IntPtr title) => Copy("پخش سریال Silo", out title);
-    public int GetIcon(IntPtr _, out IntPtr icon)
+    public int EnumSubCommands(out IEnumExplorerCommand commands)
     {
-        return Copy($"{Path.Combine(ExplorerCommandExports.ModuleDirectory, "Silo.ico")},0", out icon);
-    }
-    public int GetToolTip(IntPtr _, out IntPtr tooltip) => Copy("پخش سریال Silo با Mizon", out tooltip);
-    public int GetCanonicalName(out Guid canonicalName) { canonicalName = new Guid("C1B40E19-79ED-4A8A-A099-9F7B4A5DD7E3"); return 0; }
-    public int GetState(IntPtr _, bool __, out ExplorerCommandState state) { state = ExplorerCommandState.Enabled; return 0; }
-    public int Invoke(IntPtr _, IntPtr __)
-    {
-        Process.Start(new ProcessStartInfo("mizon://play?series=silo") { UseShellExecute = true });
+        var snapshot = ExplorerMenuStore.Read();
+        IExplorerCommand[] entries = snapshot is null ? [] : Array.ConvertAll(snapshot.Items,
+            entry => (IExplorerCommand)new ExplorerMenuItemCommand(snapshot.Session, entry));
+        commands = new MizonCommandEnumerator(entries);
         return 0;
     }
-    public int GetFlags(out ExplorerCommandFlags flags) { flags = ExplorerCommandFlags.Default; return 0; }
-    public int EnumSubCommands(out IEnumExplorerCommand commands) { commands = null!; return unchecked((int)0x80004001); }
-
-    private static int Copy(string value, out IntPtr result) { result = Marshal.StringToCoTaskMemUni(value); return 0; }
 }
 
 [GeneratedComClass]
-public sealed partial class MizonSendCommand : IExplorerCommand
+internal sealed partial class ExplorerMenuItemCommand(string session, ExplorerMenuEntry entry) : IExplorerCommand
 {
-    internal MizonSendCommand(bool link) => _link = link;
-
-    private readonly bool _link;
-
-    public int GetTitle(nint _, out nint title)
-        => Copy(_link ? "ارسال لینک با Mizon" : ExplorerCommandCurrentUser.GetFullName(), out title);
-    public int GetIcon(nint _, out nint icon) => Copy(_link ? "shell32.dll,-16763" : "shell32.dll,-16715", out icon);
-    public int GetToolTip(nint _, out nint tooltip) { tooltip = 0; return unchecked((int)0x80004001); }
-    public int GetCanonicalName(out Guid name) { name = Guid.Empty; return 0; }
-    public int GetState(nint _, bool __, out ExplorerCommandState state) { state = ExplorerCommandState.Enabled; return 0; }
-    public int Invoke(nint _, nint __)
+    public int GetTitle(nint items, out nint title) => ExplorerCommandText.Copy(entry.Title, out title);
+    public int GetIcon(nint items, out nint icon) => ExplorerCommandText.Copy(
+        $"{Path.Combine(ExplorerCommandExports.ModuleDirectory, ExplorerMenuSnapshot.LogoFile(entry.Logo)!)},0", out icon);
+    public int GetToolTip(nint items, out nint tip) => ExplorerCommandText.Copy(entry.Title, out tip);
+    public int GetCanonicalName(out Guid name)
     {
-        Process.Start(new ProcessStartInfo(_link ? "mizon://send?mode=link" : "mizon://send?mode=file") { UseShellExecute = true });
+        name = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes("Mizon.ExplorerMenu/" + entry.Key)).AsSpan(0, 16));
         return 0;
     }
-    public int GetFlags(out ExplorerCommandFlags flags) { flags = ExplorerCommandFlags.Default; return 0; }
-    public int EnumSubCommands(out IEnumExplorerCommand commands) { commands = null!; return unchecked((int)0x80004001); }
-    private static int Copy(string value, out nint result) { result = Marshal.StringToCoTaskMemUni(value); return 0; }
-}
+    public int GetState(nint items, bool okToBeSlow, out ExplorerCommandState state) { state = ExplorerCommandState.Enabled; return 0; }
 
-internal static class ExplorerCommandCurrentUser
-{
-    private const string JwtTokenKey = "JwtToken";
-    private const string DefaultTitle = "ارسال با Mizon";
-    private static readonly object SyncRoot = new();
-    private static readonly HttpClient HttpClient = new();
-    private static readonly MemoryCache MemoryCache = new(new MemoryCacheOptions());
-
-    private static string? _fullName;
-    private static DateTimeOffset _cacheExpiresAt;
-
-    public static string GetFullName()
+    public int Invoke(nint items, nint bindContext)
     {
-        lock (SyncRoot)
-        {
-            if (!string.IsNullOrWhiteSpace(_fullName) && DateTimeOffset.UtcNow < _cacheExpiresAt)
-                return _fullName;
-
-            var token = GetJwtToken();
-            if (string.IsNullOrWhiteSpace(token))
-                return DefaultTitle;
-
-            try
-            {
-                using var api = new MizonApi(HttpClient, MemoryCache, ownsHttpClient: false,
-                    global::Mizon.Windows.Services.AppLanguagePreference.ReadShared);
-                api.SetToken(token);
-
-                var response = api.SendRequestAsync(new MeOperation(new()), CancellationToken.None)
-                    .AsTask()
-                    .GetAwaiter()
-                    .GetResult();
-
-                if (!response.IsSuccess || response.Content is null)
-                    return DefaultTitle;
-
-                var fullName = $"{response.Content.FirstName} {response.Content.LastName}".Trim();
-                if (string.IsNullOrWhiteSpace(fullName))
-                    fullName = response.Content.Username;
-
-                if (string.IsNullOrWhiteSpace(fullName))
-                    return DefaultTitle;
-
-                _fullName = fullName;
-                _cacheExpiresAt = DateTimeOffset.UtcNow.AddSeconds(30);
-                return _fullName;
-            }
-            catch
-            {
-                return DefaultTitle;
-            }
-        }
-    }
-
-    private static string? GetJwtToken()
-    {
+        // A menu that Explorer kept open across sign-out or refresh cannot launch stale data.
+        var current = ExplorerMenuStore.Read();
+        if (current?.Session != session || current.Find(entry.Key) != entry) return 1;
         try
         {
-            var localSettings = ApplicationData.GetDefault().LocalSettings;
-            return localSettings.Values.TryGetValue(JwtTokenKey, out object? token)
-                ? token as string
-                : null;
+            using var process = Process.Start(new ProcessStartInfo(entry.Route) { UseShellExecute = true });
+            return 0;
         }
-        catch
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            return null;
+            return error.HResult;
         }
     }
+
+    public int GetFlags(out ExplorerCommandFlags flags) { flags = ExplorerCommandFlags.Default; return 0; }
+    public int EnumSubCommands(out IEnumExplorerCommand commands) { commands = null!; return unchecked((int)0x80004001); }
+}
+
+internal static class ExplorerCommandText
+{
+    internal static int Copy(string value, out nint result) { result = Marshal.StringToCoTaskMemUni(value); return 0; }
 }
 
 [GeneratedComClass]
 public sealed unsafe partial class MizonCommandEnumerator : IEnumExplorerCommand
 {
-    private readonly IExplorerCommand[] _commands = [new MizonSendCommand(link: false), new MizonSendCommand(link: true)];
+    private readonly IExplorerCommand[] _commands;
+
+    internal MizonCommandEnumerator(IExplorerCommand[] commands) => _commands = commands;
     private uint _position;
 
     public int Next(uint count, nint* commands, uint* fetched)
@@ -179,7 +111,7 @@ public sealed unsafe partial class MizonCommandEnumerator : IEnumExplorerCommand
 
     public int Clone(out IEnumExplorerCommand enumerator)
     {
-        enumerator = new MizonCommandEnumerator { _position = _position };
+        enumerator = new MizonCommandEnumerator(_commands) { _position = _position };
         return 0;
     }
 }
@@ -206,5 +138,5 @@ public unsafe partial interface IEnumExplorerCommand
     [PreserveSig] int Clone(out IEnumExplorerCommand enumerator);
 }
 
-public enum ExplorerCommandState : uint { Enabled = 0, Hidden = 1 }
+public enum ExplorerCommandState : uint { Enabled = 0, Hidden = 2 }
 [Flags] public enum ExplorerCommandFlags : uint { Default = 0, HasSubCommands = 1 }

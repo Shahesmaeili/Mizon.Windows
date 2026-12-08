@@ -100,7 +100,7 @@
 		</PropertyGroup>
 		<Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj&quot; -c $(Configuration) -r $(MizonCompanionRid) -p:Platform=$(MizonCompanionPlatform) -o &quot;$(_ExplorerCommandsOutputDirectory).&quot; --nologo" />
 		<ItemGroup>
-			<_ExplorerCommandsPayload Include="$(_ExplorerCommandsOutputDirectory)Mizon.Windows.ExplorerCommands.comhost.dll;$(_ExplorerCommandsOutputDirectory)Silo.ico" />
+			<_ExplorerCommandsPayload Include="$(_ExplorerCommandsOutputDirectory)Mizon.Windows.ExplorerCommands.comhost.dll;$(_ExplorerCommandsOutputDirectory)Music.ico;$(_ExplorerCommandsOutputDirectory)Playlists.ico" />
 			<Content Include="@(_ExplorerCommandsPayload)">
 				<Link>ExplorerCommands\%(_ExplorerCommandsPayload.Filename)%(_ExplorerCommandsPayload.Extension)</Link>
 				<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -128,7 +128,7 @@
 		<UpToDateCheckInput Include="Mcp\**\*.cs;Mcp\**\*.csproj" Exclude="Mcp\**\bin\**;Mcp\**\obj\**" />
 		<AdditionalReRegisterAppIfChangedTargetPaths Include="Mcp\Payload\Mizon.Windows.Mcp.exe;Mcp\Payload\Mizon.Windows.Mcp.dll" />
 		<ProjectReference Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=$(MizonCompanionPlatform)" />
-		<UpToDateCheckInput Include="ExplorerCommands\**\*.cs;ExplorerCommands\Assets\**\*;ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj" Exclude="ExplorerCommands\bin\**;ExplorerCommands\obj\**" />
+		<UpToDateCheckInput Include="ExplorerCommands\**\*.cs;ExplorerCommands\Assets\**\*;ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj;Services\ExplorerMenuSnapshot.cs;Services\ExplorerMenuStore.cs;Services\AppActivationRoute.cs;Services\AppDeepLinkCatalog.cs;Services\AppLanguagePreference.cs" Exclude="ExplorerCommands\bin\**;ExplorerCommands\obj\**" />
 		<AdditionalReRegisterAppIfChangedTargetPaths Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.comhost.dll" />
 		<ProjectReference Include="Taskbar\Mizon.Windows.Taskbar\Mizon.Windows.Taskbar.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=$(MizonCompanionPlatform)" AdditionalProperties="ShouldBeValidatedAsExecutableReference=false;RuntimeIdentifier=$(MizonCompanionRid)" />
 		<UpToDateCheckInput Include="Taskbar\Mizon.Windows.Taskbar\**\*.cs;Taskbar\Mizon.Windows.Taskbar\**\*.xaml;Taskbar\Mizon.Windows.Taskbar\*.csproj;Taskbar\Mizon.Windows.Taskbar\*.manifest" Exclude="Taskbar\Mizon.Windows.Taskbar\bin\**;Taskbar\Mizon.Windows.Taskbar\obj\**" />

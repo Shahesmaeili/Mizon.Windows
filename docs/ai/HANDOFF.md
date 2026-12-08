@@ -1,5 +1,18 @@
 # Windows handoff
 
+## Server-driven Windows right-click menu
+
+The File Explorer command and the background both expose one Mizon submenu
+with ordered, localized entries from GET /Clients/WindowsExplorerMenu. The
+old static Silo command and artwork are removed. Explorer reads a generated,
+session- and language-bound LocalSettings snapshot. WinUI refreshes it upon
+validated sign-in, language changes and every two minutes while signed in.
+A matching snapshot can be used offline for up to 24 hours. An empty,
+unavailable or expired list hides the command. Server logo identifiers
+select packaged icons and server routes must resolve to declared, read-only
+Mizon page destinations. The Explorer menu MCP permission is independent
+of generic navigation and uses the same snapshot and route validation.
+
 ## Native ARM64 — 2026-12-08
 
 The Windows app, taskbar profile host, taskbar preview DLL/host, MCP companion
