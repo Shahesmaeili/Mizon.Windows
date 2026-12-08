@@ -155,6 +155,11 @@ record any untested runtime, visual, hardware or AOT cases.
   fallback and broad warning suppression. IsAotCompatible is not proof of a full
   native application publish; EF query precompilation remains separately constrained.
   .NET 10 is retained only as a measured comparison baseline, not a production target.
+- Support native ARM64 alongside x64 across the Windows app, backend, SDK,
+  database libraries and shipped tools. Keep managed dependencies portable
+  and check the matching runtime assets, native DLLs and external drivers.
+  Record cross-build and hardware results separately. An ARM64 .NET runtime
+  and a NativeAOT publish are distinct targets.
 - Reuse the existing download/cache and playback ownership services. Do not create
   duplicate audio players, transport sessions or uncontrolled background loops.
 - Preserve accepted designs/animations and functionality unless the task changes them.

@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+	<Import Project="Build/MizonArchitecture.props" />
 	<PropertyGroup>
 		<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
 		<ApplicationIcon>Assets\AppIcon\Mizon.ico</ApplicationIcon>
@@ -41,11 +42,15 @@
 
 	<!-- The stdio host is independent from WinUI; only the app can grant its access. -->
 	<Target Name="BuildMcpCompanion" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
-		<MSBuild Projects="Mcp\Mizon.Windows.Mcp\Mizon.Windows.Mcp.csproj" Targets="Build;GetTargetPath" Properties="Configuration=$(Configuration);Platform=x64;RuntimeIdentifier=win-x64" RemoveProperties="AppxPackage;AppxPackageDir;UapAppxPackageBuildMode;GenerateAppxPackageOnBuild;AppxPackageSigningEnabled;PublishAot;PublishTrimmed;PublishReadyToRun">
+		<PropertyGroup>
+			<_McpOutputDirectory Condition="'$(PublishAot)' == 'true' Or '$(MizonCompanionPlatform)' == 'ARM64'">$(MSBuildProjectDirectory)\obj\CompanionPayload\$(Configuration)\$(MizonCompanionRid)\Mcp\</_McpOutputDirectory>
+		</PropertyGroup>
+		<Exec Condition="'$(_McpOutputDirectory)' != ''" Command="dotnet publish &quot;$(MSBuildProjectDirectory)\Mcp\Mizon.Windows.Mcp\Mizon.Windows.Mcp.csproj&quot; -c $(Configuration) -r $(MizonCompanionRid) -p:Platform=$(MizonCompanionPlatform) -p:PublishAot=true -o &quot;$(_McpOutputDirectory).&quot; --nologo" />
+		<MSBuild Condition="'$(_McpOutputDirectory)' == ''" Projects="Mcp\Mizon.Windows.Mcp\Mizon.Windows.Mcp.csproj" Targets="Build;GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(MizonCompanionPlatform);RuntimeIdentifier=$(MizonCompanionRid)" RemoveProperties="AppxPackage;AppxPackageDir;UapAppxPackageBuildMode;GenerateAppxPackageOnBuild;AppxPackageSigningEnabled;PublishAot;PublishTrimmed;PublishReadyToRun">
 			<Output TaskParameter="TargetOutputs" ItemName="_McpBuildOutput" />
 		</MSBuild>
 		<PropertyGroup>
-			<_McpOutputDirectory>@(_McpBuildOutput-&gt;'%(RootDir)%(Directory)'-&gt;Distinct())</_McpOutputDirectory>
+			<_McpOutputDirectory Condition="'$(_McpOutputDirectory)' == ''">@(_McpBuildOutput-&gt;'%(RootDir)%(Directory)'-&gt;Distinct())</_McpOutputDirectory>
 		</PropertyGroup>
 		<ItemGroup>
 			<_McpPayload Include="$(_McpOutputDirectory)**\*" Exclude="$(_McpOutputDirectory)**\*.pdb" />
@@ -59,11 +64,15 @@
 	<!-- Independent taskbar host: include its complete build payload in MSIX, but
 	     run a versioned user-local copy so it can survive app shutdown/rebuilds. -->
 	<Target Name="BuildTaskbarProfileCompanion" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
-		<MSBuild Projects="Taskbar\Mizon.Windows.Taskbar\Mizon.Windows.Taskbar.csproj" Targets="Build;GetTargetPath" Properties="Configuration=$(Configuration);Platform=x64;RuntimeIdentifier=win-x64" RemoveProperties="AppxPackage;AppxPackageDir;UapAppxPackageBuildMode;GenerateAppxPackageOnBuild;AppxPackageSigningEnabled;PublishAot;PublishTrimmed">
+		<PropertyGroup>
+			<_TaskbarProfileOutputDirectory Condition="'$(PublishAot)' == 'true' Or '$(MizonCompanionPlatform)' == 'ARM64'">$(MSBuildProjectDirectory)\obj\CompanionPayload\$(Configuration)\$(MizonCompanionRid)\Taskbar\</_TaskbarProfileOutputDirectory>
+		</PropertyGroup>
+		<Exec Condition="'$(_TaskbarProfileOutputDirectory)' != ''" Command="dotnet publish &quot;$(MSBuildProjectDirectory)\Taskbar\Mizon.Windows.Taskbar\Mizon.Windows.Taskbar.csproj&quot; -c $(Configuration) -r $(MizonCompanionRid) -p:Platform=$(MizonCompanionPlatform) -p:PublishAot=true -o &quot;$(_TaskbarProfileOutputDirectory).&quot; --nologo" />
+		<MSBuild Condition="'$(_TaskbarProfileOutputDirectory)' == ''" Projects="Taskbar\Mizon.Windows.Taskbar\Mizon.Windows.Taskbar.csproj" Targets="Build;GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(MizonCompanionPlatform);RuntimeIdentifier=$(MizonCompanionRid)" RemoveProperties="AppxPackage;AppxPackageDir;UapAppxPackageBuildMode;GenerateAppxPackageOnBuild;AppxPackageSigningEnabled;PublishAot;PublishTrimmed">
 			<Output TaskParameter="TargetOutputs" ItemName="_TaskbarProfileBuildOutput" />
 		</MSBuild>
 		<PropertyGroup>
-			<_TaskbarProfileOutputDirectory>@(_TaskbarProfileBuildOutput-&gt;'%(RootDir)%(Directory)'-&gt;Distinct())</_TaskbarProfileOutputDirectory>
+			<_TaskbarProfileOutputDirectory Condition="'$(_TaskbarProfileOutputDirectory)' == ''">@(_TaskbarProfileBuildOutput-&gt;'%(RootDir)%(Directory)'-&gt;Distinct())</_TaskbarProfileOutputDirectory>
 		</PropertyGroup>
 		<ItemGroup>
 			<_TaskbarProfilePayload Include="$(_TaskbarProfileOutputDirectory)**\*" />
@@ -86,14 +95,12 @@
 	<!-- Collect the COM server payload after it is built, before MSBuild assigns
 	     package paths. Never edit AppX/AppxManifest.xml after the SDK generates it. -->
 	<Target Name="BuildExplorerCommands" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
-		<MSBuild Projects="ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj" Targets="Build;GetTargetPath" Properties="Configuration=$(Configuration);Platform=x64">
-			<Output TaskParameter="TargetOutputs" ItemName="_ExplorerCommandsBuildOutput" />
-		</MSBuild>
 		<PropertyGroup>
-			<_ExplorerCommandsOutputDirectory>@(_ExplorerCommandsBuildOutput-&gt;'%(RootDir)%(Directory)'-&gt;Distinct())</_ExplorerCommandsOutputDirectory>
+			<_ExplorerCommandsOutputDirectory>$(MSBuildProjectDirectory)\obj\CompanionPayload\$(Configuration)\$(MizonCompanionRid)\ExplorerCommands\</_ExplorerCommandsOutputDirectory>
 		</PropertyGroup>
+		<Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj&quot; -c $(Configuration) -r $(MizonCompanionRid) -p:Platform=$(MizonCompanionPlatform) -o &quot;$(_ExplorerCommandsOutputDirectory).&quot; --nologo" />
 		<ItemGroup>
-			<_ExplorerCommandsPayload Include="$(_ExplorerCommandsOutputDirectory)*.*" />
+			<_ExplorerCommandsPayload Include="$(_ExplorerCommandsOutputDirectory)Mizon.Windows.ExplorerCommands.comhost.dll;$(_ExplorerCommandsOutputDirectory)Silo.ico" />
 			<Content Include="@(_ExplorerCommandsPayload)">
 				<Link>ExplorerCommands\%(_ExplorerCommandsPayload.Filename)%(_ExplorerCommandsPayload.Extension)</Link>
 				<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -101,20 +108,31 @@
 		</ItemGroup>
 	</Target>
 
-	<Target Name="ReleaseMizonExplorerCommandHost" BeforeTargets="BuildExplorerCommands" Condition="'$(DesignTimeBuild)' != 'true'">
+	<!-- Native publish outputs already include the app, native dependencies and symbols.
+	     Managed build outputs duplicate the IL payload and collide with the native PDB. -->
+	<Target Name="UseNativeAotPackageOutputs" BeforeTargets="GetPackagingOutputs"
+	        Condition="'$(PublishAot)' == 'true' And '$(IncludePublishItemsOutputGroup)' == 'true'">
+		<PropertyGroup>
+			<IncludeBuiltProjectOutputGroup>false</IncludeBuiltProjectOutputGroup>
+			<IncludeCopyLocalFilesOutputGroup>false</IncludeCopyLocalFilesOutputGroup>
+			<IncludeDebugSymbolsProjectOutputGroup>false</IncludeDebugSymbolsProjectOutputGroup>
+		</PropertyGroup>
+	</Target>
+
+	<Target Name="ReleaseMizonExplorerCommandHost" BeforeTargets="BuildExplorerCommands" Condition="'$(DesignTimeBuild)' != 'true' And '$(MizonCompanionRid)' == '$(NETCoreSdkPortableRuntimeIdentifier)' And '$(SkipMizonExplorerHostRelease)' != 'true'">
 		<Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\StopExplorerCommandHost.ps1&quot;" />
 	</Target>
 
 	<ItemGroup>
 		<!-- Visual Studio must build the COM server before the packaged app. -->
 		<ProjectReference Include="Mcp\Mizon.Windows.Mcp.Contracts\Mizon.Windows.Mcp.Contracts.csproj" />
-		<ProjectReference Include="Mcp\Mizon.Windows.Mcp\Mizon.Windows.Mcp.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=x64" AdditionalProperties="ShouldBeValidatedAsExecutableReference=false;RuntimeIdentifier=win-x64" />
+		<ProjectReference Include="Mcp\Mizon.Windows.Mcp\Mizon.Windows.Mcp.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=$(MizonCompanionPlatform)" AdditionalProperties="ShouldBeValidatedAsExecutableReference=false;RuntimeIdentifier=$(MizonCompanionRid)" />
 		<UpToDateCheckInput Include="Mcp\**\*.cs;Mcp\**\*.csproj" Exclude="Mcp\**\bin\**;Mcp\**\obj\**" />
 		<AdditionalReRegisterAppIfChangedTargetPaths Include="Mcp\Payload\Mizon.Windows.Mcp.exe;Mcp\Payload\Mizon.Windows.Mcp.dll" />
-		<ProjectReference Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj" ReferenceOutputAssembly="false" Private="false" />
+		<ProjectReference Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=$(MizonCompanionPlatform)" />
 		<UpToDateCheckInput Include="ExplorerCommands\**\*.cs;ExplorerCommands\Assets\**\*;ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj" Exclude="ExplorerCommands\bin\**;ExplorerCommands\obj\**" />
-		<AdditionalReRegisterAppIfChangedTargetPaths Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.dll;ExplorerCommands\Mizon.Windows.ExplorerCommands.comhost.dll" />
-		<ProjectReference Include="Taskbar\Mizon.Windows.Taskbar\Mizon.Windows.Taskbar.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=x64" AdditionalProperties="ShouldBeValidatedAsExecutableReference=false" />
+		<AdditionalReRegisterAppIfChangedTargetPaths Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.comhost.dll" />
+		<ProjectReference Include="Taskbar\Mizon.Windows.Taskbar\Mizon.Windows.Taskbar.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=$(MizonCompanionPlatform)" AdditionalProperties="ShouldBeValidatedAsExecutableReference=false;RuntimeIdentifier=$(MizonCompanionRid)" />
 		<UpToDateCheckInput Include="Taskbar\Mizon.Windows.Taskbar\**\*.cs;Taskbar\Mizon.Windows.Taskbar\**\*.xaml;Taskbar\Mizon.Windows.Taskbar\*.csproj;Taskbar\Mizon.Windows.Taskbar\*.manifest" Exclude="Taskbar\Mizon.Windows.Taskbar\bin\**;Taskbar\Mizon.Windows.Taskbar\obj\**" />
 		<AdditionalReRegisterAppIfChangedTargetPaths Include="Taskbar\Payload\Mizon.Windows.Taskbar.exe;Taskbar\Payload\Mizon.Windows.Taskbar.dll" />
 	</ItemGroup>
@@ -333,7 +351,7 @@
 	<!-- Publish Properties -->
 	<PropertyGroup>
 		<PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-		<PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
+		<PublishReadyToRun Condition="'$(Configuration)' != 'Debug' And '$(PublishAot)' != 'true'">True</PublishReadyToRun>
 		<PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
 		<PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>

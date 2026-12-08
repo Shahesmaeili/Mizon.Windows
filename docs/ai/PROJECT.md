@@ -45,14 +45,12 @@ has been implemented; opening Windows settings is not a tunnel connection.
 - `global.json` selects .NET SDK 11.0.100 with patch-only roll-forward. All companion
   and verification projects target .NET 11; the OS target/minimum versions are independent.
 - The project uses WinUI 3 and currently references experimental Windows App SDK packages plus preview language/SDK components. Read the project file for exact versions rather than silently upgrading them.
-- Use the existing `x64` development configuration. A mixed AnyCPU/x64 dependency graph has caused problems before; keep related project mappings consistent.
+- Use a matching `x64` or `ARM64` platform and RID throughout the Windows app and its companions. Keep both supported. Install the matching MSVC desktop tools and Windows SDK libraries for NativeAOT. An x64 host's linker and XAML compiler can produce ARM64 binaries when the ARM64 target tools and libraries are available.
+- Use `dotnet publish -c Release -r win-arm64 -p:Platform=ARM64` or the corresponding Visual Studio ARM64 publish profile. Use `win-x64` and `Platform=x64` for the x64 counterpart. Verify the generated package's `ProcessorArchitecture` and the machine type of the app, taskbar hosts, Explorer COM DLL and native dependencies.
+- For each new or updated NuGet package, inspect the restored `win-arm64` runtime graph and check separately for DLLs loaded through P/Invoke, COM or a vendor SDK. Tool binaries run on the build host; shipped libraries must match the target architecture. An ARM64 compile does not prove that a vendor driver, Windows extension or accessory works on ARM64 hardware.
 - `Program.cs` owns the custom entry point and single-instance activation. `App.xaml.cs` owns DI, startup, protocol/App Actions handling and shared service lifetime. `MainWindow` owns the window material, title bar and main navigation frame.
 - Debug compilation, package deployment and NativeAOT publication are different checks. Passing one does not establish the others.
-- ExplorerCommands uses the supported .NET TaskHost for the SDK's three COM-host
-  generation tasks when built inside full-framework Visual Studio MSBuild. This
-  avoids a reproduced SDK 11 `GenerateClsidMap` dependency-binding failure while
-  preserving COM hosting and the normal `dotnet build` path. Do not remove the
-  explicit SDK imports/overrides merely because incremental outputs already exist.
+- ExplorerCommands publishes a native COM DLL using source-generated .NET interop. Its package path, class IDs and shell extension registration remain stable across both architectures. Test class activation and command enumeration on each architecture when the interop changes.
 - The build also builds/packages the MCP host, taskbar profile companion and ExplorerCommands payload. Inspect custom targets before changing build ordering or resource merging. A build may stop the Mizon Explorer command host to release its binaries; do not replace this with an indiscriminate Explorer restart.
 - Package installation/registration, certificates and native shell integration have additional machine requirements. Build-only checks do not install or enable them.
 

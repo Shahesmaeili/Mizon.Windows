@@ -1,5 +1,20 @@
 # Windows handoff
 
+## Native ARM64 — 2026-12-08
+
+The Windows app, taskbar profile host, taskbar preview DLL/host, MCP companion
+and Explorer command DLL select the same platform. The Explorer command
+server uses source-generated COM with the existing CLSIDs and package path.
+The Palette provider selects the manifest architecture from its executable.
+The ARM64 NativeAOT publish and unsigned MSIX were cross-built on x64.
+Explorer class activation, command enumeration and icon lookup were exercised
+against the native x64 DLL. [Dependency evidence and outstanding hardware
+checks](tasks/2026-12-08-native-arm64.md).
+
+The Animations, Behaviors and Media Toolkit package references were removed.
+Lottie still renders the repeating mood animation and the tap effect in both
+the app header and the taskbar companion.
+
 ## Track details discovery rails
 
 Album and singer sections reuse the music home's discovery rail. Opening a

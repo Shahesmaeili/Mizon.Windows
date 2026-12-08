@@ -120,12 +120,26 @@ try {
         throw "Publish the .NET provider first. Missing executable: $sourceExecutable"
     }
 
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($sourceExecutable))
+    try {
+        $reader.BaseStream.Position = 60
+        $reader.BaseStream.Position = $reader.ReadInt32()
+        if ($reader.ReadUInt32() -ne 0x00004550) { throw 'The provider executable has an invalid PE header.' }
+        $architecture = switch ($reader.ReadUInt16()) {
+            0x8664 { 'x64' }
+            0xAA64 { 'arm64' }
+            default { throw 'Publish the Palette provider for x64 or ARM64.' }
+        }
+    }
+    finally { $reader.Dispose() }
+
     $clientManifest = [xml](Get-Content -LiteralPath (Join-Path $clientRoot 'Package.appxmanifest') -Raw)
     $publisher = [string]$clientManifest.Package.Identity.Publisher
     if ([string]::IsNullOrWhiteSpace($publisher)) { throw 'The main client package has no Publisher identity.' }
     $manifest = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AppxManifest.xml') -Raw)
     if ($manifest.Package.Identity.Name -ne $packageName) { throw 'Unexpected provider package identity in the manifest template.' }
     $version = Get-NextPackageVersion
+    $manifest.Package.Identity.SetAttribute('ProcessorArchitecture', $architecture)
     $manifest.Package.Identity.SetAttribute('Publisher', $publisher)
     $manifest.Package.Identity.SetAttribute('Version', $version.ToString())
 
