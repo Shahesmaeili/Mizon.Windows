@@ -199,7 +199,8 @@ public partial class MusicPageViewModel
         {
             try
             {
-                var image = await ProfileImageLoader.LoadAsync(MizonApi, _mediaDownloader, media, token, pixels);
+                var image = await ProfileImageLoader.LoadAsync(MizonApi, _mediaDownloader, media, token, pixels,
+                    retryTransientMetadata: true);
                 token.ThrowIfCancellationRequested();
                 apply(image);
             }

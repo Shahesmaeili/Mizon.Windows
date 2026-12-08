@@ -64,7 +64,10 @@ related track keeps the existing details page and runs the native connected
 animation from the realized tile to its cover. The same selection path backs
 mouse, keyboard, controller and scoped MCP access. The frame entry remembers
 the selected track for a return from another page. The staged artwork loader
-is bounded and owned by the active rail. Details
+is bounded and owned by the active rail. Album and artist artwork retry a
+transient metadata transport error once, using the same rail cancellation
+token and SDK cache. A permanent failure records the API error code locally.
+Details
 tabs and view periods use a shared moving selection surface. An in-place track change keeps the selected related tab and the
 last known album layout until the destination metadata resolves. Selection motion
 runs on the input turn and the read can start independently on a subsequent
