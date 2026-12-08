@@ -6,7 +6,7 @@
 - Repository and branch: Mizon.Windows, codex/auth-gamepad-keyboard.
 - Base commit: a6bce9a3e9320e5c5a6ddbe301e7fcaf423b1c04.
 - Related task: authentication controller input/UI/MCP integration; scoped Xbox controller policy.
-- Owned files: UserControls/AuthGamepadKeyboard.cs, Services/Gamepad/AuthGamepadTextEditing.cs, Mcp/Mizon.Windows.AuthGamepadKeyboard.Tests/ and this note.
+- Owned files: Features/Authentication/AuthGamepadKeyboard.cs, Features/Authentication/Gamepad/AuthGamepadTextEditing.cs, Mcp/Mizon.Windows.AuthGamepadKeyboard.Tests/ and this note.
 
 ## Request and acceptance criteria
 

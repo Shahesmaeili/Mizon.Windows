@@ -1,7 +1,9 @@
 <ResourceDictionary
+    xmlns:auth="using:Mizon.Windows.Features.Authentication"
+    xmlns:controls2="using:Mizon.Windows.Shared.Controls"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Mizon.Windows.Controls">
+    >
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="DiscoveryLibraryInk" Color="#FFC7A0F6"/>
@@ -45,7 +47,7 @@
     </Style>
     <Style x:Key="DiscoverySkeletonBlockStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource DiscoverySkeletonBrush}"/>
-        <Setter Property="controls:SkeletonShimmer.IsEnabled" Value="True"/>
+        <Setter Property="controls2:SkeletonShimmer.IsEnabled" Value="True"/>
     </Style>
     <Style x:Key="DiscoveryLoadingStatusStyle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
@@ -96,7 +98,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <controls:AuthInputActionSurface Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <auth:AuthInputActionSurface Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal">
@@ -134,7 +136,7 @@
                             <Border CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding FocusVisualPrimaryBrush}" Opacity="0.035" />
                             <Border CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding FocusVisualPrimaryBrush}" BorderThickness="1" Opacity="0.28" />
                         </Grid>
-                    </controls:AuthInputActionSurface>
+                    </auth:AuthInputActionSurface>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -146,7 +148,7 @@
         <Setter Property="FontSize" Value="11" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style x:Key="DiscoverySectionActionButton" TargetType="controls:FeatureButton">
+    <Style x:Key="DiscoverySectionActionButton" TargetType="controls2:FeatureButton">
         <Setter Property="MinWidth" Value="0"/>
         <Setter Property="MinHeight" Value="32"/>
         <Setter Property="Padding" Value="10,6"/>
@@ -162,7 +164,7 @@
         <Setter Property="UseSystemFocusVisuals" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="controls:FeatureButton">
+                <ControlTemplate TargetType="controls2:FeatureButton">
                     <Grid Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
@@ -199,7 +201,7 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style x:Key="DiscoverySectionIconButton" TargetType="controls:FeatureButton" BasedOn="{StaticResource DiscoverySectionActionButton}">
+    <Style x:Key="DiscoverySectionIconButton" TargetType="controls2:FeatureButton" BasedOn="{StaticResource DiscoverySectionActionButton}">
         <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="Padding" Value="0"/>
     </Style>
     <Style x:Key="DiscoverySectionBadge" TargetType="Border">

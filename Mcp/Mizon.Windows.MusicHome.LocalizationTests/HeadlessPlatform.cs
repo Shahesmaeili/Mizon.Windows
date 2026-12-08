@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+﻿using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shared.Imaging;
+using System.Globalization;
 using System.Xml.Linq;
 
 // Only platform/resource boundaries are doubled. The view models and response
@@ -30,7 +32,7 @@ namespace FluentIcons.Common
     public enum Symbol { Comment, Heart, Emoji, Headphones, MusicNote2, Image, People, Person, Copy }
 }
 
-namespace Mizon.Windows.Common
+namespace Mizon.Windows.Shared.Imaging
 {
     public static class ImageSourceFactory
     {
@@ -43,7 +45,7 @@ namespace Mizon.Windows.Common
     }
 }
 
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Infrastructure.Localization
 {
     public sealed class LocalizationService
     {

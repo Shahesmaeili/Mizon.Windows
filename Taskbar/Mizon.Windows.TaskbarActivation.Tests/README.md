@@ -11,6 +11,6 @@ dotnet publish Taskbar/Mizon.Windows.TaskbarActivation.Tests -c Release -r win-x
 Taskbar/Mizon.Windows.TaskbarActivation.Tests/bin/Release/net11.0/win-x64/publish/Mizon.Windows.TaskbarActivation.Tests.exe
 ```
 
-This suite depends on the shared `Services/AppDeepLinkResult.cs` contract. A passing
+This suite depends on the shared `Shell/Navigation/AppDeepLinkResult.cs` contract. A passing
 headless run does not establish actual Windows launch-for-results, taskbar ring
 layout/animation, focus handoff, DPI behavior or Narrator speech.

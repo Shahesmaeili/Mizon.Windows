@@ -1,4 +1,5 @@
-using Mizon.Windows.Services;
+using Mizon.Windows.Shell.Navigation;
+
 
 internal static class DeepLinkRouteTests
 {

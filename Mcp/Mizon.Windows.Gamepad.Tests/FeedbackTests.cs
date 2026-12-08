@@ -1,5 +1,5 @@
+using Mizon.Windows.Features.Authentication.Gamepad;
 using Microsoft.UI.Xaml;
-using Mizon.Windows.Services.Gamepad;
 using Windows.Gaming.Input;
 
 internal static class FeedbackTests

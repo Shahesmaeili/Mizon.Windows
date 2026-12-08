@@ -1,13 +1,13 @@
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Integrations.AppActions;
+using Mizon.Windows.Shell;
+using Mizon.Windows.Shell.Navigation;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
-using Mizon.Windows.Services;
-using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Mizon.Windows;
 

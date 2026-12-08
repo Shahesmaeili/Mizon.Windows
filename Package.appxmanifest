@@ -16,13 +16,14 @@
   <Identity
     Name="83999a60-c1ad-4cca-af16-4c69bf4a0067"
     Publisher="CN=alish"
-    Version="1.0.0.3" />
+    Version="1.0.1.0" />
 
   <mp:PhoneIdentity PhoneProductId="83999a60-c1ad-4cca-af16-4c69bf4a0067" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Mizon</DisplayName>
+    <DisplayName>ms-resource:AppMetadata/DisplayName</DisplayName>
     <PublisherDisplayName>alish</PublisherDisplayName>
+    <Description>ms-resource:AppMetadata/Description</Description>
     <Logo>Assets\AppIcon\StoreLogo.png</Logo>
   </Properties>
 
@@ -40,12 +41,12 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="Mizon"
-        Description="Mizon.Windows"
+        DisplayName="ms-resource:AppMetadata/DisplayName"
+        Description="ms-resource:AppMetadata/Description"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\AppIcon\Square150x150Logo.png"
         Square44x44Logo="Assets\AppIcon\Square44x44Logo.png">
-        <uap:DefaultTile Wide310x150Logo="Assets\AppIcon\Wide310x150Logo.png" />
+        <uap:DefaultTile ShortName="ms-resource:AppMetadata/ShortName" Wide310x150Logo="Assets\AppIcon\Wide310x150Logo.png" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
 
@@ -53,7 +54,7 @@
 		<Extensions>
 			<uap:Extension Category="windows.protocol">
         <uap:Protocol Name="mizon" ReturnResults="optional">
-					<uap:DisplayName>Mizon App</uap:DisplayName>
+					<uap:DisplayName>ms-resource:AppMetadata/DisplayName</uap:DisplayName>
 				</uap:Protocol>
 			</uap:Extension>
 

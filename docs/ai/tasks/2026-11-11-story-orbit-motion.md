@@ -6,7 +6,7 @@
 - Repository and branch: Mizon.Windows, `codex/story-orbit-motion`
 - Base commit: `ff928c9`
 - Related repositories/tasks: parent `codex/music-story-orbits` collage integration
-- Owned files/areas: `Common/StoryOrbitMotion.cs` and this task note only
+- Owned files/areas: `Features/Stories/StoryOrbitMotion.cs` and this task note only
 
 ## Request and acceptance criteria
 

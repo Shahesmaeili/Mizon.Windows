@@ -2,7 +2,7 @@
 
 - Owner: Codex
 - Branch: `codex/fix-person-back-crash`, base `f729c6f`
-- Owns: widget entrance animation lifetime in `Controls/WidgetLoadHost.cs`.
+- Owns: widget entrance animation lifetime in `Shared/Controls/WidgetLoadHost.cs`.
 
 The reported failure was a native WinUI `0xc000027b` fail-fast. The actual
 Mizon dump put `UIElement.StartAnimation` on the failing thread, called by

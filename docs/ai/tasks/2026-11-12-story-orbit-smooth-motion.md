@@ -6,7 +6,7 @@
 - Repository and branch: Mizon.Windows, codex/story-orbit-smooth-motion
 - Base commit: 32852b5d2c49a1d0af2ce6a468bab631ab7be056
 - Related task: 2026-11-12-story-orbit-pointer-motion; no backend/SDK changes.
-- Owned files: Common/StoryOrbitMotion.cs, this note and docs/ai/HANDOFF.md.
+- Owned files: Features/Stories/StoryOrbitMotion.cs, this note and docs/ai/HANDOFF.md.
 
 ## Request and acceptance criteria
 

@@ -144,21 +144,21 @@ Paths below are relative to the Windows app repository root:
 | Bounded current-user pipe protocol | `Mcp/Mizon.Windows.Mcp.Contracts/McpPipeProtocol.cs` |
 | Scope and connection permission policy | `Mcp/Mizon.Windows.Mcp.Contracts/McpAccessPolicy.cs` |
 | DPAPI-protected client proof and remembered scopes | `Mcp/Mizon.Windows.Mcp.Contracts/McpClientCredentialStore.cs`, `McpRememberedGrantStore.cs` |
-| App-owned consent, connection lifetime and IPC dispatch | `Services/McpAccessService.cs` |
-| Live authentication-page/business adapter | `Services/McpAuthenticationService.cs` |
-| Typed appearance contract and shared-settings adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpAppearanceContracts.cs`, `Services/McpAppearanceService.cs` |
-| Typed navigation contract and shared deep-link adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpNavigationContracts.cs`, `Services/McpNavigationService.cs`, `Services/AppDeepLinkCatalog.cs` |
-| Typed taskbar pin contract and shared profile-menu adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpTaskbarPinContracts.cs`, `Services/McpTaskbarPinService.cs`, `Services/TaskbarPinService.cs` |
+| App-owned consent, connection lifetime and IPC dispatch | `Integrations/Mcp/McpAccessService.cs` |
+| Live authentication-page/business adapter | `Integrations/Mcp/McpAuthenticationService.cs` |
+| Typed appearance contract and shared-settings adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpAppearanceContracts.cs`, `Integrations/Mcp/McpAppearanceService.cs` |
+| Typed navigation contract and shared deep-link adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpNavigationContracts.cs`, `Integrations/Mcp/McpNavigationService.cs`, `Shell/Navigation/AppDeepLinkCatalog.cs` |
+| Typed taskbar pin contract and shared profile-menu adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpTaskbarPinContracts.cs`, `Integrations/Mcp/McpTaskbarPinService.cs`, `Integrations/Taskbar/TaskbarPinService.cs` |
 | Typed music home contract, input validation and independent permission flags | `Mcp/Mizon.Windows.Mcp.Contracts/McpMusicHomeContracts.cs`, `McpAccessPolicy.cs`, `McpAuthContracts.cs` |
-| Music home adapter and active-page lifetime boundary | `Services/IMcpMusicHomeService.cs`, `Services/McpMusicHomeService.cs`, `Pages/MusicPage.Mcp.cs` |
-| Shared featured player, story and widget controls | `UserControls/DiscoveryFeatureHero.Mcp.cs`, `StoryViewer.Mcp.cs`, `ArtistSpotlight.Mcp.cs`, `WeeklyRhythmPanel.Mcp.cs`, `LatestMusicNewsPanel.Mcp.cs`, `MusicDiscoveryRail.Mcp.cs` |
+| Music home adapter and active-page lifetime boundary | `Integrations/Mcp/IMcpMusicHomeService.cs`, `Integrations/Mcp/McpMusicHomeService.cs`, `Features/Music/Discovery/MusicPage.Mcp.cs` |
+| Shared featured player, story and widget controls | `Features/Music/Discovery/DiscoveryFeatureHero.Mcp.cs`, `StoryViewer.Mcp.cs`, `ArtistSpotlight.Mcp.cs`, `WeeklyRhythmPanel.Mcp.cs`, `LatestMusicNewsPanel.Mcp.cs`, `MusicDiscoveryRail.Mcp.cs` |
 | Stdio host using the official MCP SDK | `Mcp/Mizon.Windows.Mcp/Program.cs` |
 | Explicit tool discovery and dispatch | `Mcp/Mizon.Windows.Mcp/MizonAuthTools.cs` |
 | Music home tool input schemas and explicit parser | `Mcp/Mizon.Windows.Mcp/MizonMusicHomeTools.cs` |
-| Current-user presence contract and read-only adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpPresenceContracts.cs`, `Services/McpPresenceService.cs`, `Services/ProfilePresenceContracts.cs` |
+| Current-user presence contract and read-only adapter | `Mcp/Mizon.Windows.Mcp.Contracts/McpPresenceContracts.cs`, `Integrations/Mcp/McpPresenceService.cs`, `Features/Profiles/Presence/ProfilePresenceContracts.cs` |
 | Input descriptions and generated output schemas | `Mcp/Mizon.Windows.Mcp/MizonAuthSchemas.cs` |
 | Companion-to-app connection and cancellation | `Mcp/Mizon.Windows.Mcp/MizonAuthPipeClient.cs` |
-| Consent/settings interface | `UserControls/McpAccessPanel.xaml`, `UserControls/McpConnectionCard.xaml`, `MainWindow.Mcp.cs` |
+| Consent/settings interface | `Integrations/Mcp/McpAccessPanel.xaml`, `Integrations/Mcp/McpConnectionCard.xaml`, `MainWindow.Mcp.cs` |
 | Protocol, schema, SDK and permission checks | `Mcp/Mizon.Windows.Mcp.Tests/` |
 | App permission/appearance adapter integration checks | `Mcp/Mizon.Windows.Mcp.AccessTests/` |
 | Music home contract, SDK dispatch and production adapter checks | `Mcp/Mizon.Windows.Mcp.Tests/MusicHomeContractTests.cs`, `MusicHomeDispatchTests.cs`, `Mcp/Mizon.Windows.Mcp.AccessTests/MusicHomeTests.cs` |

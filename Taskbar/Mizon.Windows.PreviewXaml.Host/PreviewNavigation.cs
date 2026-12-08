@@ -1,8 +1,9 @@
+using Mizon.Windows.Integrations.Taskbar;
+using Mizon.Windows.Shell.Navigation;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Mizon.Windows.PreviewXaml;
-using Mizon.Windows.Services;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
 using Windows.System;

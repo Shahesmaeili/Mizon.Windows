@@ -1,3 +1,6 @@
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Integrations.Taskbar;
 using System.Collections.Concurrent;
 
 namespace Microsoft.UI.Dispatching
@@ -51,31 +54,42 @@ namespace Microsoft.UI.Xaml
     }
 }
 
-namespace Mizon.Windows.Services.WinRT.Interop
+namespace WinRT.Interop
 {
     internal static class WindowNative { internal static nint GetWindowHandle(object window) => 0; }
 }
-namespace Mizon.Windows.Services
+namespace Mizon.Windows
 {
     internal static class App { internal static Microsoft.UI.Xaml.Window MainMizonWindow { get; } = new(); }
-    internal static class AppLog
-    {
-        internal static void Information(string message) => Console.WriteLine(message);
-        internal static void Error(string message, Exception error) => Console.Error.WriteLine($"{message} {error}");
-    }
+
     internal static class SystemMediaTransportControlsInterop
     {
         private static readonly global::Windows.Media.Playback.MediaPlayer Player = new();
         internal static global::Windows.Media.SystemMediaTransportControls GetForWindow(nint handle) => Player.SystemMediaTransportControls;
         internal static void DisposePlayer() => Player.Dispose();
     }
+}
+
+namespace Mizon.Windows.Infrastructure.Diagnostics
+{
+    internal static class AppLog
+    {
+        internal static void Information(string message) => Console.WriteLine(message);
+        internal static void Error(string message, Exception error) => Console.Error.WriteLine($"{message} {error}");
+    }
+}
+
+namespace Mizon.Windows.Integrations.Taskbar
+{
     public enum TaskbarProgressState { Normal, Paused }
+
     public interface ITaskbarService
     {
         void SetProgress(double percentage, TaskbarProgressState state);
         void ClearProgress();
         void SetPlaybackButtonState(AudioPlayerState state);
     }
+
     public sealed class Taskbar : ITaskbarService
     {
         public void SetProgress(double percentage, TaskbarProgressState state) { }

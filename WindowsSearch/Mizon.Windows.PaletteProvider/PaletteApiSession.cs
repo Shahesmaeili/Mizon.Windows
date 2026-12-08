@@ -1,3 +1,5 @@
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shell.Search;
 using Microsoft.Extensions.Caching.Memory;
 using Mizon.API;
 using Mizon.API.Client.Operations.Media;
@@ -6,8 +8,6 @@ using Mizon.API.Client.Operations.Search;
 using Mizon.API.Client.Operations.Clients;
 using Mizon.API.Client.Responses.Media;
 using Mizon.API.Client.Responses.Search;
-using Mizon.Windows.SearchIntegration;
-using Mizon.Windows.Services;
 using System.Net;
 using System.Runtime.CompilerServices;
 

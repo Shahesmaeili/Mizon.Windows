@@ -1,4 +1,4 @@
-using Mizon.Windows.Common;
+using Mizon.Windows.Features.Music.Suggestions;
 using System.Numerics;
 
 internal static class MusicCloudTests

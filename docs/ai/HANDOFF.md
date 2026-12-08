@@ -1,5 +1,18 @@
 # Windows handoff
 
+## Windows client source layout
+
+Feature-owned WinUI files now live in `Features/`. The window and navigation
+live in `Shell/`, reusable code in `Shared/`, and Windows adapters in
+`Integrations/`. Namespaces match their owners. The app has common framework
+imports in `GlobalUsings.cs`; linked files keep the imports required by their
+separate hosts and tests. The project map records the major entry points.
+
+The package is version 1.0.1.0. The installed application display name is
+bilingual, and package resources hold the matching descriptions. The
+[Windows listing](../windows-metadata.md) records support, Store keywords
+and the procedure for incrementing the version.
+
 ## Server-driven Windows right-click menu
 
 The File Explorer command and the background both expose one Mizon submenu
@@ -611,7 +624,7 @@ passed. Actual UI, Narrator speech and full-app AOT publication were not tested.
 
 The existing `mizon` protocol now declares `ReturnResults="optional"`. Native
 results use the bounded version-1 source-generated JSON envelope in
-`Services/AppDeepLinkResult.cs`; see [the caller contract](../../DeepLinks.md).
+`Shell/Navigation/AppDeepLinkResult.cs`; see [the caller contract](../../DeepLinks.md).
 Program retains the native result operation before single-instance redirection
 returns. Startup, cancellation, replacement, failure and closure report at most
 once through the existing navigation flow. Page-only success is explicitly

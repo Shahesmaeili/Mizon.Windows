@@ -10,18 +10,18 @@
     <MizonApiSourceRoot Condition="'$(MizonApiSourceRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\Mizon.API</MizonApiSourceRoot>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\ViewModels\ViewModelBase.cs" Link="Production\ViewModelBase.cs" />
-    <Compile Include="..\..\ViewModels\WeeklyRhythmViewModel.cs" Link="Production\WeeklyRhythmViewModel.cs" />
-    <Compile Include="..\..\ViewModels\Items\WeeklyRhythmDayItemViewModel.cs" Link="Production\WeeklyRhythmDayItemViewModel.cs" />
-    <Compile Include="..\..\ViewModels\Items\MusicNewsItemViewModel.cs" Link="Production\MusicNewsItemViewModel.cs" />
-    <Compile Include="..\..\ViewModels\Items\MusicLibraryPlaylistItemViewModel.cs" Link="Production\MusicLibraryPlaylistItemViewModel.cs" />
-    <Compile Include="..\..\ViewModels\Items\FriendMusicActivityItemViewModel.cs" Link="Production\FriendMusicActivityItemViewModel.cs" />
-    <Compile Include="..\..\ViewModels\Items\FollowingActivityTargetKind.cs" Link="Production\FollowingActivityTargetKind.cs" />
+    <Compile Include="..\..\Shared\Mvvm\ViewModelBase.cs" Link="Production\ViewModelBase.cs" />
+    <Compile Include="..\..\Features\Music\Discovery\WeeklyRhythmViewModel.cs" Link="Production\WeeklyRhythmViewModel.cs" />
+    <Compile Include="..\..\Features\Music\Discovery\WeeklyRhythmDayItemViewModel.cs" Link="Production\WeeklyRhythmDayItemViewModel.cs" />
+    <Compile Include="..\..\Features\Music\Discovery\MusicNewsItemViewModel.cs" Link="Production\MusicNewsItemViewModel.cs" />
+    <Compile Include="..\..\Features\Music\Library\MusicLibraryPlaylistItemViewModel.cs" Link="Production\MusicLibraryPlaylistItemViewModel.cs" />
+    <Compile Include="..\..\Features\Music\Discovery\FriendMusicActivityItemViewModel.cs" Link="Production\FriendMusicActivityItemViewModel.cs" />
+    <Compile Include="..\..\Features\Following\FollowingActivityTargetKind.cs" Link="Production\FollowingActivityTargetKind.cs" />
     <Compile Include="$(MizonApiSourceRoot)\Mizon.API.Client\Responses\Clients\FollowingActivitiesResponse.cs" Link="Production\FollowingActivitiesResponse.cs" />
     <Compile Include="$(MizonApiSourceRoot)\Mizon.API\IApiResponse.cs" Link="Production\IApiResponse.cs" />
     <Content Include="..\..\Strings\fa-IR\MusicWidgets.resw" Link="Resources\fa-IR.resw" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\Strings\en-US\MusicWidgets.resw" Link="Resources\en-US.resw" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Include="..\..\ViewModels\Items\ProfilePreviewViewModel.cs" Link="Production\ProfilePreviewViewModel.cs" />
+    <Compile Include="..\..\Features\Profiles\ProfilePreviewViewModel.cs" Link="Production\ProfilePreviewViewModel.cs" />
     <Content Include="..\..\Strings\fa-IR\MusicHome.resw" Link="Resources\MusicHome\fa-IR.resw" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\Strings\en-US\MusicHome.resw" Link="Resources\MusicHome\en-US.resw" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\Strings\fa-IR\MusicSurface.resw" Link="Resources\MusicSurface\fa-IR.resw" CopyToOutputDirectory="PreserveNewest" />

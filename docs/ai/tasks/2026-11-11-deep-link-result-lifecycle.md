@@ -6,7 +6,7 @@
 - Repository and branch: `Mizon.Windows`, `codex/deep-link-result-lifecycle`
 - Base commit: `3b75ffcb0bcf508069b9b5d615031791ff94ca0e`
 - Related tasks: shared result contract/MCP adapter, native activation receiver, taskbar caller/loading ring
-- Owned files: `Services/AppDeepLinkResponseSession.cs`, `Services/AppDeepLinkResultDispatcher.cs`, `WindowsSearch/Mizon.Windows.DeepLinkResults.Tests/`, this note
+- Owned files: `Shell/Navigation/AppDeepLinkResponseSession.cs`, `Shell/Navigation/AppDeepLinkResultDispatcher.cs`, `WindowsSearch/Mizon.Windows.DeepLinkResults.Tests/`, this note
 
 ## Request and acceptance criteria
 
@@ -53,7 +53,7 @@ taskbar HWND behavior and the visual loading ring are not exercised here.
 
 ## Handoff and publication
 
-This commit depends on the sibling shared `Services/AppDeepLinkResult.cs` contract
+This commit depends on the sibling shared `Shell/Navigation/AppDeepLinkResult.cs` contract
 and the parent-owned `AppNavigationOutcome.Data` extension. Both were mirrored
 locally for compilation but deliberately excluded from this commit. Parent agent
 owns integration, final app build and publication; no main-branch push was made by

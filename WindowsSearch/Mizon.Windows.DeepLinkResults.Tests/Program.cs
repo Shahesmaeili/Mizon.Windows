@@ -1,5 +1,5 @@
+using Mizon.Windows.Shell.Navigation;
 using System.Collections.Concurrent;
-using Mizon.Windows.Services;
 
 var checks = 0;
 void Check(bool condition, string message)

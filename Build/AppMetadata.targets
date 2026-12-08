@@ -1,0 +1,32 @@
+<Project>
+  <PropertyGroup>
+    <Product>Mizon</Product>
+    <AssemblyTitle>Mizon for Windows</AssemblyTitle>
+    <Company>alish</Company>
+    <Authors>Mizon contributors</Authors>
+    <Description>Discover and play music, explore artists and music videos, and organize your playlists in Mizon for Windows.</Description>
+    <RepositoryUrl>https://github.com/Shahesmaeili/Mizon.Windows</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="SupportUrl" Value="$(RepositoryUrl)/issues" />
+    <AssemblyMetadata Include="SearchKeywords.en-US" Value="Mizon;music player;music videos;artists;playlists;lyrics;music discovery" />
+    <AssemblyMetadata Include="SearchKeywords.fa-IR" Value="میزون;پخش موسیقی;موزیک ویدیو;هنرمندان;پلی‌لیست;متن آهنگ;کشف موسیقی" />
+  </ItemGroup>
+
+  <Target Name="ReadMizonPackageVersion" BeforeTargets="GetAssemblyVersion">
+    <XmlPeek XmlInputPath="$(MSBuildProjectDirectory)/Package.appxmanifest"
+             Query="/*[local-name()='Package']/*[local-name()='Identity']/@Version">
+      <Output TaskParameter="Result" PropertyName="_MizonPackageVersion" />
+    </XmlPeek>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_MizonPackageVersion)', '^[1-9][0-9]{0,4}[.][0-9]{1,5}[.][0-9]{1,5}[.]0$'))"
+           Text="Package.appxmanifest must declare the Mizon version as Major.Minor.Patch.0." />
+    <PropertyGroup>
+      <Version>$([System.Text.RegularExpressions.Regex]::Replace('$(_MizonPackageVersion)', '\.0$', ''))</Version>
+      <AssemblyVersion>$(_MizonPackageVersion)</AssemblyVersion>
+      <FileVersion>$(_MizonPackageVersion)</FileVersion>
+      <InformationalVersion>$(Version)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+</Project>

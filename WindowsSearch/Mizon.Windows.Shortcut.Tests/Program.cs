@@ -1,5 +1,6 @@
+using Mizon.Windows.Integrations.Explorer;
+using Mizon.Windows.Shell.Navigation;
 using System.Runtime.InteropServices;
-using Mizon.Windows.Services;
 
 WinRT.ComWrappersSupport.InitializeComWrappers();
 var root = Path.Combine(Path.GetTempPath(), "MizonShortcutTests", Guid.NewGuid().ToString("N"));
@@ -57,7 +58,7 @@ internal static partial class NativeIcon
     [LibraryImport("user32.dll", EntryPoint = "LoadImageW", StringMarshalling = StringMarshalling.Utf16)] internal static partial nint LoadImage(nint instance, string name, uint type, int width, int height, uint flags);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool DestroyIcon(nint icon);
 }
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Infrastructure.Diagnostics
 {
     internal static class AppLog
     {

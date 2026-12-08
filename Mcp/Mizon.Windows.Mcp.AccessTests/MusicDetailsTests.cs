@@ -1,6 +1,6 @@
-using Mizon.Windows.Common;
+using Mizon.Windows.Features.Music.Details;
+using Mizon.Windows.Integrations.Mcp;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services;
 using Windows.Foundation;
 
 internal static partial class Program

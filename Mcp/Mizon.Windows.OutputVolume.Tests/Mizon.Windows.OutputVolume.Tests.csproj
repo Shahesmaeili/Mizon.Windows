@@ -9,9 +9,9 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Services/AudioOutputPopupPlacement.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/AudioEndpointVolumeReader.cs;../../Services/AudioRenderEndpoint.cs;../../Services/BluetoothAudioTelemetry.cs;../../Services/BluetoothAudioSignalReader.cs;../../ViewModels/ViewModelBase.cs;../../ViewModels/Items/AudioDeviceItemViewModel.cs;../../ViewModels/MusicPageViewModel.AudioOutputs.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/IPlaybackAccessoryDriver.cs;../../Services/AirPodsModels.cs;../../Services/AirPodsDriver.cs;../../Services/GalaxyBudsModels.cs;../../Services/SamsungBudsProtocol.cs;../../Services/SamsungCaseChargeCache.cs;../../Services/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/HeadTrackingPose.cs;../../Services/HeadTrackedPlaybackSession.cs;../../ViewModels/MusicPageViewModel.HeadTracking.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Details/AudioOutputPopupPlacement.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Playback/AudioEndpointVolumeReader.cs;../../Features/Music/Playback/AudioRenderEndpoint.cs;../../Integrations/Audio/BluetoothAudioTelemetry.cs;../../Integrations/Audio/BluetoothAudioSignalReader.cs;../../Shared/Mvvm/ViewModelBase.cs;../../Features/Music/Playback/AudioDeviceItemViewModel.cs;../../Features/Music/Details/MusicPageViewModel.AudioOutputs.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Integrations/Audio/IPlaybackAccessoryDriver.cs;../../Integrations/Audio/AirPods/AirPodsModels.cs;../../Integrations/Audio/AirPods/AirPodsDriver.cs;../../Integrations/Audio/GalaxyBuds/GalaxyBudsModels.cs;../../Integrations/Audio/GalaxyBuds/SamsungBudsProtocol.cs;../../Integrations/Audio/GalaxyBuds/SamsungCaseChargeCache.cs;../../Integrations/Audio/Xbox/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Playback/HeadTrackingPose.cs;../../Features/Music/Playback/HeadTrackedPlaybackSession.cs;../../Features/Music/Details/MusicPageViewModel.HeadTracking.cs" Link="Production/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

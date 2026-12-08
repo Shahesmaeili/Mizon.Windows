@@ -1,10 +1,12 @@
+using Mizon.Windows.Features.Following;
+using Mizon.Windows.Features.Music.Discovery;
+using Mizon.Windows.Features.Music.Library;
+using Mizon.Windows.Features.Profiles;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shared.Imaging;
 using System.Globalization;
 using System.Text;
 using Mizon.API.Client.Responses.Clients;
-using Mizon.Windows.Common;
-using Mizon.Windows.Services;
-using Mizon.Windows.ViewModels;
-using Mizon.Windows.ViewModels.Items;
 
 var checks = 0;
 void Check(bool condition, string description)

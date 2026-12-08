@@ -1,3 +1,23 @@
+using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Features.Music.Details;
+using Mizon.Windows.Features.Music.Discovery;
+using Mizon.Windows.Features.Music.Library;
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Features.Music.Playback.PictureInPicture;
+using Mizon.Windows.Features.Profiles;
+using Mizon.Windows.Features.Profiles.Presence;
+using Mizon.Windows.Features.Settings;
+using Mizon.Windows.Infrastructure.Device;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Infrastructure.Storage;
+using Mizon.Windows.Integrations.AppActions;
+using Mizon.Windows.Integrations.Discovery;
+using Mizon.Windows.Integrations.Explorer;
+using Mizon.Windows.Integrations.Mcp;
+using Mizon.Windows.Integrations.Taskbar;
+using Mizon.Windows.Shell;
+using Mizon.Windows.Shell.Navigation;
 using Microsoft.Extensions.DependencyInjection;
 using System.IO;
 using System.Linq;
@@ -6,15 +26,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Mizon.API;
 using Mizon.API.Client;
-using Mizon.Windows.Common;
-using Mizon.Windows.Pages;
-using Mizon.Windows.Services;
-using Mizon.Windows.Services.Discovery;
-using Mizon.Windows.ViewModels;
 using RGB.NET.Core;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 using WinRT.Interop;
 
 
@@ -268,22 +280,22 @@ public partial class App : Application
             new McpNavigationService(deepLinkNavigation),
             new McpTaskbarPinService(TaskbarPinService.Current),
             new McpMusicHomeService(
-                () => navigationService.CurrentMainPage is Pages.HomePage { ViewModel.IsSigningOut: false }
+                () => navigationService.CurrentMainPage is global::Mizon.Windows.Shell.HomePage { ViewModel.IsSigningOut: false }
                     ? navigationService.CurrentInternalPage as IMcpMusicHomePage : null,
                 () => !string.IsNullOrWhiteSpace(localStorageService.GetJwtToken())),
             presence: new McpPresenceService(Services.GetRequiredService<ProfilePresenceService>(),
                 () => (MainMizonWindow as MainWindow)?.ReadTaskbarOnlineStatus()),
             windowPresentation: new McpWindowPresentationService(() => MainMizonWindow as IWindowPresentationHost),
             vpn: new McpVpnService(
-                () => navigationService.CurrentMainPage is Pages.HomePage { ViewModel.IsSigningOut: false }
+                () => navigationService.CurrentMainPage is global::Mizon.Windows.Shell.HomePage { ViewModel.IsSigningOut: false }
                     ? navigationService.CurrentInternalPage as IMcpVpnPage : null,
                 () => !string.IsNullOrWhiteSpace(localStorageService.GetJwtToken())),
             personProfile: new McpPersonProfileService(
-                () => navigationService.CurrentMainPage is Pages.HomePage { ViewModel.IsSigningOut: false }
+                () => navigationService.CurrentMainPage is global::Mizon.Windows.Shell.HomePage { ViewModel.IsSigningOut: false }
                     ? navigationService.CurrentInternalPage as IMcpPersonProfilePage : null),
             musicDetails: new McpMusicDetailsService(
-                () => navigationService.CurrentMainPage is Pages.HomePage { ViewModel.IsSigningOut: false }
-                    && navigationService.CurrentInternalPage is Pages.MusicsPage { IsMusicDetailsActive: true } details
+                () => navigationService.CurrentMainPage is global::Mizon.Windows.Shell.HomePage { ViewModel.IsSigningOut: false }
+                    && navigationService.CurrentInternalPage is global::Mizon.Windows.Features.Music.Details.MusicsPage { IsMusicDetailsActive: true } details
                         ? details : null),
             nearbyDevices: new McpNearbyDevicesService(Services.GetRequiredService<NearbyDeviceDiscoveryService>().ReadState,
                 () =>

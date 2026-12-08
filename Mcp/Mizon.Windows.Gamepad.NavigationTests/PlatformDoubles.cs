@@ -1,5 +1,11 @@
 // Minimal observable platform surface for the source-linked production navigator.
 // These doubles hold tree/focus state; they do not implement navigation decisions.
+using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Features.Authentication.Gamepad;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shared.Accessibility;
+using Mizon.Windows.Shared.Controls;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
@@ -182,9 +188,13 @@ namespace Microsoft.UI.Xaml.Automation.Peers
         public void Toggle() { if (control is CheckBox check) check.Toggle(); }
     }
 }
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Infrastructure.Diagnostics
 {
     public static class AppLog { public static void Information(string value) { } }
+}
+
+namespace Mizon.Windows.Infrastructure.Localization
+{
     public sealed class LocalizationService : INotifyPropertyChanged
     {
         public static LocalizationService Current { get; } = new();
@@ -197,7 +207,7 @@ namespace Mizon.Windows.Services
         public void Refresh() => PropertyChanged?.Invoke(this, new(nameof(Revision)));
     }
 }
-namespace Mizon.Windows.Services.Gamepad
+namespace Mizon.Windows.Features.Authentication.Gamepad
 {
     public enum AuthGamepadFeedback { Success, Error, Validation }
     public sealed class AuthGamepadSuccessFeedback(object owner) : IDisposable
@@ -249,7 +259,7 @@ namespace Mizon.Windows.Services.Gamepad
         public void Dispose() { Disposed = true; IsFeedbackPlaying = false; }
     }
 }
-namespace Mizon.Windows.UserControls
+namespace Mizon.Windows.Features.Authentication
 {
     public sealed class AuthGamepadKeyboard : Grid, IDisposable
     {
@@ -262,19 +272,23 @@ namespace Mizon.Windows.UserControls
         public event EventHandler? Closed;
         public void Open(Control control, Func<string?, bool>? acceptText = null) { EditingTarget = control; AcceptText = acceptText; IsOpen = true; Visibility = Visibility.Visible; }
         public void Close(bool restoreFocus = true) { var target = EditingTarget; var open = IsOpen; IsOpen = false; EditingTarget = null; Visibility = Visibility.Collapsed; if (restoreFocus) target?.Focus(FocusState.Keyboard); if (open) Closed?.Invoke(this, EventArgs.Empty); }
-        public bool Handle(Services.Gamepad.AuthGamepadAction action) { HandledActions++; return true; }
+        public bool Handle(Gamepad.AuthGamepadAction action) { HandledActions++; return true; }
         public void Dispose() => Close(false);
     }
 }
-namespace Mizon.Windows.Common
+namespace Mizon.Windows.Shared.Accessibility
 {
     internal static class AccessibilityAnnouncements
     {
         internal static void Announce(FrameworkElement source, string message, string activity) { }
     }
 }
-namespace Mizon.Windows.Controls
+namespace Mizon.Windows.Shared.Controls
 {
     public sealed class AuthActionButton : Microsoft.UI.Xaml.Controls.Primitives.ButtonBase { public void InvokeFromGamepad() => Invoke(); }
+}
+
+namespace Mizon.Windows.Features.Authentication
+{
     public sealed class AuthSceneSelector : Microsoft.UI.Xaml.Controls.Primitives.ButtonBase { public void InvokeFromGamepad() => Invoke(); }
 }

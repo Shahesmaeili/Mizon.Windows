@@ -1,0 +1,225 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Mizon.Windows.Mcp.Contracts;
+
+namespace Mizon.Windows.Integrations.Mcp;
+
+internal interface IMcpMusicDetailsPage
+{
+    McpMusicDetailsState ReadState();
+    bool SetCoverOpen(bool open);
+    void SetRepeatEnabled(bool enabled);
+    bool SetAudience(string view);
+    bool SetWaveformCommentPreview(Guid? commentPublicId);
+    Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token) => Task.FromResult(false);
+    Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
+    Task<bool> SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
+    bool OpenContributor(Guid id) => false;
+    bool SetInsightPanel(string panel) => false;
+    bool SetInsightPeriod(string period) => false;
+    Task<bool> ApplyTrackStoryAsync(string action, CancellationToken token) => Task.FromResult(false);
+    Task<bool> ApplyTrackRelatedAsync(string action, CancellationToken token) => Task.FromResult(false);
+    Task<bool> SetHeadsetListeningModeAsync(string mode, CancellationToken token) => Task.FromResult(false);
+    McpMusicDiscussionState? ReadDiscussion() => null;
+    Task<McpResponse> ExecuteDiscussionAsync(McpMusicDiscussionRequest request, CancellationToken token) =>
+        Task.FromResult(new McpResponse { Code = "discussion_unavailable", Message = "The active track discussion is unavailable." });
+}
+
+// Called only by the authorized UI dispatcher for the currently displayed track.
+internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage)
+{
+    internal async Task<McpResponse> ExecuteDiscussionAsync(McpRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (request.Form is not null || request.Page is not null || request.Language is not null || request.Navigation is not null ||
+            request.Appearance is not null || request.MusicHome is not null || request.Vpn is not null || request.FullScreen is not null ||
+            request.GamepadAction is not null || request.PersonProfile is not null || request.MusicDetails is not null)
+            return new() { Code = "invalid_arguments", Message = "Specify only one track discussion action." };
+        if (request.Operation == "get_music_discussion" && request.MusicDiscussion is null)
+        {
+            return getPage()?.ReadDiscussion() is { } state
+                ? new() { Success = true, Code = "ok", Message = "Active track discussion.", MusicDiscussion = state }
+                : new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+        }
+        if (request.Operation != "manage_music_discussion" || request.MusicDiscussion is not { } command || !command.IsValid())
+            return new() { Code = "invalid_arguments", Message = "Specify one supported track discussion action." };
+
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+
+        var result = await page.ExecuteDiscussionAsync(command, token);
+        token.ThrowIfCancellationRequested();
+        if (!ReferenceEquals(page, getPage()))
+            return result with { MusicDiscussion = null };
+        return result with { MusicDiscussion = result.MusicDiscussion ?? page.ReadDiscussion() };
+    }
+
+    internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
+    {
+        if (request.MusicDetails is { TrackStory: not null } or { TrackRelated: not null })
+            return await ExecuteTrackSectionAsync(request, token);
+        if (request.Operation is "set_headset_noise_cancellation" or "set_headset_spatial_audio")
+            return await SetHeadsetActionAsync(request, token);
+        if (request.MusicDetails is { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null }) return Invalid();
+        if (request.MusicDetails?.DownloadAction is null) return Execute(request, token);
+        token.ThrowIfCancellationRequested();
+        if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
+            request.MusicDetails is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, ContributorPublicId: null,
+                InsightPeriod: null, InsightPanel: null,
+                DownloadAction: "download" or "show_in_folder" } command)
+            return Invalid();
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+
+        var track = page.ReadState().MusicPublicId;
+        var completed = await page.ApplyDownloadActionAsync(command.DownloadAction, token);
+        token.ThrowIfCancellationRequested();
+        if (!completed) return new() { Code = "download_unavailable", Message = "The track file is unavailable." };
+        var snapshot = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
+        return new()
+        {
+            Success = true, Code = "ok", Message = "Track download action completed.",
+            MusicDetails = snapshot?.MusicPublicId == track ? snapshot : null
+        };
+    }
+
+    private async Task<McpResponse> ExecuteTrackSectionAsync(McpRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) || request.MusicDetails is not
+            { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null,
+              ContributorPublicId: null, InsightPeriod: null, InsightPanel: null, NoiseCancellation: null, ListeningMode: null, SpatialAudio: null } command)
+            return Invalid();
+        var story = command.TrackStory is not null;
+        var action = story && command.TrackRelated is null ? command.TrackStory : !story ? command.TrackRelated : null;
+        if (action is null || !(story ? McpMusicDetailsRequest.IsTrackStoryAction(action) : McpMusicDetailsRequest.IsTrackRelatedAction(action)))
+            return Invalid();
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+        var track = page.ReadState().MusicPublicId;
+        var applied = story ? await page.ApplyTrackStoryAsync(action, token) : await page.ApplyTrackRelatedAsync(action, token);
+        token.ThrowIfCancellationRequested();
+        if (!applied)
+            return story
+                ? new() { Code = "story_unavailable", Message = "The story action is unavailable on the active track." }
+                : new() { Code = "related_unavailable", Message = "The section or track is unavailable on the active page." };
+
+        var expectedTrack = !story && Guid.TryParseExact(action, "D", out var relatedTrack) ? relatedTrack : track;
+        var state = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
+        return new() { Success = true, Code = "ok", Message = "Updated track details.", MusicDetails = state?.MusicPublicId == expectedTrack ? state : null };
+    }
+
+    private async Task<McpResponse> SetHeadsetActionAsync(McpRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (HasUnrelatedArguments(request) || request.MusicDetails is not
+            { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null, ContributorPublicId: null,
+                InsightPeriod: null, InsightPanel: null } action)
+            return Invalid();
+        var spatial = request.Operation == "set_headset_spatial_audio";
+        if (!spatial && action is { NoiseCancellation: null, SpatialAudio: null, ListeningMode: "off" or "noise_cancellation" or "transparency" or "adaptive" })
+        {
+            if (getPage() is not { } listeningPage)
+                return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+            var confirmed = await listeningPage.SetHeadsetListeningModeAsync(action.ListeningMode, token);
+            token.ThrowIfCancellationRequested();
+            return confirmed
+                ? new() { Success = true, Code = "ok", Message = "The headset confirmed the requested listening mode." }
+                : new() { Code = "headset_unavailable", Message = "The selected headset did not confirm the requested listening mode." };
+        }
+        if (action.ListeningMode is not null) return Invalid();
+        var desired = spatial && action.NoiseCancellation is null ? action.SpatialAudio :
+            !spatial && action.SpatialAudio is null ? action.NoiseCancellation : null;
+        if (desired is not bool enabled) return Invalid();
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+        var applied = spatial ? await page.SetHeadsetSpatialAudioAsync(enabled, token) :
+            await page.SetHeadsetNoiseCancellationAsync(enabled, token);
+        token.ThrowIfCancellationRequested();
+        if (spatial)
+            return applied
+                ? new() { Success = true, Code = "ok", Message = "Applied head-tracked playback state.", MusicDetails = ReferenceEquals(page, getPage()) ? page.ReadState() : null }
+                : new() { Code = "spatial_audio_unavailable", Message = "Open the playback device picker with a supported headset and an available head-motion sensor." };
+        return applied
+            ? new() { Success = true, Code = "ok", Message = "The headset confirmed the requested noise cancellation state." }
+            : new() { Code = "headset_unavailable", Message = "The selected headset did not confirm the requested state. Open the playback device picker with a supported headset selected." };
+    }
+
+    internal McpResponse Execute(McpRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+
+        if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or
+            { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null } or { TrackStory: not null } or { TrackRelated: not null })
+            return Invalid();
+
+        if (request.MusicDetails is { ContributorPublicId: Guid contributor } contributorAction)
+        {
+            if (request.Operation != "set_music_details" || contributor == Guid.Empty ||
+                contributorAction is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, InsightPeriod: null, InsightPanel: null })
+                return Invalid();
+            return page.OpenContributor(contributor)
+                ? new() { Success = true, Code = "ok", Message = "Opened the contributor's profile." }
+                : new() { Code = "contributor_unavailable", Message = "This contributor is unavailable on the active track." };
+        }
+
+        if (request.MusicDetails is { InsightPanel: not null } or { InsightPeriod: not null })
+        {
+            if (request.Operation != "set_music_details" ||
+                request.MusicDetails is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null } insight)
+                return Invalid();
+            var applied = insight switch
+            {
+                { InsightPanel: "pulse" or "comments" or "views" or "listening" or "closed", InsightPeriod: null } => page.SetInsightPanel(insight.InsightPanel),
+                { InsightPeriod: "daily" or "monthly" or "yearly", InsightPanel: null } => page.SetInsightPeriod(insight.InsightPeriod),
+                _ => (bool?)null
+            };
+            if (applied is null) return Invalid();
+            return applied.Value
+                ? new() { Success = true, Code = "ok", Message = "Updated track insights.", MusicDetails = page.ReadState() }
+                : new() { Code = "insights_unavailable", Message = "The active track insights are unavailable." };
+        }
+
+        switch (request.Operation, request.MusicDetails)
+        {
+            case ("get_music_details", null):
+                break;
+            case ("set_music_details", { RepeatEnabled: bool repeat, CoverOpen: null, Audience: null, WaveformComment: null }):
+                page.SetRepeatEnabled(repeat);
+                break;
+            case ("set_music_details", { RepeatEnabled: null, CoverOpen: bool open, Audience: null, WaveformComment: null }):
+                if (!page.SetCoverOpen(open))
+                    return new() { Code = "cover_unavailable", Message = "This track has no cover ready to preview." };
+                break;
+            case ("set_music_details", { RepeatEnabled: null, CoverOpen: null, Audience: "live" or "views" or "closed", WaveformComment: null } details):
+                if (!page.SetAudience(details.Audience))
+                    return new() { Code = "audience_unavailable", Message = "The current track’s audience panel is unavailable." };
+                break;
+            case ("set_music_details", { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: { } marker }):
+                Guid? comment = null;
+                if (marker != "closed")
+                {
+                    if (!Guid.TryParseExact(marker, "D", out var id) || id == Guid.Empty) return Invalid();
+                    comment = id;
+                }
+                if (!page.SetWaveformCommentPreview(comment))
+                    return new() { Code = "waveform_comment_unavailable", Message = "This comment marker is unavailable on the active track." };
+                break;
+            default:
+                return Invalid();
+        }
+
+        return new() { Success = true, Code = "ok", Message = "Active track details.", MusicDetails = page.ReadState() };
+    }
+
+    private static bool HasUnrelatedArguments(McpRequest request) =>
+        request.Form is not null || request.Page is not null || request.Language is not null || request.Navigation is not null ||
+        request.Appearance is not null || request.MusicHome is not null || request.Vpn is not null || request.FullScreen is not null ||
+        request.GamepadAction is not null || request.PersonProfile is not null || request.MusicDiscussion is not null;
+
+    private static McpResponse Invalid() =>
+        new() { Code = "invalid_arguments", Message = "Specify exactly one desired detail setting when changing track details." };
+}

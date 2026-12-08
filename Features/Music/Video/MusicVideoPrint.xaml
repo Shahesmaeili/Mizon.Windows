@@ -1,0 +1,73 @@
+<UserControl x:Class="Mizon.Windows.Features.Music.Video.MusicVideoPrint"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FlowDirection="LeftToRight" IsHitTestVisible="False" IsTabStop="False"
+    AutomationProperties.AccessibilityView="Raw">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <x:Double x:Key="VideoPrintOpacity">1</x:Double>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <x:Double x:Key="VideoPrintOpacity">0</x:Double>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <!-- Each photograph leaves its physical left half open for the print and title. -->
+    <Grid ColumnDefinitions="54*,46*">
+        <Viewbox Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
+                 Opacity="{ThemeResource VideoPrintOpacity}">
+            <Grid Width="450" Height="295">
+                <Canvas x:Name="Neon" Visibility="Collapsed">
+                    <!-- Offset spot colours give the light trails a printed edge. -->
+                    <Path Fill="#44F52694" Data="M0,197 L163,34 Q173,24 187,24 H343 L337,30 H189 Q178,30 170,38 L0,208 Z
+                                                  M0,236 L135,101 H162 L0,263 Z"/>
+                    <Path Stroke="#9FFB4CC3" StrokeThickness="1.6"
+                          Data="M0,184 L161,23 Q174,10 195,10 H278
+                                M0,213 L168,45 Q177,36 190,36 H325
+                                M0,220 L167,53 Q176,44 191,44 H256"/>
+                    <Path Stroke="#B477F2F9" StrokeThickness="1.6"
+                          Data="M0,226 L163,63 Q178,48 198,48 H290
+                                M46,278 L165,159 M53,278 L155,176"/>
+                    <Path Fill="#C1FF789E" Data="M284,8 H314 L310,12 H280 Z M319,8 H329 L325,12 H315 Z"/>
+                </Canvas>
+                <Canvas x:Name="Ember" Visibility="Collapsed">
+                    <!-- A cut solar disk and its shallow orbital plane. -->
+                    <Path Fill="#60FF854F"
+                          Data="M0,129 A112,112 0 0 1 199,105 L0,146 Z"/>
+                    <Path Stroke="#B4FFB379" StrokeThickness="1.8"
+                          Data="M0,106 A127,127 0 0 1 216,99
+                                M0,91 A137,137 0 0 1 227,96
+                                M0,65 A157,157 0 0 1 249,91"/>
+                    <Path Stroke="#96FF7757" StrokeThickness="2.5"
+                          Data="M0,155 L205,112 M0,163 L208,119 M0,174 L209,130
+                                M0,188 L208,144 M0,205 L207,161 M0,227 L201,184"/>
+                    <Path Stroke="#C1FFD9AC" StrokeThickness="1.3"
+                          Data="M0,205 C58,201 151,180 234,145 C289,122 319,101 310,96
+                                C301,91 278,93 255,97"/>
+                    <Ellipse Canvas.Left="305" Canvas.Top="91" Width="6" Height="6" Fill="#FFF6CDA5"/>
+                </Canvas>
+                <Canvas x:Name="Tide" Visibility="Collapsed">
+                    <!-- Tidal contours recede from the figure on the water. -->
+                    <Path Fill="#2965AEF2"
+                          Data="M0,61 C60,69 74,115 118,121 C159,127 174,89 213,101
+                                C246,111 259,145 285,159 C254,145 239,119 209,112
+                                C173,104 157,141 115,136 C69,130 50,87 0,85 Z"/>
+                    <Path Stroke="#ADB3E5F5" StrokeThickness="1.6"
+                          Data="M0,51 C65,58 75,107 119,113 C160,119 175,79 215,92 C250,103 261,139 294,155
+                                M0,77 C53,83 73,125 117,130 C157,135 172,98 209,108 C240,116 253,145 280,161
+                                M0,106 C44,112 70,148 113,151 C150,154 167,121 200,127 C228,132 243,155 264,169"/>
+                    <Path Stroke="#787CA7F9" StrokeThickness="1.5"
+                          Data="M0,121 C44,127 72,159 111,162 C146,164 163,133 196,138 C220,141 235,161 257,174
+                                M0,141 C43,147 71,173 109,174 C142,174 158,146 189,149 C211,151 229,169 249,182
+                                M0,165 C44,169 76,190 104,189 C138,187 150,161 181,162 C201,163 219,178 236,189
+                                M0,194 C42,195 72,209 100,205 C128,203 144,180 171,178 C188,177 205,186 222,196"/>
+                    <Path Stroke="#C6A7E9FF" StrokeThickness="2.8"
+                          Data="M139,107 C161,104 175,84 196,86 M23,226 C55,229 79,230 100,224"/>
+                </Canvas>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</UserControl>

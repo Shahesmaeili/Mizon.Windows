@@ -1,11 +1,16 @@
 global using DispatcherQueueTimer = Windows.System.DispatcherQueueTimer;
+using Mizon.Windows.Features.Music.Details;
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Integrations.Audio;
+using Mizon.Windows.Integrations.Audio.GalaxyBuds;
+using Mizon.Windows.Shared.Mvvm;
 using Windows.Devices.Enumeration;
-using Mizon.Windows.Services;
 
 // Use the Windows system dispatcher/timer on a dedicated thread, without starting WinUI.
 namespace Microsoft.UI.Dispatching { }
 
-namespace Mizon.Windows.ViewModels
+namespace Mizon.Windows.Features.Music.Details
 {
     public partial class MusicPageViewModel : ViewModelBase
     {
@@ -42,7 +47,7 @@ namespace Mizon.Windows.ViewModels
     }
 }
 
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Features.Music.Details
 {
     internal sealed class TestPlayer
     {
@@ -70,7 +75,10 @@ namespace Mizon.Windows.Services
             return pending?.Task ?? Task.CompletedTask;
         }
     }
+}
 
+namespace Mizon.Windows.Integrations.Audio.GalaxyBuds
+{
     internal static class SamsungBudsReader
     {
         internal static readonly TaskCompletionSource Diagnostics = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -125,12 +133,18 @@ namespace Mizon.Windows.Services
             }
         }
     }
+}
 
+namespace Mizon.Windows.Infrastructure.Diagnostics
+{
     internal static class AppLog
     {
         internal static void Error(string message, Exception error) => Console.Error.WriteLine($"{message} {error.Message}");
     }
+}
 
+namespace Mizon.Windows.Integrations.Audio
+{
     internal static class BluetoothBatteryReader
     {
         internal static bool IsDeviceError(Exception error) => error is IOException or InvalidOperationException or

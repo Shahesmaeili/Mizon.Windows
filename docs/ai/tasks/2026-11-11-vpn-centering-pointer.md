@@ -5,7 +5,7 @@
 - Date: 2026-11-11
 - Repository/branch: Mizon.Windows, codex/vpn-centering-pointer integrated into main
 - Base commit: ab30eb3d8e2f5224b8c43d19e0abbde25d1406b3
-- Owned files: Pages/VPNPage.xaml, Controls/Particles/Particle.cs and README,
+- Owned files: Features/Vpn/VPNPage.xaml, Features/Vpn/Particles/Particle.cs and README,
   this note and the VPN handoff.
 - Related repositories: none
 

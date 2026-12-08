@@ -1,5 +1,5 @@
+using Mizon.Windows.Integrations.Taskbar;
 using System.Globalization;
-using Mizon.Windows.Services;
 
 namespace Mizon.Windows.PreviewXaml;
 

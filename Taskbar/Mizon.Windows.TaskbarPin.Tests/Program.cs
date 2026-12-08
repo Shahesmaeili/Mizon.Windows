@@ -1,4 +1,4 @@
-using Mizon.Windows.Services;
+using Mizon.Windows.Integrations.Taskbar;
 
 var assertions = 0;
 void Check(bool condition, string label)

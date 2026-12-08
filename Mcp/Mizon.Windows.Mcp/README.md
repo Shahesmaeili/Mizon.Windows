@@ -98,7 +98,7 @@ receive the operation outcome without location state. The tool input schema list
 all allowed destinations, identifiers and settings sections. It accepts no raw URI,
 page type, command or media action. Music details never auto-play. The external
 protocol supports explicit play/download links, but these are deliberately outside
-navigation MCP permission. See [the deep-link catalog](../../Services/AppDeepLinkCatalog.cs).
+navigation MCP permission. See [the deep-link catalog](../../Shell/Navigation/AppDeepLinkCatalog.cs).
 
 Content navigation requires a signed-in shell. A signed-out MCP request returns
 `requires_sign_in` and is not queued for a later login or permission generation.

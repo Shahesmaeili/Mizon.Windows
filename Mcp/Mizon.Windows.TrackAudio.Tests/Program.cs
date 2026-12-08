@@ -1,4 +1,7 @@
-using Mizon.Windows.Services;
+using Mizon.Windows;
+using Mizon.Windows.Integrations.Taskbar;
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Integrations.Audio;
 using System.Diagnostics;
 using System.Numerics;
 using Microsoft.UI.Dispatching;
@@ -27,7 +30,7 @@ if (args.Contains("--spatial-stereo-dsp"))
 
 if (args.Contains("--transport-visuals"))
 {
-    await Mizon.Windows.ViewModels.MusicPageViewModel.CheckTransportMotionAsync();
+    await Mizon.Windows.Features.Music.Details.MusicPageViewModel.CheckTransportMotionAsync();
     return;
 }
 

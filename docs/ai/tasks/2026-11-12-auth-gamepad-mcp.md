@@ -6,7 +6,7 @@
 - Repository and branch: Mizon.Windows, `codex/auth-gamepad-mcp`
 - Base commit: `a6bce9a3e9320e5c5a6ddbe301e7fcaf423b1c04`
 - Related task: authentication controller navigation and page keyboard/help
-- Owned files/areas: `Mcp/**`, `Services/McpAuthenticationService.cs`, this note
+- Owned files/areas: `Mcp/**`, `Integrations/Mcp/McpAuthenticationService.cs`, this note
 
 ## Request and acceptance criteria
 

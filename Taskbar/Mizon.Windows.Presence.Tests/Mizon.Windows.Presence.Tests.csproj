@@ -10,6 +10,6 @@
   <ItemGroup>
     <Compile Include="..\Mizon.Windows.Taskbar\TaskbarPresenceMonitor.cs" Link="TaskbarPresenceMonitor.cs" />
     <Compile Include="..\Mizon.Windows.Taskbar\ProfileSnapshot.cs" Link="ProfileSnapshot.cs" />
-    <Compile Include="..\..\Controls\PresenceAvatarMetrics.cs" Link="PresenceAvatarMetrics.cs" />
+    <Compile Include="..\..\Features\Profiles\PresenceAvatarMetrics.cs" Link="PresenceAvatarMetrics.cs" />
   </ItemGroup>
 </Project>

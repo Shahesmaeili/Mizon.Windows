@@ -1,6 +1,6 @@
+using Mizon.Windows.Integrations.Discovery;
 using System.Text.Json;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services.Discovery;
 
 internal static partial class Program
 {

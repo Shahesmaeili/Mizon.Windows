@@ -5,7 +5,7 @@
 - Date: 2026-11-11
 - Repository/branch: Mizon.Windows, codex/music-story-orbits; integrate into main
 - Base: ff928c94669c215aa141cf13e94c7bccddce969d
-- Owned: UserControls/StoryOrbitCard*, StoryOrbitShowcase*, Pages/MusicPage.xaml,
+- Owned: UserControls/StoryOrbitCard*, StoryOrbitShowcase*, Features/Music/Discovery/MusicPage.xaml,
   Strings/{fa-IR,en-US}/MusicHome.resw, the related asset/task/handoff documentation.
 - Related helper: [motion ownership note](2026-11-11-story-orbit-motion.md).
 

@@ -1,7 +1,11 @@
+using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Integrations.Taskbar;
+using Mizon.Windows.Shell;
+using Mizon.Windows.Shell.Navigation;
 using System.ComponentModel;
 using System.Xml.Linq;
-using Mizon.Windows.Pages;
-using Mizon.Windows.Services;
 using Windows.UI.StartScreen;
 
 internal static class JumpListChecks
@@ -57,14 +61,19 @@ internal static class JumpListChecks
     }
 }
 
-namespace Mizon.Windows.Pages
+namespace Mizon.Windows.Shell
 {
     internal sealed class HomePage;
+}
+
+namespace Mizon.Windows.Features.Authentication
+{
     internal sealed class LoginPage;
+
     internal sealed class WelcomePage;
 }
 
-namespace Mizon.Windows.Services
+namespace Mizon.Windows.Shell.Navigation
 {
     public sealed class NavigationService
     {
@@ -77,7 +86,10 @@ namespace Mizon.Windows.Services
         public bool IsEnteringPage => true;
         public Type ToPageType => page;
     }
+}
 
+namespace Mizon.Windows.Infrastructure.Localization
+{
     internal sealed class LocalizationService
     {
         private readonly Dictionary<string, Dictionary<string, string>> _resources = new(StringComparer.Ordinal);
@@ -105,7 +117,7 @@ namespace Mizon.Windows.Services
     }
 }
 
-namespace Mizon.Windows
+namespace Mizon.Windows.Infrastructure.Diagnostics
 {
     internal static class AppLog
     {

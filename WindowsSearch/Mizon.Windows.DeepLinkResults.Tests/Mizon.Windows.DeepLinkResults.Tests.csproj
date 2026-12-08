@@ -9,11 +9,11 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\docs\ai\contracts\deep-links-v1.json" Link="deep-links-v1.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Compile Include="..\..\Services\AppActivationRoute.cs" Link="AppActivationRoute.cs" />
-    <Compile Include="..\..\Services\AppDeepLinkCatalog.cs" Link="AppDeepLinkCatalog.cs" />
-    <Compile Include="..\..\Services\AppDeepLinkNavigationContracts.cs" Link="AppDeepLinkNavigationContracts.cs" />
-    <Compile Include="..\..\Services\AppDeepLinkResult.cs" Link="AppDeepLinkResult.cs" />
-    <Compile Include="..\..\Services\AppDeepLinkResponseSession.cs" Link="AppDeepLinkResponseSession.cs" />
-    <Compile Include="..\..\Services\AppDeepLinkResultDispatcher.cs" Link="AppDeepLinkResultDispatcher.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppActivationRoute.cs" Link="AppActivationRoute.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppDeepLinkCatalog.cs" Link="AppDeepLinkCatalog.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppDeepLinkNavigationContracts.cs" Link="AppDeepLinkNavigationContracts.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppDeepLinkResult.cs" Link="AppDeepLinkResult.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppDeepLinkResponseSession.cs" Link="AppDeepLinkResponseSession.cs" />
+    <Compile Include="..\..\Shell\Navigation\AppDeepLinkResultDispatcher.cs" Link="AppDeepLinkResultDispatcher.cs" />
   </ItemGroup>
 </Project>

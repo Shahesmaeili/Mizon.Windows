@@ -9,12 +9,12 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Controls/MorphingGeometryTransition.cs;../../Services/MusicTransportMotion.cs;../../ViewModels/MusicPageViewModel.Transport.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/BluetoothAudioTelemetry.cs;../../Services/BluetoothAudioSignalReader.cs;../../Services/BluetoothBatteryReader.cs;../../Services/IPlaybackAccessoryDriver.cs;../../Services/AirPodsModels.cs;../../Services/AirPodsDriver.cs;../../Services/GalaxyBudsModels.cs;../../Services/SamsungBudsProtocol.cs;../../Services/SamsungCaseChargeCache.cs;../../Services/SamsungBudsReader.cs;../../Services/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/AudioTrackSources.cs" Link="Production/AudioTrackSources.cs" />
-    <Compile Include="../../Services/HeadTrackingPose.cs;../../Services/HeadTrackedAudioRenderer.cs;../../Services/HeadTrackedPlaybackSession.cs;../../Services/SpatialStereoBuffer.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/SeekableStemFiles.cs" Link="Production/SeekableStemFiles.cs" />
+    <Compile Include="../../Shared/Composition/MorphingGeometryTransition.cs;../../Features/Music/Playback/MusicTransportMotion.cs;../../Features/Music/Details/MusicPageViewModel.Transport.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Playback/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Playback/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Integrations/Audio/BluetoothAudioTelemetry.cs;../../Integrations/Audio/BluetoothAudioSignalReader.cs;../../Integrations/Audio/BluetoothBatteryReader.cs;../../Integrations/Audio/IPlaybackAccessoryDriver.cs;../../Integrations/Audio/AirPods/AirPodsModels.cs;../../Integrations/Audio/AirPods/AirPodsDriver.cs;../../Integrations/Audio/GalaxyBuds/GalaxyBudsModels.cs;../../Integrations/Audio/GalaxyBuds/SamsungBudsProtocol.cs;../../Integrations/Audio/GalaxyBuds/SamsungCaseChargeCache.cs;../../Integrations/Audio/GalaxyBuds/SamsungBudsReader.cs;../../Integrations/Audio/Xbox/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Playback/AudioTrackSources.cs" Link="Production/AudioTrackSources.cs" />
+    <Compile Include="../../Features/Music/Playback/HeadTrackingPose.cs;../../Features/Music/Playback/HeadTrackedAudioRenderer.cs;../../Features/Music/Playback/HeadTrackedPlaybackSession.cs;../../Features/Music/Playback/SpatialStereoBuffer.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Playback/SeekableStemFiles.cs" Link="Production/SeekableStemFiles.cs" />
   </ItemGroup>
 </Project>

@@ -1,7 +1,9 @@
+using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Infrastructure.Storage;
+using Mizon.Windows.Shell.Navigation;
 using Mizon.API;
-using Mizon.Windows.Pages;
-using Mizon.Windows.Services;
-using Mizon.Windows.ViewModels;
 
 internal static class Program
 {

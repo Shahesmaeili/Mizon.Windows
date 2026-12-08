@@ -6,7 +6,7 @@
 - Repository and branch: Mizon.Windows / codex/auth-gamepad-input
 - Base commit: a6bce9a
 - Related task: authentication gamepad UI/MCP integration
-- Owned files: new Services/Gamepad/*, Mcp/Mizon.Windows.Gamepad.Tests/* and this note
+- Owned files: new Features/Authentication/Gamepad/*, Mcp/Mizon.Windows.Gamepad.Tests/* and this note
 
 ## Request and acceptance criteria
 

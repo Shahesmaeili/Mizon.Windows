@@ -9,9 +9,9 @@
 	<ItemGroup>
 		<Content Include="Assets\Mizon.ico" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Assets\AppIcon\**\*" CopyToOutputDirectory="PreserveNewest" />
-		<Content Include="Controls\FlipSide.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
-		<Content Include="Controls\SkeletonShimmer.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
-		<Content Include="Controls\Particles\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+		<Content Include="Shared\Controls\FlipSide.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+		<Content Include="Shared\Controls\SkeletonShimmer.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+		<Content Include="Features\Vpn\Particles\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Assets\JumpList\**\*" CopyToOutputDirectory="PreserveNewest" />
 		<None Remove="Assets\AppActions\registration.json" />
 		<Content Include="Assets\AppActions\registration.json" CopyToOutputDirectory="PreserveNewest" />
@@ -128,7 +128,7 @@
 		<UpToDateCheckInput Include="Mcp\**\*.cs;Mcp\**\*.csproj" Exclude="Mcp\**\bin\**;Mcp\**\obj\**" />
 		<AdditionalReRegisterAppIfChangedTargetPaths Include="Mcp\Payload\Mizon.Windows.Mcp.exe;Mcp\Payload\Mizon.Windows.Mcp.dll" />
 		<ProjectReference Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=$(MizonCompanionPlatform)" />
-		<UpToDateCheckInput Include="ExplorerCommands\**\*.cs;ExplorerCommands\Assets\**\*;ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj;Services\ExplorerMenuSnapshot.cs;Services\ExplorerMenuStore.cs;Services\AppActivationRoute.cs;Services\AppDeepLinkCatalog.cs;Services\AppLanguagePreference.cs" Exclude="ExplorerCommands\bin\**;ExplorerCommands\obj\**" />
+		<UpToDateCheckInput Include="ExplorerCommands\**\*.cs;ExplorerCommands\Assets\**\*;ExplorerCommands\Mizon.Windows.ExplorerCommands.csproj;Integrations\Explorer\ExplorerMenuSnapshot.cs;Integrations\Explorer\ExplorerMenuStore.cs;Shell\Navigation\AppActivationRoute.cs;Shell\Navigation\AppDeepLinkCatalog.cs;Infrastructure\Localization\AppLanguagePreference.cs" Exclude="ExplorerCommands\bin\**;ExplorerCommands\obj\**" />
 		<AdditionalReRegisterAppIfChangedTargetPaths Include="ExplorerCommands\Mizon.Windows.ExplorerCommands.comhost.dll" />
 		<ProjectReference Include="Taskbar\Mizon.Windows.Taskbar\Mizon.Windows.Taskbar.csproj" ReferenceOutputAssembly="false" Private="false" SetPlatform="Platform=$(MizonCompanionPlatform)" AdditionalProperties="ShouldBeValidatedAsExecutableReference=false;RuntimeIdentifier=$(MizonCompanionRid)" />
 		<UpToDateCheckInput Include="Taskbar\Mizon.Windows.Taskbar\**\*.cs;Taskbar\Mizon.Windows.Taskbar\**\*.xaml;Taskbar\Mizon.Windows.Taskbar\*.csproj;Taskbar\Mizon.Windows.Taskbar\*.manifest" Exclude="Taskbar\Mizon.Windows.Taskbar\bin\**;Taskbar\Mizon.Windows.Taskbar\obj\**" />
@@ -180,14 +180,14 @@
 		<None Remove="Assets\photo5.jpg" />
 		<None Remove="Assets\photo6.jpg" />
 		<None Remove="Generic.xaml" />
-		<None Remove="Pages\HomePage.xaml" />
-		<None Remove="Pages\LoginPage.xaml" />
-		<None Remove="Pages\MusicItemPage.xaml" />
-		<None Remove="Pages\MusicPage.xaml" />
-		<None Remove="Pages\MusicsPage.xaml" />
-		<None Remove="Pages\VPNPage.xaml" />
-		<None Remove="Pages\WelcomePage.xaml" />
-		<None Remove="UserControls\MusicTopUserControl.xaml" />
+		<None Remove="Shell\HomePage.xaml" />
+		<None Remove="Features\Authentication\LoginPage.xaml" />
+		<None Remove="Features\Music\Details\MusicItemPage.xaml" />
+		<None Remove="Features\Music\Discovery\MusicPage.xaml" />
+		<None Remove="Features\Music\Details\MusicsPage.xaml" />
+		<None Remove="Features\Vpn\VPNPage.xaml" />
+		<None Remove="Features\Authentication\WelcomePage.xaml" />
+		<None Remove="Features\Music\Discovery\MusicTopUserControl.xaml" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -300,48 +300,9 @@
 		</Content>
 	</ItemGroup>
 	<ItemGroup>
-		<Page Update="Pages\MusicsPage.xaml">
+		<Page Update="Features\Music\Details\MusicsPage.xaml;Shell\HomePage.xaml;Generic.xaml;Features\Authentication\LoginPage.xaml;Features\Music\Discovery\MusicTopUserControl.xaml;Features\Music\Details\MusicItemPage.xaml;Features\Music\Discovery\MusicPage.xaml;Features\Authentication\WelcomePage.xaml;Features\Vpn\VPNPage.xaml">
 			<Generator>MSBuild:Compile</Generator>
 		</Page>
-	</ItemGroup>
-	<ItemGroup>
-		<Page Update="Pages\HomePage.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
-	</ItemGroup>
-	<ItemGroup>
-		<Page Update="Generic.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
-	</ItemGroup>
-	<ItemGroup>
-		<Page Update="Pages\LoginPage.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</Page>
-	</ItemGroup>
-	<ItemGroup>
-	  <Folder Include="Assets\Icons\TaskbarThumbnailIcons\" />
-	  <Folder Include="Models\" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Page Update="UserControls\MusicTopUserControl.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </Page>
-	</ItemGroup>
-	<ItemGroup>
-	  <Page Update="Pages\MusicItemPage.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </Page>
-	</ItemGroup>
-	<ItemGroup>
-	  <Page Update="Pages\MusicPage.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </Page>
-	</ItemGroup>
-	<ItemGroup>
-	  <Page Update="Pages\WelcomePage.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </Page>
 	</ItemGroup>
 
 	<!--
@@ -362,78 +323,8 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.runtime\2.0.0-experimental3\buildTransitive\..\include\WindowsAppSDK-VersionInfo.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
-	  <Compile Remove="C:\Users\Ali\.nuget\packages\microsoft.windowsappsdk.foundation\2.0.8-experimental\buildTransitive\..\include\DeploymentManagerAutoInitializer.cs" />
-	</ItemGroup>
-	<ItemGroup>
 	  <ProjectReference Include="..\..\Mizon.API\Mizon.API.Client\Mizon.API.Client.csproj" />
 	</ItemGroup>
-	<ItemGroup>
-	  <Page Update="Pages\VPNPage.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </Page>
-	</ItemGroup>
   <Import Project="Build\TaskbarPreviewXaml.targets" />
+  <Import Project="Build\AppMetadata.targets" />
 </Project>

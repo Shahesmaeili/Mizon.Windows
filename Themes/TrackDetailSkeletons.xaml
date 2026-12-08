@@ -1,7 +1,7 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Mizon.Windows.Controls">
+    xmlns:controls="using:Mizon.Windows.Shared.Controls">
     <Style x:Key="TrackSkeletonBlock" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource DiscoverySkeletonBrush}"/>
         <Setter Property="CornerRadius" Value="4"/>

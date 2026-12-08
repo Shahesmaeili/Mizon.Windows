@@ -4,7 +4,7 @@
 dotnet run --project Mcp/Mizon.Windows.Gamepad.NavigationTests -c Release
 ```
 
-This suite source-links the actual `Common/AuthGamepadNavigation.cs` and shared
+This suite source-links the actual `Features/Authentication/AuthGamepadNavigation.cs` and shared
 controller action contract. The minimal XAML, keyboard and input-session doubles
 hold observable visual-tree/focus state and record calls; navigation, scope,
 availability, modal ownership and lifecycle decisions all come from production

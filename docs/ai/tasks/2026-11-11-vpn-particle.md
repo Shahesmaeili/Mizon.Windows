@@ -4,7 +4,7 @@
 - Repository / branch: Mizon.Windows, `codex/vpn-particle`.
 - Base: `7b7d365611a5d524daccd34c4d53643f1b290c4b`.
 - Worktree: `D:/MizonTaskDiagnostics/VpnRefactor/Particle`.
-- Ownership: `Controls/Particles/*`, scoped particle checks, this task note.
+- Ownership: `Features/Vpn/Particles/*`, scoped particle checks, this task note.
 - Integration owner: root VPN refactor task; parent owns page/resources/project
   packaging, MCP, localization and final publication.
 
@@ -13,10 +13,10 @@
 Move the complete DevWinUI Particle behavior and DPs into the local namespace,
 with pinned upstream and MIT provenance. Preserve the appearance/physics while
 fixing its 1 ms timer, unbounded pair work and cached-page lifetime. The page
-merges `Controls/Particles/Particle.xaml`; its optional `IsAnimationEnabled`
+merges `Features/Vpn/Particles/Particle.xaml`; its optional `IsAnimationEnabled`
 binding suspends motion without hiding the scene.
 
-See [control provenance and changes](../../../Controls/Particles/README.md).
+See [control provenance and changes](../../../Features/Vpn/Particles/README.md).
 This is a decorative surface and introduces no protected action/data; MCP uses
 the owning VPN page contract rather than a synthetic particle API.
 

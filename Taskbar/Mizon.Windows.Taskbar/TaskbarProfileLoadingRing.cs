@@ -1,3 +1,4 @@
+using Mizon.Windows.Features.Profiles;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.UI.Composition;
@@ -6,7 +7,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
-using Mizon.Windows.Controls;
 using System.Numerics;
 
 namespace Mizon.Windows.Taskbar;

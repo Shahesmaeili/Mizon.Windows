@@ -8,7 +8,7 @@
 - Base commit: 64b7a35baf39ffc4de4b6fecc1092b737eac2871
 - Related task: 2026-11-11-story-orbit-reference-match; no backend/SDK change
 - Owned files: StoryOrbitCard XAML/code, StoryOrbitShowcase XAML,
-  Common/StoryOrbitGeometry.cs, source credits, this note and HANDOFF
+  Features/Stories/StoryOrbitGeometry.cs, source credits, this note and HANDOFF
 
 ## Request and acceptance criteria
 

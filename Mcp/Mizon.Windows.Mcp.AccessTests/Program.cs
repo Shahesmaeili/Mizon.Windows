@@ -1,10 +1,12 @@
+using Mizon.Windows.Features.Settings;
+using Mizon.Windows.Integrations.Discovery;
+using Mizon.Windows.Integrations.Explorer;
+using Mizon.Windows.Integrations.Mcp;
+using Mizon.Windows.Shell.Navigation;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using Microsoft.UI.Dispatching;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services;
-using Mizon.Windows.Services.Discovery;
-using Mizon.Windows.ViewModels.Items;
 
 internal static partial class Program
 {

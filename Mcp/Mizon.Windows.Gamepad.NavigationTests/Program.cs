@@ -1,14 +1,13 @@
+using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Features.Authentication.Gamepad;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shared.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Mizon.Windows.Common;
-using Mizon.Windows.Controls;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services;
-using Mizon.Windows.Services.Gamepad;
-using Mizon.Windows.UserControls;
 
 internal static class Program
 {

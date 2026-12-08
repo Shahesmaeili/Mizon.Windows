@@ -4,7 +4,7 @@
 dotnet run --project Mcp/Mizon.Windows.Mcp.AuthTests -c Release
 ```
 
-The console suite source-links `Services/McpAuthenticationService.cs`. Synthetic
+The console suite source-links `Integrations/Mcp/McpAuthenticationService.cs`. Synthetic
 page, session, localization and dispatcher types replace WinUI and backend state.
 It checks active Login/Register/Welcome controller routing, loaded/busy guards,
 invalid action rejection, non-secret snapshots, no implicit submit/retry,

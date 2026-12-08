@@ -1,8 +1,8 @@
+using Mizon.Windows.Shell.Navigation;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Services;
 
 // Only synthetic values and production-linked pure code. No app activation,
 // user consent, credentials, network, named pipe or Windows UI is accessed.

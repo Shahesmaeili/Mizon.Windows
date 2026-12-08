@@ -9,8 +9,8 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Services/BluetoothAudioTelemetry.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/BluetoothBatteryReader.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Services/BluetoothAudioSignalReader.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Integrations/Audio/BluetoothAudioTelemetry.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Integrations/Audio/BluetoothBatteryReader.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Integrations/Audio/BluetoothAudioSignalReader.cs" Link="Production/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

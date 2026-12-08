@@ -1,5 +1,5 @@
-using Mizon.Windows.Services;
 
+using Mizon.Windows.Shell.Navigation;
 namespace Mizon.Windows.Taskbar;
 
 internal readonly record struct TaskbarDeepLinkRequest(Guid RequestId, Uri Uri, string PackageFamilyName);

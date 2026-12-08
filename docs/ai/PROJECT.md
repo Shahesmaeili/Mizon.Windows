@@ -35,11 +35,7 @@ when the task was developed and tested in a separate worktree.
 
 ## Runtime and build configuration
 
-VPN page implementation: `Pages/VPNPage`, `ViewModels/VPNPageViewModel` and
-`Services/WindowsVpnPageEnvironment` share lifecycle-bound OS network state
-with the separately consented [VPN MCP adapter](../../Mcp/VPN.md). Local
-`Controls/Particles` replaces DevWinUI only on this page. No VPN transport
-has been implemented; opening Windows settings is not a tunnel connection.
+VPN source lives in `Features/Vpn/`, including the particle scene and read-only Windows network state. The [VPN MCP adapter](../../Mcp/VPN.md) shares that state with the page.
 
 - Main project: `Mizon.Windows.csproj`, target `net11.0-windows10.0.26100.0`, minimum Windows target `10.0.19041.0`.
 - `global.json` selects .NET SDK 11.0.100 with patch-only roll-forward. All companion
@@ -71,18 +67,27 @@ contract. Keep source-generated JSON and test NativeAOT where supported.
 
 ## UI and feature ownership
 
-| Area | Main source locations and constraints |
+Put each capability's pages, view models, supporting state and controls in
+one feature. Give the owning folder the matching namespace and name
+cross-feature dependencies explicitly. Keep partial classes together in
+one namespace, including native implementations split across driver folders.
+App-wide framework imports live in `GlobalUsings.cs`. Source-linked files
+retain the imports needed to build independently.
+
+| Area | Source |
 | --- | --- |
-| Entry and authentication | `Pages/LoginPage*`, `Pages/WelcomePage*`, corresponding view models, `UserControls/Auth*`, `Services/LocalizationService.cs`; registration is a mode of LoginPage |
-| Main shell | `Pages/HomePage*`, `ViewModels/HomePageViewModel*`, `UserControls/ProfileMenu*`, `Controls/MainSearchBox.cs`; keep title-bar hit regions and drag behavior intact |
-| Music discovery | **`MusicPage`**, discovery view models and individual widget user controls; preserve widget disposal, skeleton/load behavior and responsive column layout |
-| Music details | **`MusicsPage`**, `MusicsPage.Layout.cs`, `MusicsPage.CommentNavigation.cs` and music view-model partials; preserve waveform, lyrics, playback, stems, comments and live presence |
-| Playlists and following | `MusicPlaylistsPage`, `MusicPlaylistPage`, `FollowingActivitiesPage`, typed SDK operations; shared following page is not music-only |
-| Profiles and stories | `ClientProfilePage`, `Common/ProfilePreviewPopup.cs`, `UserControls/ProfilePreviewCard*`, `StoryViewer*`, `StoryPlaybackSession`, `FollowingActivityStoryPresenter`; release video/animation/image work when closed |
-| Settings and localization | `SettingsPage*`, `SettingsPageViewModel`, `AppearanceSettingsService`, `Strings/fa-IR` and `Strings/en-US`; theme/material preferences use the existing service, not hardcoded independent state |
-| Playback and system controls | `AudioPlayerService`, existing audio-player interface, `TaskbarService`, `TaskbarNative`, `ThumbnailTransportIcons`, PiP session services; keep the real playback pipeline as the state owner |
-| Native search | `WindowsSearch/Mizon.Windows.PaletteProvider`; shares real API search, caching and app activation rather than a second backend |
-| MCP | `Mcp/` contracts/host/tests and `Services/Mcp*` app adapters; access is approved only inside Mizon |
+| Entry, windows and navigation | `App.xaml`, `Program.cs`, `Shell/`, `Shell/Navigation/`, `Shell/Search/` |
+| Authentication | `Features/Authentication/`. Registration is a mode of `LoginPage`; gamepad input has its own subfolder. |
+| Music home and suggestions | `Features/Music/Discovery/` and `Features/Music/Suggestions/`. Shared catalog cards live in `Features/Music/Catalog/`. |
+| Track details, library, video and playback | `Features/Music/Details/`, `Features/Music/Library/`, `Features/Music/Video/` and `Features/Music/Playback/`. |
+| Profiles, stories and following | `Features/Profiles/`, `Features/Stories/` and `Features/Following/`. Presence and mood belong to profiles. |
+| Settings and VPN | `Features/Settings/` and `Features/Vpn/`. |
+| Reusable UI, MVVM and imaging | `Shared/`; keep business and window ownership in the feature or shell. |
+| Diagnostics, localization and storage | `Infrastructure/`. Localized string resources stay in `Strings/`. |
+| Windows integrations | `Integrations/` contains Explorer, taskbar, App Actions, nearby discovery and audio hardware adapters. |
+| MCP and native companion hosts | `Integrations/Mcp/` contains app adapters. `Mcp/`, `ExplorerCommands/`, `Taskbar/` and `WindowsSearch/` retain separate build projects. |
+| Package metadata | `Package.appxmanifest` owns the package version and identity. See [the Windows listing](../windows-metadata.md) for metadata and release versioning. |
+
 
 The names `MusicPage` (discovery) and `MusicsPage` (details) are intentionally documented because they are easy to confuse. Do not rename them during unrelated work. View-model names end with `ViewModel`.
 
@@ -90,7 +95,7 @@ The names `MusicPage` (discovery) and `MusicsPage` (details) are intentionally d
 
 ## Navigation and deep links
 
-The supported catalog is [DeepLinks.md](../../DeepLinks.md), backed by `Services/AppDeepLinkCatalog.cs` and `AppActivationRoute.cs`. Use public GUID identifiers, never database integer IDs. Route strings are independent of the displayed language.
+The supported catalog is [DeepLinks.md](../../DeepLinks.md), backed by `Shell/Navigation/AppDeepLinkCatalog.cs` and `AppActivationRoute.cs`. Use public GUID identifiers, never database integer IDs. Route strings are independent of the displayed language.
 
 - `mizon://welcome` is deliberately unsupported. Welcome remains an internal session-validation page; dedicated authentication MCP development tools can still inspect/open/retry it through the app's permission gate.
 - A normal music detail link does not autoplay. Explicit `action=play`/`action=download` links retain their own behavior.

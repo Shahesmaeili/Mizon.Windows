@@ -6,7 +6,7 @@
 - Repository and branch: Mizon.Windows, codex/story-orbit-pointer-motion
 - Base commit: 71307985c9e57b7b951296689849f381636411b9
 - Related task: 2026-11-12-story-orbit-image-loading; no backend/SDK changes.
-- Owned files: Common/StoryOrbitMotion.cs, UserControls/StoryOrbitCard.xaml and .xaml.cs, this note, docs/ai/HANDOFF.md.
+- Owned files: Features/Stories/StoryOrbitMotion.cs, Features/Stories/StoryOrbitCard.xaml and .xaml.cs, this note, docs/ai/HANDOFF.md.
 
 ## Request and acceptance criteria
 

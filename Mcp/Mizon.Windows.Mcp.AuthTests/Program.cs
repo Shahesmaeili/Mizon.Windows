@@ -1,7 +1,10 @@
+using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Infrastructure.Storage;
+using Mizon.Windows.Integrations.Mcp;
+using Mizon.Windows.Shell;
+using Mizon.Windows.Shell.Navigation;
 using System.Text.Json;
 using Mizon.Windows.Mcp.Contracts;
-using Mizon.Windows.Pages;
-using Mizon.Windows.Services;
 
 internal static class Program
 {

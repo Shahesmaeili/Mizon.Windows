@@ -8,14 +8,14 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Controls/Particles/ParticleModel.cs" Link="Production/ParticleModel.cs"/>
-    <Compile Include="../../Controls/Particles/ParticleScene.cs" Link="Production/ParticleScene.cs"/>
-    <Compile Include="../../Common/MusicSuggestionMotion.cs" Link="Production/MusicSuggestionMotion.cs"/>
-    <Compile Include="../../Common/MusicCloudDynamics.cs" Link="Production/MusicCloudDynamics.cs"/>
-    <Compile Include="../../Common/MusicCloudActivity.cs" Link="Production/MusicCloudActivity.cs"/>
-    <Compile Include="../../Common/MusicCloudBurst.cs" Link="Production/MusicCloudBurst.cs"/>
-    <Compile Include="../../Common/MusicSuggestionFeedback.cs" Link="Production/MusicSuggestionFeedback.cs"/>
-    <Compile Include="../../Common/MusicCloudLightFrame.cs" Link="Production/MusicCloudLightFrame.cs"/>
-    <Compile Include="../../Common/MusicSuggestionSynth.cs" Link="Production/MusicSuggestionSynth.cs"/>
+    <Compile Include="../../Features/Vpn/Particles/ParticleModel.cs" Link="Production/ParticleModel.cs"/>
+    <Compile Include="../../Features/Vpn/Particles/ParticleScene.cs" Link="Production/ParticleScene.cs"/>
+    <Compile Include="../../Features/Music/Suggestions/MusicSuggestionMotion.cs" Link="Production/MusicSuggestionMotion.cs"/>
+    <Compile Include="../../Features/Music/Suggestions/MusicCloudDynamics.cs" Link="Production/MusicCloudDynamics.cs"/>
+    <Compile Include="../../Features/Music/Suggestions/MusicCloudActivity.cs" Link="Production/MusicCloudActivity.cs"/>
+    <Compile Include="../../Features/Music/Suggestions/MusicCloudBurst.cs" Link="Production/MusicCloudBurst.cs"/>
+    <Compile Include="../../Features/Music/Suggestions/MusicSuggestionFeedback.cs" Link="Production/MusicSuggestionFeedback.cs"/>
+    <Compile Include="../../Features/Music/Suggestions/MusicCloudLightFrame.cs" Link="Production/MusicCloudLightFrame.cs"/>
+    <Compile Include="../../Features/Music/Suggestions/MusicSuggestionSynth.cs" Link="Production/MusicSuggestionSynth.cs"/>
   </ItemGroup>
 </Project>

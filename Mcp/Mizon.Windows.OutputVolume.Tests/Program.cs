@@ -1,8 +1,10 @@
+using Mizon.Windows.Features.Music.Details;
+using Mizon.Windows.Features.Music.Playback;
+using Mizon.Windows.Integrations.Audio;
+using Mizon.Windows.Integrations.Audio.GalaxyBuds;
+using Mizon.Windows.Integrations.Audio.Xbox;
 using System.Diagnostics;
 using System.Buffers.Binary;
-using Mizon.Windows.Services;
-using Mizon.Windows.ViewModels;
-using Mizon.Windows.ViewModels.Items;
 using Windows.Media.Devices;
 using Windows.System;
 
