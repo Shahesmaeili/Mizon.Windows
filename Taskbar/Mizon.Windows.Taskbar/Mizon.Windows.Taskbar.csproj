@@ -19,6 +19,7 @@
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\Common\ImageReveal.cs" Link="Common\ImageReveal.cs" />
     <Compile Include="..\..\Services\AppDeepLinkResult.cs" Link="Services\AppDeepLinkResult.cs" />
     <Compile Include="..\..\Controls\AuthActionButton.cs" Link="Controls\AuthActionButton.cs" />
     <Compile Include="..\..\Controls\PresenceAvatar.cs" Link="Controls\PresenceAvatar.cs" />

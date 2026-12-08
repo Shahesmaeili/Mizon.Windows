@@ -255,8 +255,10 @@ namespace Mizon.Windows.Pages
             if (!_destinationCoverReady) return;
             if (_coverTransition is null)
             {
+                var reveal = TrackCoverImage.Opacity == 0;
                 TrackCoverImage.Opacity = 1;
                 TrackCoverSkeleton.Visibility = Visibility.Collapsed;
+                if (reveal) ImageReveal.Play(TrackCoverImage);
             }
             if (_coverTransitionCompleted) ClearCoverTransition();
         }

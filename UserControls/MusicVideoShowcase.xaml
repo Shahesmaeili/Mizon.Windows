@@ -69,7 +69,7 @@
                     <Rectangle.Fill><ImageBrush x:Name="BackArt" Stretch="UniformToFill" AlignmentX="Right"/></Rectangle.Fill>
                 </Rectangle>
                 <Grid x:Name="FreshPrint" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                    <Rectangle RenderTransformOrigin=".75,.5" AutomationProperties.AccessibilityView="Raw">
+                    <Rectangle x:Name="HeroPhoto" RenderTransformOrigin=".75,.5" AutomationProperties.AccessibilityView="Raw">
                         <Rectangle.Fill><ImageBrush x:Name="HeroArt" Stretch="UniformToFill" AlignmentX="Right"/></Rectangle.Fill>
                         <Rectangle.RenderTransform><ScaleTransform x:Name="ArtScale"/></Rectangle.RenderTransform>
                     </Rectangle>
