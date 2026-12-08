@@ -23,6 +23,7 @@
     <Compile Include="..\..\Common\MusicVideoStageLayout.cs" Link="Production\MusicVideoStageLayout.cs" />
     <Compile Include="..\..\Common\CoverPreviewPose.cs" Link="Production\CoverPreviewPose.cs" />
     <Compile Include="..\..\Common\TrackInsightLoad.cs" Link="Production\TrackInsightLoad.cs" />
+    <Compile Include="..\..\Common\TrackDetailsTabState.cs" Link="Production\TrackDetailsTabState.cs" />
     <Compile Include="..\..\Common\TrackViewPlot.cs" Link="Production\TrackViewPlot.cs" />
     <Compile Include="..\..\Services\McpMusicDetailsService.cs" Link="Production\McpMusicDetailsService.cs" />
     <Compile Include="..\..\Services\McpVpnService.cs" Link="Production\McpVpnService.cs" />

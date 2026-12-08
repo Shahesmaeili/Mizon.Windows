@@ -13,22 +13,23 @@ namespace Mizon.Windows.ViewModels;
 
 public partial class MusicPageViewModel
 {
-    private enum DetailsSection { None, Album, Artists, Comments }
-
     private readonly TrackInsightLoad<DiscoveryMusicItemViewModel[]> _albumTracks = new();
     private readonly TrackInsightLoad<DiscoveryMusicItemViewModel[]> _artistTracks = new();
-    private DetailsSection _detailsSection;
+    private TrackDetailsTabState _detailsTabs;
 
-    public bool IsAlbumDetailsSelected => _detailsSection == DetailsSection.Album;
-    public bool IsContributorDetailsSelected => _detailsSection == DetailsSection.Artists;
-    public bool IsCommentsDetailsSelected => _detailsSection == DetailsSection.Comments;
+    public bool HasMusicAlbum => _detailsTabs.AlbumAvailable;
+    public bool AlbumDetailsTabVisible => _detailsTabs.AlbumVisible;
+    public bool IsAlbumDetailsSelected => _detailsTabs.Selection == DetailsSection.Album;
+    public bool IsContributorDetailsSelected => _detailsTabs.Selection == DetailsSection.Artists;
+    public bool IsCommentsDetailsSelected => _detailsTabs.Selection == DetailsSection.Comments;
     public bool IsRelatedSectionSelected => RelatedLoad is not null;
     public IReadOnlyList<DiscoveryMusicItemViewModel>? RelatedTracks => RelatedLoad?.Result;
-    public bool RelatedLoading => RelatedLoad?.IsLoading == true;
+    public bool RelatedLoading => RelatedLoad is { } load &&
+        (load.IsLoading || (IsTrackMetadataLoading && load.Result is null && !load.HasFailed));
     public bool RelatedFailed => RelatedLoad?.HasFailed == true;
-    public bool ShowRelatedStatus => RelatedLoad is { IsLoading: false, Result: null or { Length: 0 } };
+    public bool ShowRelatedStatus => !RelatedLoading && RelatedLoad is { Result: null or { Length: 0 } };
 
-    internal string? SelectedDetailsSection => _detailsSection switch
+    internal string? SelectedDetailsSection => _detailsTabs.Selection switch
     {
         DetailsSection.Album => "album",
         DetailsSection.Artists => "artists",
@@ -36,19 +37,27 @@ public partial class MusicPageViewModel
         _ => null
     };
 
-    private TrackInsightLoad<DiscoveryMusicItemViewModel[]>? RelatedLoad => _detailsSection switch
+    private TrackInsightLoad<DiscoveryMusicItemViewModel[]>? RelatedLoad => _detailsTabs.Selection switch
     {
         DetailsSection.Album => _albumTracks,
         DetailsSection.Artists => _artistTracks,
         _ => null
     };
 
-    private void SetDetailsSection(DetailsSection section)
+    private void SetDetailsSection(DetailsSection section) => ApplyDetailsTabs(_detailsTabs with { Selection = section });
+
+    private void ApplyDetailsTabs(TrackDetailsTabState next)
     {
-        if (_detailsSection == section) return;
+        var previous = _detailsTabs;
+        if (previous == next) return;
+        var selectionChanged = previous.Selection != next.Selection;
         // Keep a finished rail for this track while canceling an abandoned read.
-        if (RelatedLoad is { IsLoading: true } previous) previous.Reset();
-        _detailsSection = section;
+        if (selectionChanged && RelatedLoad is { IsLoading: true } abandoned) abandoned.Reset();
+        _detailsTabs = next;
+
+        if (previous.AlbumAvailable != next.AlbumAvailable) OnPropertyChanged(nameof(HasMusicAlbum));
+        if (previous.AlbumVisible != next.AlbumVisible) OnPropertyChanged(nameof(AlbumDetailsTabVisible));
+        if (!selectionChanged) return;
         OnPropertyChanged(nameof(IsAlbumDetailsSelected));
         OnPropertyChanged(nameof(IsContributorDetailsSelected));
         OnPropertyChanged(nameof(IsCommentsDetailsSelected));
@@ -57,11 +66,13 @@ public partial class MusicPageViewModel
         OnPropertyChanged(nameof(SelectedDetailsSection));
     }
 
-    private void ResetRelatedSections()
+    private void ResetRelatedSections(bool retainRelatedTab)
     {
         _albumTracks.Reset();
         _artistTracks.Reset();
-        SetDetailsSection(DetailsSection.None);
+        var next = _detailsTabs.BeginTrack(retainRelatedTab);
+        if (_detailsTabs.Selection == next.Selection) NotifyRelatedState();
+        ApplyDetailsTabs(next);
     }
 
     public Task<bool> SelectCommentsDetailsAsync()
