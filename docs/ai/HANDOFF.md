@@ -35,6 +35,13 @@ Keep the existing cache and fallback path. Connected-animation layers and the
 hero crossfade own their presentation and must not also run the implicit effect.
 The bundled emoji atlas already displays decoded tiles as part of binding.
 
+Track details holds the landed connected cover until its matching detail image
+has decoded. The decoded image is drawn beneath the preview, which fades away
+over 120 ms. A canceled or superseded track clears the preview and storyboard.
+Direct entry uses the standard image reveal. Offscreen WinUI checks covered
+early and late decode, track replacement, timeout, cancellation and reduced
+motion. The installed page was not checked visually.
+
 ## Native ARM64 — 2026-12-08
 
 The Windows app, taskbar profile host, taskbar preview DLL/host, MCP companion

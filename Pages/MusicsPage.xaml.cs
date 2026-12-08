@@ -100,7 +100,9 @@ namespace Mizon.Windows.Pages
             ViewModel.WaitForMusicDetailsAsync(MusicPublicId, token);
         private MusicCoverTransition? _coverTransition;
         private Microsoft.UI.Dispatching.DispatcherQueueTimer? _coverTransitionTimeout;
-        private bool _coverTransitionStarted, _coverTransitionCompleted, _destinationCoverReady;
+        private bool _coverTransitionStarted, _coverTransitionCompleted;
+        private Storyboard? _coverHandoff;
+        private bool _coverHandoffQueued;
         private CancellationTokenSource? _coverPreviewCancellation;
         private bool _navigationPreviewReady;
         private bool _coverWaitingForScrollTop;
@@ -149,7 +151,6 @@ namespace Mizon.Windows.Pages
             NavigationCoverImage.Opacity = 0;
             _musicVisual?.StopAnimation("Scale");
             if (_musicVisual is not null) _musicVisual.Scale = Vector3.One;
-            _destinationCoverReady = HasCurrentDestinationCover();
             NavigationCoverImage.Visibility = Visibility.Visible;
             transition.Animation.Completed += CoverTransition_Completed;
             _coverTransitionTimeout = DispatcherQueue.CreateTimer();
@@ -242,28 +243,99 @@ namespace Mizon.Windows.Pages
         private void CoverTransition_Completed(ConnectedAnimation sender, object args)
         {
             if (!ReferenceEquals(_coverTransition?.Animation, sender)) return;
+            SettleCoverTransition(sender);
+        }
+
+        private void SettleCoverTransition(ConnectedAnimation animation)
+        {
+            animation.Completed -= CoverTransition_Completed;
             _coverTransitionCompleted = true;
             _coverNavigationSettled?.TrySetResult();
             StopCoverTransitionTimeout();
-            _destinationCoverReady = HasCurrentDestinationCover();
-            if (_destinationCoverReady) ClearCoverTransition();
+            TrackCoverSkeleton.Visibility = Visibility.Collapsed;
+            TryHandoffCover();
         }
 
         private void TrackCoverImage_ImageOpened(object sender, RoutedEventArgs args)
         {
-            _destinationCoverReady = HasCurrentDestinationCover();
-            if (!_destinationCoverReady) return;
-            if (_coverTransition is null)
+            if (!HasCurrentDestinationCover()) return;
+            if (_coverTransition is not null)
             {
-                var reveal = TrackCoverImage.Opacity == 0;
-                TrackCoverImage.Opacity = 1;
-                TrackCoverSkeleton.Visibility = Visibility.Collapsed;
-                if (reveal) ImageReveal.Play(TrackCoverImage);
+                TryHandoffCover();
+                return;
             }
-            if (_coverTransitionCompleted) ClearCoverTransition();
+
+            var reveal = TrackCoverImage.Opacity == 0;
+            TrackCoverImage.Opacity = 1;
+            TrackCoverSkeleton.Visibility = Visibility.Collapsed;
+            if (reveal) ImageReveal.Play(TrackCoverImage);
         }
 
-        private void CoverTransition_Timeout(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args) => ClearCoverTransition();
+        private void TryHandoffCover()
+        {
+            if (!_coverTransitionCompleted || _coverTransition is not { } transition
+                || _coverHandoffQueued || _coverHandoff is not null || !HasCurrentDestinationCover()) return;
+
+            // Paint the decoded detail cover underneath the landed preview. Fade only the
+            // preview so the skeleton and a separate image entrance never show through.
+            TrackCoverImage.Opacity = 1;
+            _coverHandoffQueued = DispatcherQueue.TryEnqueue(() => BeginCoverHandoff(transition));
+            if (!_coverHandoffQueued) ClearCoverTransition();
+        }
+
+        private void BeginCoverHandoff(MusicCoverTransition transition)
+        {
+            if (!ReferenceEquals(_coverTransition, transition)) return;
+            _coverHandoffQueued = false;
+            if (!HasCurrentDestinationCover())
+            {
+                TrackCoverImage.Opacity = 0;
+                return;
+            }
+            if (!CanAnimateTrackLoad || ReferenceEquals(TrackCoverImage.Source, NavigationCoverImage.Source))
+            {
+                ClearCoverTransition();
+                return;
+            }
+
+            var fade = new DoubleAnimation
+            {
+                From = 1,
+                To = 0,
+                Duration = new Duration(TimeSpan.FromMilliseconds(120)),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+            };
+            Storyboard.SetTarget(fade, NavigationCoverImage);
+            Storyboard.SetTargetProperty(fade, nameof(Opacity));
+            var handoff = _coverHandoff = new Storyboard();
+            handoff.Children.Add(fade);
+            handoff.Completed += CoverHandoff_Completed;
+            try { handoff.Begin(); }
+            catch (Exception error)
+            {
+                AppLog.Error("Music cover handoff could not start.", error);
+                ClearCoverTransition();
+            }
+        }
+
+        private void CoverHandoff_Completed(object? sender, object args)
+        {
+            if (ReferenceEquals(sender, _coverHandoff)) ClearCoverTransition();
+        }
+
+        private void CoverTransition_Timeout(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+        {
+            if (!_coverTransitionStarted || _coverTransition is not { } transition)
+            {
+                ClearCoverTransition();
+                return;
+            }
+
+            // A missed completion signal must not discard a visible preview while its
+            // decoded replacement is still on the way.
+            SettleCoverTransition(transition.Animation);
+            transition.Animation.Cancel();
+        }
 
         private void ClearCoverTransition()
         {
@@ -274,19 +346,25 @@ namespace Mizon.Windows.Pages
             _coverPreviewCancellation = null;
             StopCoverTransitionTimeout();
             StopWaitingForCoverScroll();
-            if (_coverTransition is not null)
+            if (_coverTransition is { } transition)
             {
-                _coverTransition.Animation.Completed -= CoverTransition_Completed;
-                _coverTransition.Dispose();
                 _coverTransition = null;
+                transition.Animation.Completed -= CoverTransition_Completed;
+                transition.Dispose();
             }
             TrackCoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
             TrackCoverSkeleton.Visibility = TrackCoverImage.Opacity > 0 ? Visibility.Collapsed : Visibility.Visible;
             NavigationCoverImage.Opacity = 0;
-            NavigationCoverImage.Source = null;
             NavigationCoverImage.Visibility = Visibility.Collapsed;
+            if (_coverHandoff is { } handoff)
+            {
+                _coverHandoff = null;
+                handoff.Completed -= CoverHandoff_Completed;
+                handoff.Stop();
+            }
+            NavigationCoverImage.Source = null;
             _navigationPreviewReady = false;
-            _coverTransitionStarted = _coverTransitionCompleted = _destinationCoverReady = false;
+            _coverTransitionStarted = _coverTransitionCompleted = _coverHandoffQueued = false;
         }
 
         private void StopWaitingForCoverScroll()

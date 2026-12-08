@@ -52,7 +52,7 @@ public sealed partial class MusicsPage
         if (wasHidden)
         {
             var thumbnail = PrepareReturnSource();
-            ExpandedCoverImage.Source = TrackCoverImage.Source ?? thumbnail.Source;
+            ExpandedCoverImage.Source = HasCurrentDestinationCover() ? TrackCoverImage.Source : thumbnail.Source;
             UpdateCoverPreviewRatio();
             // The thumbnail is the return anchor, so keep its playback pulse still
             // until the preview has settled back into the page.
