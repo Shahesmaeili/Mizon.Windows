@@ -7,6 +7,7 @@ public sealed record McpMusicDetailsRequest
     public string? Audience { get; init; }
     public string? WaveformComment { get; init; }
     public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
+    public McpLyricLetterPlayback? PlayLyricLetter { get; init; }
     public string? DownloadAction { get; init; }
     public bool? NoiseCancellation { get; init; }
     public bool? SpatialAudio { get; init; }
@@ -38,6 +39,7 @@ public sealed record McpMusicDetailsState
     public bool WaveformCommentsLoading { get; init; }
     public int LyricLineCount { get; init; }
     public int? ActiveLyricLineOrder { get; init; }
+    public McpLyricHeader? LyricHeader { get; init; }
     public string? AudiencePopup { get; init; }
     public int ViewsCount { get; init; }
     public int OnlineViewersCount { get; init; }
@@ -94,6 +96,12 @@ public sealed record McpMusicDetailsState
     public McpTrackStories? TrackStories { get; init; }
     public McpTrackRelated? Related { get; init; }
 }
+
+public sealed record McpLyricLetterPlayback(Guid MusicPublicId, int? LineOrder, int? LetterIndex);
+
+public sealed record McpLyricHeader(int LineOrder, int? ActiveLetterIndex, McpLyricLetter[] Letters);
+
+public sealed record McpLyricLetter(int Index, string Text, int EstimatedStartInMilliseconds);
 
 public sealed record McpWaveformStructurePlayback(Guid MusicPublicId, int? StartTimeInMilliseconds);
 

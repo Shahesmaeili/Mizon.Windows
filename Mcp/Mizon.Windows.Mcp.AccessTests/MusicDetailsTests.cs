@@ -53,9 +53,36 @@ internal static partial class Program
             "Entering a new details page still starts from that track's default selection");
     }
 
+    private static void LyricHeaderTimingUsesTimedWords()
+    {
+        const string text = "مَن، cafe\u0301 👩‍🎤";
+        var line = LyricHeaderTimeline.Create(7, text, 700, 5000,
+            [new("مَن", 800, 1400), new("café", 2000, 3600), new("👩‍🎤", 4100, 4700)]);
+        Assert(line is { LineOrder: 7, Graphemes.Length: 8 } && line.Text == text,
+            "The lyric header retains punctuation and preserves Persian, combining marks, and emoji graphemes");
+        Assert(line.Graphemes[0] is { Length: 2, Start: 800, End: 1000 } &&
+            line.Graphemes[6] is { Length: 2, Start: 3200, End: 3600 } &&
+            line.Graphemes[7] is { Length: 5, Start: 4100, End: 4700 },
+            "Letter seek times divide each measured word without splitting text elements");
+        Assert(line.FindActiveGrapheme(799) == -1 && line.FindActiveGrapheme(800) == 0 &&
+            line.FindActiveGrapheme(1000) == 1 && line.FindActiveGrapheme(1400) == -1 &&
+            line.FindActiveGrapheme(4150) == 7 && line.FindActiveGrapheme(4700) == -1,
+            "Playback and seeks agree on letter boundaries and ignore the gaps between words");
+
+        var plain = LyricHeaderTimeline.Create(2, "یک جمله", 0, 2500, []);
+        Assert(plain.Text == "یک جمله" && plain.Graphemes.Length == 0 && plain.FindActiveGrapheme(200) == -1,
+            "A sentence with line timing only stays visible with no highlight or letter seek");
+        var partial = LyricHeaderTimeline.Create(1, "تک کلمه جامانده", 100, 800,
+            [new("تك", 0, 300), new("ناهماهنگ", 300, 450), new("کلمه", 450, 900)]);
+        Assert(partial.Graphemes.Length == 6 && partial.Graphemes[0].Start == 100 &&
+            partial.Graphemes[^1].End == 800 && partial.FindActiveGrapheme(375) == -1,
+            "Alternate Arabic letters match Persian spelling, while invalid data is skipped and timing is clamped");
+    }
+
     private static async Task MusicDetailsScopesAndLifetime()
     {
         WaveformTimestampRoundTrip();
+        LyricHeaderTimingUsesTimedWords();
         CoverPreviewEndpoints();
         ViewChartBucketSelection();
         TrackTabsKeepLayoutUntilAlbumIsKnown();
@@ -198,6 +225,12 @@ internal static partial class Program
                 Operation = "set_music_details",
                 MusicDetails = new() { PlayWaveformStructure = new(host.MusicDetailsPage.ReadState().MusicPublicId, 68520) }
             };
+            var lyricLetter = new McpLyricLetterPlayback(host.MusicDetailsPage.ReadState().MusicPublicId, 1, 0);
+            var playLetter = new McpRequest { Operation = "set_music_details", MusicDetails = new() { PlayLyricLetter = lyricLetter } };
+            Assert((await peer.Call("get_music_details")).MusicDetails?.LyricHeader is
+                { LineOrder: 1, ActiveLetterIndex: 0, Letters: [{ Index: 0, Text: "مَ", EstimatedStartInMilliseconds: 2010 }] } &&
+                !(await peer.Call(playLetter)).Success && host.MusicDetailsPage.LastPlayedLyricLetter is null,
+                "The approved detail reader can discover timed letters but cannot seek");
             Assert(!(await peer.Call(playSection)).Success && host.MusicDetailsPage.LastPlayedSectionStart is null,
                 "Track read consent cannot play a waveform section.");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
@@ -207,6 +240,21 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
+            McpRequest SelectLetter(McpLyricLetterPlayback selection) =>
+                playLetter with { MusicDetails = new() { PlayLyricLetter = selection } };
+            Assert((await peer.Call(SelectLetter(lyricLetter with { MusicPublicId = Guid.NewGuid() }))).Code == "lyric_letter_unavailable" &&
+                (await peer.Call(SelectLetter(lyricLetter with { LineOrder = 2 }))).Code == "lyric_letter_unavailable" &&
+                (await peer.Call(SelectLetter(lyricLetter with { LetterIndex = 99 }))).Code == "lyric_letter_unavailable" &&
+                (await peer.Call(SelectLetter(lyricLetter with { LetterIndex = null }))).Code == "invalid_arguments" &&
+                (await peer.Call(playLetter with { MusicDetails = playLetter.MusicDetails! with { CoverOpen = true } })).Code == "invalid_arguments" &&
+                host.MusicDetailsPage.LastPlayedLyricLetter is null,
+                "Playback rejects stale tracks, old lines, invalid index, and combined actions");
+            Assert((await peer.Call(playLetter)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.LastPlayedLyricLetter == 2010, "Control uses the timed header offset without disclosing read state");
+            await host.Ui(() => host.MusicDetailsPage.Active = false);
+            Assert((await peer.Call(playLetter)).Code == "page_unavailable", "Leaving the track details revokes the active lyric target");
+            await host.Ui(() => host.MusicDetailsPage.Active = true);
+
             var section = playSection.MusicDetails!.PlayWaveformStructure!;
             Assert((await peer.Call(playSection with { MusicDetails = new() { PlayWaveformStructure = section with { MusicPublicId = Guid.NewGuid() } } })).Code
                     == "waveform_structure_unavailable" &&
@@ -708,6 +756,7 @@ internal static partial class Program
         {
             MusicPublicId = _id, Title = "Synthetic track", Duration = "3:00",
             LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
+            LyricHeader = Loading ? null : new(1, 0, [new(0, "مَ", 2010)]),
             MetadataLoading = Loading, WaveformLoading = Loading,
             WaveformStructureLoading = Loading,
             WaveformStructures = Loading ? [] : [new("chorus", "ترجیع‌بند", 68520, 89250)],
@@ -846,6 +895,17 @@ internal static partial class Program
         {
             Audience = view == "closed" ? null : view;
             return true;
+        }
+
+        internal int? LastPlayedLyricLetter { get; private set; }
+
+        public Task<bool> PlayLyricLetterAsync(Guid musicPublicId, int lineOrder, int letterIndex, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Active || Loading || musicPublicId != _id || lineOrder != 1 || letterIndex != 0)
+                return Task.FromResult(false);
+            LastPlayedLyricLetter = 2010;
+            return Task.FromResult(true);
         }
 
         internal int? LastPlayedSectionStart { get; private set; }

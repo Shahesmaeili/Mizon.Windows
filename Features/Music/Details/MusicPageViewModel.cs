@@ -501,11 +501,17 @@ public partial class MusicPageViewModel : MainViewModel
     public ObservableCollection<MusicPlaylistItemViewModel> MusicPlaylists { get; } = [];
     public ObservableCollection<MusicLyricLineItemViewModel> Lyrics { get; } = [];
 
-    public string CurrentLyricText
+    internal LyricHeaderTimeline? LyricHeader
     {
         get => field;
         private set => SetField(ref field, value);
-    } = string.Empty;
+    }
+
+    internal int ActiveLyricHeaderGrapheme
+    {
+        get => field;
+        private set => SetField(ref field, value);
+    } = -1;
 
     private const int BarCount = 250;
     private const int MaxHeight = 70;
@@ -950,7 +956,8 @@ public partial class MusicPageViewModel : MainViewModel
         Reactions.Clear();
         MusicPlaylists.Clear();
         Lyrics.Clear();
-        CurrentLyricText = string.Empty;
+        ActiveLyricHeaderGrapheme = -1;
+        LyricHeader = null;
         _activeLyricLine = null;
         _activeLyricWord = null;
         ClearWaveformBars();
@@ -2212,8 +2219,12 @@ public partial class MusicPageViewModel : MainViewModel
                 _activeLyricLine.IsActive = false;
 
             _activeLyricLine = activeLine;
-            if (_activeLyricLine is not null)
-                _activeLyricLine.IsActive = true;
+            if (activeLine is not null)
+                activeLine.IsActive = true;
+
+            LyricHeader = activeLine is null ? null : LyricHeaderTimeline.Create(activeLine.LineOrder,
+                activeLine.Text, activeLine.StartTimeInMilliseconds, activeLine.EndTimeInMilliseconds,
+                activeLine.Words.Select(word => new TimedLyricWord(word.Text, word.StartTimeInMilliseconds, word.EndTimeInMilliseconds)));
         }
 
         var activeWord = activeLine?.Words.FirstOrDefault(word =>
@@ -2230,7 +2241,7 @@ public partial class MusicPageViewModel : MainViewModel
                 _activeLyricWord.IsActive = true;
         }
 
-        CurrentLyricText = activeLine?.Text ?? string.Empty;
+        ActiveLyricHeaderGrapheme = LyricHeader?.FindActiveGrapheme(positionInMilliseconds) ?? -1;
     }
 
     private async Task GetMusicReactionsAsync(Guid musicPublicId, CancellationToken cancellationToken)

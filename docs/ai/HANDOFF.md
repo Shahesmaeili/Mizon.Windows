@@ -7,6 +7,11 @@ focus. See [interaction and verification](tasks/2026-12-09-interactive-waveform-
 Emphasis now grows from the center and the middle area has its own hit targets.
 See [waveform input lanes](tasks/2026-12-09-waveform-input-lanes.md).
 
+## Timed lyric header — 2026-12-09
+
+The track details expander header shows timed word and letter highlights
+and supports seeking from a letter. See [the scope and checks](tasks/2026-12-09-timed-lyric-header.md).
+
 ## Timed waveform structure — 2026-12-09
 
 Track details shows timed sections and their catalog colors on the waveform.

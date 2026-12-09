@@ -206,6 +206,8 @@
   <data name="CommentTextCopied" xml:space="preserve"><value>Comment text copied.</value></data>
   <data name="CommentCopyLink" xml:space="preserve"><value>Copy comment link</value></data>
   <data name="CommentCopyFailed" xml:space="preserve"><value>Couldn’t copy to the clipboard.</value></data>
+  <data name="PlayFromLyricLetter" xml:space="preserve"><value>Play from this lyric letter</value></data>
+  <data name="LyricLetterPlaybackFailed" xml:space="preserve"><value>Could not play from the selected lyric letter.</value></data>
   <data name="PlayWaveformStructure" xml:space="preserve"><value>Play from the start of this section.</value></data>
   <data name="WaveformStructurePlaybackFailed" xml:space="preserve"><value>Couldn’t play from the start of this section.</value></data>
   <data name="CommentPlaybackFailed" xml:space="preserve"><value>Couldn’t play from the comment’s time.</value></data>

@@ -23,6 +23,10 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         Duration = ViewModel.Duration,
         LyricLineCount = ViewModel.Lyrics.Count,
         ActiveLyricLineOrder = ViewModel.ActiveLyricLineOrder,
+        LyricHeader = ViewModel.LyricHeader is { Graphemes.Length: > 0 } lyric ? new(lyric.LineOrder,
+            ViewModel.ActiveLyricHeaderGrapheme >= 0 ? ViewModel.ActiveLyricHeaderGrapheme : (int?)null,
+            lyric.Graphemes.Take(128).Select((letter, index) =>
+                new McpLyricLetter(index, lyric.Text.Substring(letter.Offset, letter.Length), letter.Start)).ToArray()) : null,
         Language = Localization.LanguageTag,
         MetadataLoading = ViewModel.IsTrackMetadataLoading,
         MetadataLoadFailed = ViewModel.TrackMetadataLoadFailed,
@@ -190,6 +194,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         ? ViewModel.DownloadCurrentMusicAsync(token) : RevealDownloadedTrackAsync(token);
 
     bool IMcpMusicDetailsPage.SetAudience(string view) => SetTrackAudience(view);
+
+    Task<bool> IMcpMusicDetailsPage.PlayLyricLetterAsync(Guid musicPublicId, int lineOrder, int letterIndex, CancellationToken token) =>
+        PlayLyricHeaderGraphemeAsync(musicPublicId, lineOrder, letterIndex, token);
 
     Task<bool> IMcpMusicDetailsPage.PlayWaveformStructureAsync(Guid musicPublicId, int startTimeInMilliseconds, CancellationToken token) =>
         PlayWaveformStructureAsync(musicPublicId, startTimeInMilliseconds, token);

@@ -19,6 +19,7 @@
     <Compile Include="..\..\Shell\IWindowPresentationHost.cs" Link="Production\IWindowPresentationHost.cs" />
     <Compile Include="..\..\Integrations\Mcp\IMcpVpnService.cs" Link="Production\IMcpVpnService.cs" />
     <Compile Include="..\..\Integrations\Mcp\McpPersonProfileService.cs" Link="Production\McpPersonProfileService.cs" />
+    <Compile Include="..\..\Features\Music\Details\LyricHeaderTimeline.cs" Link="Production\LyricHeaderTimeline.cs" />
     <Compile Include="..\..\Features\Music\Details\MusicWaveformTimeline.cs" Link="Production\MusicWaveformTimeline.cs" />
     <Compile Include="..\..\Features\Music\Video\MusicVideoDemoCatalog.cs" Link="Production\MusicVideoDemoCatalog.cs" />
     <Compile Include="..\..\Features\Music\Video\MusicVideoStageLayout.cs" Link="Production\MusicVideoStageLayout.cs" />

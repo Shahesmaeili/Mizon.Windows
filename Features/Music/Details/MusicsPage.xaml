@@ -918,7 +918,7 @@
                                                          AutomationProperties.AccessibilityView="Raw"/>
                                         <TextBlock Opacity="0.8" VerticalAlignment="Center" Margin="8,0,0,0" Text="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"/>
                                     </StackPanel>
-                                    <TextBlock Text="{Binding CurrentLyricText}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxWidth="420" x:Name="CurrentLyricText" Grid.Column="1"/>
+                                    <trackControls:TimedLyricHeader x:Name="CurrentLyricText" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Grid.Column="1"/>
                                     <WrapPanel LineSpacing="8" HorizontalAlignment="Right" ItemSpacing="8" Margin="0,0,0,0" x:Name="MixerControls" Grid.Column="2" Visibility="{x:Bind ViewModel.IsStemMixAvailable, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" FlowDirection="LeftToRight" Spacing="6" Visibility="{x:Bind ViewModel.IsStemMixerEnabled, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <icon:SymbolIcon Symbol="MusicNote1" FontSize="14" Opacity="0.65"/>

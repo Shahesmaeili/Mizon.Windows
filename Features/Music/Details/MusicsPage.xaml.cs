@@ -530,6 +530,8 @@ namespace Mizon.Windows.Features.Music.Details
             ViewModel.GetCompletedMusicDownloadPath();
             RefreshTrackDownloadButton();
             AttachWaveformMotion();
+            CurrentLyricText.GraphemeInvoked += LyricHeader_GraphemeInvoked;
+            RefreshLyricHeader();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             ViewModel.MusicDetailsComments.CollectionChanged += DiscussionRows_Changed;
             UpdateDetailsTabSelection();
@@ -575,6 +577,8 @@ namespace Mizon.Windows.Features.Music.Details
             ViewModel.ClearWaveformHover();
             ClearWaveformCommentEmphasis();
             _waveformStructurePlayback?.Cancel();
+            _lyricHeaderPlayback?.Cancel();
+            CurrentLyricText.GraphemeInvoked -= LyricHeader_GraphemeInvoked;
             ClearCoverTransition();
             CoverArtwork.SizeChanged -= CoverArtwork_SizeChanged;
             CloseTrackStorySurfaces();
@@ -598,6 +602,10 @@ namespace Mizon.Windows.Features.Music.Details
                 QueueDetailsTabPresentation();
             else if (e.PropertyName == nameof(ViewModel.DiscussionSort))
                 SyncDiscussionSort();
+            else if (e.PropertyName == nameof(ViewModel.LyricHeader))
+                RefreshLyricHeader();
+            else if (e.PropertyName == nameof(ViewModel.ActiveLyricHeaderGrapheme))
+                CurrentLyricText.UpdatePlayback(ViewModel.ActiveLyricHeaderGrapheme);
             else if (e.PropertyName == nameof(ViewModel.ServerWaveformIntensity))
                 CreateOrUpdateSpringAnimation(ViewModel.ServerWaveformIntensity);
             else if (e.PropertyName is nameof(ViewModel.Title) or nameof(ViewModel.PersianTitle))
