@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Page x:Class="Mizon.Windows.Features.Vpn.VPNPage"
     xmlns:auth="using:Mizon.Windows.Features.Authentication"
+    xmlns:globe="using:Mizon.Windows.Features.Vpn.Globe"
     xmlns:controls2="using:Mizon.Windows.Shared.Controls"
     xmlns:particles="using:Mizon.Windows.Features.Vpn.Particles"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,6 +17,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="ms-appx:///Features/Vpn/Particles/Particle.xaml"/>
+                <ResourceDictionary Source="ms-appx:///Features/Vpn/Globe/ParticleGlobe.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
@@ -130,6 +132,7 @@
                         <Setter Target="PageContent.Padding" Value="12,16,12,24"/>
                         <Setter Target="HeroCard.Padding" Value="16"/>
                         <Setter Target="NetworkCard.Padding" Value="16"/>
+                        <Setter Target="EarthGlobe.Height" Value="264"/>
                         <Setter Target="PowerOrbit.Width" Value="208"/>
                         <Setter Target="PowerOrbit.Height" Value="208"/>
                         <Setter Target="Metrics.ColumnSpacing" Value="8"/>
@@ -152,6 +155,15 @@
                         <TextBlock Style="{StaticResource VpnCaption}" Text="{x:Bind Text('Subtitle', Localization.Revision), Mode=OneWay}"/>
                     </StackPanel>
                 </Grid>
+                <globe:ParticleGlobe x:Name="EarthGlobe" Style="{StaticResource DefaultParticleGlobeStyle}"
+                                     Height="480" MaxWidth="960" HorizontalAlignment="Stretch"
+                                     FlowDirection="LeftToRight" IsTabStop="True"
+                                     UseSystemFocusVisuals="True" IsFocusEngagementEnabled="True"
+                                     IsCountrySelectionEnabled="True" CountryClicked="EarthGlobe_CountryClicked"
+                                     IsAnimationEnabled="{x:Bind ViewModel.IsParticleAnimationEnabled, Mode=OneWay}"
+                                     Visibility="{x:Bind Visible(ViewModel.ParticlesEnabled), Mode=OneWay}"
+                                     AutomationProperties.Name="{x:Bind Text('GlobeName', Localization.Revision), Mode=OneWay}"
+                                     AutomationProperties.HelpText="{x:Bind Text('GlobeControls', Localization.Revision), Mode=OneWay}"/>
                 <Grid x:Name="CardsGrid" RowSpacing="18">
                     <Grid.ColumnDefinitions><ColumnDefinition x:Name="MainColumn" Width="*"/><ColumnDefinition x:Name="SecondaryColumn" Width="0"/></Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>

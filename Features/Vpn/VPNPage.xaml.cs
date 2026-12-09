@@ -1,3 +1,4 @@
+using Mizon.Windows.Features.Vpn.Globe;
 using Mizon.Windows.Infrastructure.Localization;
 using Mizon.Windows.Integrations.Mcp;
 using Mizon.Windows.Shared.Accessibility;
@@ -103,6 +104,7 @@ public sealed partial class VPNPage : Page, IMcpVpnPage
         // StopTracking releases the live localization source as well as the old view model.
         Bindings.StopTracking();
         ParticleBackground.IsAnimationEnabled = false;
+        EarthGlobe.IsAnimationEnabled = false;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -133,6 +135,12 @@ public sealed partial class VPNPage : Page, IMcpVpnPage
             _compact = compact;
     }
 
+    private void EarthGlobe_CountryClicked(object? sender, ParticleGlobeCountryEventArgs args)
+    {
+        if (_active && ViewModel.ParticlesEnabled && !string.IsNullOrEmpty(args.Name))
+            AccessibilityAnnouncements.Announce(EarthGlobe, args.Name, "VpnGlobeCountry");
+    }
+
     private void ParticlesSwitch_Toggled(object sender, RoutedEventArgs args)
     {
         if (_active && sender is ToggleSwitch toggle && toggle.IsOn != ViewModel.ParticlesEnabled)
@@ -160,6 +168,8 @@ public sealed partial class VPNPage : Page, IMcpVpnPage
         LastErrorCode = ViewModel.LastErrorCode,
         NetworkStatus = ViewModel.NetworkStatus,
         ParticlesEnabled = ViewModel.ParticlesEnabled,
+        GlobeAnimationEnabled = ViewModel.IsParticleAnimationEnabled,
+        GlobeCountryCode = ViewModel.ParticlesEnabled ? EarthGlobe.SelectedCountryCode : null,
         MotionAllowed = ViewModel.MotionAllowed
     };
     void IMcpVpnPage.SetParticlesEnabled(bool enabled) => ViewModel.SetParticlesEnabled(enabled);

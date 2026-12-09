@@ -8,7 +8,7 @@ is reported separately and must not be presented as VPN protection.
 | Tool | Input | Consent | Effect |
 | --- | --- | --- | --- |
 | `mizon_get_vpn_state` | None | VPN read | Read the active page's bounded snapshot. |
-| `mizon_set_vpn_particles` | Required `enabled: boolean` | VPN control | Set the page's decorative-particle preference. Windows motion preference still applies. |
+| `mizon_set_vpn_particles` | Required `enabled: boolean` | VPN control | Set the display preference for the Earth globe and decorative particles. Windows motion preference still applies. |
 | `mizon_open_vpn_settings` | None | VPN control | Invoke the page's existing operation for `ms-settings:network-vpn`. No arbitrary URI or configuration is accepted. |
 
 VPN read and VPN control are separate, initially unchecked permissions in the
@@ -24,7 +24,9 @@ consent, `isPreferenceSaved` describes persistence independently of live state.
 
 The snapshot contains only `isAvailable`, `isConfigured`, `isConnected`, `isBusy`,
 `isLoading`, `isPreferenceSaved`, `lastErrorCode`, `networkStatus` (`internet`,
-`local`, `offline`, `unknown`), `particlesEnabled` and `motionAllowed`.
+`local`, `offline`, `unknown`), `particlesEnabled`, `motionAllowed`,
+`globeAnimationEnabled` and the nullable `globeCountryCode`. The selected
+country describes the visualization.
 `isLoading=false` with unknown network status means unavailable information,
 not an ongoing check. The nullable error code permits only `preference_save_failed`,
 `environment_unavailable`, `settings_timeout`, `settings_unavailable`,

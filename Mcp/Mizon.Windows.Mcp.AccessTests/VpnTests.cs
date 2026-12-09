@@ -1,4 +1,6 @@
+using Mizon.Windows.Features.Vpn.Globe;
 using Mizon.Windows.Integrations.Mcp;
+using Windows.System;
 using Mizon.Windows.Mcp.Contracts;
 
 internal static partial class Program
@@ -7,6 +9,22 @@ internal static partial class Program
 
     private static async Task VpnScopesAndState()
     {
+        var world = await WorldMapData.LoadAsync(null);
+        Assert(world.MapSize.Width > 5000 && world.Countries.Count > 150 &&
+            world.Countries.Any(country => country.Code == "IR" && country.Shapes.Count > 0) &&
+            world.Countries.Any(country => country.Code == "US" && country.Shapes.Count > 0),
+            "The embedded upstream globe map decodes real country geometry without a network request");
+        Assert(GlobeKeyboardInput.Resolve(VirtualKey.Left, false).Yaw < 0 &&
+            GlobeKeyboardInput.Resolve(VirtualKey.Down, false).Pitch > 0 &&
+            GlobeKeyboardInput.Resolve(VirtualKey.PageUp, false).Zoom > 1 &&
+            GlobeKeyboardInput.Resolve(VirtualKey.Enter, false).Select, "The globe has keyboard equivalents to drag, zoom and select");
+        Assert(GlobeKeyboardInput.Resolve(VirtualKey.GamepadDPadRight, false) == default &&
+            GlobeKeyboardInput.Resolve(VirtualKey.GamepadDPadRight, true).Yaw > 0 &&
+            GlobeKeyboardInput.Resolve(VirtualKey.GamepadLeftThumbstickUp, true).Pitch < 0 &&
+            GlobeKeyboardInput.Resolve(VirtualKey.GamepadLeftTrigger, true).Zoom < 1 &&
+            GlobeKeyboardInput.Resolve(VirtualKey.GamepadX, true).Select &&
+            GlobeKeyboardInput.Resolve(VirtualKey.GamepadB, true) == default,
+            "Xbox input rotates, zooms and selects only while engaged and leaves Back to WinUI");
         await using var host = await Host.StartAsync(Path.Combine(StorageRoot, "vpn-scopes", "grants.dat"));
         await using var peer = await host.ConnectAsync(Proof());
         var id = peer.Hello.Connection!.Id;
@@ -21,7 +39,12 @@ internal static partial class Program
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, vpnRead: true);
         Assert((await peer.Call("get_vpn_state")) is { Success: true, State: null, Vpn: { IsAvailable: true, IsConfigured: false,
-            IsConnected: false, NetworkStatus: "internet", ParticlesEnabled: true } }, "VPN read exposes bounded current page state without inventing a tunnel");
+            IsConnected: false, NetworkStatus: "internet", ParticlesEnabled: true,
+            GlobeAnimationEnabled: true, GlobeCountryCode: "IR" } }, "VPN read exposes the current globe selection and bounded page state");
+        await host.Ui(() => host.VpnPage.MotionAllowed = false);
+        Assert((await peer.Call("get_vpn_state")).Vpn is { ParticlesEnabled: true, GlobeAnimationEnabled: false, GlobeCountryCode: "IR" },
+            "Reduced motion retains the visible Earth and its country selection without animation");
+        await host.Ui(() => host.VpnPage.MotionAllowed = true);
         Assert(!(await peer.Call(VpnParticles(false))).Success && !(await peer.Call("open_vpn_settings")).Success, "Read cannot mutate or launch settings");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, vpnControl: true);
@@ -39,7 +62,10 @@ internal static partial class Program
             && !(await peer.Call("open_destination")).Success, "VPN control implies no read or unrelated control");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, vpnRead: true, vpnControl: true);
-        Assert((await peer.Call(VpnParticles(true))).Vpn is { ParticlesEnabled: true }, "Combined scopes give current shared-page readback");
+        Assert((await peer.Call(VpnParticles(false))).Vpn is { ParticlesEnabled: false, GlobeAnimationEnabled: false, GlobeCountryCode: null },
+            "Hiding the globe disables animation and hides its selection from readback");
+        Assert((await peer.Call(VpnParticles(true))).Vpn is { ParticlesEnabled: true, GlobeAnimationEnabled: true },
+            "Combined scopes give current shared-page readback");
         host.VpnPage.PreferenceSaved = false;
         host.VpnPage.ErrorCode = "preference_save_failed";
         Assert((await peer.Call(VpnParticles(true))) is { Success: true, Code: "applied_not_saved",
@@ -160,6 +186,7 @@ internal static partial class Program
         public bool Particles { get; private set; } = true;
         public bool Busy { get; set; }
         public bool Loading { get; set; }
+        public bool MotionAllowed { get; set; } = true;
         public bool PreferenceSaved { get; set; } = true;
         public string? ErrorCode { get; set; }
         public int Launches { get; private set; }
@@ -169,7 +196,8 @@ internal static partial class Program
         {
             OnRead?.Invoke();
             return new() { IsAvailable = IsActive, IsBusy = Busy, IsLoading = Loading, IsPreferenceSaved = PreferenceSaved,
-                LastErrorCode = ErrorCode, ParticlesEnabled = Particles, MotionAllowed = true, NetworkStatus = "internet" };
+                LastErrorCode = ErrorCode, ParticlesEnabled = Particles, MotionAllowed = MotionAllowed, NetworkStatus = "internet",
+                GlobeAnimationEnabled = IsActive && Particles && MotionAllowed, GlobeCountryCode = Particles ? "IR" : null };
         }
         public void SetParticlesEnabled(bool enabled) => Particles = enabled;
         public Task<bool> OpenWindowsSettingsAsync(CancellationToken token) { Launches++; return LaunchHandler?.Invoke(token) ?? Task.FromResult(true); }

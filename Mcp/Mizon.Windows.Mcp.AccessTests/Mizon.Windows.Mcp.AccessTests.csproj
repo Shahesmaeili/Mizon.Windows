@@ -18,6 +18,8 @@
     <Compile Include="..\..\Integrations\Discovery\McpNearbyDevicesService.cs" Link="Production\McpNearbyDevicesService.cs" />
     <Compile Include="..\..\Shell\IWindowPresentationHost.cs" Link="Production\IWindowPresentationHost.cs" />
     <Compile Include="..\..\Integrations\Mcp\IMcpVpnService.cs" Link="Production\IMcpVpnService.cs" />
+    <Compile Include="..\..\Features\Vpn\Globe\GlobeKeyboardInput.cs;..\..\Features\Vpn\Globe\Map\*.cs" Link="Production\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Features\Vpn\Globe\Map\WorldMap.bin" LogicalName="Mizon.Vpn.WorldMap.bin" />
     <Compile Include="..\..\Integrations\Mcp\McpPersonProfileService.cs" Link="Production\McpPersonProfileService.cs" />
     <Compile Include="..\..\Features\Music\Details\LyricHeaderTimeline.cs" Link="Production\LyricHeaderTimeline.cs" />
     <Compile Include="..\..\Features\Music\Details\MusicWaveformTimeline.cs" Link="Production\MusicWaveformTimeline.cs" />

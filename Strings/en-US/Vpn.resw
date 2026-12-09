@@ -22,7 +22,7 @@
   <data name="NotConfigured" xml:space="preserve"><value>Not configured · no active Mizon tunnel</value></data>
   <data name="AppearanceTitle" xml:space="preserve"><value>Make it yours</value></data>
   <data name="Particles" xml:space="preserve"><value>Interactive particles</value></data>
-  <data name="ParticlesHelp" xml:space="preserve"><value>Show or hide the animated particles. Your choice is saved on this device.</value></data>
+  <data name="ParticlesHelp" xml:space="preserve"><value>Show or hide the globe and decorative particles. Your choice is saved on this device.</value></data>
   <data name="On" xml:space="preserve"><value>On</value></data>
   <data name="Off" xml:space="preserve"><value>Off</value></data>
   <data name="MotionDescription" xml:space="preserve"><value>Motion pauses when this page is out of view.</value></data>
@@ -41,4 +41,6 @@
   <data name="EnvironmentError" xml:space="preserve"><value>Windows connection information is temporarily unavailable.</value></data>
   <data name="SettingsTimeout" xml:space="preserve"><value>Windows settings took too long to open. You can try again.</value></data>
   <data name="SettingsError" xml:space="preserve"><value>Windows VPN settings could not be opened. Try again.</value></data>
+  <data name="GlobeName" xml:space="preserve"><value>Interactive Earth globe</value></data>
+  <data name="GlobeControls" xml:space="preserve"><value>Drag or press the arrow keys to rotate. Scroll or press Page Up and Page Down to zoom. Click a country or press Enter to select at the center. On Xbox, press A to engage, use the stick or D-pad to rotate, the triggers to zoom, X to select, and B to exit.</value></data>
 </root>
