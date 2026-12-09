@@ -740,23 +740,16 @@ namespace Mizon.Windows.Features.Music.Details
         private void WaveformTimeline_PointerCanceled(object sender, PointerRoutedEventArgs e) =>
             ViewModel.ClearWaveformHover();
 
-        private void TopEqualizerGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
+        private void TopEqualizerGrid_Tapped(object sender, TappedRoutedEventArgs e)
         {
-            var point = e.GetCurrentPoint(WaveformTimeline);
-            if (!point.Properties.IsLeftButtonPressed) return;
-
-            ViewModel.SeekWaveform(point.Position.X);
             e.Handled = true;
+            ViewModel.SeekWaveform(e.GetPosition(WaveformTimeline).X);
         }
 
-        private async void BottomEqualizerGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
+        private async void BottomEqualizerGrid_Tapped(object sender, TappedRoutedEventArgs e)
         {
-            var point = e.GetCurrentPoint(WaveformTimeline);
-            if (!point.Properties.IsLeftButtonPressed)
-                return;
-
             e.Handled = true;
-            await ShowWaveformCommentAsync(point.Position.X);
+            await ShowWaveformCommentAsync(e.GetPosition(WaveformTimeline).X);
         }
 
         private Task ShowWaveformCommentAsync(double contentX) =>

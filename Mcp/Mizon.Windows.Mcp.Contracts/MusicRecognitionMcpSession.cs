@@ -17,10 +17,10 @@ public sealed class MusicRecognitionMcpSession
         _state = Idle;
     }
 
-    public void Update(object owner, string status, bool active, Guid[] musicPublicIds)
+    public void Update(object owner, string status, bool active, Guid[] musicPublicIds, string mode = "inactive")
     {
         if (ReferenceEquals(_owner, owner))
-            _state = new(status, active, musicPublicIds);
+            _state = new(status, active, musicPublicIds, mode);
     }
 
     public void End(object owner)

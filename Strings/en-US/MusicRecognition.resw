@@ -3,6 +3,9 @@
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
   <data name="Search" xml:space="preserve"><value>Identify a song with the microphone</value></data>
+  <data name="RecordingHint" xml:space="preserve"><value>Hold to listen. Drag down to keep listening after you release.</value></data>
+  <data name="Locked" xml:space="preserve"><value>Recording locked. Select Stop when ready.</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Finishing the search…</value></data>
   <data name="Stop" xml:space="preserve"><value>Stop listening</value></data>
   <data name="Close" xml:space="preserve"><value>Close song recognition</value></data>
   <data name="Results" xml:space="preserve"><value>Matching songs</value></data>

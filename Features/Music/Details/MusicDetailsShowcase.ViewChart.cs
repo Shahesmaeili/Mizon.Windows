@@ -187,8 +187,11 @@ public sealed partial class MusicDetailsShowcase
         InspectViewAt(args.GetCurrentPoint(ViewPlotSurface).Position.X);
     }
 
-    private void ViewChart_PointerPressed(object sender, PointerRoutedEventArgs args) =>
-        InspectViewAt(args.GetCurrentPoint(ViewPlotSurface).Position.X);
+    private void ViewChart_Tapped(object sender, TappedRoutedEventArgs args)
+    {
+        InspectViewAt(args.GetPosition(ViewPlotSurface).X);
+        args.Handled = true;
+    }
 
     private void InspectViewAt(double x)
     {
@@ -200,6 +203,7 @@ public sealed partial class MusicDetailsShowcase
 
     private void ViewChart_PointerExited(object sender, PointerRoutedEventArgs args)
     {
+        if (args.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch) return;
         _viewPointerX = null;
         ShowViewBucket(CurrentViewPlot);
     }

@@ -3,6 +3,9 @@
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
   <data name="Search" xml:space="preserve"><value>تشخیص آهنگ با میکروفون</value></data>
+  <data name="RecordingHint" xml:space="preserve"><value>برای ضبط نگه دارید. برای ادامهٔ ضبط پس از رها کردن، به پایین بکشید.</value></data>
+  <data name="Locked" xml:space="preserve"><value>ضبط قفل شد. برای پایان، «توقف شنیدن» را بزنید.</value></data>
+  <data name="Finishing" xml:space="preserve"><value>در حال نهایی کردن جستجو…</value></data>
   <data name="Stop" xml:space="preserve"><value>توقف شنیدن</value></data>
   <data name="Close" xml:space="preserve"><value>بستن تشخیص آهنگ</value></data>
   <data name="Results" xml:space="preserve"><value>آهنگ‌های پیدا شده</value></data>

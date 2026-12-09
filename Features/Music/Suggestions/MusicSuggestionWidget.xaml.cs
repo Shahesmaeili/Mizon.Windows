@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Mizon.Windows.Features.Authentication;
 using Mizon.Windows.Features.Music.Playback;
 using Mizon.Windows.Infrastructure.Localization;
@@ -478,7 +479,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         var point = args.GetCurrentPoint(OpenButton);
         if (!CanInteract || !_inViewport || IsSuggestionOpen || _pointer is not null ||
-            !point.Properties.IsLeftButtonPressed) return;
+            !PointerContact.IsPrimaryContact(point)) return;
 
         var centered = AsVector(point.Position) - new Vector2((float)MusicSuggestionPull.Side / 2);
         var now = Time;

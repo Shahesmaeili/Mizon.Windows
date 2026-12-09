@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -124,7 +125,7 @@ public sealed partial class DiscoveryCardSurface : ContentControl
     {
         if (!IsEnabled) return;
         var point = args.GetCurrentPoint(this);
-        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !point.Properties.IsLeftButtonPressed) return;
+        if (!PointerContact.IsPrimaryContact(point)) return;
         _pressed = true; Render(true);
     }
     private void ExitObserved(object sender, PointerRoutedEventArgs args)

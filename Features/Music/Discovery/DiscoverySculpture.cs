@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Brushes;
 using Microsoft.Graphics.Canvas.Geometry;
@@ -305,13 +306,12 @@ public sealed class DiscoverySculpture : UserControl
 
     private void PointerPressedOnSculpture(object sender, PointerRoutedEventArgs args)
     {
-        if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        var contact = args.GetCurrentPoint(this);
+        if (_dragging || !PointerContact.IsPrimaryContact(contact) || !CapturePointer(args.Pointer)) return;
         Focus(FocusState.Pointer);
-        if (!CapturePointer(args.Pointer)) return;
         _capturedPointer = args.Pointer.PointerId;
         _dragging = true;
-        var point = args.GetCurrentPoint(this).Position;
-        _lastPointer = new Vector2((float)point.X, (float)point.Y);
+        _lastPointer = new Vector2((float)contact.Position.X, (float)contact.Position.Y);
         args.Handled = true;
     }
 
@@ -347,6 +347,7 @@ public sealed class DiscoverySculpture : UserControl
 
     private void PointerCaptureLostOnSculpture(object sender, PointerRoutedEventArgs args)
     {
+        if (!_dragging || args.Pointer.PointerId != _capturedPointer) return;
         _dragging = false;
         if (IsLoaded) SetTarget(_restPitch, _restYaw);
     }
