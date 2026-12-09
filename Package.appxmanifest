@@ -16,7 +16,7 @@
   <Identity
     Name="83999a60-c1ad-4cca-af16-4c69bf4a0067"
     Publisher="CN=alish"
-    Version="1.0.1.0" />
+    Version="1.0.2.0" />
 
   <mp:PhoneIdentity PhoneProductId="83999a60-c1ad-4cca-af16-4c69bf4a0067" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

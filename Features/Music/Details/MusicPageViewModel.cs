@@ -863,6 +863,7 @@ public partial class MusicPageViewModel : MainViewModel
         try
         {
             _ = GetMusicContributorsAsync(musicPublicId, cancellationToken);
+            _ = GetMusicLyricsAsync(musicPublicId, cancellationToken);
             _ = GetMusicReactionsAsync(musicPublicId, cancellationToken);
             _ = GetMusicStoriesAsync(musicPublicId, cancellationToken);
             _viewRecording = (musicPublicId, ViewAsync(musicPublicId, cancellationToken));
@@ -1755,7 +1756,7 @@ public partial class MusicPageViewModel : MainViewModel
             _musicFilePublicId = musicFileResponse.MusicFilePublicId;
             _musicMediaPublicId = musicFileResponse.MediaPublicId;
             _musicDuration = musicFileResponse.Duration;
-            Duration = musicFileResponse.Duration.ToString();
+            Duration = _musicDuration.ToString(_musicDuration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
             _musicMediaResponse = new()
             {
                 MediaPublicId = musicFileResponse.MediaPublicId,
@@ -2122,6 +2123,70 @@ public partial class MusicPageViewModel : MainViewModel
             AppLog.Error("Unable to load a waveform comment portrait.", exception);
         }
     }
+
+    private async Task GetMusicLyricsAsync(Guid musicPublicId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var languages = await MizonApi.SendRequestAsync(new MusicLyricOperation(new()
+            {
+                MusicPublicId = musicPublicId,
+            }), cancellationToken);
+            if (!languages.IsSuccess || languages.Content is not { } available ||
+                !IsCurrentMusicLoad(musicPublicId, cancellationToken))
+                return;
+
+            var preferredLanguage = LocalizationService.Current.IsPersian ? "Persian" : "English";
+            var lyric = available.MusicLyricLanguages.FirstOrDefault(item =>
+                string.Equals(item.LanguageTitle, preferredLanguage, StringComparison.OrdinalIgnoreCase))
+                ?? available.MusicLyricLanguages.FirstOrDefault();
+            if (lyric is null)
+                return;
+
+            var response = await MizonApi.SendRequestAsync(new MusicLyricLineOperation(new()
+            {
+                MusicLyricPublicId = lyric.MusicLyricPublicId,
+            }), cancellationToken);
+            if (!response.IsSuccess || response.Content is not { } content ||
+                !IsCurrentMusicLoad(musicPublicId, cancellationToken))
+                return;
+
+            foreach (var line in content.MusicLyricLines)
+            {
+                var item = new MusicLyricLineItemViewModel
+                {
+                    StartTimeInMilliseconds = line.StartTimeInMilliseconds,
+                    EndTimeInMilliseconds = line.EndTimeInMilliseconds,
+                    LineOrder = line.LineOrder,
+                    Text = line.Text,
+                };
+                foreach (var word in line.MusicLyricLineWords)
+                {
+                    item.Words.Add(new()
+                    {
+                        StartTimeInMilliseconds = word.StartTimeInMilliseconds,
+                        EndTimeInMilliseconds = word.EndTimeInMilliseconds,
+                        WordOrder = word.WordOrder,
+                        Text = word.Text,
+                    });
+                }
+                Lyrics.Add(item);
+            }
+
+            if (HasCurrentTrackSource)
+                UpdateLyricPlaybackState((int)_audioPlayerService.Position.TotalMilliseconds);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Track navigation or page exit canceled the request.
+        }
+        catch (Exception exception)
+        {
+            AppLog.Error($"Unable to load lyrics for track '{musicPublicId}'.", exception);
+        }
+    }
+
+    internal int? ActiveLyricLineOrder => _activeLyricLine?.LineOrder;
 
     private void UpdateLyricPlaybackState(int positionInMilliseconds)
     {

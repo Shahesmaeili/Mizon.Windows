@@ -96,12 +96,15 @@ internal static partial class Program
             await host.Approve(id, false, false, false, detailsRead: true);
             Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorCount: 2, ContributorsWithPortrait: 1, CoverOpen: false },
                 "Read returns bounded metadata and loaded portrait count");
+            Assert((await peer.Call("get_music_details")).MusicDetails is { Duration: "3:00", LyricLineCount: 4, ActiveLyricLineOrder: 1 },
+                "The approved detail reader receives whole-second duration and the active timed lyric line");
             Assert((await peer.Call("get_music_details")).MusicDetails is { MixerAvailable: true, MixerEnabled: true,
                 MixerActive: true, MixerLoading: false, MixerBalance: 100, WaveformCommentCount: 1 },
                 "The existing track read grant exposes the active mix and confirmed comment count");
             await host.Ui(() => host.MusicDetailsPage.Loading = true);
             Assert((await peer.Call("get_music_details")).MusicDetails is
-                { MetadataLoading: true, WaveformLoading: true, WaveformCommentsLoading: true, MetadataLoadFailed: false },
+                { MetadataLoading: true, WaveformLoading: true, WaveformCommentsLoading: true, MetadataLoadFailed: false,
+                    LyricLineCount: 0, ActiveLyricLineOrder: null },
                 "Approved readers can distinguish pending track, waveform and comment data");
             await host.Ui(() => { host.MusicDetailsPage.Loading = false; host.MusicDetailsPage.LoadFailed = true; });
             Assert((await peer.Call("get_music_details")).MusicDetails is
@@ -669,7 +672,8 @@ internal static partial class Program
 
         public McpMusicDetailsState ReadState() => new()
         {
-            MusicPublicId = _id, Title = "Synthetic track", Duration = "00:03:00",
+            MusicPublicId = _id, Title = "Synthetic track", Duration = "3:00",
+            LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
             MetadataLoading = Loading, WaveformLoading = Loading,
             WaveformCommentsLoading = Loading, MetadataLoadFailed = LoadFailed,
             AudiencePopup = Audience, ViewsCount = 15, OnlineViewersCount = 4, LiveListenerCount = 2,
