@@ -709,14 +709,17 @@ namespace Mizon.Windows.Features.Music.Details
             if (!_pageActive || e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch) return;
 
             var position = e.GetCurrentPoint(WaveformTimeline).Position;
-            if (!IsInsideWaveform(position))
-            {
+            var lane = GetWaveformBarLane(position);
+            if (lane == WaveformBarLane.None)
                 ViewModel.ClearWaveformHover();
-                return;
-            }
-
-            ViewModel.UpdateWaveformHover(position.X, position.Y >= WaveformSeekRow.ActualHeight);
+            else
+                ViewModel.UpdateWaveformHover(position.X, lane == WaveformBarLane.Comment);
         }
+
+        private WaveformBarLane GetWaveformBarLane(global::Windows.Foundation.Point position) =>
+            IsInsideWaveform(position)
+                ? MusicWaveformTimeline.GetBarLane(position.Y - WaveformSeekRow.ActualHeight)
+                : WaveformBarLane.None;
 
         private bool IsInsideWaveform(global::Windows.Foundation.Point position) =>
             position.X >= 0 && position.X < WaveformTimeline.ActualWidth &&
@@ -744,13 +747,17 @@ namespace Mizon.Windows.Features.Music.Details
         private void TopEqualizerGrid_Tapped(object sender, TappedRoutedEventArgs e)
         {
             e.Handled = true;
-            ViewModel.SeekWaveform(e.GetPosition(WaveformTimeline).X);
+            var position = e.GetPosition(WaveformTimeline);
+            if (GetWaveformBarLane(position) == WaveformBarLane.Seek)
+                ViewModel.SeekWaveform(position.X);
         }
 
         private async void BottomEqualizerGrid_Tapped(object sender, TappedRoutedEventArgs e)
         {
             e.Handled = true;
-            await ShowWaveformCommentAsync(e.GetPosition(WaveformTimeline).X);
+            var position = e.GetPosition(WaveformTimeline);
+            if (GetWaveformBarLane(position) == WaveformBarLane.Comment)
+                await ShowWaveformCommentAsync(position.X);
         }
 
         private Task ShowWaveformCommentAsync(double contentX) =>

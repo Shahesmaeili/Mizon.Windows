@@ -6,6 +6,8 @@ Updated: 2026-12-09. This records the latest source and verification checkpoint.
 
 Waveform section buttons play from their exact start and react to hover or
 focus. See [interaction and verification](tasks/2026-12-09-interactive-waveform-structure.md).
+Emphasis now grows from the center and the middle area has its own hit targets.
+See [waveform input lanes](tasks/2026-12-09-waveform-input-lanes.md).
 
 ## Timed waveform structure — 2026-12-09
 

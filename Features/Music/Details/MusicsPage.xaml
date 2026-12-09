@@ -395,11 +395,11 @@
                                                                 <RowDefinition Height="6*"/>
                                                                 <RowDefinition Height="3*"/>
                                                             </Grid.RowDefinitions>
-                                                            <Grid Background="Transparent" input:CursorExtensions.Cursor="Hand" Tapped="TopEqualizerGrid_Tapped">
-                                                                <Border x:Name="TopBar" Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind TopColor, Mode=OneWay}" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
+                                                            <Grid Background="Transparent" input:CursorExtensions.Cursor="Hand" Margin="{x:Bind TopHitMargin}" Tapped="TopEqualizerGrid_Tapped">
+                                                                <Border x:Name="TopBar" Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind TopColor, Mode=OneWay}" VerticalAlignment="Bottom"/>
                                                             </Grid>
-                                                            <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" Tapped="BottomEqualizerGrid_Tapped">
-                                                                <Border x:Name="BottomBar" Width="2" CornerRadius="1" Height="{x:Bind BottomHeight, Mode=OneWay}" Background="{x:Bind BottomColor, Mode=OneWay}" VerticalAlignment="Top" Margin="0,7,0,0"/>
+                                                            <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" Margin="{x:Bind BottomHitMargin}" Tapped="BottomEqualizerGrid_Tapped">
+                                                                <Border x:Name="BottomBar" Width="2" CornerRadius="1" Height="{x:Bind BottomHeight, Mode=OneWay}" Background="{x:Bind BottomColor, Mode=OneWay}" VerticalAlignment="Top"/>
                                                             </Grid>
                                                         </Grid>
                                                     </DataTemplate>
@@ -419,7 +419,7 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="viewmodels:MusicFileStructureItemViewModel">
                                                     <controls2:FeatureButton Style="{StaticResource WaveformStructureButtonStyle}"
-                                                                             Width="{x:Bind Width}" Height="8" UseLayoutRounding="False"
+                                                                             Width="{x:Bind Width}" Height="{x:Bind HitHeight}" UseLayoutRounding="False"
                                                                              Tag="{x:Bind}" Click="WaveformStructure_Click"
                                                                              PointerEntered="WaveformStructure_PointerEntered"
                                                                              PointerExited="WaveformStructure_PointerExited"
@@ -430,7 +430,7 @@
                                                                              AutomationProperties.Name="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}"
                                                                              AutomationProperties.HelpText="{x:Bind PlayHelpText(Localization.Revision), Mode=OneWay}">
                                                         <controls2:FeatureButton.RenderTransform>
-                                                            <TranslateTransform X="{x:Bind CanvasLeft}" Y="-1"/>
+                                                            <TranslateTransform X="{x:Bind CanvasLeft}" Y="{x:Bind HitTop}"/>
                                                         </controls2:FeatureButton.RenderTransform>
                                                         <Border Height="2" Margin="{x:Bind StrokeMargin}" Opacity="0.8"
                                                                 IsHitTestVisible="False" CornerRadius="1" Background="{x:Bind Brush}"/>

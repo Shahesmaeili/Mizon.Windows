@@ -2,14 +2,30 @@
 using System;
 namespace Mizon.Windows.Features.Music.Details;
 
+internal enum WaveformBarLane
+{
+    None,
+    Seek,
+    Comment
+}
+
 internal static class MusicWaveformTimeline
 {
     internal const double Width = 1500d;
     internal const double Height = 110d;
     internal const double MarkerSize = 28d;
+    internal const double SeekLaneClearance = 1d;
+    internal const double CommentLaneClearance = 7d;
     private const double BarStrokeWidth = 2d;
     private const double MarkerTop = Height * 2 / 3 + 6;
     private const int MarkerStackLevels = 5;
+
+    internal static WaveformBarLane GetBarLane(double offsetFromSeekRowBottom) => offsetFromSeekRowBottom switch
+    {
+        < -SeekLaneClearance => WaveformBarLane.Seek,
+        >= CommentLaneClearance => WaveformBarLane.Comment,
+        _ => WaveformBarLane.None
+    };
 
     internal static int GetBarIndex(double contentX, int barCount) =>
         !double.IsFinite(contentX) || contentX < 0 || contentX > Width || barCount <= 0

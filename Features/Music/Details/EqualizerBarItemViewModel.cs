@@ -1,10 +1,14 @@
 using Mizon.Windows.Shared.Mvvm;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 
 namespace Mizon.Windows.Features.Music.Details;
 
 public class EqualizerBarItemViewModel : ViewModelBase
 {
+    public Thickness TopHitMargin => new(0, 0, 0, MusicWaveformTimeline.SeekLaneClearance);
+    public Thickness BottomHitMargin => new(0, MusicWaveformTimeline.CommentLaneClearance, 0, 0);
+
     public int TopHeight
     {
         get => field;

@@ -20,6 +20,8 @@ public sealed class MusicFileStructureItemViewModel
     public MusicFileStructureResponse Segment { get; }
     public double CanvasLeft { get; }
     public double Width { get; }
+    public double HitHeight => MusicWaveformTimeline.SeekLaneClearance + MusicWaveformTimeline.CommentLaneClearance;
+    public double HitTop => -MusicWaveformTimeline.SeekLaneClearance;
     public SolidColorBrush Brush { get; }
     public Thickness StrokeMargin => new(0, 0, Math.Min(1, Width / 3), 0);
     public LocalizationService Localization => LocalizationService.Current;
