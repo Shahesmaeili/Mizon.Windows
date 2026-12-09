@@ -33,6 +33,8 @@ public sealed record McpMusicDetailsState
     public bool MetadataLoadFailed { get; init; }
     public bool WaveformLoading { get; init; }
     public bool WaveformCommentsLoading { get; init; }
+    public int LyricLineCount { get; init; }
+    public int? ActiveLyricLineOrder { get; init; }
     public string? AudiencePopup { get; init; }
     public int ViewsCount { get; init; }
     public int OnlineViewersCount { get; init; }

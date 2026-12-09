@@ -21,6 +21,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         MusicPublicId = MusicPublicId,
         Title = ViewModel.Title,
         Duration = ViewModel.Duration,
+        LyricLineCount = ViewModel.Lyrics.Count,
+        ActiveLyricLineOrder = ViewModel.ActiveLyricLineOrder,
         Language = Localization.LanguageTag,
         MetadataLoading = ViewModel.IsTrackMetadataLoading,
         MetadataLoadFailed = ViewModel.TrackMetadataLoadFailed,

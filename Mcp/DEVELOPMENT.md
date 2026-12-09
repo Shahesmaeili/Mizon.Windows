@@ -17,6 +17,8 @@ loading stages and bounded audience counts. Control can open or close the live
 listeners and views panels on the active track. Individual listener identities
 and sample history are not included in MCP responses. Track details read also
 returns up to 64 loaded waveform comment IDs and the current preview ID.
+Track duration is presented at whole-second precision. The read state
+includes the lyric line count and active zero-based line order.
 Track details control can open a loaded marker by ID or close the bubble.
 The existing track read grant also returns the selected output's volume,
 mute and volume-unavailable flag. Optional battery percentages distinguish
