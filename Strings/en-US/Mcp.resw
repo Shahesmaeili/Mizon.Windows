@@ -155,4 +155,6 @@
   <data name="ChangeHeadsetSpatialAudio" xml:space="preserve"><value>Changing head-tracked playback</value></data>
   <data name="PermissionExplorerMenu" xml:space="preserve"><value>Explorer menu</value></data>
   <data name="PermissionExplorerMenuHint" xml:space="preserve"><value>Read the Mizon context menu and open one of its listed destinations.</value></data>
+  <data name="PermissionMusicRecognition" xml:space="preserve"><value>Song recognition</value></data>
+  <data name="PermissionMusicRecognitionHint" xml:space="preserve"><value>Read matches and stop an active search. Listening starts from the app.</value></data>
 </root>

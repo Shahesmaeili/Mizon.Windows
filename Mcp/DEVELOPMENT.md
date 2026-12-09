@@ -1,5 +1,11 @@
 # MCP is part of feature development
 
+The separate Song recognition consent grants `mizon_get_music_recognition`
+and `mizon_cancel_music_recognition`. These tools read the open search status
+and ranked public song IDs or stop its current scan. Starting microphone
+capture requires the user's action in WinUI. Closing the flyout clears the
+snapshot and revocation immediately gates both tools.
+
 The separate Explorer menu consent grants mizon_get_explorer_menu and
 mizon_open_explorer_menu_item. The read uses the current account and language's
 local menu snapshot. Opening takes one listed key and calls declared in-app

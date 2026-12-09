@@ -50,6 +50,8 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
         Define("mizon_get_nearby_devices", "Nearby device discovery", "Read whether local Mizon device discovery is off, starting, searching or unavailable, plus total and per-platform counts and aggregate LAN media transfer totals. Requires separate Nearby devices read consent. Reading never starts discovery and returns no device names, account names, IP addresses or device identifiers.", EmptySchema, readOnly: true),
         Define("mizon_get_presence_state", "Online presence state", "Read the shared header and taskbar indicator for your signed-in Mizon account, including activity on your other connected devices. Returns local window activity, session, SignalR connectivity, online status and server confirmation. Requires separate presence read consent. Reading leaves the connection, published presence and window focus untouched. Only the signed-in account is represented.", EmptySchema, readOnly: true),
         Define("mizon_get_explorer_menu", "Mizon Explorer menu", "Read the current account's cached Explorer submenu, including the key, display title, in-app route and logo identifier. Requires independent Explorer menu consent.", EmptySchema, readOnly: true),
+        Define("mizon_get_music_recognition", "Current song recognition", "Read the local song recognition session status and ranked public track IDs. Requires song recognition consent.", EmptySchema, readOnly: true),
+        Define("mizon_cancel_music_recognition", "Stop song recognition", "Stop the current local microphone search. Requires song recognition consent. Only the user can start microphone capture.", EmptySchema, idempotent: true),
         Define("mizon_open_explorer_menu_item", "Open Explorer menu item", "Open one currently listed item by key through Mizon's declared navigation. Requires independent Explorer menu consent.",
             """{"type":"object","properties":{"itemKey":{"type":"string","minLength":1,"maxLength":32,"pattern":"^[a-z0-9-]+$"}},"required":["itemKey"],"additionalProperties":false}"""),
         Define("mizon_get_device_sessions", "Signed-in devices", "Read active and online signed-in device counts and the inactivity setting. Requires separate signed-in device read consent. This tool cannot reveal IP addresses, device identities or terminate a session.", EmptySchema, readOnly: true),
@@ -248,6 +250,10 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
             case "mizon_get_explorer_menu":
                 CheckKeys(args);
                 return new() { Operation = "get_explorer_menu" };
+            case "mizon_get_music_recognition":
+            case "mizon_cancel_music_recognition":
+                CheckKeys(args);
+                return new() { Operation = call.Name == "mizon_get_music_recognition" ? "get_music_recognition" : "cancel_music_recognition" };
             case "mizon_open_explorer_menu_item":
                 CheckKeys(args, "itemKey");
                 if (args is null || !args.TryGetValue("itemKey", out var itemKey)

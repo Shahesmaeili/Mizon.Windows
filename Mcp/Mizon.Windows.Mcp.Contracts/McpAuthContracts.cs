@@ -52,6 +52,7 @@ public sealed record McpResponse
     public McpNearbyDevicesState? NearbyDevices { get; init; }
     public McpDeviceSessionsState? DeviceSessions { get; init; }
     public McpExplorerMenuState? ExplorerMenu { get; init; }
+    public McpMusicRecognitionState? MusicRecognition { get; init; }
     public McpWindowPresentationState? Window { get; init; }
     public McpVpnState? Vpn { get; init; }
     public McpPersonProfileState? PersonProfile { get; init; }
@@ -65,6 +66,8 @@ public sealed record McpDeviceSessionsState(int ActiveCount, int OnlineCount, in
 public sealed record McpExplorerMenuState(string Language, McpExplorerMenuItem[] Items);
 
 public sealed record McpExplorerMenuItem(string Key, string Title, string Route, string Logo);
+
+public sealed record McpMusicRecognitionState(string Status, bool IsActive, Guid[] MusicPublicIds);
 
 public sealed record McpConnectionStatus
 {
@@ -87,6 +90,7 @@ public sealed record McpConnectionStatus
     public bool AllowNearbyDevicesRead { get; init; }
     public bool AllowDeviceSessionsRead { get; init; }
     public bool AllowExplorerMenu { get; init; }
+    public bool AllowMusicRecognition { get; init; }
     public bool AllowHeadsetControl { get; init; }
     public bool AllowSpatialAudioControl { get; init; }
     public bool AllowWindowRead { get; init; }

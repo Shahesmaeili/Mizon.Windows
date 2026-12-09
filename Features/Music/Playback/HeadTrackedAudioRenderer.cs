@@ -326,7 +326,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
     // AudioFrame.LockBuffer and IMemoryBuffer.CreateReference return short-lived
     // WinRT objects. Use their SDK interfaces directly in the real-time callback
     // so that no managed projections or finalizers accumulate each quantum.
-    private readonly unsafe ref struct FrameSamples
+    internal readonly unsafe ref struct FrameSamples
     {
         private static readonly Guid AudioFrameId = new("e36ac304-aab2-4277-9ed0-43cedf8e29c6");
         private static readonly Guid FrameOutputNodeId = new("b847371b-3299-45f5-88b3-c9d12a3f1cc8");

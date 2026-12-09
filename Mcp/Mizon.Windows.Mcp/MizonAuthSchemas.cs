@@ -146,6 +146,8 @@ internal static class MizonAuthSchemas
             "allowDeviceSessionsRead" => "Independent consent to read aggregate signed-in device session status.",
             "allowExplorerMenu" => "Independent consent to read the Mizon Explorer menu and open an item listed by that menu.",
             "explorerMenu" => "The signed-in account's bounded Windows Explorer submenu. Includes the selected application language and ordered item keys, display titles, in-app routes and logo identifiers.",
+            "allowMusicRecognition" => "Independent consent to read and stop a microphone search started by the user in Windows.",
+            "musicRecognition" => "Current microphone search status and the public track IDs in ranked order. Cleared when the search panel closes.",
             "allowHeadsetControl" => "Independent consent to change ANC on the connected headset selected in the open playback device picker.",
             "allowSpatialAudioControl" => "Independent consent to enable or disable head-tracked playback for the headset selected in the open device picker.",
             "earbudSpatialAudioAvailable" => "The selected headset and the current application audio route support head tracking.",

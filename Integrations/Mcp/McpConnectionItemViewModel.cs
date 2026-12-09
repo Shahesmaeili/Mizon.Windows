@@ -28,6 +28,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
     private bool _allowNearbyDevicesRead;
     private bool _allowDeviceSessionsRead;
     private bool _allowExplorerMenu;
+    private bool _allowMusicRecognition;
     private bool _allowHeadsetControl;
     private bool _allowSpatialAudioControl;
     private bool _allowWindowRead;
@@ -134,6 +135,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
     public bool AllowNearbyDevicesRead { get => _allowNearbyDevicesRead; set { if (CanApprove) SetField(ref _allowNearbyDevicesRead, value); } }
     public bool AllowDeviceSessionsRead { get => _allowDeviceSessionsRead; set { if (CanApprove) SetField(ref _allowDeviceSessionsRead, value); } }
     public bool AllowExplorerMenu { get => _allowExplorerMenu; set { if (CanApprove) SetField(ref _allowExplorerMenu, value); } }
+    public bool AllowMusicRecognition { get => _allowMusicRecognition; set { if (CanApprove) SetField(ref _allowMusicRecognition, value); } }
     public bool AllowHeadsetControl { get => _allowHeadsetControl; set { if (CanApprove) SetField(ref _allowHeadsetControl, value); } }
     public bool AllowSpatialAudioControl { get => _allowSpatialAudioControl; set { if (CanApprove) SetField(ref _allowSpatialAudioControl, value); } }
     public bool AllowWindowRead { get => _allowWindowRead; set { if (CanApprove) SetField(ref _allowWindowRead, value); } }
@@ -195,7 +197,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
             AllowNavigationRead, AllowNavigationControl, AllowTaskbarRead, AllowTaskbarControl,
             AllowMusicHomeRead, AllowMusicHomeControl, AllowMusicHomeSubmit, AllowPresenceRead, AllowWindowRead, AllowWindowControl, AllowVpnRead, AllowVpnControl,
             AllowPersonProfileRead, AllowPersonProfileControl, AllowMusicDetailsRead, AllowMusicDetailsControl,
-            AllowMusicDiscussionRead, AllowMusicDiscussionControl, AllowNearbyDevicesRead, AllowDeviceSessionsRead, AllowHeadsetControl, AllowSpatialAudioControl, AllowExplorerMenu);
+            AllowMusicDiscussionRead, AllowMusicDiscussionControl, AllowNearbyDevicesRead, AllowDeviceSessionsRead, AllowHeadsetControl, AllowSpatialAudioControl, AllowExplorerMenu, AllowMusicRecognition);
         NotifyStatus();
     }
 
@@ -216,6 +218,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         SetField(ref _allowNearbyDevicesRead, grant.AllowNearbyDevicesRead, nameof(AllowNearbyDevicesRead));
         SetField(ref _allowDeviceSessionsRead, grant.AllowDeviceSessionsRead, nameof(AllowDeviceSessionsRead));
         SetField(ref _allowExplorerMenu, grant.AllowExplorerMenu, nameof(AllowExplorerMenu));
+        SetField(ref _allowMusicRecognition, grant.AllowMusicRecognition, nameof(AllowMusicRecognition));
         SetField(ref _allowHeadsetControl, grant.AllowHeadsetControl, nameof(AllowHeadsetControl));
         SetField(ref _allowSpatialAudioControl, grant.AllowSpatialAudioControl, nameof(AllowSpatialAudioControl));
         SetField(ref _allowWindowRead, grant.AllowWindowRead, nameof(AllowWindowRead));
@@ -281,6 +284,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         AllowNearbyDevicesRead = _policy.AllowNearbyDevicesRead,
         AllowDeviceSessionsRead = _policy.AllowDeviceSessionsRead,
         AllowExplorerMenu = _policy.AllowExplorerMenu,
+        AllowMusicRecognition = _policy.AllowMusicRecognition,
         AllowHeadsetControl = _policy.AllowHeadsetControl,
         AllowSpatialAudioControl = _policy.AllowSpatialAudioControl,
         AllowWindowRead = _policy.AllowWindowRead, AllowWindowControl = _policy.AllowWindowControl,

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Search" xml:space="preserve"><value>Identify a song with the microphone</value></data>
+  <data name="Stop" xml:space="preserve"><value>Stop listening</value></data>
+  <data name="Close" xml:space="preserve"><value>Close song recognition</value></data>
+  <data name="Results" xml:space="preserve"><value>Matching songs</value></data>
+  <data name="Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="Listening" xml:space="preserve"><value>Listening for music…</value></data>
+  <data name="Searching" xml:space="preserve"><value>Finding matches…</value></data>
+  <data name="SearchingResults" xml:space="preserve"><value>Matches so far: {0}</value></data>
+  <data name="Completed" xml:space="preserve"><value>Matching songs</value></data>
+  <data name="NoMatch" xml:space="preserve"><value>No matching songs found</value></data>
+  <data name="IndexUnavailable" xml:space="preserve"><value>Song recognition is temporarily unavailable</value></data>
+  <data name="Busy" xml:space="preserve"><value>Song recognition is busy. Try again shortly.</value></data>
+  <data name="MicrophoneUnavailable" xml:space="preserve"><value>Microphone unavailable. Check access in Windows settings.</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Listening stopped</value></data>
+  <data name="ConnectionFailed" xml:space="preserve"><value>Song recognition could not connect</value></data>
+</root>

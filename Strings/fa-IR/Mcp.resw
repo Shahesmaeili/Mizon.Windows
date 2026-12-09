@@ -155,4 +155,6 @@
   <data name="ChangeHeadsetSpatialAudio" xml:space="preserve"><value>در حال تغییر پخش با ردیابی سر</value></data>
   <data name="PermissionExplorerMenu" xml:space="preserve"><value>منوی کلیک راست ویندوز</value></data>
   <data name="PermissionExplorerMenuHint" xml:space="preserve"><value>خواندن منوی میزون و باز کردن یکی از مقصدهای موجود در فهرست.</value></data>
+  <data name="PermissionMusicRecognition" xml:space="preserve"><value>تشخیص آهنگ</value></data>
+  <data name="PermissionMusicRecognitionHint" xml:space="preserve"><value>دیدن نتیجه‌ها و توقف جستجوی فعال. شروع شنیدن از داخل برنامه انجام می‌شود.</value></data>
 </root>

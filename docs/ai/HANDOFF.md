@@ -1,5 +1,12 @@
 # Windows handoff
 
+## Acoustic song recognition — 2026-12-09
+
+The main search microphone captures locally and sends only acoustic landmarks
+over SignalR. The result list updates before recording completes. Separate
+MCP consent allows reading recognized track IDs and stopping an active scan.
+See the [Windows behavior and checks](tasks/2026-12-09-audio-recognition.md).
+
 ## Windows client source layout
 
 Feature-owned WinUI files now live in `Features/`. The window and navigation
@@ -8,7 +15,7 @@ live in `Shell/`, reusable code in `Shared/`, and Windows adapters in
 imports in `GlobalUsings.cs`; linked files keep the imports required by their
 separate hosts and tests. The project map records the major entry points.
 
-The package is version 1.0.1.0. The installed application display name is
+The package is version 1.0.3.0. The installed application display name is
 bilingual, and package resources hold the matching descriptions. The
 [Windows listing](../windows-metadata.md) records support, Store keywords
 and the procedure for incrementing the version.
