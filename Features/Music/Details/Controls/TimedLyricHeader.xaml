@@ -38,10 +38,10 @@
     </UserControl.Resources>
     <Grid FlowDirection="LeftToRight">
         <Canvas x:Name="PlaybackHighlights" IsHitTestVisible="False">
-            <Border x:Name="WordHighlight" Width="1" CornerRadius="4" Background="{ThemeResource LyricPlaybackWordBrush}" Opacity="0"/>
-            <Border x:Name="LetterHighlight" Width="1" CornerRadius="2" Background="{ThemeResource LyricPlaybackLetterBrush}" Opacity="0"/>
+            <Border x:Name="WordHighlight" Width="24" CornerRadius="4" Background="{ThemeResource LyricPlaybackWordBrush}" Opacity="0"/>
+            <Border x:Name="LetterHighlight" Width="12" CornerRadius="2" Background="{ThemeResource LyricPlaybackLetterBrush}" Opacity="0"/>
         </Canvas>
-        <TextBlock x:Name="LyricText" TextReadingOrder="DetectFromContent" TextAlignment="Center"
+        <TextBlock x:Name="LyricText" Margin="4,2" TextReadingOrder="DetectFromContent" TextAlignment="Center"
             TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" IsHitTestVisible="False"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}">
             <Run x:Name="LyricRun"/>
