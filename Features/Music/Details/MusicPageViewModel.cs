@@ -258,6 +258,16 @@ public partial class MusicPageViewModel : MainViewModel
     public bool CanToggleStemMixer => IsStemMixAvailable && !IsStemMixerLoading;
 
     private bool HasCurrentTrackSource => _musicPublicId != Guid.Empty && _playingMusicPublicId == _musicPublicId;
+    private bool HasLoadedTrackSource => HasCurrentTrackSource &&
+        _audioPlayerService.AudioPlayerState is AudioPlayerState.Playing or AudioPlayerState.Paused;
+    private TimeSpan SeekDuration => HasLoadedTrackSource && _audioPlayerService.TrackDuration > TimeSpan.Zero
+        ? _audioPlayerService.TrackDuration : _musicDuration;
+    private TimeSpan TrackCursor => HasLoadedTrackSource
+        ? _audioPlayerService.Position : _playbackSelection.PendingStart ?? _lastMusicPosition;
+    private MusicPlaybackSelection _playbackSelection;
+    internal bool CanSeekPlayback => _musicPublicId != Guid.Empty && SeekDuration > TimeSpan.Zero &&
+        !_isPlaybackTransitioning && !_isStemMixerSwitching;
+    internal int PlaybackPositionInMilliseconds => (int)TrackCursor.TotalMilliseconds;
     internal bool IsStemMixerActive => HasCurrentTrackSource && _audioPlayerService.IsStemMixing &&
         _audioPlayerService.AudioPlayerState != AudioPlayerState.Idle;
 
@@ -418,18 +428,22 @@ public partial class MusicPageViewModel : MainViewModel
         });
     }
 
-    private void UpdatePlaybackPosition(TimeSpan position)
+    private void UpdatePlaybackPosition(TimeSpan position, bool forceLyrics = false)
     {
-        if (!HasCurrentTrackSource)
+        if (!HasLoadedTrackSource)
             return;
 
-        _lastMusicPosition = position;
         _rgbMusicLightingService.Update(position, IsPlaying);
         UpdateCoverPulseFromServerWaveform(position);
         PublishMusicPlaybackPresence(position, force: false);
+        PresentPlaybackPosition(position, forceLyrics);
+    }
 
+    private void PresentPlaybackPosition(TimeSpan position, bool forceLyrics = false)
+    {
+        _lastMusicPosition = position;
         var positionMilliseconds = (int)Math.Max(0, position.TotalMilliseconds);
-        if (Math.Abs(positionMilliseconds - _lastLyricPositionInMilliseconds) >= 50)
+        if (forceLyrics || Math.Abs(positionMilliseconds - _lastLyricPositionInMilliseconds) >= 50)
         {
             _lastLyricPositionInMilliseconds = positionMilliseconds;
             UpdateLyricPlaybackState(positionMilliseconds);
@@ -590,7 +604,7 @@ public partial class MusicPageViewModel : MainViewModel
                 BottomColor = BottomNormalBrush
             });
         }
-        if (HasCurrentTrackSource) UpdatePlayedPosition(_audioPlayerService.Position);
+        UpdatePlayedPosition(TrackCursor);
     }
 
 
@@ -691,45 +705,42 @@ public partial class MusicPageViewModel : MainViewModel
 
     internal bool SeekRelative(int seconds)
     {
-        var duration = _audioPlayerService.TrackDuration;
-        if (!HasCurrentTrackSource || duration <= TimeSpan.Zero ||
-            _audioPlayerService.AudioPlayerState is not (AudioPlayerState.Playing or AudioPlayerState.Paused))
-            return false;
+        if (!CanSeekPlayback) return false;
 
-        var ticks = Math.Clamp(_audioPlayerService.Position.Ticks + seconds * TimeSpan.TicksPerSecond, 0, duration.Ticks);
-        ApplyMusicSeek(TimeSpan.FromTicks(ticks));
-        return true;
+        var position = HasLoadedTrackSource ? _audioPlayerService.Position : _playbackSelection.GetStartPosition();
+        var ticks = Math.Clamp(position.Ticks + seconds * TimeSpan.TicksPerSecond, 0, SeekDuration.Ticks);
+        return TrySelectPlaybackPosition(TimeSpan.FromTicks(ticks));
     }
 
     internal void SeekWaveform(double contentX)
     {
-        if (!HasCurrentTrackSource) return;
+        if (MusicWaveformTimeline.GetBarIndex(contentX, Bars.Count) >= 0 &&
+            MusicWaveformTimeline.GetTimestamp(contentX, SeekDuration) is { } target)
+            TrySelectPlaybackPosition(target);
+    }
 
-        var index = MusicWaveformTimeline.GetBarIndex(contentX, Bars.Count);
-        if (index < 0) return;
+    internal bool TrySelectPlaybackPosition(TimeSpan position)
+    {
+        var sourceLoaded = HasLoadedTrackSource;
+        if (!CanSeekPlayback || !_playbackSelection.TrySelect(position, SeekDuration, sourceLoaded))
+            return false;
 
-        var duration = _audioPlayerService.TrackDuration;
-        if (MusicWaveformTimeline.GetTimestamp(contentX, duration) is { } target)
-        {
-            ApplyMusicSeek(target);
-        }
-        else if (_waveforms is { Count: > 0 } waveform)
-        {
-            var frame = (int)((long)index * waveform.Count / Bars.Count);
-            ApplyMusicSeek(TimeSpan.FromMilliseconds(waveform[frame].OffsetInMilliseconds));
-        }
+        if (sourceLoaded)
+            ApplyMusicSeek(position);
+        else
+            PresentPlaybackPosition(position, forceLyrics: true);
+        return true;
     }
 
     private void ApplyMusicSeek(TimeSpan position)
     {
         _audioPlayerService.SeekTo(position);
-        UpdatePlaybackPosition(_audioPlayerService.Position);
+        UpdatePlaybackPosition(_audioPlayerService.Position, forceLyrics: true);
     }
 
     private void UpdatePlayedPosition(TimeSpan position)
     {
-        var duration = _audioPlayerService.TrackDuration;
-        if (duration <= TimeSpan.Zero) duration = _musicDuration;
+        var duration = SeekDuration;
         double trackFraction;
         if (duration > TimeSpan.Zero) trackFraction = (double)position.Ticks / duration.Ticks;
         else if (_waveforms is { Count: > 0 } samples)
@@ -868,8 +879,7 @@ public partial class MusicPageViewModel : MainViewModel
                 return;
             IsTrackWaveformLoading = false;
 
-            if (HasCurrentTrackSource)
-                UpdatePlaybackPosition(_audioPlayerService.Position);
+            PresentPlaybackPosition(TrackCursor, forceLyrics: true);
 
             await GetMusicCommentsAsync(musicPublicId, cancellationToken);
             if (IsCurrentMusicLoad(musicPublicId, cancellationToken) && NavigationService.CurrentInternalPage is MusicsPage)
@@ -924,6 +934,7 @@ public partial class MusicPageViewModel : MainViewModel
         _lastPositionSecond = -1;
         _lastLyricPositionInMilliseconds = -1;
         _lastMusicPosition = TimeSpan.Zero;
+        _playbackSelection.Clear();
         _lastMusicPresencePublishTick = 0;
 
         Title = string.Empty;
@@ -1395,22 +1406,21 @@ public partial class MusicPageViewModel : MainViewModel
                 !IsCurrentMusicLoad(musicPublicId, cancellationToken)) return;
 
             Contributors.Clear();
-            foreach (var credit in credits.Contributors)
+            foreach (var credit in MusicContributorCredits.Group(credits.Contributors))
             {
                 Contributors.Add(new()
                 {
-                    PersonPublicId = credit.PersonPublicId,
-                    FirstName = credit.FirstName,
-                    LastName = credit.LastName,
-                    ProfileMediaPublicId = credit.ProfileMediaPublicId,
-                    MusicContributorTypePublicId = credit.MusicContributorTypePublicId,
-                    MusicContributorTypeTitle = credit.MusicContributorTypeTitle,
-                    MusicContributorTypePersianTitle = credit.MusicContributorTypePersianTitle,
+                    PersonPublicId = credit.Person.PersonPublicId,
+                    FirstName = credit.Person.FirstName ?? string.Empty,
+                    LastName = credit.Person.LastName ?? string.Empty,
+                    ProfileMediaPublicId = credit.PortraitPublicId,
+                    Roles = credit.Roles.Select(role => new MusicContributorRoleViewModel(
+                        role.MusicContributorTypePublicId, role.MusicContributorTypeTitle,
+                        role.MusicContributorTypePersianTitle)).ToArray()
                 });
             }
 
-            // One artist can be credited multiple times. Download and decode once per
-            // portrait and assign it to all of that artist's roles.
+            // Share the download and decode if several cards use the same portrait.
             await Task.WhenAll(Contributors.Where(credit => credit.ProfileMediaPublicId.GetValueOrDefault() != Guid.Empty)
                 .GroupBy(credit => credit.ProfileMediaPublicId!.Value)
                 .Select(group => LoadContributorProfileImageAsync(group, musicPublicId, cancellationToken))
@@ -1480,13 +1490,14 @@ public partial class MusicPageViewModel : MainViewModel
                 }
             }
 
-            if (!IsStemMixerEnabled || !await TryStartStemMixAsync(musicPublicId, cancellationToken))
+            var startPosition = _playbackSelection.GetStartPosition();
+            if (!IsStemMixerEnabled || !await TryStartStemMixAsync(musicPublicId, cancellationToken, startPosition))
             {
                 var media = await GetMusicMediaAsync(cancellationToken);
                 if (media is null || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
                     return;
 
-                await PlayMainTrackAsync(media, musicPublicId, TimeSpan.Zero);
+                await PlayMainTrackAsync(media, musicPublicId, startPosition);
             }
 
             if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing)
@@ -1498,9 +1509,7 @@ public partial class MusicPageViewModel : MainViewModel
                 return;
             }
 
-            _playingMusicPublicId = musicPublicId;
-            UpdateTrackPlaybackPresentation();
-            _playbackActivity.RecordStarted(musicPublicId);
+            OnTrackPlaybackStarted(musicPublicId);
         }
         finally
         {
@@ -2045,7 +2054,7 @@ public partial class MusicPageViewModel : MainViewModel
                     BottomColor = BottomNormalBrush
                 });
             }
-            if (HasCurrentTrackSource) UpdatePlayedPosition(_audioPlayerService.Position);
+            UpdatePlayedPosition(TrackCursor);
             return;
         }
 
@@ -2189,8 +2198,7 @@ public partial class MusicPageViewModel : MainViewModel
                 Lyrics.Add(item);
             }
 
-            if (HasCurrentTrackSource)
-                UpdateLyricPlaybackState((int)_audioPlayerService.Position.TotalMilliseconds);
+            UpdateLyricPlaybackState(PlaybackPositionInMilliseconds);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

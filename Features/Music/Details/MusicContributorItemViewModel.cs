@@ -1,6 +1,7 @@
 using Mizon.Windows.Infrastructure.Localization;
 using Mizon.Windows.Shared.Mvvm;
 using Microsoft.UI.Xaml.Media;
+using System.Linq;
 
 namespace Mizon.Windows.Features.Music.Details;
 
@@ -17,27 +18,44 @@ public sealed class MusicContributorItemViewModel : ViewModelBase
     public string LastName { get; set; } = string.Empty;
     public string FullName => string.IsNullOrWhiteSpace(FirstName) ? LastName : $"{FirstName} {LastName}";
     public string Initials => $"{(FirstName.Length > 0 ? FirstName[0] : ' ')}{(LastName.Length > 0 ? LastName[0] : ' ')}".Trim().ToUpperInvariant();
-    public Guid MusicContributorTypePublicId { get; set; }
-    public string MusicContributorTypeTitle { get; set; } = string.Empty;
-    public string? MusicContributorTypePersianTitle { get; set; }
+    public MusicContributorRoleViewModel[] Roles { get; init; } = [];
     public LocalizationService Localization => LocalizationService.Current;
-    public string ContributorTypeDisplayName(int revision)
-    {
-        if (Localization.IsPersian && !string.IsNullOrWhiteSpace(MusicContributorTypePersianTitle))
-            return MusicContributorTypePersianTitle;
+    public string RoleSummary(int revision) => string.Join(Localization.IsPersian ? "، " : ", ",
+        Roles.Select(role => role.DisplayName(revision)));
+}
 
-        return MusicContributorTypeTitle switch
+public sealed class MusicContributorRoleViewModel(Guid publicId, string title, string? persianTitle)
+{
+    public Guid PublicId { get; } = publicId;
+    public LocalizationService Localization => LocalizationService.Current;
+
+    public string DisplayName(int revision)
+    {
+        if (Localization.IsPersian && !string.IsNullOrWhiteSpace(persianTitle))
+            return persianTitle;
+
+        return title switch
         {
             "LeadVocal" => Localization.GetString("MusicDetails/RoleLeadVocal"),
             "FeaturedVocal" => Localization.GetString("MusicDetails/RoleFeaturedVocal"),
             "MixingEngineer" => Localization.GetString("MusicDetails/RoleMixingEngineer"),
             "MasteringEngineer" => Localization.GetString("MusicDetails/RoleMasteringEngineer"),
             "RecordingEngineer" => Localization.GetString("MusicDetails/RoleRecordingEngineer"),
-            _ => MusicContributorTypeTitle
+            "Composer" => Localization.GetString("MusicDetails/RoleComposer"),
+            "Arranger" => Localization.GetString("MusicDetails/RoleArranger"),
+            "Remixer" => Localization.GetString("MusicDetails/RoleRemixer"),
+            "Lyricist" => Localization.GetString("MusicDetails/RoleLyricist"),
+            "Producer" => Localization.GetString("MusicDetails/RoleProducer"),
+            "Instrumentalist" => Localization.GetString("MusicDetails/RoleInstrumentalist"),
+            "Guitarist" => Localization.GetString("MusicDetails/RoleGuitarist"),
+            "Director" => Localization.GetString("MusicDetails/RoleDirector"),
+            "Artwork" => Localization.GetString("MusicDetails/RoleArtwork"),
+            "Publisher" => Localization.GetString("MusicDetails/RolePublisher"),
+            _ => title
         };
     }
 
-    public FluentIcons.Common.Symbol ContributorSymbol => MusicContributorTypeTitle switch
+    public FluentIcons.Common.Symbol Icon => title switch
     {
         "LeadVocal" or "FeaturedVocal" => FluentIcons.Common.Symbol.PersonVoice,
         "Composer" or "Arranger" or "Remixer" => FluentIcons.Common.Symbol.MusicNote1,
