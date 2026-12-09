@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Mizon.API.Client.Responses.Musics;
 using Mizon.Windows.Infrastructure.Localization;
@@ -20,7 +21,10 @@ public sealed class MusicFileStructureItemViewModel
     public double CanvasLeft { get; }
     public double Width { get; }
     public SolidColorBrush Brush { get; }
+    public Thickness StrokeMargin => new(0, 0, Math.Min(1, Width / 3), 0);
     public LocalizationService Localization => LocalizationService.Current;
+
+    public string PlayHelpText(int revision) => Localization.GetString("MusicDetails/PlayWaveformStructure", revision);
 
     public string AccessibleName(int revision)
     {

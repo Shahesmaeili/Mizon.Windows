@@ -2,6 +2,11 @@
 
 Updated: 2026-12-09. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## Interactive waveform sections — 2026-12-09
+
+Waveform section buttons play from their exact start and react to hover or
+focus. See [interaction and verification](tasks/2026-12-09-interactive-waveform-structure.md).
+
 ## Timed waveform structure — 2026-12-09
 
 Track details shows timed sections and their catalog colors on the waveform.

@@ -12,6 +12,7 @@ internal interface IMcpMusicDetailsPage
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
+    Task<bool> PlayWaveformStructureAsync(Guid musicPublicId, int startTimeInMilliseconds, CancellationToken token);
     Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token) => Task.FromResult(false);
     Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
     Task<bool> SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
@@ -57,6 +58,8 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.MusicDetails?.PlayWaveformStructure is not null)
+            return await ExecuteWaveformStructureAsync(request, token);
         if (request.MusicDetails is { TrackStory: not null } or { TrackRelated: not null })
             return await ExecuteTrackSectionAsync(request, token);
         if (request.Operation is "set_headset_noise_cancellation" or "set_headset_spatial_audio")
@@ -81,6 +84,33 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         {
             Success = true, Code = "ok", Message = "Track download action completed.",
             MusicDetails = snapshot?.MusicPublicId == track ? snapshot : null
+        };
+    }
+
+    private async Task<McpResponse> ExecuteWaveformStructureAsync(McpRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) || request.MusicDetails is not
+            { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null,
+              ContributorPublicId: null, InsightPanel: null, InsightPeriod: null, NoiseCancellation: null,
+              ListeningMode: null, SpatialAudio: null, TrackStory: null, TrackRelated: null,
+              PlayWaveformStructure: { } selection } ||
+            selection.MusicPublicId == Guid.Empty || selection.StartTimeInMilliseconds is not int start || start < 0)
+            return Invalid();
+
+        if (getPage() is not { } page)
+            return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+        var track = selection.MusicPublicId;
+        var played = await page.PlayWaveformStructureAsync(track, start, token);
+        token.ThrowIfCancellationRequested();
+        if (!played)
+            return new() { Code = "waveform_structure_unavailable", Message = "This section is unavailable on the active track." };
+
+        var state = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
+        return new()
+        {
+            Success = true, Code = "ok", Message = "Playing from the selected section.",
+            MusicDetails = state?.MusicPublicId == track ? state : null
         };
     }
 
@@ -152,7 +182,7 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         if (getPage() is not { } page)
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
 
-        if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or
+        if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or { PlayWaveformStructure: not null } or
             { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null } or { TrackStory: not null } or { TrackRelated: not null })
             return Invalid();
 

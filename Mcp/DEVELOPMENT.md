@@ -26,6 +26,9 @@ returns up to 64 loaded waveform comment IDs and the current preview ID.
 Track duration is presented at whole-second precision. The read state
 includes the lyric line count and active zero-based line order.
 Track details control can open a loaded marker by ID or close the bubble.
+It can also play from a loaded waveform section using the exact start in
+milliseconds and the current track's public ID. The in-app buttons and MCP
+share the same playback path, gated by the active track and its lifetime.
 The existing track read grant also returns the selected output's volume,
 mute and volume-unavailable flag. Optional battery percentages distinguish
 the whole device, left bud and right bud. A separate flag identifies a known

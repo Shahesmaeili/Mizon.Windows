@@ -206,6 +206,8 @@
   <data name="CommentTextCopied" xml:space="preserve"><value>متن نظر کپی شد.</value></data>
   <data name="CommentCopyLink" xml:space="preserve"><value>کپی لینک نظر</value></data>
   <data name="CommentCopyFailed" xml:space="preserve"><value>کپی در حافظهٔ موقت انجام نشد.</value></data>
+  <data name="PlayWaveformStructure" xml:space="preserve"><value>از ابتدای این بخش پخش کنید.</value></data>
+  <data name="WaveformStructurePlaybackFailed" xml:space="preserve"><value>پخش از ابتدای این بخش انجام نشد.</value></data>
   <data name="CommentPlaybackFailed" xml:space="preserve"><value>پخش آهنگ از زمان این نظر انجام نشد.</value></data>
   <data name="AudioOutputSwitching" xml:space="preserve"><value>در حال تعویض دستگاه پخش</value></data>
   <data name="AudioOutputVolumeApplying" xml:space="preserve"><value>در حال تغییر صدای دستگاه</value></data>
