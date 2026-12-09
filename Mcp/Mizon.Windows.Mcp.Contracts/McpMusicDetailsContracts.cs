@@ -32,6 +32,8 @@ public sealed record McpMusicDetailsState
     public bool MetadataLoading { get; init; }
     public bool MetadataLoadFailed { get; init; }
     public bool WaveformLoading { get; init; }
+    public bool WaveformStructureLoading { get; init; }
+    public McpMusicFileStructure[] WaveformStructures { get; init; } = [];
     public bool WaveformCommentsLoading { get; init; }
     public int LyricLineCount { get; init; }
     public int? ActiveLyricLineOrder { get; init; }
@@ -92,6 +94,8 @@ public sealed record McpMusicDetailsState
     public McpTrackStories? TrackStories { get; init; }
     public McpTrackRelated? Related { get; init; }
 }
+
+public sealed record McpMusicFileStructure(string Title, string? PersianTitle, int StartTimeInMilliseconds, int EndTimeInMilliseconds);
 
 public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius)
 {

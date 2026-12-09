@@ -390,25 +390,21 @@
                                                 </ItemsRepeater.Layout>
                                             </ItemsRepeater>
                                         </Grid>
-                                        <!-- خطوط بخش‌های خوانندگی؛ فعلاً دادهٔ نمایشی هاردکد شده است. -->
-                                        <ItemsControl Grid.Row="1" ItemsSource="{Binding VocalSegments}" IsHitTestVisible="False">
+                                        <ItemsControl Grid.Row="1" ItemsSource="{x:Bind ViewModel.WaveformStructures, Mode=OneWay}" IsHitTestVisible="False">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <Canvas Width="1500"/>
                                                 </ItemsPanelTemplate>
                                             </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemContainerStyle>
-                                                <Style TargetType="ContentPresenter">
-                                                    <Setter Property="HorizontalAlignment" Value="Left"/>
-                                                </Style>
-                                            </ItemsControl.ItemContainerStyle>
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Width="{Binding Width}" Opacity="0.8" Height="2" VerticalAlignment="Top" Margin="0,2,0,0" Background="{Binding Color}" CornerRadius="2">
-                                                        <Border.RenderTransform>
-                                                            <TranslateTransform X="{Binding CanvasLeft}"/>
-                                                        </Border.RenderTransform>
-                                                    </Border>
+                                                <DataTemplate x:DataType="viewmodels:MusicFileStructureItemViewModel">
+                                                    <Grid Width="{x:Bind Width}" VerticalAlignment="Top" Margin="0,2,0,0"
+                                                          AutomationProperties.Name="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}">
+                                                        <Grid.RenderTransform>
+                                                            <TranslateTransform X="{x:Bind CanvasLeft}"/>
+                                                        </Grid.RenderTransform>
+                                                        <Border Height="2" Margin="0,0,1,0" Opacity="0.8" CornerRadius="1" Background="{x:Bind Brush}"/>
+                                                    </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>

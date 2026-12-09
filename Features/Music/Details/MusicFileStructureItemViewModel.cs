@@ -1,0 +1,45 @@
+using System.Globalization;
+using Microsoft.UI.Xaml.Media;
+using Mizon.API.Client.Responses.Musics;
+using Mizon.Windows.Infrastructure.Localization;
+using Windows.UI;
+
+namespace Mizon.Windows.Features.Music.Details;
+
+public sealed class MusicFileStructureItemViewModel
+{
+    private MusicFileStructureItemViewModel(MusicFileStructureResponse segment, double left, double width, Color color)
+    {
+        Segment = segment;
+        CanvasLeft = left;
+        Width = width;
+        Brush = new SolidColorBrush(color);
+    }
+
+    public MusicFileStructureResponse Segment { get; }
+    public double CanvasLeft { get; }
+    public double Width { get; }
+    public SolidColorBrush Brush { get; }
+    public LocalizationService Localization => LocalizationService.Current;
+
+    public string AccessibleName(int revision)
+    {
+        var title = Localization.IsPersian && !string.IsNullOrWhiteSpace(Segment.PersianTitle)
+            ? Segment.PersianTitle
+            : Segment.Title;
+        var start = TimeSpan.FromMilliseconds(Segment.StartTimeInMilliseconds);
+        var end = TimeSpan.FromMilliseconds(Segment.EndTimeInMilliseconds);
+        return $@"{title}, {start:h\:mm\:ss\.ff} – {end:h\:mm\:ss\.ff}";
+    }
+
+    internal static MusicFileStructureItemViewModel? Create(MusicFileStructureResponse segment, TimeSpan duration)
+    {
+        if (MusicWaveformTimeline.GetSegmentSpan(segment.StartTimeInMilliseconds, segment.EndTimeInMilliseconds, duration) is not { } span ||
+            segment.AccentColorHex is not { Length: 7 } hex || hex[0] != '#' ||
+            !uint.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var rgb))
+            return null;
+
+        var color = Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        return new(segment, span.Left, span.Width, color);
+    }
+}
