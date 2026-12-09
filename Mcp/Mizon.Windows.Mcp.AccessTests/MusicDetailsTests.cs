@@ -101,10 +101,13 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails is { MixerAvailable: true, MixerEnabled: true,
                 MixerActive: true, MixerLoading: false, MixerBalance: 100, WaveformCommentCount: 1 },
                 "The existing track read grant exposes the active mix and confirmed comment count");
+            Assert((await peer.Call("get_music_details")).MusicDetails?.WaveformStructures is
+                [{ Title: "chorus", PersianTitle: "ترجیع‌بند", StartTimeInMilliseconds: 68520, EndTimeInMilliseconds: 89250 }],
+                "The approved detail reader receives exact, localized structure segments");
             await host.Ui(() => host.MusicDetailsPage.Loading = true);
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { MetadataLoading: true, WaveformLoading: true, WaveformCommentsLoading: true, MetadataLoadFailed: false,
-                    LyricLineCount: 0, ActiveLyricLineOrder: null },
+                    WaveformStructureLoading: true, WaveformStructures.Length: 0, LyricLineCount: 0, ActiveLyricLineOrder: null },
                 "Approved readers can distinguish pending track, waveform and comment data");
             await host.Ui(() => { host.MusicDetailsPage.Loading = false; host.MusicDetailsPage.LoadFailed = true; });
             Assert((await peer.Call("get_music_details")).MusicDetails is
@@ -525,6 +528,10 @@ internal static partial class Program
                 .Select(x => MusicWaveformTimeline.GetHoverBarIndex(x, 250))
                 .SequenceEqual(new[] { -1, -1, -1, 0, 0, 0, 1, 87, 0, 248, 249, 249, -1 }),
             "Highlight reaches each visible stroke only after the pointer crosses the leading gap");
+        Assert(MusicWaveformTimeline.GetSegmentSpan(0, 10_000, TimeSpan.FromSeconds(20)) == (0d, 750d) &&
+                MusicWaveformTimeline.GetSegmentSpan(10_000, 20_001, TimeSpan.FromSeconds(20)) == (750d, 750d) &&
+                MusicWaveformTimeline.GetSegmentSpan(900, 800, duration) is null,
+            "Structure markers share the seek timeline and clip precisely to the recording");
         var markerTops = Enumerable.Range(0, 5).Select(MusicWaveformTimeline.GetCommentMarkerTop).ToArray();
         var seekLaneEnd = MusicWaveformTimeline.Height * 2 / 3;
         Assert(markerTops.Distinct().Count() == 5 && markerTops.All(top => top - seekLaneEnd >= 6
@@ -675,6 +682,8 @@ internal static partial class Program
             MusicPublicId = _id, Title = "Synthetic track", Duration = "3:00",
             LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
             MetadataLoading = Loading, WaveformLoading = Loading,
+            WaveformStructureLoading = Loading,
+            WaveformStructures = Loading ? [] : [new("chorus", "ترجیع‌بند", 68520, 89250)],
             WaveformCommentsLoading = Loading, MetadataLoadFailed = LoadFailed,
             AudiencePopup = Audience, ViewsCount = 15, OnlineViewersCount = 4, LiveListenerCount = 2,
             Language = Language, PlaybackDeviceListReady = true, PlaybackDeviceCount = 2, PlaybackDeviceSelected = true,

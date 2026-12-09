@@ -52,6 +52,17 @@ internal static class MusicWaveformTimeline
         return TimeSpan.FromTicks((long)Math.Round(duration.Ticks * ratio));
     }
 
+    internal static (double Left, double Width)? GetSegmentSpan(int startMilliseconds, int endMilliseconds, TimeSpan duration)
+    {
+        var durationMilliseconds = duration.TotalMilliseconds;
+        if (startMilliseconds < 0 || endMilliseconds <= startMilliseconds || durationMilliseconds <= startMilliseconds)
+            return null;
+
+        var left = startMilliseconds / durationMilliseconds * Width;
+        var end = Math.Min(endMilliseconds, durationMilliseconds) / durationMilliseconds * Width;
+        return (left, end - left);
+    }
+
     internal static double GetMarkerLeft(TimeSpan? timestamp, TimeSpan duration, int fallbackIndex)
     {
         if (timestamp is null)

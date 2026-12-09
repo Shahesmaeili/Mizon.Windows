@@ -1,5 +1,11 @@
 # Windows handoff
 
+## Timed waveform structure — 2026-12-09
+
+Track details shows timed sections and their catalog colors on the waveform.
+The Track Details read scope can see labels and millisecond ranges. See
+[implementation and checks](tasks/2026-12-09-music-file-structures.md).
+
 ## Touch and pen input — 2026-12-09
 
 The Windows development guide now requires touchscreen and pen support for

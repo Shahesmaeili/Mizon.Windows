@@ -448,35 +448,6 @@ public partial class MusicPageViewModel : MainViewModel
     private const double MusicListenerMarkerSize = 28d;
     private const double TopBarMarkerCanvasTop = 22d;
 
-    private void LoadHardCodedVocalSegments()
-    {
-        VocalSegments.Clear();
-        VocalSegments.Add(new()
-        {
-            CanvasLeft = 20,
-            Width = 320,
-            Color = new SolidColorBrush(Color.FromArgb(220, 255, 77, 109))
-        });
-        VocalSegments.Add(new()
-        {
-            CanvasLeft = 370,
-            Width = 290,
-            Color = new SolidColorBrush(Color.FromArgb(220, 0, 180, 255))
-        });
-        VocalSegments.Add(new()
-        {
-            CanvasLeft = 630,
-            Width = 120,
-            Color = new SolidColorBrush(Color.FromArgb(220, 255, 193, 7))
-        });
-        VocalSegments.Add(new()
-        {
-            CanvasLeft = 1010,
-            Width = 420,
-            Color = new SolidColorBrush(Color.FromArgb(220, 156, 39, 176))
-        });
-    }
-
     private void PublishMusicPlaybackPresence(TimeSpan position, bool force)
     {
         if (_musicPublicId == Guid.Empty)
@@ -496,7 +467,13 @@ public partial class MusicPageViewModel : MainViewModel
     public ObservableCollection<EqualizerCommentItemViewModel> EqualizerComments { get; } = [];
     private readonly Dictionary<TimeSpan, int> _commentStacks = [];
     public ObservableCollection<MusicListenerMarkerItemViewModel> MusicListeners { get; } = [];
-    public ObservableCollection<MusicVocalSegmentItemViewModel> VocalSegments { get; } = [];
+    public IReadOnlyList<MusicFileStructureItemViewModel> WaveformStructures
+    {
+        get => field;
+        private set => SetField(ref field, value);
+    } = [];
+
+    public bool IsWaveformStructureLoading { get => field; private set => SetField(ref field, value); }
     public ObservableCollection<MusicGenreItemViewModel> Genres { get; } = [];
     public ObservableCollection<MusicGenreTypeItemViewModel> MusicGenreTypes { get; } = [];
     // The home page's existing preview data, shared by one card template.
@@ -873,6 +850,9 @@ public partial class MusicPageViewModel : MainViewModel
             if (!IsCurrentMusicLoad(musicPublicId, cancellationToken))
                 return;
 
+            if (_musicFilePublicId != Guid.Empty)
+                _ = LoadWaveformStructuresAsync(musicPublicId, _musicFilePublicId, cancellationToken);
+
             await GetMusicStemMixAsync(musicPublicId, cancellationToken);
             if (!IsCurrentMusicLoad(musicPublicId, cancellationToken))
                 return;
@@ -885,7 +865,6 @@ public partial class MusicPageViewModel : MainViewModel
             if (HasCurrentTrackSource)
                 UpdatePlaybackPosition(_audioPlayerService.Position);
 
-            LoadHardCodedVocalSegments();
             await GetMusicCommentsAsync(musicPublicId, cancellationToken);
             if (IsCurrentMusicLoad(musicPublicId, cancellationToken) && NavigationService.CurrentInternalPage is MusicsPage)
                 _musicListenerPositionTimer.Start();
@@ -978,7 +957,8 @@ public partial class MusicPageViewModel : MainViewModel
         _commentStacks.Clear();
         EqualizerComments.Clear();
         MusicListeners.Clear();
-        VocalSegments.Clear();
+        WaveformStructures = [];
+        IsWaveformStructureLoading = false;
         _musicListenerAvatarMediaIds.Clear();
         _musicListenerAvatarPaths.Clear();
     }
@@ -1977,6 +1957,35 @@ public partial class MusicPageViewModel : MainViewModel
         catch (Exception error)
         {
             AppLog.Error("Unable to load the small music-video cover.", error);
+        }
+    }
+
+    private async Task LoadWaveformStructuresAsync(Guid musicPublicId, Guid filePublicId, CancellationToken token)
+    {
+        IsWaveformStructureLoading = true;
+        try
+        {
+            var response = await MizonApi.SendRequestAsync(new MusicFileStructuresOperation(new() { MusicFilePublicId = filePublicId }), token);
+            if (IsCurrentMusicLoad(musicPublicId, token) && _musicFilePublicId == filePublicId &&
+                response is { IsSuccess: true, Content: { } content } && content.MusicFilePublicId == filePublicId)
+            {
+                WaveformStructures = content.Segments
+                    .Select(segment => MusicFileStructureItemViewModel.Create(segment, _musicDuration))
+                    .OfType<MusicFileStructureItemViewModel>()
+                    .ToArray();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            AppLog.Error("Unable to load the waveform structure.", error);
+        }
+        finally
+        {
+            if (IsCurrentMusicLoad(musicPublicId, token) && _musicFilePublicId == filePublicId)
+                IsWaveformStructureLoading = false;
         }
     }
 

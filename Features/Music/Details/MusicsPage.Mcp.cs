@@ -27,6 +27,10 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         MetadataLoading = ViewModel.IsTrackMetadataLoading,
         MetadataLoadFailed = ViewModel.TrackMetadataLoadFailed,
         WaveformLoading = ViewModel.IsTrackWaveformLoading,
+        WaveformStructureLoading = ViewModel.IsWaveformStructureLoading,
+        WaveformStructures = ViewModel.WaveformStructures.Take(64).Select(item => new McpMusicFileStructure(
+            item.Segment.Title, item.Segment.PersianTitle, item.Segment.StartTimeInMilliseconds,
+            item.Segment.EndTimeInMilliseconds)).ToArray(),
         WaveformCommentsLoading = ViewModel.IsTrackCommentsLoading,
         AudiencePopup = _openAudience,
         ViewsCount = ViewModel.ViewsCount,
