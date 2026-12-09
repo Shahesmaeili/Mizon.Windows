@@ -1,5 +1,13 @@
 # Windows handoff
 
+## Full-page VPN globe — 2026-12-09
+
+The globe fills the available VPN page. The floating dock contains the existing
+Windows VPN settings action and the download, upload and ping readouts. The
+upstream coordinate ticker, left readout and hover labels are disabled on this
+page. The VPN animation preference keeps the globe visible when animation is
+disabled.
+
 ## DevWinUI ParticleGlobe on VPN — 2026-12-09
 
 VPN shows the original DevWinUI globe and its offline country map in the

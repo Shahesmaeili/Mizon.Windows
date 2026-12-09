@@ -62,8 +62,8 @@ internal static partial class Program
             && !(await peer.Call("open_destination")).Success, "VPN control implies no read or unrelated control");
         await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
         await host.Approve(id, false, false, false, vpnRead: true, vpnControl: true);
-        Assert((await peer.Call(VpnParticles(false))).Vpn is { ParticlesEnabled: false, GlobeAnimationEnabled: false, GlobeCountryCode: null },
-            "Hiding the globe disables animation and hides its selection from readback");
+        Assert((await peer.Call(VpnParticles(false))).Vpn is { ParticlesEnabled: false, GlobeAnimationEnabled: false, GlobeCountryCode: "IR" },
+            "Turning animation off leaves the globe and its country selection available");
         Assert((await peer.Call(VpnParticles(true))).Vpn is { ParticlesEnabled: true, GlobeAnimationEnabled: true },
             "Combined scopes give current shared-page readback");
         host.VpnPage.PreferenceSaved = false;
@@ -197,7 +197,7 @@ internal static partial class Program
             OnRead?.Invoke();
             return new() { IsAvailable = IsActive, IsBusy = Busy, IsLoading = Loading, IsPreferenceSaved = PreferenceSaved,
                 LastErrorCode = ErrorCode, ParticlesEnabled = Particles, MotionAllowed = MotionAllowed, NetworkStatus = "internet",
-                GlobeAnimationEnabled = IsActive && Particles && MotionAllowed, GlobeCountryCode = Particles ? "IR" : null };
+                GlobeAnimationEnabled = IsActive && Particles && MotionAllowed, GlobeCountryCode = "IR" };
         }
         public void SetParticlesEnabled(bool enabled) => Particles = enabled;
         public Task<bool> OpenWindowsSettingsAsync(CancellationToken token) { Launches++; return LaunchHandler?.Invoke(token) ?? Task.FromResult(true); }
