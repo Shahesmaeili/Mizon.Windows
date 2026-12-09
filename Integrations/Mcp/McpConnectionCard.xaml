@@ -207,6 +207,14 @@
                     <TextBlock Text="{x:Bind Text('PermissionExplorerMenuHint', Localization.Revision), Mode=OneWay}" Style="{StaticResource McpCaption}"/>
                 </StackPanel>
             </CheckBox>
+            <CheckBox IsChecked="{x:Bind ViewModel.AllowMusicRecognition, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanApprove, Mode=OneWay}"
+                      AutomationProperties.Name="{x:Bind Text('PermissionMusicRecognition', Localization.Revision), Mode=OneWay}"
+                      AutomationProperties.HelpText="{x:Bind Text('PermissionMusicRecognitionHint', Localization.Revision), Mode=OneWay}">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="{x:Bind Text('PermissionMusicRecognition', Localization.Revision), Mode=OneWay}" Style="{StaticResource McpBody}"/>
+                    <TextBlock Text="{x:Bind Text('PermissionMusicRecognitionHint', Localization.Revision), Mode=OneWay}" Style="{StaticResource McpCaption}"/>
+                </StackPanel>
+            </CheckBox>
             <TextBlock Text="{x:Bind Text('HeadsetGroup', Localization.Revision), Mode=OneWay}" Style="{StaticResource McpBody}" FontWeight="SemiBold"/>
             <CheckBox IsChecked="{x:Bind ViewModel.AllowHeadsetControl, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanApprove, Mode=OneWay}"
                       AutomationProperties.Name="{x:Bind Text('PermissionHeadsetControl', Localization.Revision), Mode=OneWay}"

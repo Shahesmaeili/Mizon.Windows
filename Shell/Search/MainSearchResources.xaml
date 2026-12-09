@@ -217,10 +217,10 @@
                         </Border>
                         <Grid Margin="5,0" ColumnSpacing="2">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
-                            <!-- Visual only until voice search is implemented. -->
-                            <Border x:Name="VoiceSearchPreview" Width="28" Height="28" Margin="2,0" CornerRadius="8" Background="{ThemeResource SubtleFillColorSecondaryBrush}" VerticalAlignment="Center" ToolTipService.ToolTip="جستجوی صوتی · به‌زودی" AutomationProperties.Name="جستجوی صوتی، به‌زودی">
-                                <icon:SymbolIcon Symbol="Mic" FontSize="16" Opacity="0.7"/>
-                            </Border>
+                            <Button x:Name="MicrophoneButton" Width="30" Height="30" Padding="0" Margin="2,0"
+                                    CornerRadius="8" VerticalAlignment="Center" Background="Transparent">
+                                <icon:SymbolIcon Symbol="Mic" FontSize="16"/>
+                            </Button>
                             <TextBlock x:Name="KeyboardHint" Grid.Column="1" Text="Ctrl K" FontFamily="Segoe UI" FontSize="10" Opacity="0.4" VerticalAlignment="Center" Margin="4,0,6,0"/>
                             <TextBox x:Name="TextBox" Grid.Column="2" MinWidth="0" Height="38" MinHeight="0" Padding="7,7" CornerRadius="10" BorderThickness="0" Background="Transparent" FlowDirection="RightToLeft" VerticalContentAlignment="Center"
                                      PlaceholderText="چی دوست داری پیدا کنی؟" FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}" ScrollViewer.BringIntoViewOnFocusChange="False" DesiredCandidateWindowAlignment="BottomEdge" MaxLength="120">

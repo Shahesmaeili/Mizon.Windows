@@ -44,7 +44,6 @@ public sealed partial class MainSearchBox : Control
     private ListView? _list;
     private TextBox? _input;
     private TextBlock? _count, _feedback, _hint, _queryLabel, _allCount, _musicCount, _peopleCount, _resultsHeader;
-    private FrameworkElement? _voiceSearchPreview;
     private FrameworkElement? _previewPane, _header, _footer;
     private ColumnDefinition? _previewColumn;
     private ContentControl? _preview;
@@ -126,7 +125,7 @@ public sealed partial class MainSearchBox : Control
         _count = GetTemplateChild("ResultCount") as TextBlock;
         _feedback = GetTemplateChild("FeedbackText") as TextBlock;
         _hint = GetTemplateChild("KeyboardHint") as TextBlock;
-        _voiceSearchPreview = GetTemplateChild("VoiceSearchPreview") as FrameworkElement;
+        _microphoneButton = GetTemplateChild("MicrophoneButton") as Button;
         _queryLabel = GetTemplateChild("QueryLabel") as TextBlock;
         _allCount = GetTemplateChild("AllCount") as TextBlock;
         _musicCount = GetTemplateChild("MusicCount") as TextBlock;
@@ -435,6 +434,7 @@ public sealed partial class MainSearchBox : Control
     {
         if (_attached || _popup is null) return;
         _attached = true;
+        AttachMicrophone();
         _popup.Opened += PopupOpened;
         _popup.Closed += PopupClosed;
         _popup.PlacementTarget = this;
@@ -482,6 +482,7 @@ public sealed partial class MainSearchBox : Control
         ReleaseBackdrop();
         if (!_attached) return;
         _attached = false;
+        DetachMicrophone();
         if (_popup is not null) { _popup.Opened -= PopupOpened; _popup.Closed -= PopupClosed; }
         if (_list is not null) _list.ContainerContentChanging -= ContainerChanging;
         foreach (var button in new[] { _all, _music, _people })
@@ -643,8 +644,14 @@ public sealed partial class MainSearchBox : Control
 
     private void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
     {
-        if (!sender.IsHostVisible) CloseResults();
-        else UpdateSize();
+        if (!sender.IsHostVisible)
+        {
+            CloseResults();
+            DismissRecognition();
+            return;
+        }
+        UpdateSize();
+        FitRecognitionPanel(sender);
     }
     private void ControlSizeChanged(object sender, SizeChangedEventArgs args) => UpdateSize();
     private void PopupSectionSizeChanged(object sender, SizeChangedEventArgs args) => UpdateSize();
@@ -703,7 +710,6 @@ public sealed partial class MainSearchBox : Control
                 _queryLabel.Visibility = _queryLabel.MaxWidth >= 40 ? Visibility.Visible : Visibility.Collapsed;
             }
             if (_hint is not null) _hint.Visibility = ActualWidth >= 470 ? Visibility.Visible : Visibility.Collapsed;
-            if (_voiceSearchPreview is not null) _voiceSearchPreview.Visibility = ActualWidth >= 200 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally { _sizing = false; }
     }

@@ -153,6 +153,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
             AllowNearbyDevicesRead = item.AllowNearbyDevicesRead,
             AllowDeviceSessionsRead = item.AllowDeviceSessionsRead,
             AllowExplorerMenu = item.AllowExplorerMenu,
+            AllowMusicRecognition = item.AllowMusicRecognition,
             AllowHeadsetControl = item.AllowHeadsetControl,
             AllowSpatialAudioControl = item.AllowSpatialAudioControl,
             AllowWindowRead = item.AllowWindowRead, AllowWindowControl = item.AllowWindowControl,
@@ -454,7 +455,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
             if (request.ExplorerMenuItemKey is not null && request.Operation != "open_explorer_menu_item")
                 return new() { Code = "invalid_arguments", Message = "Unexpected Explorer menu item key.", Connection = connection.Snapshot() };
             using var authorized = CancellationTokenSource.CreateLinkedTokenSource(token, connection.AuthorizationToken);
-            var mutation = request.Operation is not ("get_state" or "get_appearance" or "get_navigation" or "get_taskbar_pin_state" or "get_music_home" or "get_presence_state" or "get_nearby_devices" or "get_device_sessions" or "get_explorer_menu" or "get_window_state" or "get_vpn_state" or "get_person_profile" or "get_music_details" or "get_music_discussion");
+            var mutation = request.Operation is not ("get_state" or "get_appearance" or "get_navigation" or "get_taskbar_pin_state" or "get_music_home" or "get_presence_state" or "get_nearby_devices" or "get_device_sessions" or "get_explorer_menu" or "get_window_state" or "get_vpn_state" or "get_person_profile" or "get_music_details" or "get_music_discussion" or "get_music_recognition");
             var enteredGate = false;
             var started = false;
             try
@@ -482,6 +483,8 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
                         : new McpResponse { Code = "unavailable", Message = "The taskbar service is unavailable." },
                     "get_nearby_devices" => _nearbyDevices?.Read(request, authorized.Token)
                         ?? new() { Code = "unavailable", Message = "Local device discovery is unavailable." },
+                    "get_music_recognition" or "cancel_music_recognition" =>
+                        MusicRecognitionMcpSession.Current.Execute(request.Operation, authorized.Token),
                     "get_explorer_menu" or "open_explorer_menu_item" => _explorerMenu is not null
                         ? await _explorerMenu.ExecuteAsync(request, authorized.Token)
                         : new McpResponse { Code = "unavailable", Message = "The Explorer menu is unavailable." },
@@ -527,6 +530,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
                     NearbyDevices = connection.CanExecute("get_nearby_devices") ? result.NearbyDevices : null,
                     DeviceSessions = connection.CanExecute("get_device_sessions") ? result.DeviceSessions : null,
                     ExplorerMenu = connection.CanExecute("get_explorer_menu") ? result.ExplorerMenu : null,
+                    MusicRecognition = connection.CanExecute("get_music_recognition") ? result.MusicRecognition : null,
                     Window = connection.CanExecute("get_window_state") ? result.Window : null,
                     Vpn = connection.CanExecute("get_vpn_state") ? result.Vpn : null,
                     MusicDetails = connection.CanExecute("get_music_details") ? result.MusicDetails : null,
