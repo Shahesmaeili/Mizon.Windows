@@ -73,11 +73,16 @@ internal static class CompanionTests
         var detailsActions = detailsTool.InputSchema.GetProperty("oneOf").EnumerateArray()
             .Select(rule => rule.GetProperty("required")[0].GetString()).ToHashSet();
         Check.That(detailsActions.SetEquals(["repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction",
-            "contributorPublicId", "insightPanel", "insightPeriod", "trackStory", "trackRelated", "playWaveformStructure", "playLyricLetter"]),
+            "contributorPublicId", "insightPanel", "insightPeriod", "trackStory", "trackRelated", "playWaveformStructure", "playLyricLetter", "playLyricWord"]),
             "Track details advertises only the supported mutually exclusive actions.");
         var periods = detailsTool.InputSchema.GetProperty("properties").GetProperty("insightPeriod").GetProperty("enum")
             .EnumerateArray().Select(value => value.GetString());
         Check.That(periods.SequenceEqual(["daily", "monthly", "yearly"]), "The view chart exposes its three supported periods.");
+        var wordSelection = detailsTool.InputSchema.GetProperty("properties").GetProperty("playLyricWord");
+        Check.That(wordSelection.GetProperty("required").EnumerateArray().Select(value => value.GetString())
+            .SequenceEqual(["musicPublicId", "lineOrder", "wordIndex"]), "Word playback identifies a word in the current track line.");
+        using var negativeLyricWord = JsonDocument.Parse(
+            """{"musicPublicId":"12345678-1234-1234-1234-123456789abc","lineOrder":0,"wordIndex":-1}""");
         var audienceModes = detailsTool.InputSchema.GetProperty("properties").GetProperty("audience").GetProperty("enum")
             .EnumerateArray().Select(value => value.GetString());
         Check.That(audienceModes.SequenceEqual(new[] { "live", "views", "closed" }),
@@ -111,6 +116,7 @@ internal static class CompanionTests
             new() { ["repeatEnabled"] = enabled.RootElement, ["coverOpen"] = disabled.RootElement },
             new() { ["audience"] = JsonString("arbitrary") },
             new() { ["waveformComment"] = JsonString("invalid-guid") },
+            new() { ["playLyricWord"] = negativeLyricWord.RootElement },
             new() { ["waveformComment"] = JsonString(Guid.Empty.ToString("D")) },
             new() { ["audience"] = JsonString("live"), ["coverOpen"] = enabled.RootElement }
         })

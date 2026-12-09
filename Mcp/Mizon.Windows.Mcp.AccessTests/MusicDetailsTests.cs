@@ -69,8 +69,13 @@ internal static partial class Program
             line.FindActiveGrapheme(4150) == 7 && line.FindActiveGrapheme(4700) == -1,
             "Playback and seeks agree on letter boundaries and ignore the gaps between words");
 
+        Assert(line.GetWordStart(0) == 800 && line.GetWordStart(1) == 2000 && line.GetWordStart(2) == 4100 &&
+            line.GetWordStart(3) is null && line.GetWordStart(-1) is null &&
+            line.Words[1] is { Length: 5, Start: 2000, End: 3600 },
+            "Whole-word targets preserve each exact stored onset, including combining marks and mixed text");
+
         var plain = LyricHeaderTimeline.Create(2, "یک جمله", 0, 2500, []);
-        Assert(plain.Text == "یک جمله" && plain.Graphemes.Length == 0 && plain.FindActiveGrapheme(200) == -1,
+        Assert(plain.Text == "یک جمله" && plain.Graphemes.Length == 0 && plain.GetWordStart(0) is null && plain.FindActiveGrapheme(200) == -1,
             "A sentence with line timing only stays visible with no highlight or letter seek");
         var partial = LyricHeaderTimeline.Create(1, "تک کلمه جامانده", 100, 800,
             [new("تك", 0, 300), new("ناهماهنگ", 300, 450), new("کلمه", 450, 900)]);
@@ -227,6 +232,12 @@ internal static partial class Program
             };
             var lyricLetter = new McpLyricLetterPlayback(host.MusicDetailsPage.ReadState().MusicPublicId, 1, 0);
             var playLetter = new McpRequest { Operation = "set_music_details", MusicDetails = new() { PlayLyricLetter = lyricLetter } };
+            var lyricWord = new McpLyricWordPlayback(lyricLetter.MusicPublicId, 1, 0);
+            var playWord = new McpRequest { Operation = "set_music_details", MusicDetails = new() { PlayLyricWord = lyricWord } };
+            Assert((await peer.Call("get_music_details")).MusicDetails?.LyricHeader is
+                { ActiveWordIndex: 0, Words: [{ Index: 0, Text: "مَن", StartTimeInMilliseconds: 2000 }] } &&
+                !(await peer.Call(playWord)).Success && host.MusicDetailsPage.LastPlayedLyricWord is null,
+                "The approved detail reader can discover timed words but cannot seek");
             Assert((await peer.Call("get_music_details")).MusicDetails?.LyricHeader is
                 { LineOrder: 1, ActiveLetterIndex: 0, Letters: [{ Index: 0, Text: "مَ", EstimatedStartInMilliseconds: 2010 }] } &&
                 !(await peer.Call(playLetter)).Success && host.MusicDetailsPage.LastPlayedLyricLetter is null,
@@ -251,8 +262,20 @@ internal static partial class Program
                 "Playback rejects stale tracks, old lines, invalid index, and combined actions");
             Assert((await peer.Call(playLetter)) is { Success: true, MusicDetails: null } &&
                 host.MusicDetailsPage.LastPlayedLyricLetter == 2010, "Control uses the timed header offset without disclosing read state");
+            McpRequest SelectWord(McpLyricWordPlayback selection) =>
+                playWord with { MusicDetails = new() { PlayLyricWord = selection } };
+            Assert((await peer.Call(SelectWord(lyricWord with { LineOrder = 2 }))).Code == "lyric_word_unavailable" &&
+                (await peer.Call(SelectWord(lyricWord with { WordIndex = 99 }))).Code == "lyric_word_unavailable" &&
+                (await peer.Call(SelectWord(lyricWord with { WordIndex = null }))).Code == "invalid_arguments" &&
+                (await peer.Call(playWord with { MusicDetails = playWord.MusicDetails! with { PlayLyricLetter = lyricLetter } })).Code == "invalid_arguments" &&
+                host.MusicDetailsPage.LastPlayedLyricWord is null,
+                "The word action rejects stale, missing and combined selections");
+            Assert((await peer.Call(playWord)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.LastPlayedLyricWord == 2000,
+                "Track control seeks to the start of the selected word without leaking read state");
             await host.Ui(() => host.MusicDetailsPage.Active = false);
-            Assert((await peer.Call(playLetter)).Code == "page_unavailable", "Leaving the track details revokes the active lyric target");
+            Assert((await peer.Call(playLetter)).Code == "page_unavailable" && (await peer.Call(playWord)).Code == "page_unavailable",
+                "Leaving track details revokes both lyric actions");
             await host.Ui(() => host.MusicDetailsPage.Active = true);
 
             var section = playSection.MusicDetails!.PlayWaveformStructure!;
@@ -756,7 +779,10 @@ internal static partial class Program
         {
             MusicPublicId = _id, Title = "Synthetic track", Duration = "3:00",
             LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
-            LyricHeader = Loading ? null : new(1, 0, [new(0, "مَ", 2010)]),
+            LyricHeader = Loading ? null : new(1, 0, [new(0, "مَ", 2010)])
+            {
+                ActiveWordIndex = 0, Words = [new(0, "مَن", 2000)]
+            },
             MetadataLoading = Loading, WaveformLoading = Loading,
             WaveformStructureLoading = Loading,
             WaveformStructures = Loading ? [] : [new("chorus", "ترجیع‌بند", 68520, 89250)],
@@ -895,6 +921,17 @@ internal static partial class Program
         {
             Audience = view == "closed" ? null : view;
             return true;
+        }
+
+        internal int? LastPlayedLyricWord { get; private set; }
+
+        public Task<bool> PlayLyricWordAsync(Guid musicPublicId, int lineOrder, int wordIndex, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Active || Loading || musicPublicId != _id || lineOrder != 1 || wordIndex != 0)
+                return Task.FromResult(false);
+            LastPlayedLyricWord = 2000;
+            return Task.FromResult(true);
         }
 
         internal int? LastPlayedLyricLetter { get; private set; }

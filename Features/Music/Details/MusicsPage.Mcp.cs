@@ -26,7 +26,13 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         LyricHeader = ViewModel.LyricHeader is { Graphemes.Length: > 0 } lyric ? new(lyric.LineOrder,
             ViewModel.ActiveLyricHeaderGrapheme >= 0 ? ViewModel.ActiveLyricHeaderGrapheme : (int?)null,
             lyric.Graphemes.Take(128).Select((letter, index) =>
-                new McpLyricLetter(index, lyric.Text.Substring(letter.Offset, letter.Length), letter.Start)).ToArray()) : null,
+                new McpLyricLetter(index, lyric.Text.Substring(letter.Offset, letter.Length), letter.Start)).ToArray())
+        {
+            ActiveWordIndex = (uint)ViewModel.ActiveLyricHeaderGrapheme < (uint)lyric.Graphemes.Length
+                ? lyric.Graphemes[ViewModel.ActiveLyricHeaderGrapheme].Word : null,
+            Words = lyric.Words.Take(128).Select(word =>
+                new McpLyricWord(word.Index, lyric.Text.Substring(word.Offset, word.Length), word.Start)).ToArray()
+        } : null,
         Language = Localization.LanguageTag,
         MetadataLoading = ViewModel.IsTrackMetadataLoading,
         MetadataLoadFailed = ViewModel.TrackMetadataLoadFailed,
@@ -194,6 +200,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         ? ViewModel.DownloadCurrentMusicAsync(token) : RevealDownloadedTrackAsync(token);
 
     bool IMcpMusicDetailsPage.SetAudience(string view) => SetTrackAudience(view);
+
+    Task<bool> IMcpMusicDetailsPage.PlayLyricWordAsync(Guid musicPublicId, int lineOrder, int wordIndex, CancellationToken token) =>
+        PlayLyricHeaderWordAsync(musicPublicId, lineOrder, wordIndex, token);
 
     Task<bool> IMcpMusicDetailsPage.PlayLyricLetterAsync(Guid musicPublicId, int lineOrder, int letterIndex, CancellationToken token) =>
         PlayLyricHeaderGraphemeAsync(musicPublicId, lineOrder, letterIndex, token);

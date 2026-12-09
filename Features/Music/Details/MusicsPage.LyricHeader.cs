@@ -10,9 +10,9 @@ public sealed partial class MusicsPage
     private CancellationTokenSource? _lyricHeaderPlayback;
 
     private void RefreshLyricHeader() =>
-        CurrentLyricText.Update(ViewModel.LyricHeader, ViewModel.ActiveLyricHeaderGrapheme, Text("PlayFromLyricLetter"));
+        CurrentLyricText.Update(ViewModel.LyricHeader, ViewModel.ActiveLyricHeaderGrapheme, Text("PlayFromLyricWord"));
 
-    private async void LyricHeader_GraphemeInvoked(LyricHeaderTimeline line, int index)
+    private async void LyricHeader_WordInvoked(LyricHeaderTimeline line, int index)
     {
         if (!ReferenceEquals(ViewModel.LyricHeader, line))
             return;
@@ -20,7 +20,7 @@ public sealed partial class MusicsPage
         var track = MusicPublicId;
         try
         {
-            if (await PlayLyricHeaderGraphemeAsync(track, line.LineOrder, index, CancellationToken.None))
+            if (await PlayLyricHeaderWordAsync(track, line.LineOrder, index, CancellationToken.None))
                 return;
         }
         catch (OperationCanceledException)
@@ -29,19 +29,26 @@ public sealed partial class MusicsPage
         }
         catch (Exception error)
         {
-            AppLog.Error("Unable to play from the selected lyric letter.", error);
+            AppLog.Error("Unable to play from the selected lyric word.", error);
         }
 
         if (IsMusicDetailsActive && MusicPublicId == track)
             ((App)App.Current).Services.GetRequiredService<TeachingTipService>()
-                .ShowMessage(Text("PlayFromLyricLetter"), Text("LyricLetterPlaybackFailed"), Text("Dismiss"));
+                .ShowMessage(Text("PlayFromLyricWord"), Text("LyricWordPlaybackFailed"), Text("Dismiss"));
     }
 
-    private async Task<bool> PlayLyricHeaderGraphemeAsync(Guid track, int lineOrder, int index, CancellationToken token)
+    private Task<bool> PlayLyricHeaderWordAsync(Guid track, int lineOrder, int index, CancellationToken token) =>
+        PlayLyricHeaderAsync(track, lineOrder, ViewModel.LyricHeader?.GetWordStart(index), token);
+
+    private Task<bool> PlayLyricHeaderGraphemeAsync(Guid track, int lineOrder, int index, CancellationToken token) =>
+        PlayLyricHeaderAsync(track, lineOrder,
+            ViewModel.LyricHeader is { } line && (uint)index < (uint)line.Graphemes.Length ? line.Graphemes[index].Start : null, token);
+
+    private async Task<bool> PlayLyricHeaderAsync(Guid track, int lineOrder, int? start, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (!IsMusicDetailsActive || _isCoverPreviewOpen || MusicPublicId != track ||
-            ViewModel.LyricHeader is not { } line || line.LineOrder != lineOrder || (uint)index >= (uint)line.Graphemes.Length)
+            ViewModel.LyricHeader?.LineOrder != lineOrder || start is not int positionMs)
             return false;
 
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -50,7 +57,7 @@ public sealed partial class MusicsPage
         try
         {
             return await ViewModel.ActivateMusicAsync(track, MusicActivationAction.Play, request.Token,
-                TimeSpan.FromMilliseconds(line.Graphemes[index].Start));
+                TimeSpan.FromMilliseconds(positionMs));
         }
         finally
         {

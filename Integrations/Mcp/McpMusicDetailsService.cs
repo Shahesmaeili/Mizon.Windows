@@ -12,6 +12,7 @@ internal interface IMcpMusicDetailsPage
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
+    Task<bool> PlayLyricWordAsync(Guid musicPublicId, int lineOrder, int wordIndex, CancellationToken token);
     Task<bool> PlayLyricLetterAsync(Guid musicPublicId, int lineOrder, int letterIndex, CancellationToken token);
     Task<bool> PlayWaveformStructureAsync(Guid musicPublicId, int startTimeInMilliseconds, CancellationToken token);
     Task<bool> ApplyDownloadActionAsync(string action, CancellationToken token) => Task.FromResult(false);
@@ -59,8 +60,8 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
-        if (request.MusicDetails?.PlayLyricLetter is not null)
-            return await ExecuteLyricLetterAsync(request, token);
+        if (request.MusicDetails is { PlayLyricLetter: not null } or { PlayLyricWord: not null })
+            return await ExecuteLyricSelectionAsync(request, token);
         if (request.MusicDetails?.PlayWaveformStructure is not null)
             return await ExecuteWaveformStructureAsync(request, token);
         if (request.MusicDetails is { TrackStory: not null } or { TrackRelated: not null })
@@ -90,30 +91,41 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         };
     }
 
-    private async Task<McpResponse> ExecuteLyricLetterAsync(McpRequest request, CancellationToken token)
+    private async Task<McpResponse> ExecuteLyricSelectionAsync(McpRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) || request.MusicDetails is not
             { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null, DownloadAction: null,
               ContributorPublicId: null, InsightPanel: null, InsightPeriod: null, NoiseCancellation: null,
               ListeningMode: null, SpatialAudio: null, TrackStory: null, TrackRelated: null,
-              PlayWaveformStructure: null, PlayLyricLetter: { } selection } ||
-            selection.MusicPublicId == Guid.Empty || selection.LineOrder is not int line || line < 0 ||
-            selection.LetterIndex is not int letter || letter < 0)
+              PlayWaveformStructure: null } selection)
+            return Invalid();
+
+        var (track, order, index) = selection switch
+        {
+            { PlayLyricWord: { } word, PlayLyricLetter: null } => (word.MusicPublicId, word.LineOrder, word.WordIndex),
+            { PlayLyricLetter: { } letter, PlayLyricWord: null } => (letter.MusicPublicId, letter.LineOrder, letter.LetterIndex),
+            _ => (Guid.Empty, (int?)null, (int?)null)
+        };
+        if (track == Guid.Empty || order is not int line || line < 0 || index is not int selectedIndex || selectedIndex < 0)
             return Invalid();
 
         if (getPage() is not { } page)
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
-        var track = selection.MusicPublicId;
-        var played = await page.PlayLyricLetterAsync(track, line, letter, token);
+        var seekWord = selection.PlayLyricWord is not null;
+        var played = seekWord
+            ? await page.PlayLyricWordAsync(track, line, selectedIndex, token)
+            : await page.PlayLyricLetterAsync(track, line, selectedIndex, token);
         token.ThrowIfCancellationRequested();
         if (!played)
-            return new() { Code = "lyric_letter_unavailable", Message = "This letter is unavailable in the active lyric header." };
+            return seekWord
+                ? new() { Code = "lyric_word_unavailable", Message = "This word is unavailable in the active lyric header." }
+                : new() { Code = "lyric_letter_unavailable", Message = "This letter is unavailable in the active lyric header." };
 
         var state = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
         return new()
         {
-            Success = true, Code = "ok", Message = "Playing from the selected lyric letter.",
+            Success = true, Code = "ok", Message = seekWord ? "Playing from the start of the selected word." : "Playing from the selected lyric letter.",
             MusicDetails = state?.MusicPublicId == track ? state : null
         };
     }
@@ -213,7 +225,7 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         if (getPage() is not { } page)
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
 
-        if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or { PlayWaveformStructure: not null } or { PlayLyricLetter: not null } or
+        if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or { PlayWaveformStructure: not null } or { PlayLyricLetter: not null } or { PlayLyricWord: not null } or
             { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null } or { TrackStory: not null } or { TrackRelated: not null })
             return Invalid();
 

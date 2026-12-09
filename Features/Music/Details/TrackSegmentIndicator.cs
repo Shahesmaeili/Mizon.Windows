@@ -19,7 +19,7 @@ public sealed partial class TrackSegmentIndicator : Grid
 
     private const float BaseWidth = 100;
     private const float BaseHeight = 30;
-    private const string Translation = "Translation";
+    private const string TranslationPropertyName = "Translation";
     private static readonly UISettings Motion = new();
 
     private FrameworkElement? _host;
@@ -28,6 +28,8 @@ public sealed partial class TrackSegmentIndicator : Grid
     private Vector3 _offset;
     private Vector3 _scale;
     private bool _queued;
+    private bool _manualPlacement;
+    private bool _hasPlacement;
 
     public TrackSegmentIndicator()
     {
@@ -67,7 +69,7 @@ public sealed partial class TrackSegmentIndicator : Grid
         SnapToPlacement();
         _visual = null;
         _positionedElement = null;
-        Opacity = 0;
+        ClearPlacement();
     }
 
     private void Host_SizeChanged(object sender, SizeChangedEventArgs args) => InvalidatePlacement();
@@ -80,7 +82,7 @@ public sealed partial class TrackSegmentIndicator : Grid
 
     internal void InvalidatePlacement()
     {
-        if (_host is null || _queued) return;
+        if (_host is null || _queued || _manualPlacement) return;
         _queued = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             _queued = false;
@@ -90,24 +92,41 @@ public sealed partial class TrackSegmentIndicator : Grid
 
     private void UpdatePlacement()
     {
-        if (_host is not { } host) return;
+        if (_manualPlacement || _host is not { } host) return;
         if (SelectedElement is not { IsLoaded: true, Visibility: Visibility.Visible } selected
             || !ReferenceEquals(selected.XamlRoot, XamlRoot) || selected.XamlRoot is null
             || selected.ActualWidth <= 0 || selected.ActualHeight <= 0)
         {
             _positionedElement = null;
-            Opacity = 0;
+            ClearPlacement();
             return;
         }
 
         var bounds = selected.TransformToVisual(host).TransformBounds(new Rect(0, 0, selected.ActualWidth, selected.ActualHeight));
-        var offset = new Vector3((float)bounds.X, (float)bounds.Y, 0);
-        var scale = new Vector3((float)bounds.Width / BaseWidth, (float)bounds.Height / BaseHeight, 1);
-        var previous = _positionedElement;
-        if (ReferenceEquals(previous, selected) && offset == _offset && scale == _scale) return;
+        var selectionChanged = !ReferenceEquals(_positionedElement, selected);
         _positionedElement = selected;
+        MoveTo(bounds, selectionChanged);
+    }
+
+    internal void SetPlacement(Rect? bounds)
+    {
+        _manualPlacement = true;
+        if (bounds is { Width: > 0, Height: > 0 } placement && IsLoaded)
+            MoveTo(placement, animate: true);
+        else
+            ClearPlacement();
+    }
+
+    private void MoveTo(Rect bounds, bool animate)
+    {
+        var offset = new Vector3((float)bounds.X, (float)bounds.Y, 0);
+        var scale = new Vector3((float)(bounds.Width / Width), (float)(bounds.Height / Height), 1);
+        if (_hasPlacement && offset == _offset && scale == _scale) return;
+
+        var slideFromCurrent = _hasPlacement && animate && XamlRoot?.IsHostVisible == true && Motion.AnimationsEnabled;
         _offset = offset;
         _scale = scale;
+        _hasPlacement = true;
 
         if (_visual is null)
         {
@@ -115,14 +134,13 @@ public sealed partial class TrackSegmentIndicator : Grid
             _visual = ElementCompositionPreview.GetElementVisual(this);
         }
 
-        if (previous is not null && !ReferenceEquals(previous, selected) &&
-            selected.XamlRoot.IsHostVisible && Motion.AnimationsEnabled)
+        if (slideFromCurrent)
         {
             var compositor = _visual.Compositor;
             using var easing = compositor.CreateCubicBezierEasingFunction(new(.22f, .8f), new(.22f, 1f));
             using var slide = CreateAnimation(_offset);
             using var resize = CreateAnimation(_scale);
-            _visual.Properties.StartAnimation(Translation, slide);
+            _visual.Properties.StartAnimation(TranslationPropertyName, slide);
             _visual.StartAnimation(nameof(Visual.Scale), resize);
 
             Vector3KeyFrameAnimation CreateAnimation(Vector3 target)
@@ -142,12 +160,18 @@ public sealed partial class TrackSegmentIndicator : Grid
         Opacity = 1;
     }
 
+    private void ClearPlacement()
+    {
+        _hasPlacement = false;
+        Opacity = 0;
+    }
+
     private void SnapToPlacement()
     {
         if (_visual is not { } visual) return;
-        visual.Properties.StopAnimation(Translation);
+        visual.Properties.StopAnimation(TranslationPropertyName);
         visual.StopAnimation(nameof(Visual.Scale));
-        visual.Properties.InsertVector3(Translation, _offset);
+        visual.Properties.InsertVector3(TranslationPropertyName, _offset);
         visual.Scale = _scale;
     }
 }
