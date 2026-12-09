@@ -48,5 +48,6 @@
     <Compile Include="..\..\Integrations\Mcp\McpAppearanceService.cs" Link="Production\McpAppearanceService.cs" />
     <Compile Include="..\..\Integrations\Mcp\McpConnectionItemViewModel.cs" Link="Production\McpConnectionItemViewModel.cs" />
     <Compile Include="..\..\Shared\Mvvm\ViewModelBase.cs" Link="Production\ViewModelBase.cs" />
+    <Compile Include="..\..\Shell\Search\RecognitionCaptureFeedback.cs" Link="Production\RecognitionCaptureFeedback.cs" />
   </ItemGroup>
 </Project>

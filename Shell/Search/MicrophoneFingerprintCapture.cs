@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Mizon.API;
 using Mizon.API.AudioFingerprinting;
@@ -17,6 +18,8 @@ internal sealed class MicrophoneFingerprintCapture : IDisposable
     private readonly AudioGraph _graph;
     private readonly AudioDeviceInputNode _microphone;
     private readonly AudioFrameOutputNode _tap;
+    private readonly Lock _graphLifetime = new();
+    private bool _graphRunning;
     private readonly Channel<AudioBlock> _audio = Channel.CreateBounded<AudioBlock>(new BoundedChannelOptions(64)
     {
         SingleReader = true,
@@ -65,13 +68,33 @@ internal sealed class MicrophoneFingerprintCapture : IDisposable
         }
     }
 
+    private static async Task<MicrophoneFingerprintCapture?> OpenWhenReadyAsync(Task permitted, CancellationToken finish,
+        CancellationToken token)
+    {
+        using var start = CancellationTokenSource.CreateLinkedTokenSource(finish, token);
+        try
+        {
+            await permitted.WaitAsync(start.Token).ConfigureAwait(false);
+            return await OpenAsync(start.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (finish.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     internal static async IAsyncEnumerable<AudioFingerprintBatch> ReadAsync(Task permissionToRecord,
+        RecognitionLevelMeter level, CancellationToken finish,
         [EnumeratorCancellation] CancellationToken token)
     {
         // An unavailable or incompatible server never opens the microphone.
-        await permissionToRecord.WaitAsync(token).ConfigureAwait(false);
-        using var capture = await OpenAsync(token).ConfigureAwait(false);
+        using var capture = await OpenWhenReadyAsync(permissionToRecord, finish, token).ConfigureAwait(false);
+        if (capture is null || finish.IsCancellationRequested)
+            yield break;
+
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var stopCapture = finish.UnsafeRegister(static state => ((MicrophoneFingerprintCapture)state!).StopAcceptingAudio(), capture);
+        using var stopConnection = token.UnsafeRegister(static state => ((MicrophoneFingerprintCapture)state!).StopAcceptingAudio(), capture);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
 
         var points = new List<AudioFingerprintPoint>(250);
@@ -83,31 +106,70 @@ internal sealed class MicrophoneFingerprintCapture : IDisposable
         capture._graph.UnrecoverableErrorOccurred += capture.AudioGraphFailed;
         try
         {
-            capture._graph.Start();
-            while (samples < CaptureSamples && await capture._audio.Reader.WaitToReadAsync(deadline.Token).ConfigureAwait(false))
+            if (capture.TryStartGraph(level, finish, token))
             {
-                if (!capture._audio.Reader.TryRead(out var block))
-                    continue;
-
-                try
+                while (samples < CaptureSamples && await capture._audio.Reader.WaitToReadAsync(deadline.Token).ConfigureAwait(false))
                 {
-                    var count = Math.Min(block.Length, CaptureSamples - samples);
-                    extractor.Append(block.Samples.AsSpan(0, count));
-                    samples += count;
-                }
-                finally { Release(block); }
+                    if (!capture._audio.Reader.TryRead(out var block))
+                        continue;
 
-                if (points.Count >= 384 || (points.Count != 0 && samples - lastSentAt >= AudioFingerprintExtractor.SampleRate / 3))
-                {
-                    lastSentAt = samples;
-                    yield return TakeBatch(points, sequence++);
+                    try
+                    {
+                        var count = Math.Min(block.Length, CaptureSamples - samples);
+                        var pcm = block.Samples.AsSpan(0, count);
+                        level.Observe(pcm);
+                        extractor.Append(pcm);
+                        samples += count;
+                    }
+                    finally { Release(block); }
+
+                    if (points.Count >= 384 || (points.Count != 0 && samples - lastSentAt >= AudioFingerprintExtractor.SampleRate / 3))
+                    {
+                        lastSentAt = samples;
+                        yield return TakeBatch(points, sequence++);
+                    }
                 }
             }
 
+            level.Stop();
+            capture.StopAcceptingAudio();
             while (points.Count != 0)
                 yield return TakeBatch(points, sequence++);
         }
-        finally { extractor.ClearAudio(); }
+        finally
+        {
+            level.Stop();
+            extractor.ClearAudio();
+        }
+    }
+
+    private bool TryStartGraph(RecognitionLevelMeter level, CancellationToken finish, CancellationToken connection)
+    {
+        lock (_graphLifetime)
+        {
+            if (finish.IsCancellationRequested || connection.IsCancellationRequested)
+                return false;
+            _graph.Start();
+            _graphRunning = true;
+            level.Start();
+            return true;
+        }
+    }
+
+    private void StopAcceptingAudio()
+    {
+        _audio.Writer.TryComplete();
+        lock (_graphLifetime)
+        {
+            if (!_graphRunning)
+                return;
+            _graphRunning = false;
+            try { _graph.Stop(); }
+            catch (Exception error) when (error is COMException or InvalidOperationException)
+            {
+                // Disposing the nodes and graph also releases a device invalidated during capture.
+            }
+        }
     }
 
     private static AudioFingerprintBatch TakeBatch(List<AudioFingerprintPoint> points, int sequence)
@@ -160,8 +222,7 @@ internal sealed class MicrophoneFingerprintCapture : IDisposable
     {
         _graph.QuantumStarted -= ReadQuantum;
         _graph.UnrecoverableErrorOccurred -= AudioGraphFailed;
-        _audio.Writer.TryComplete();
-        try { _graph.Stop(); }
+        try { StopAcceptingAudio(); }
         finally
         {
             try { _tap.Dispose(); }

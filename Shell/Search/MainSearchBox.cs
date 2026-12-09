@@ -125,7 +125,7 @@ public sealed partial class MainSearchBox : Control
         _count = GetTemplateChild("ResultCount") as TextBlock;
         _feedback = GetTemplateChild("FeedbackText") as TextBlock;
         _hint = GetTemplateChild("KeyboardHint") as TextBlock;
-        _microphoneButton = GetTemplateChild("MicrophoneButton") as Button;
+        _microphoneButton = GetTemplateChild("MicrophoneButton") as RecognitionRecordButton;
         _queryLabel = GetTemplateChild("QueryLabel") as TextBlock;
         _allCount = GetTemplateChild("AllCount") as TextBlock;
         _musicCount = GetTemplateChild("MusicCount") as TextBlock;
