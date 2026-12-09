@@ -6,9 +6,13 @@ Scope: the centered lyric preview in the track details expander header.
 The existing timed lyric payload supplies line and word boundaries. Display
 one shaped WinUI text line. Native caret geometry places the playback
 highlights and letter buttons over the displayed graphemes, including RTL
-text and combining marks. The word and letter highlights slide using WinUI
-transitions and honor the system animation preference. The pointer uses an
-amber outline and a hand cursor over actionable letters.
+text and combining marks. The playback highlights use native WinUI
+storyboards with separate ease-out curves for the word and letter. A new
+target can continue from the current eased position, and brief gaps fade the
+background while retaining its location. The colored backgrounds have visual
+padding on all sides. Letter hit targets use the unpadded glyph bounds. The
+animation honors the system motion preference, and the pointer uses an amber
+outline and a hand cursor over actionable letters.
 
 Match stored words in display order. Divide a word interval across its Unicode
 graphemes to derive estimated seek times. Lines with line timing only display

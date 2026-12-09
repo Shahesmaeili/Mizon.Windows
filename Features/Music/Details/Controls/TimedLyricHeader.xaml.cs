@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Numerics;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -7,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Mizon.Windows.Shared.Controls;
 using Windows.Foundation;
 using Windows.System;
@@ -16,26 +16,34 @@ namespace Mizon.Windows.Features.Music.Details.Controls;
 
 public sealed partial class TimedLyricHeader : UserControl
 {
-    private static readonly TimeSpan SlideDuration = TimeSpan.FromMilliseconds(135);
     private static readonly FontFamily PersianFont = new("ms-appx:///Assets/Fonts/IRANSANS.TTF#IRANSans");
     private readonly UISettings _settings = new();
+    private readonly PlaybackHighlight _wordMotion;
+    private readonly PlaybackHighlight _letterMotion;
     private LyricHeaderTimeline? _line;
     private Rect[] _letterBounds = [];
     private readonly Dictionary<int, Rect> _wordBounds = [];
     private int _activeLetter = -1;
-    private int _highlightedWord = -1;
     private bool _layoutPending;
     private string _playHint = string.Empty;
 
     public TimedLyricHeader()
     {
         InitializeComponent();
+        _wordMotion = new(WordHighlight, TimeSpan.FromMilliseconds(175), new QuarticEase { EasingMode = EasingMode.EaseOut });
+        _letterMotion = new(LetterHighlight, TimeSpan.FromMilliseconds(115), new CubicEase { EasingMode = EasingMode.EaseOut });
         // Initialize the native text view before arrange so its caret geometry is available.
         _ = LyricText.ContentStart;
-        Loaded += (_, _) => QueueLetterLayout();
+        Loaded += (_, _) =>
+        {
+            _settings.AnimationsEnabledChanged -= MotionChanged;
+            _settings.AnimationsEnabledChanged += MotionChanged;
+            QueueLetterLayout();
+        };
         Unloaded += (_, _) =>
         {
             if (IsLoaded) return;
+            _settings.AnimationsEnabledChanged -= MotionChanged;
             LayoutUpdated -= BuildLetterLayout;
             _layoutPending = false;
             LetterTargets.Children.Clear();
@@ -82,6 +90,13 @@ public sealed partial class TimedLyricHeader : UserControl
             UpdatePlaybackHighlights();
     }
 
+    private void MotionChanged(UISettings sender, UISettingsAnimationsEnabledChangedEventArgs args) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsLoaded && !_settings.AnimationsEnabled)
+                UpdatePlaybackHighlights();
+        });
+
     private void LetterTargets_SizeChanged(object sender, SizeChangedEventArgs args) => QueueLetterLayout();
 
     private void QueueLetterLayout()
@@ -109,6 +124,7 @@ public sealed partial class TimedLyricHeader : UserControl
         PlaybackHighlights.Clip = new RectangleGeometry { Rect = new(0, 0, LetterTargets.ActualWidth, LetterTargets.ActualHeight) };
         _letterBounds = new Rect[line.Graphemes.Length];
         var start = LyricRun.ContentStart;
+        var origin = LyricText.TransformToVisual(LetterTargets).TransformPoint(default);
         var style = (Style)Resources["LyricLetterButtonStyle"];
         Button? restoreFocus = null;
         Button? activeTarget = null;
@@ -120,9 +136,9 @@ public sealed partial class TimedLyricHeader : UserControl
             if (leftCaret is not { Height: > 0 } from || rightCaret is not { Height: > 0 } to)
                 continue;
 
-            var left = Math.Clamp(Math.Min(from.X, to.X), 0, LetterTargets.ActualWidth);
-            var right = Math.Clamp(Math.Max(from.X, to.X), 0, LetterTargets.ActualWidth);
-            var top = Math.Max(0, from.Y);
+            var left = origin.X + Math.Clamp(Math.Min(from.X, to.X), 0, LyricText.ActualWidth);
+            var right = origin.X + Math.Clamp(Math.Max(from.X, to.X), 0, LyricText.ActualWidth);
+            var top = origin.Y + Math.Max(0, from.Y);
             var height = Math.Min(from.Height, LetterTargets.ActualHeight - top);
             if (right <= left || height <= 0)
                 continue;
@@ -185,49 +201,137 @@ public sealed partial class TimedLyricHeader : UserControl
 
     private void UpdatePlaybackHighlights()
     {
+        var animate = _settings.AnimationsEnabled;
         if (_line is null || (uint)_activeLetter >= (uint)_letterBounds.Length)
         {
-            WordHighlight.Opacity = LetterHighlight.Opacity = 0;
-            _highlightedWord = -1;
+            _wordMotion.Hide(animate);
+            _letterMotion.Hide(animate);
             return;
         }
 
         var word = _line.Graphemes[_activeLetter].Word;
-        var animate = _settings.AnimationsEnabled;
-        if (_highlightedWord != word && _wordBounds.TryGetValue(word, out var wordBounds))
-            MoveHighlight(WordHighlight, wordBounds, animate);
-        else if (!_wordBounds.ContainsKey(word))
-            WordHighlight.Opacity = 0;
-        _highlightedWord = word;
+        if (_wordBounds.TryGetValue(word, out var wordBounds))
+            _wordMotion.Show(PadHighlight(wordBounds, 4, 2), animate);
+        else
+            _wordMotion.Hide(animate);
+
         var bounds = _letterBounds[_activeLetter];
         if (bounds.Width > 0 && bounds.Height > 0)
-            MoveHighlight(LetterHighlight, bounds, animate);
+            _letterMotion.Show(PadHighlight(bounds, 2, 1), animate);
         else
-            LetterHighlight.Opacity = 0;
+            _letterMotion.Hide(animate);
     }
 
-    private static void MoveHighlight(Border highlight, Rect bounds, bool animate)
-    {
-        if (animate && highlight.Opacity > 0)
-        {
-            highlight.TranslationTransition ??= new Vector3Transition { Duration = SlideDuration };
-            highlight.ScaleTransition ??= new Vector3Transition { Duration = SlideDuration };
-        }
-        else
-        {
-            highlight.TranslationTransition = null;
-            highlight.ScaleTransition = null;
-        }
-        highlight.Height = bounds.Height;
-        highlight.Translation = new Vector3((float)bounds.X, (float)bounds.Y, 0);
-        highlight.Scale = new Vector3((float)bounds.Width, 1, 1);
-        highlight.Opacity = 1;
-    }
+    private static Rect PadHighlight(Rect bounds, double horizontal, double vertical) =>
+        new(bounds.X - horizontal, bounds.Y - vertical, bounds.Width + 2 * horizontal, bounds.Height + 2 * vertical);
 
     private void ResetHighlights()
     {
-        _highlightedWord = -1;
-        WordHighlight.Opacity = LetterHighlight.Opacity = PointerHighlight.Opacity = 0;
+        _wordMotion.Reset();
+        _letterMotion.Reset();
+        PointerHighlight.Opacity = 0;
+    }
+
+    private sealed class PlaybackHighlight
+    {
+        private readonly Border _border;
+        private readonly CompositeTransform _transform = new();
+        private readonly Storyboard _storyboard = new();
+        private readonly DoubleAnimation _translation;
+        private readonly DoubleAnimation _scale;
+        private readonly DoubleAnimation _opacity;
+        private readonly EasingFunctionBase _ease;
+        private readonly TimeSpan _duration;
+        private Rect? _bounds;
+        private Pose _start = new(0, 1, 0);
+        private Pose _end = new(0, 1, 0);
+
+        internal PlaybackHighlight(Border border, TimeSpan duration, EasingFunctionBase ease)
+        {
+            _border = border;
+            _duration = duration;
+            _ease = ease;
+            _border.RenderTransform = _transform;
+            _translation = AddAnimation(_transform, nameof(CompositeTransform.TranslateX));
+            _scale = AddAnimation(_transform, nameof(CompositeTransform.ScaleX));
+            _opacity = AddAnimation(_border, nameof(UIElement.Opacity));
+        }
+
+        internal void Show(Rect bounds, bool animate)
+        {
+            if (!Nullable.Equals(_bounds, bounds))
+            {
+                _transform.TranslateY = bounds.Y;
+                _border.Height = bounds.Height;
+            }
+
+            var hasPlacement = _bounds.HasValue;
+            _bounds = bounds;
+            SetPose(new Pose(bounds.X, bounds.Width / _border.Width, 1), animate && hasPlacement);
+        }
+
+        // A short gap fades the highlight while retaining its location for the next word.
+        internal void Hide(bool animate) => SetPose(_end with { Opacity = 0 }, animate && _bounds.HasValue);
+
+        internal void Reset()
+        {
+            Hide(animate: false);
+            _bounds = null;
+        }
+
+        private DoubleAnimation AddAnimation(DependencyObject target, string property)
+        {
+            var animation = new DoubleAnimation
+            {
+                Duration = new Duration(_duration),
+                EasingFunction = _ease,
+                EnableDependentAnimation = true
+            };
+            Storyboard.SetTarget(animation, target);
+            Storyboard.SetTargetProperty(animation, property);
+            _storyboard.Children.Add(animation);
+            return animation;
+        }
+
+        private void SetPose(Pose target, bool animate)
+        {
+            var state = _storyboard.GetCurrentState();
+            if (_end == target && (animate || state == ClockState.Stopped))
+                return;
+
+            // Sample the outgoing storyboard using the same easing curve when playback moves on mid-slide.
+            var start = _end;
+            if (animate && state == ClockState.Active)
+            {
+                var progress = Math.Clamp(_storyboard.GetCurrentTime().Ticks / (double)_duration.Ticks, 0, 1);
+                var eased = _ease.Ease(progress);
+                start = new Pose(
+                    _start.X + (_end.X - _start.X) * eased,
+                    _start.WidthScale + (_end.WidthScale - _start.WidthScale) * eased,
+                    _start.Opacity + (_end.Opacity - _start.Opacity) * eased);
+            }
+
+            if (state != ClockState.Stopped)
+                _storyboard.Stop();
+
+            _start = start;
+            _end = target;
+            _transform.TranslateX = target.X;
+            _transform.ScaleX = target.WidthScale;
+            _border.Opacity = target.Opacity;
+            if (!animate || start == target)
+                return;
+
+            _translation.From = start.X;
+            _translation.To = target.X;
+            _scale.From = start.WidthScale;
+            _scale.To = target.WidthScale;
+            _opacity.From = start.Opacity;
+            _opacity.To = target.Opacity;
+            _storyboard.Begin();
+        }
+
+        private readonly record struct Pose(double X, double WidthScale, double Opacity);
     }
 
     private sealed record LetterTarget(LyricHeaderTimeline Line, int Index, Rect Bounds);
