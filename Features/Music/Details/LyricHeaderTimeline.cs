@@ -4,30 +4,45 @@ namespace Mizon.Windows.Features.Music.Details;
 
 internal readonly record struct TimedLyricWord(string Text, int Start, int End);
 
+internal readonly record struct LyricHeaderWord(int Index, int Offset, int Length, int Start, int End);
+
 internal readonly record struct LyricHeaderGrapheme(int Offset, int Length, int Word, int Start, int End);
 
 internal sealed class LyricHeaderTimeline
 {
-    private LyricHeaderTimeline(int lineOrder, string text, LyricHeaderGrapheme[] graphemes)
+    private LyricHeaderTimeline(int lineOrder, string text, LyricHeaderGrapheme[] graphemes, LyricHeaderWord[] words)
     {
         LineOrder = lineOrder;
         Text = text;
         Graphemes = graphemes;
+        Words = words;
     }
 
     internal int LineOrder { get; }
     internal string Text { get; }
     internal LyricHeaderGrapheme[] Graphemes { get; }
+    internal LyricHeaderWord[] Words { get; }
+
+    internal int? GetWordStart(int index)
+    {
+        foreach (var word in Words)
+        {
+            if (word.Index == index)
+                return word.Start;
+        }
+        return null;
+    }
 
     internal static LyricHeaderTimeline Create(int lineOrder, string text, int start, int end, IEnumerable<TimedLyricWord> timedWords)
     {
         text = text.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Replace('\u2028', ' ').Replace('\u2029', ' ');
         if (start < 0 || end <= start)
-            return new(lineOrder, text, []);
+            return new(lineOrder, text, [], []);
 
         var words = GetWordRanges(text);
         var offsets = StringInfo.ParseCombiningCharacters(text);
         var glyphs = new List<LyricHeaderGrapheme>(offsets.Length);
+        var timedRanges = new List<LyricHeaderWord>(words.Count);
         var wordCursor = 0;
         var glyphCursor = 0;
         var lastEnd = start;
@@ -43,6 +58,7 @@ internal sealed class LyricHeaderTimeline
                 continue;
 
             var range = words[match];
+            timedRanges.Add(new(match, range.Start, range.End - range.Start, wordStart, wordEnd));
             while (glyphCursor < offsets.Length && offsets[glyphCursor] < range.Start)
                 glyphCursor++;
             var firstGlyph = glyphCursor;
@@ -63,7 +79,7 @@ internal sealed class LyricHeaderTimeline
             lastEnd = wordEnd;
         }
 
-        return new(lineOrder, text, glyphs.ToArray());
+        return new(lineOrder, text, glyphs.ToArray(), timedRanges.ToArray());
     }
 
     internal int FindActiveGrapheme(int position)

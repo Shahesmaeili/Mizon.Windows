@@ -530,7 +530,7 @@ namespace Mizon.Windows.Features.Music.Details
             ViewModel.GetCompletedMusicDownloadPath();
             RefreshTrackDownloadButton();
             AttachWaveformMotion();
-            CurrentLyricText.GraphemeInvoked += LyricHeader_GraphemeInvoked;
+            CurrentLyricText.WordInvoked += LyricHeader_WordInvoked;
             RefreshLyricHeader();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             ViewModel.MusicDetailsComments.CollectionChanged += DiscussionRows_Changed;
@@ -578,7 +578,7 @@ namespace Mizon.Windows.Features.Music.Details
             ClearWaveformCommentEmphasis();
             _waveformStructurePlayback?.Cancel();
             _lyricHeaderPlayback?.Cancel();
-            CurrentLyricText.GraphemeInvoked -= LyricHeader_GraphemeInvoked;
+            CurrentLyricText.WordInvoked -= LyricHeader_WordInvoked;
             ClearCoverTransition();
             CoverArtwork.SizeChanged -= CoverArtwork_SizeChanged;
             CloseTrackStorySurfaces();

@@ -206,8 +206,8 @@
   <data name="CommentTextCopied" xml:space="preserve"><value>متن نظر کپی شد.</value></data>
   <data name="CommentCopyLink" xml:space="preserve"><value>کپی لینک نظر</value></data>
   <data name="CommentCopyFailed" xml:space="preserve"><value>کپی در حافظهٔ موقت انجام نشد.</value></data>
-  <data name="PlayFromLyricLetter" xml:space="preserve"><value>پخش از این حرف</value></data>
-  <data name="LyricLetterPlaybackFailed" xml:space="preserve"><value>پخش از حرف انتخاب‌شده انجام نشد.</value></data>
+  <data name="PlayFromLyricWord" xml:space="preserve"><value>پخش از ابتدای این واژه</value></data>
+  <data name="LyricWordPlaybackFailed" xml:space="preserve"><value>پخش از واژهٔ انتخاب‌شده انجام نشد.</value></data>
   <data name="PlayWaveformStructure" xml:space="preserve"><value>از ابتدای این بخش پخش کنید.</value></data>
   <data name="WaveformStructurePlaybackFailed" xml:space="preserve"><value>پخش از ابتدای این بخش انجام نشد.</value></data>
   <data name="CommentPlaybackFailed" xml:space="preserve"><value>پخش آهنگ از زمان این نظر انجام نشد.</value></data>

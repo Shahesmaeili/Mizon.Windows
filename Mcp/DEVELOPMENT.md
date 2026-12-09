@@ -26,9 +26,10 @@ returns up to 64 loaded waveform comment IDs and the current preview ID.
 Track duration is presented at whole-second precision. The read state
 includes the lyric line count and active zero-based line order.
 Track details read includes the active timed lyric header and up to 128
-letter indices with estimated seek times. With its control grant,
-`playLyricLetter` accepts the current track ID, line order and letter index.
-Untimed sentences have no letter targets.
+word and letter indices. With its control grant, `playLyricWord` accepts the
+current track ID, line order and word index to seek to the stored onset.
+`playLyricLetter` continues to accept letter indices with estimated seek
+times. Untimed sentences have no playback targets.
 
 Track details control can open a loaded marker by ID or close the bubble.
 It can also play from a loaded waveform section using the exact start in
