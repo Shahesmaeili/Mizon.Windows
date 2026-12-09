@@ -1,5 +1,11 @@
 # Windows handoff
 
+## Touch and pen input — 2026-12-09
+
+The Windows development guide now requires touchscreen and pen support for
+every interactive change. The input review fixed custom music, search, and
+fullscreen paths. See the [touch and pen checks](tasks/2026-12-09-touch-and-pen-input.md).
+
 ## Acoustic song recognition — 2026-12-09
 
 The main search microphone captures locally and sends only acoustic landmarks
@@ -17,7 +23,7 @@ live in `Shell/`, reusable code in `Shared/`, and Windows adapters in
 imports in `GlobalUsings.cs`; linked files keep the imports required by their
 separate hosts and tests. The project map records the major entry points.
 
-The package is version 1.0.4.0. The installed application display name is
+The package is version 1.0.5.0. The installed application display name is
 bilingual, and package resources hold the matching descriptions. The
 [Windows listing](../windows-metadata.md) records support, Store keywords
 and the procedure for incrementing the version.

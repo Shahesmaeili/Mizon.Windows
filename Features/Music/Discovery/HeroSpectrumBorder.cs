@@ -111,14 +111,14 @@ internal sealed class HeroSpectrumBorder : IDisposable
 
     private void PointerMoved(object sender, PointerRoutedEventArgs args)
     {
-        if (args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         _pointer = args.GetCurrentPoint(_pointerRoot).Position;
         ViewportChanged();
     }
 
     private void PointerExited(object sender, PointerRoutedEventArgs args)
     {
-        if (args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         var point = args.GetCurrentPoint(_pointerRoot).Position;
         // Moving between descendants still leaves the pointer on the page.
         if (!ReferenceEquals(args.OriginalSource, _pointerRoot) && point.X >= 0 && point.Y >= 0 &&
@@ -129,7 +129,7 @@ internal sealed class HeroSpectrumBorder : IDisposable
 
     private void PointerCanceled(object sender, PointerRoutedEventArgs args)
     {
-        if (args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         _pointer = null;
         SetOpacity(0, _enabled && _motion);
     }

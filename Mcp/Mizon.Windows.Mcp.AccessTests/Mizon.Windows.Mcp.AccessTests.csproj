@@ -31,6 +31,7 @@
     <Compile Include="..\..\Integrations\Mcp\IMcpWindowPresentationService.cs" Link="Production\IMcpWindowPresentationService.cs" />
     <Compile Include="..\..\Integrations\Mcp\McpWindowPresentationService.cs" Link="Production\McpWindowPresentationService.cs" />
     <Compile Include="..\..\Shell\WindowPresentationTransition.cs" Link="Production\WindowPresentationTransition.cs" />
+    <Compile Include="..\..\Shell\FullScreenEdgeGesture.cs" Link="Production\FullScreenEdgeGesture.cs" />
     <Compile Include="..\..\Integrations\Mcp\McpPresenceService.cs" Link="Production\McpPresenceService.cs" />
     <Compile Include="..\..\Features\Profiles\Presence\ProfilePresenceContracts.cs" Link="Production\ProfilePresenceContracts.cs" />
     <Compile Include="..\..\Integrations\Taskbar\TaskbarOnlineSnapshot.cs" Link="Production\TaskbarOnlineSnapshot.cs" />

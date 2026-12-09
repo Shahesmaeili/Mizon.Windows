@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Mizon.Windows.Shared.Input;
 using System.Numerics;
 
 namespace Mizon.Windows.Features.Music.Discovery;
@@ -88,7 +89,7 @@ internal sealed partial class DiscoveryHeroLighting : IDisposable
     {
         if (!_active || _disposed) return;
         var point = args.GetCurrentPoint(_root);
-        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !point.Properties.IsLeftButtonPressed) return;
+        if (!PointerContact.IsPrimaryContact(point)) return;
         PlayPressLight(new Vector2((float)point.Position.X, (float)point.Position.Y));
     }
 

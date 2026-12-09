@@ -50,7 +50,7 @@ internal sealed class WidgetPointerGlow : IDisposable
 
     private void PointerMoved(object sender, PointerRoutedEventArgs args)
     {
-        if (args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         _pointer = args.GetCurrentPoint(_root).Position;
         _hasPointer = true;
         ViewportChanged();
@@ -58,7 +58,7 @@ internal sealed class WidgetPointerGlow : IDisposable
 
     private void PointerExited(object sender, PointerRoutedEventArgs args)
     {
-        if (args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         var point = args.GetCurrentPoint(_root).Position;
         if (!ReferenceEquals(args.OriginalSource, _root) && point.X >= 0 && point.Y >= 0
             && point.X < _root.ActualWidth && point.Y < _root.ActualHeight) return;

@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
@@ -101,7 +102,7 @@ public static class DiscoveryCardMotion
     private static void Pressed(object sender, PointerRoutedEventArgs args)
     {
         if (sender is not Button button || !button.IsEnabled) return;
-        if (!args.GetCurrentPoint(button).Properties.IsLeftButtonPressed) return;
+        if (!PointerContact.IsPrimaryContact(args.GetCurrentPoint(button))) return;
         var state = States.GetValue(button, static _ => new HoverState());
         state.IsPressed = true;
         Animate(button, state.IsOver);

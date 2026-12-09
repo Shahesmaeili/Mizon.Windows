@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
 using Mizon.Windows.Shared.Imaging;
@@ -698,7 +699,7 @@ public sealed partial class ArtistModelView : UserControl
     {
         if (_scene is null || _pointerId is not null) return;
         var point = args.GetCurrentPoint(this);
-        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !point.Properties.IsLeftButtonPressed) return;
+        if (!PointerContact.IsPrimaryContact(point)) return;
         if (!CapturePointer(args.Pointer)) return;
         Focus(FocusState.Pointer);
         _pointerId = args.Pointer.PointerId;

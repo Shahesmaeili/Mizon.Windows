@@ -125,7 +125,7 @@
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                             IsTabStop="True" UseSystemFocusVisuals="True" AllowFocusOnInteraction="False"
                             PointerEntered="ViewChart_PointerMoved" PointerMoved="ViewChart_PointerMoved"
-                            PointerExited="ViewChart_PointerExited" PointerPressed="ViewChart_PointerPressed"
+                            PointerExited="ViewChart_PointerExited" Tapped="ViewChart_Tapped"
                             GotFocus="ViewChart_GotFocus" LostFocus="ViewChart_LostFocus" PreviewKeyDown="ViewChart_PreviewKeyDown"
                             Loaded="ViewChart_Loaded" Unloaded="ViewChart_Unloaded"
                             AutomationProperties.Name="{x:Bind Text('ViewsTrend', Localization.Revision), Mode=OneWay}"

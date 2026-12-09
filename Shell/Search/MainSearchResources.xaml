@@ -217,7 +217,7 @@
                         </Border>
                         <Grid Margin="5,0" ColumnSpacing="2">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
-                            <items:RecognitionRecordButton x:Name="MicrophoneButton" Width="30" Height="30" Padding="0" Margin="2,0"
+                            <items:RecognitionRecordButton x:Name="MicrophoneButton" Width="40" Height="40" Padding="0" Margin="2,0"
                                     CornerRadius="8" VerticalAlignment="Center" Background="Transparent">
                                 <icon:SymbolIcon Symbol="Mic" FontSize="16"/>
                             </items:RecognitionRecordButton>

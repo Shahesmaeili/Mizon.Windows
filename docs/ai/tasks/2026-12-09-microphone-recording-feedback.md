@@ -24,7 +24,7 @@ independently consented MCP result now reports hold, locked, hands-free and
 finishing modes, with no audio level or additional permission.
 
 Reviewed Telegram's public [Android recording implementation](https://github.com/DrKLO/Telegram/blob/4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java#L2977)
-for its two amplitude-driven shapes and [desktop voice recording controls](https://github.com/telegramdesktop/tdesktop/blob/1044202c31df95c49a2773fddca6ddb8797b0048/Telegram/SourceFiles/chat_helpers/voice_record_bar.cpp#L2207)
+for its two amplitude-driven shapes and [desktop voice recording controls](https://github.com/telegramdesktop/tdesktop/blob/1044202c31df95c49a2773fddca6ddb8797b0048/Telegram/SourceFiles/history/view/controls/history_view_voice_record_bar.cpp#L2207)
 for lock feedback. Mizon computes and renders its shape using its own code and palette.
 
 WinUI Debug x64 build and 553 MCP access assertions passed. The assertions cover

@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Mizon.Windows.Features.Music.Details;
 using Mizon.Windows.Features.Music.Playback;
 using Microsoft.UI.Input;
@@ -72,7 +73,7 @@ public sealed partial class MusicSuggestionWidget
     {
         if (!CanInteract || !CanSeekSuggestion || _seekPointer is not null) return;
         var point = args.GetCurrentPoint(WaveformInput);
-        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !point.Properties.IsLeftButtonPressed) return;
+        if (!PointerContact.IsPrimaryContact(point)) return;
         if (WaveformInput.ActualWidth <= 0 || !WaveformInput.CapturePointer(args.Pointer)) return;
         _seekPointer = args.Pointer;
         WaveformSeek.Focus(FocusState.Pointer);

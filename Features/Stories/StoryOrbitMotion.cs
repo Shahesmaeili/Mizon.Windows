@@ -172,7 +172,7 @@ internal sealed partial class StoryOrbitMotion : IDisposable
     private void PointerEntered(object sender, PointerRoutedEventArgs args)
     {
         if (_pointerInside || !CanAnimate || _pointerState is null
-            || args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+            || args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         try
         {
             _pointerInside = true;
@@ -187,7 +187,7 @@ internal sealed partial class StoryOrbitMotion : IDisposable
 
     private void PointerLeft(object sender, PointerRoutedEventArgs args)
     {
-        if (!_pointerInside || args.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+        if (!_pointerInside || args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         ResetPointer(immediate: !CanAnimate);
     }
 

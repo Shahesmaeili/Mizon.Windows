@@ -65,6 +65,35 @@ Review the cache-hit and cache-miss paths together. Check allocations on the
 hot path, and exercise pending work, cancellation and the existing consumer
 contract. Keep source-generated JSON and test NativeAOT where supported.
 
+## Touchscreens and pens
+
+Touch and pen support are required across all Windows pages, dialogs, popups,
+and controls, including shared shell features. Every task changing an interactive
+surface must account for both inputs during implementation and verification.
+
+- Use native WinUI buttons, text entry, sliders, menus, scrolling, and selection
+  for their platform touch and pen behaviors. Reuse the same action for tap,
+  pen tip, mouse, keyboard, Xbox, and Narrator where each is applicable.
+- Give frequent actions comfortable targets. Aim for 40 × 40 effective pixels
+  or larger, including invisible hit padding where the visual is compact.
+  Check targeting at the minimum window width and multiple display scales.
+- Offer tap or an accessible menu for actions also offered on hover, right
+  click, or the mouse wheel. Reserve hover for previews and visual feedback.
+  Preserve native press-and-hold and pen context gestures when supported.
+- On a scrolling surface, commit tap actions after WinUI recognizes the tap.
+  Capture a pointer only for an intentional continuous gesture and match its
+  pointer ID. Keep scrolling, text selection, and unrelated contacts available.
+  Release ownership on cancel, capture loss, app deactivation, or unload.
+- Distinguish pen-tip contact from hover, barrel and eraser input where a
+  custom control owns pointer handling. Use pressure only for features where
+  pressure has an intentional meaning.
+- Verify tap, scroll, long press, drag, cancellation and repeated activation
+  where applicable. Use headless tests for pure gesture logic and permission
+  scopes. Record what was exercised on a real touchscreen or pen separately.
+
+See Microsoft's [touch interaction guidance](https://learn.microsoft.com/en-us/windows/apps/develop/input/touch-interactions)
+and [pointer input guidance](https://learn.microsoft.com/en-us/windows/apps/develop/input/handle-pointer-input).
+
 ## UI and feature ownership
 
 Put each capability's pages, view models, supporting state and controls in

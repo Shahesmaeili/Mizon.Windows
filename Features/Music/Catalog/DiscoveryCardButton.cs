@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -169,7 +170,7 @@ public sealed partial class DiscoveryCardButton : Button
     protected override void OnPointerPressed(PointerRoutedEventArgs args)
     {
         base.OnPointerPressed(args);
-        if (!IsEnabled || args.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !args.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!IsEnabled || !PointerContact.IsPrimaryContact(args.GetCurrentPoint(this))) return;
         _pressed = true;
         Render();
     }

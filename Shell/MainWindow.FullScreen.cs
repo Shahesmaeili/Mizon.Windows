@@ -1,10 +1,12 @@
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
 using Mizon.Windows.Integrations.Taskbar;
+using Mizon.Windows.Shared.Input;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -26,6 +28,9 @@ public sealed partial class MainWindow : IWindowPresentationHost
     private Visual? _fullScreenVisual;
     private WindowPresentationTransition? _windowPresentationTransition;
     private PointerEventHandler? _fullScreenPointerMoved;
+    private PointerEventHandler? _fullScreenPointerPressed;
+    private PointerEventHandler? _fullScreenPointerEnded;
+    private FullScreenEdgeGesture _fullScreenEdgeGesture;
     private bool _windowPresentationClosed, _fullScreenControlsShown, _pointerInFullScreenControls;
     private bool _fullScreenPointerAttached;
     private bool _windowPresenterChanging, _windowPresentationUpdateQueued;
@@ -42,6 +47,8 @@ public sealed partial class MainWindow : IWindowPresentationHost
             () => IsFullScreen, ApplyFullScreen,
             exception => AppLog.Error("Window presentation request failed; no automatic retry.", exception));
         _fullScreenPointerMoved = FullScreenRoot_PointerMoved;
+        _fullScreenPointerPressed = FullScreenRoot_PointerPressed;
+        _fullScreenPointerEnded = FullScreenRoot_PointerEnded;
         _windowedPresenter = AppWindow.Presenter as OverlappedPresenter;
         _fullScreenHideTimer = DispatcherQueue.CreateTimer();
         _fullScreenHideTimer.Interval = TimeSpan.FromMilliseconds(650);
@@ -143,6 +150,10 @@ public sealed partial class MainWindow : IWindowPresentationHost
         if (fullScreen && !_fullScreenPointerAttached)
         {
             RootGrid.AddHandler(UIElement.PointerMovedEvent, _fullScreenPointerMoved!, true);
+            RootGrid.AddHandler(UIElement.PointerPressedEvent, _fullScreenPointerPressed!, true);
+            RootGrid.AddHandler(UIElement.PointerReleasedEvent, _fullScreenPointerEnded!, true);
+            RootGrid.AddHandler(UIElement.PointerCanceledEvent, _fullScreenPointerEnded!, true);
+            RootGrid.AddHandler(UIElement.PointerCaptureLostEvent, _fullScreenPointerEnded!, true);
             _fullScreenPointerAttached = true;
         }
         else if (!fullScreen)
@@ -159,6 +170,7 @@ public sealed partial class MainWindow : IWindowPresentationHost
         _windowPresentationActive = args.WindowActivationState != WindowActivationState.Deactivated;
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
+            _fullScreenEdgeGesture.Reset();
             _fullScreenControlsShown = false;
             _pointerInFullScreenControls = false;
             QueueWindowPresentationUpdate();
@@ -173,10 +185,32 @@ public sealed partial class MainWindow : IWindowPresentationHost
 
     private void FullScreenEdge_PointerEntered(object sender, PointerRoutedEventArgs args) => SetFullScreenControlsVisible(true);
 
+    private void FullScreenRoot_PointerPressed(object sender, PointerRoutedEventArgs args)
+    {
+        if (args.Handled || !_windowPresentationActive || !IsFullScreen || args.Pointer.PointerDeviceType == PointerDeviceType.Mouse)
+            return;
+        var point = args.GetCurrentPoint(RootGrid);
+        if (PointerContact.IsPrimaryContact(point))
+            _fullScreenEdgeGesture.Press(args.Pointer.PointerId, point.Position.X, point.Position.Y);
+    }
+
+    private void FullScreenRoot_PointerEnded(object sender, PointerRoutedEventArgs args) =>
+        _fullScreenEdgeGesture.End(args.Pointer.PointerId);
+
     private void FullScreenRoot_PointerMoved(object sender, PointerRoutedEventArgs args)
     {
         if (_windowPresentationClosed || _windowPresenterChanging || !IsFullScreen) return;
         var position = args.GetCurrentPoint(RootGrid).Position;
+        if (args.Pointer.PointerDeviceType != PointerDeviceType.Mouse)
+        {
+            if (_fullScreenEdgeGesture.Move(args.Pointer.PointerId, position.X, position.Y))
+            {
+                _pointerInFullScreenControls = false;
+                SetFullScreenControlsVisible(true);
+                ScheduleFullScreenControlsHide(TimeSpan.FromSeconds(3));
+            }
+            return;
+        }
         if (position.Y <= FullScreenEdge.Height) SetFullScreenControlsVisible(true);
         else if (position.Y > FullScreenControls.ActualHeight + FullScreenControls.Margin.Top + 8)
             ScheduleFullScreenControlsHide();
@@ -184,6 +218,7 @@ public sealed partial class MainWindow : IWindowPresentationHost
 
     private void FullScreenControls_PointerEntered(object sender, PointerRoutedEventArgs args)
     {
+        if (args.Pointer.PointerDeviceType == PointerDeviceType.Touch) return;
         _pointerInFullScreenControls = true;
         SetFullScreenControlsVisible(true);
     }
@@ -196,11 +231,14 @@ public sealed partial class MainWindow : IWindowPresentationHost
 
     private void FullScreenControls_LostFocus(object sender, RoutedEventArgs args) => ScheduleFullScreenControlsHide();
 
-    private void ScheduleFullScreenControlsHide()
+    private void ScheduleFullScreenControlsHide(TimeSpan? delay = null)
     {
         if (_windowPresentationClosed || _windowPresenterChanging) return;
-        if (_fullScreenControlsShown && !_pointerInFullScreenControls && _fullScreenHideTimer?.IsRunning == false)
-            _fullScreenHideTimer.Start();
+        if (_fullScreenControlsShown && !_pointerInFullScreenControls && _fullScreenHideTimer is { IsRunning: false } timer)
+        {
+            timer.Interval = delay ?? TimeSpan.FromMilliseconds(650);
+            timer.Start();
+        }
     }
 
     private void FullScreenHideTimer_Tick(DispatcherQueueTimer sender, object args)
@@ -320,6 +358,11 @@ public sealed partial class MainWindow : IWindowPresentationHost
     {
         if (!_fullScreenPointerAttached) return;
         RootGrid.RemoveHandler(UIElement.PointerMovedEvent, _fullScreenPointerMoved!);
+        RootGrid.RemoveHandler(UIElement.PointerPressedEvent, _fullScreenPointerPressed!);
+        RootGrid.RemoveHandler(UIElement.PointerReleasedEvent, _fullScreenPointerEnded!);
+        RootGrid.RemoveHandler(UIElement.PointerCanceledEvent, _fullScreenPointerEnded!);
+        RootGrid.RemoveHandler(UIElement.PointerCaptureLostEvent, _fullScreenPointerEnded!);
+        _fullScreenEdgeGesture.Reset();
         _fullScreenPointerAttached = false;
     }
 
@@ -342,5 +385,7 @@ public sealed partial class MainWindow : IWindowPresentationHost
         _fullScreenVisual = null;
         _windowedPresenter = null;
         _fullScreenPointerMoved = null;
+        _fullScreenPointerPressed = null;
+        _fullScreenPointerEnded = null;
     }
 }

@@ -1,4 +1,5 @@
 using Mizon.Windows.Mcp.Contracts;
+using Mizon.Windows.Shell;
 using Mizon.Windows.Shell.Search;
 
 internal static partial class Program
@@ -87,5 +88,17 @@ internal static partial class Program
         Assert(loud > rise && rise > fall && fall > quiet, "The envelope moves smoothly at attack and release");
         meter.Stop();
         Assert(!meter.IsRecording && meter.Level == 0, "Stopping clears the local audio-level envelope");
+
+        var topEdge = new FullScreenEdgeGesture();
+        topEdge.Press(2, 200, 36);
+        Assert(!topEdge.Move(2, 200, 80), "A scroll started below the top edge cannot reveal fullscreen controls");
+        topEdge.Press(2, 200, 15);
+        Assert(!topEdge.Move(3, 200, 50) && !topEdge.Move(2, 260, 45),
+            "An unrelated contact or sideways stroke cannot reveal fullscreen controls");
+        Assert(topEdge.Move(2, 203, 47) && !topEdge.Move(2, 203, 80),
+            "A downward direct-input swipe reveals the controls once");
+        topEdge.Press(2, 200, 15);
+        topEdge.End(2);
+        Assert(!topEdge.Move(2, 203, 55), "Cancel or release disarms the top-edge gesture");
     }
 }

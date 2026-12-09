@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,7 +21,7 @@ public sealed partial class RecognitionRecordButton : Button
     {
         var point = args.GetCurrentPoint(this);
         if (!IsEnabled || _pointer is not null ||
-            args.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !point.Properties.IsLeftButtonPressed ||
+            !PointerContact.IsPrimaryContact(point) ||
             !CapturePointer(args.Pointer))
             return;
 

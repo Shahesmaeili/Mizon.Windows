@@ -327,15 +327,34 @@ public sealed partial class MainSearchBox : Control
 
     private void ResultPointerMoved(object sender, PointerRoutedEventArgs args)
     {
-        if (_syncing || _list is null) return;
-        for (var element = args.OriginalSource as DependencyObject; element is not null && element != _list;
+        if (_syncing || args.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch) return;
+        if (FindResultFromSource(args.OriginalSource as DependencyObject) is { } item)
+            SetPreview(item);
+    }
+
+    private void ResultHolding(object sender, HoldingRoutedEventArgs args)
+    {
+        if (_syncing || _previewPane?.Visibility != Visibility.Visible ||
+            args.HoldingState != Microsoft.UI.Input.HoldingState.Started ||
+            args.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            return;
+        if (FindResultFromSource(args.OriginalSource as DependencyObject) is not { } item)
+            return;
+        SetPreview(item);
+        args.Handled = true;
+    }
+
+    private object? FindResultFromSource(DependencyObject? source)
+    {
+        if (_list is null) return null;
+        for (var element = source; element is not null && element != _list;
              element = VisualTreeHelper.GetParent(element))
         {
             if (element is not ListViewItem container) continue;
             var item = _list.ItemFromContainer(container);
-            if (IsResult(item)) SetPreview(item);
-            return;
+            return IsResult(item) ? item : null;
         }
+        return null;
     }
 
     private void PreviewOpened(object sender, RoutedEventArgs args)
@@ -452,6 +471,7 @@ public sealed partial class MainSearchBox : Control
         {
             _list.ItemClick += ItemClicked;
             _list.SelectionChanged += SelectionChanged;
+            _list.Holding += ResultHolding;
             _list.AddHandler(PointerMovedEvent, _resultPointerHandler, true);
             _list.AddHandler(PointerEnteredEvent, _resultPointerHandler, true);
         }
@@ -505,6 +525,7 @@ public sealed partial class MainSearchBox : Control
         {
             _list.ItemClick -= ItemClicked;
             _list.SelectionChanged -= SelectionChanged;
+            _list.Holding -= ResultHolding;
             _list.RemoveHandler(PointerMovedEvent, _resultPointerHandler);
             _list.RemoveHandler(PointerEnteredEvent, _resultPointerHandler);
         }

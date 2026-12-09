@@ -376,10 +376,10 @@
                                                                 <RowDefinition Height="6*"/>
                                                                 <RowDefinition Height="3*"/>
                                                             </Grid.RowDefinitions>
-                                                            <Grid Background="Transparent" input:CursorExtensions.Cursor="Hand" PointerPressed="TopEqualizerGrid_PointerPressed">
+                                                            <Grid Background="Transparent" input:CursorExtensions.Cursor="Hand" Tapped="TopEqualizerGrid_Tapped">
                                                                 <Border x:Name="TopBar" Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind TopColor, Mode=OneWay}" VerticalAlignment="Bottom"/>
                                                             </Grid>
-                                                            <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" PointerPressed="BottomEqualizerGrid_PointerPressed">
+                                                            <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" Tapped="BottomEqualizerGrid_Tapped">
                                                                 <Border x:Name="BottomBar" Width="2" CornerRadius="1" Height="{x:Bind BottomHeight, Mode=OneWay}" Background="{x:Bind BottomColor, Mode=OneWay}" VerticalAlignment="Top" Margin="0,6,0,0"/>
                                                             </Grid>
                                                         </Grid>

@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Input;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Input;
@@ -144,8 +145,7 @@ public sealed partial class PlaylistItemSurface : Grid
 
     private void SurfacePointerPressed(object sender, PointerRoutedEventArgs args)
     {
-        if (args.Pointer.PointerDeviceType == PointerDeviceType.Mouse &&
-            !args.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (!PointerContact.IsPrimaryContact(args.GetCurrentPoint(this))) return;
         _pressed = true;
         Animate();
     }
