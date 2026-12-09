@@ -1,5 +1,10 @@
 # Windows handoff
 
+## Interactive waveform sections — 2026-12-09
+
+Waveform section buttons play from their exact start and react to hover or
+focus. See [interaction and verification](tasks/2026-12-09-interactive-waveform-structure.md).
+
 ## Timed waveform structure — 2026-12-09
 
 Track details shows timed sections and their catalog colors on the waveform.

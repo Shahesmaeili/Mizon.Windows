@@ -191,6 +191,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     bool IMcpMusicDetailsPage.SetAudience(string view) => SetTrackAudience(view);
 
+    Task<bool> IMcpMusicDetailsPage.PlayWaveformStructureAsync(Guid musicPublicId, int startTimeInMilliseconds, CancellationToken token) =>
+        PlayWaveformStructureAsync(musicPublicId, startTimeInMilliseconds, token);
+
     bool IMcpMusicDetailsPage.SetWaveformCommentPreview(Guid? commentPublicId)
     {
         if (commentPublicId is Guid id) return ShowWaveformCommentPreview(id);

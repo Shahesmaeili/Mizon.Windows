@@ -6,6 +6,7 @@ public sealed record McpMusicDetailsRequest
     public bool? CoverOpen { get; init; }
     public string? Audience { get; init; }
     public string? WaveformComment { get; init; }
+    public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
     public string? DownloadAction { get; init; }
     public bool? NoiseCancellation { get; init; }
     public bool? SpatialAudio { get; init; }
@@ -93,6 +94,8 @@ public sealed record McpMusicDetailsState
     public McpTrackStories? TrackStories { get; init; }
     public McpTrackRelated? Related { get; init; }
 }
+
+public sealed record McpWaveformStructurePlayback(Guid MusicPublicId, int? StartTimeInMilliseconds);
 
 public sealed record McpMusicFileStructure(string Title, string? PersianTitle, int StartTimeInMilliseconds, int EndTimeInMilliseconds);
 

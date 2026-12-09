@@ -193,6 +193,13 @@ internal static partial class Program
                 { Section: "album", AlbumAvailable: true, TrackPublicIds: [var related] } &&
                 related == SyntheticMusicDetails.RelatedId && !(await peer.Call(showArtists)).Success,
                 "Track read discovers the selected rail without driver consent");
+            var playSection = new McpRequest
+            {
+                Operation = "set_music_details",
+                MusicDetails = new() { PlayWaveformStructure = new(host.MusicDetailsPage.ReadState().MusicPublicId, 68520) }
+            };
+            Assert(!(await peer.Call(playSection)).Success && host.MusicDetailsPage.LastPlayedSectionStart is null,
+                "Track read consent cannot play a waveform section.");
             Assert(!(await peer.Call(live)).Success, "Track read consent cannot open an audience panel");
             Assert((await peer.Call("get_music_details")).MusicDetails is { WaveformCommentPublicIds: [var loadedId], WaveformCommentPreviewPublicId: null } &&
                 loadedId == SyntheticMusicDetails.CommentId && !(await peer.Call(marker)).Success,
@@ -200,6 +207,19 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
+            var section = playSection.MusicDetails!.PlayWaveformStructure!;
+            Assert((await peer.Call(playSection with { MusicDetails = new() { PlayWaveformStructure = section with { MusicPublicId = Guid.NewGuid() } } })).Code
+                    == "waveform_structure_unavailable" &&
+                (await peer.Call(playSection with { MusicDetails = new() { PlayWaveformStructure = section with { StartTimeInMilliseconds = 68521 } } })).Code
+                    == "waveform_structure_unavailable" &&
+                (await peer.Call(playSection with { MusicDetails = new() { PlayWaveformStructure = section with { StartTimeInMilliseconds = null } } })).Code
+                    == "invalid_arguments" &&
+                (await peer.Call(playSection with { MusicDetails = playSection.MusicDetails! with { CoverOpen = true } })).Code
+                    == "invalid_arguments" && host.MusicDetailsPage.LastPlayedSectionStart is null,
+                "Section playback rejects stale tracks, unknown starts, missing offsets and combined actions.");
+            Assert((await peer.Call(playSection)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.LastPlayedSectionStart == 68520,
+                "Track control plays at the exact loaded section start without leaking track readback.");
             Assert(!(await peer.Call(noise)).Success, "An existing track control grant cannot change the hardware setting");
             Assert(!(await peer.Call(adaptive)).Success &&
                 (await peer.Call(contributor with { MusicDetails = new() { ContributorPublicId = Guid.NewGuid() } })).Code == "contributor_unavailable" &&
@@ -265,6 +285,7 @@ internal static partial class Program
             await host.Ui(() => host.MusicDetailsPage.Active = false);
             Assert((await peer.Call(open)).Code == "page_unavailable", "Control stops when the track page leaves");
             Assert((await peer.Call(marker)).Code == "page_unavailable", "An inactive page cannot open a waveform comment.");
+            Assert((await peer.Call(playSection)).Code == "page_unavailable", "An inactive page cannot play a waveform section.");
             Assert((await peer.Call(contributor)).Code == "page_unavailable", "An inactive track cannot open a contributor");
             Assert((await peer.Call(insights)).Code == "page_unavailable", "An inactive track cannot open a detail panel");
             Assert((await peer.Call(story)).Code == "page_unavailable", "Track story commands stop when the track leaves");
@@ -273,6 +294,7 @@ internal static partial class Program
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             Assert(!(await peer.Call(repeat)).Success && !(await peer.Call(live)).Success && !(await peer.Call(marker)).Success,
                 "Revocation blocks further track actions.");
+            Assert(!(await peer.Call(playSection)).Success, "Revocation blocks waveform playback.");
             await host.Approve(id, false, false, false, detailsRead: true, headsetControl: true);
         }
 
@@ -819,6 +841,17 @@ internal static partial class Program
         {
             Audience = view == "closed" ? null : view;
             return true;
+        }
+
+        internal int? LastPlayedSectionStart { get; private set; }
+
+        public Task<bool> PlayWaveformStructureAsync(Guid musicPublicId, int startTimeInMilliseconds, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Active || Loading || musicPublicId != _id || startTimeInMilliseconds != 68520)
+                return Task.FromResult(false);
+            LastPlayedSectionStart = startTimeInMilliseconds;
+            return Task.FromResult(true);
         }
 
         public bool SetWaveformCommentPreview(Guid? commentPublicId)

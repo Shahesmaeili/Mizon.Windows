@@ -574,6 +574,7 @@ namespace Mizon.Windows.Features.Music.Details
             ViewModel.SetWaveformProgressMotion(false);
             ViewModel.ClearWaveformHover();
             ClearWaveformCommentEmphasis();
+            _waveformStructurePlayback?.Cancel();
             ClearCoverTransition();
             CoverArtwork.SizeChanged -= CoverArtwork_SizeChanged;
             CloseTrackStorySurfaces();

@@ -16,6 +16,25 @@
                 <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <converters:BoolToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+            <Style x:Key="WaveformStructureButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="MinWidth" Value="0"/>
+                <Setter Property="MinHeight" Value="0"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="UseSystemFocusVisuals" Value="True"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <ContentPresenter Background="{TemplateBinding Background}"
+                                              Content="{TemplateBinding Content}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style x:Key="TrackMenuButtonStyle" TargetType="DropDownButton">
                 <Setter Property="FontSize" Value="13"/>
                 <Setter Property="Margin" Value="4,0"/>
@@ -377,10 +396,10 @@
                                                                 <RowDefinition Height="3*"/>
                                                             </Grid.RowDefinitions>
                                                             <Grid Background="Transparent" input:CursorExtensions.Cursor="Hand" Tapped="TopEqualizerGrid_Tapped">
-                                                                <Border x:Name="TopBar" Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind TopColor, Mode=OneWay}" VerticalAlignment="Bottom"/>
+                                                                <Border x:Name="TopBar" Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind TopColor, Mode=OneWay}" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
                                                             </Grid>
                                                             <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" Tapped="BottomEqualizerGrid_Tapped">
-                                                                <Border x:Name="BottomBar" Width="2" CornerRadius="1" Height="{x:Bind BottomHeight, Mode=OneWay}" Background="{x:Bind BottomColor, Mode=OneWay}" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                                                                <Border x:Name="BottomBar" Width="2" CornerRadius="1" Height="{x:Bind BottomHeight, Mode=OneWay}" Background="{x:Bind BottomColor, Mode=OneWay}" VerticalAlignment="Top" Margin="0,7,0,0"/>
                                                             </Grid>
                                                         </Grid>
                                                     </DataTemplate>
@@ -390,7 +409,8 @@
                                                 </ItemsRepeater.Layout>
                                             </ItemsRepeater>
                                         </Grid>
-                                        <ItemsControl Grid.Row="1" ItemsSource="{x:Bind ViewModel.WaveformStructures, Mode=OneWay}" IsHitTestVisible="False">
+                                        <ItemsControl Grid.Row="1" ItemsSource="{x:Bind ViewModel.WaveformStructures, Mode=OneWay}"
+                                                      XYFocusKeyboardNavigation="Enabled" UseLayoutRounding="False">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <Canvas Width="1500"/>
@@ -398,13 +418,23 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="viewmodels:MusicFileStructureItemViewModel">
-                                                    <Grid Width="{x:Bind Width}" VerticalAlignment="Top" Margin="0,2,0,0"
-                                                          AutomationProperties.Name="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}">
-                                                        <Grid.RenderTransform>
-                                                            <TranslateTransform X="{x:Bind CanvasLeft}"/>
-                                                        </Grid.RenderTransform>
-                                                        <Border Height="2" Margin="0,0,1,0" Opacity="0.8" CornerRadius="1" Background="{x:Bind Brush}"/>
-                                                    </Grid>
+                                                    <controls2:FeatureButton Style="{StaticResource WaveformStructureButtonStyle}"
+                                                                             Width="{x:Bind Width}" Height="8" UseLayoutRounding="False"
+                                                                             Tag="{x:Bind}" Click="WaveformStructure_Click"
+                                                                             PointerEntered="WaveformStructure_PointerEntered"
+                                                                             PointerExited="WaveformStructure_PointerExited"
+                                                                             PointerCanceled="WaveformStructure_PointerExited"
+                                                                             GotFocus="WaveformStructure_FocusChanged" LostFocus="WaveformStructure_FocusChanged"
+                                                                             PreviewKeyDown="WaveformStructure_PreviewKeyDown"
+                                                                             Unloaded="WaveformStructure_Unloaded"
+                                                                             AutomationProperties.Name="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}"
+                                                                             AutomationProperties.HelpText="{x:Bind PlayHelpText(Localization.Revision), Mode=OneWay}">
+                                                        <controls2:FeatureButton.RenderTransform>
+                                                            <TranslateTransform X="{x:Bind CanvasLeft}" Y="-1"/>
+                                                        </controls2:FeatureButton.RenderTransform>
+                                                        <Border Height="2" Margin="{x:Bind StrokeMargin}" Opacity="0.8"
+                                                                IsHitTestVisible="False" CornerRadius="1" Background="{x:Bind Brush}"/>
+                                                    </controls2:FeatureButton>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
