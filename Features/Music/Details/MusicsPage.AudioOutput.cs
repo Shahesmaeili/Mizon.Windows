@@ -402,6 +402,7 @@ public sealed partial class MusicsPage
     private void TrackDetailsLanguageChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName != nameof(LocalizationService.Revision)) return;
+        RefreshLyricHeader();
         RefreshTrackTitle();
         UpdateTrackStoryPreviewLanguage();
         RefreshTrackDownloadButton();

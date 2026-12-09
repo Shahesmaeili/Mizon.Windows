@@ -25,6 +25,11 @@ and sample history are not included in MCP responses. Track details read also
 returns up to 64 loaded waveform comment IDs and the current preview ID.
 Track duration is presented at whole-second precision. The read state
 includes the lyric line count and active zero-based line order.
+Track details read includes the active timed lyric header and up to 128
+letter indices with estimated seek times. With its control grant,
+`playLyricLetter` accepts the current track ID, line order and letter index.
+Untimed sentences have no letter targets.
+
 Track details control can open a loaded marker by ID or close the bubble.
 It can also play from a loaded waveform section using the exact start in
 milliseconds and the current track's public ID. The in-app buttons and MCP
