@@ -233,4 +233,14 @@
   <data name="RelatedAlbum" xml:space="preserve"><value>آلبوم</value></data>
   <data name="RelatedEmpty" xml:space="preserve"><value>آهنگی برای نمایش در این بخش پیدا نشد.</value></data>
   <data name="RelatedFailed" xml:space="preserve"><value>دریافت آهنگ‌ها انجام نشد.</value></data>
+  <data name="RoleComposer" xml:space="preserve"><value>آهنگ‌ساز</value></data>
+  <data name="RoleArranger" xml:space="preserve"><value>تنظیم‌کننده</value></data>
+  <data name="RoleRemixer" xml:space="preserve"><value>ریمیکس‌کننده</value></data>
+  <data name="RoleLyricist" xml:space="preserve"><value>ترانه‌سرا</value></data>
+  <data name="RoleProducer" xml:space="preserve"><value>تهیه‌کننده</value></data>
+  <data name="RoleInstrumentalist" xml:space="preserve"><value>نوازنده</value></data>
+  <data name="RoleGuitarist" xml:space="preserve"><value>نوازندهٔ گیتار</value></data>
+  <data name="RoleDirector" xml:space="preserve"><value>کارگردان</value></data>
+  <data name="RoleArtwork" xml:space="preserve"><value>طراحی کاور</value></data>
+  <data name="RolePublisher" xml:space="preserve"><value>ناشر</value></data>
 </root>

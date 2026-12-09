@@ -71,9 +71,7 @@ public partial class MusicPageViewModel
             }
             if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing) return false;
 
-            _playingMusicPublicId = id;
-            UpdateTrackPlaybackPresentation();
-            _playbackActivity.RecordStarted(id);
+            OnTrackPlaybackStarted(id);
             try
             {
                 await _audioPlayerService.UpdateNowPlayingAsync(new()

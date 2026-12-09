@@ -6,6 +6,7 @@ public sealed record McpMusicDetailsRequest
     public bool? CoverOpen { get; init; }
     public string? Audience { get; init; }
     public string? WaveformComment { get; init; }
+    public McpTrackPlaybackSeek? SeekPlaybackPosition { get; init; }
     public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
     public McpLyricLetterPlayback? PlayLyricLetter { get; init; }
     public McpLyricWordPlayback? PlayLyricWord { get; init; }
@@ -77,6 +78,8 @@ public sealed record McpMusicDetailsState
     public int PlaybackDeviceCount { get; init; }
     public bool PlaybackDeviceSelected { get; init; }
     public bool IsPlaying { get; init; }
+    public bool CanSeekPlayback { get; init; }
+    public int PlaybackPositionInMilliseconds { get; init; }
     public bool RepeatEnabled { get; init; }
     public bool MixerAvailable { get; init; }
     public bool MixerEnabled { get; init; }
@@ -91,12 +94,17 @@ public sealed record McpMusicDetailsState
     public int ContributorCount { get; init; }
     public int ContributorsWithPortrait { get; init; }
     public Guid[] ContributorPublicIds { get; init; } = [];
+    public McpMusicContributor[] Contributors { get; init; } = [];
     public string? HeadsetListeningMode { get; init; }
     public string[] HeadsetListeningModes { get; init; } = [];
     public McpMusicInsights? Insights { get; init; }
     public McpTrackStories? TrackStories { get; init; }
     public McpTrackRelated? Related { get; init; }
 }
+
+public sealed record McpTrackPlaybackSeek(Guid MusicPublicId, int? PositionInMilliseconds);
+public sealed record McpMusicContributor(Guid PersonPublicId, McpMusicContributorRole[] Roles);
+public sealed record McpMusicContributorRole(Guid PublicId, string DisplayName);
 
 public sealed record McpLyricLetterPlayback(Guid MusicPublicId, int? LineOrder, int? LetterIndex);
 

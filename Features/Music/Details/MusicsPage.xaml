@@ -829,14 +829,25 @@
                                                             Tag="{x:Bind PersonPublicId}"
                                                             CommandParameter="{Binding ElementName=ContributorPortrait}"
                                                             Click="ContributorProfile_Click" AutomationProperties.Name="{x:Bind FullName}"
-                                                            AutomationProperties.HelpText="{x:Bind ContributorTypeDisplayName(Localization.Revision), Mode=OneWay}">
+                                                            AutomationProperties.HelpText="{x:Bind RoleSummary(Localization.Revision), Mode=OneWay}">
                                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                                             <PersonPicture x:Name="ContributorPortrait" Width="24" Height="24" DisplayName="{x:Bind FullName}"
                                                                            ProfilePicture="{x:Bind Portrait, Mode=OneWay}"
                                                                            AutomationProperties.AccessibilityView="Raw"/>
                                                             <TextBlock VerticalAlignment="Center" Text="{x:Bind FullName}" FontSize="12"/>
-                                                            <icon:SymbolIcon Symbol="{x:Bind ContributorSymbol}" FontSize="12" Opacity="0.75"
-                                                                             ToolTipService.ToolTip="{x:Bind ContributorTypeDisplayName(Localization.Revision), Mode=OneWay}"/>
+                                                            <ItemsControl ItemsSource="{x:Bind Roles}" VerticalAlignment="Center"
+                                                                          AutomationProperties.AccessibilityView="Raw">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="viewmodels:MusicContributorRoleViewModel">
+                                                                        <icon:SymbolIcon Symbol="{x:Bind Icon}" FontSize="12" Opacity="0.75"
+                                                                                         AutomationProperties.AccessibilityView="Raw"
+                                                                                         ToolTipService.ToolTip="{x:Bind DisplayName(Localization.Revision), Mode=OneWay}"/>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
                                                         </StackPanel>
                                                     </Button>
                                                 </DataTemplate>

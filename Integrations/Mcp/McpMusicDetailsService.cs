@@ -9,6 +9,7 @@ internal interface IMcpMusicDetailsPage
 {
     McpMusicDetailsState ReadState();
     bool SetCoverOpen(bool open);
+    bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds);
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
@@ -60,6 +61,8 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.MusicDetails?.SeekPlaybackPosition is not null)
+            return Execute(request, token);
         if (request.MusicDetails is { PlayLyricLetter: not null } or { PlayLyricWord: not null })
             return await ExecuteLyricSelectionAsync(request, token);
         if (request.MusicDetails?.PlayWaveformStructure is not null)
@@ -228,6 +231,22 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         if (HasUnrelatedArguments(request) || request.MusicDetails is { DownloadAction: not null } or { PlayWaveformStructure: not null } or { PlayLyricLetter: not null } or { PlayLyricWord: not null } or
             { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null } or { TrackStory: not null } or { TrackRelated: not null })
             return Invalid();
+
+        if (request.MusicDetails is { SeekPlaybackPosition: { } selection } seek)
+        {
+            if (request.Operation != "set_music_details" || selection.MusicPublicId == Guid.Empty ||
+                selection.PositionInMilliseconds is not int position || position < 0 ||
+                seek is not { RepeatEnabled: null, CoverOpen: null, Audience: null, WaveformComment: null,
+                    ContributorPublicId: null, InsightPanel: null, InsightPeriod: null })
+                return Invalid();
+
+            if (!page.SeekPlaybackPosition(selection.MusicPublicId, position))
+                return new() { Code = "playback_seek_unavailable", Message = "This position is unavailable on the active track." };
+
+            var state = ReferenceEquals(page, getPage()) ? page.ReadState() : null;
+            return new() { Success = true, Code = "ok", Message = "Selected the track position.",
+                MusicDetails = state?.MusicPublicId == selection.MusicPublicId ? state : null };
+        }
 
         if (request.MusicDetails is { ContributorPublicId: Guid contributor } contributorAction)
         {

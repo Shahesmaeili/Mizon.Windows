@@ -233,4 +233,14 @@
   <data name="RelatedAlbum" xml:space="preserve"><value>Album</value></data>
   <data name="RelatedEmpty" xml:space="preserve"><value>There are no tracks in this section.</value></data>
   <data name="RelatedFailed" xml:space="preserve"><value>Tracks could not be loaded.</value></data>
+  <data name="RoleComposer" xml:space="preserve"><value>Composer</value></data>
+  <data name="RoleArranger" xml:space="preserve"><value>Arranger</value></data>
+  <data name="RoleRemixer" xml:space="preserve"><value>Remixer</value></data>
+  <data name="RoleLyricist" xml:space="preserve"><value>Lyricist</value></data>
+  <data name="RoleProducer" xml:space="preserve"><value>Producer</value></data>
+  <data name="RoleInstrumentalist" xml:space="preserve"><value>Instrumentalist</value></data>
+  <data name="RoleGuitarist" xml:space="preserve"><value>Guitarist</value></data>
+  <data name="RoleDirector" xml:space="preserve"><value>Director</value></data>
+  <data name="RoleArtwork" xml:space="preserve"><value>Artwork</value></data>
+  <data name="RolePublisher" xml:space="preserve"><value>Publisher</value></data>
 </root>

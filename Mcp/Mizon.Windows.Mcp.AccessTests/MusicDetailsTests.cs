@@ -1,3 +1,4 @@
+using Mizon.API.Client.Responses.Musics;
 using Mizon.Windows.Features.Music.Details;
 using Mizon.Windows.Integrations.Mcp;
 using Mizon.Windows.Mcp.Contracts;
@@ -84,8 +85,52 @@ internal static partial class Program
             "Alternate Arabic letters match Persian spelling, while invalid data is skipped and timing is clamped");
     }
 
+    private static void TrackSeekSelectionAndContributorGrouping()
+    {
+        var duration = TimeSpan.FromSeconds(180);
+        var target = MusicWaveformTimeline.GetTimestamp(413.25, duration);
+        var selection = new MusicPlaybackSelection();
+        Assert(target == TimeSpan.FromMilliseconds(49590) &&
+            selection.TrySelect(target.Value, duration, sourceLoaded: false) && selection.GetStartPosition() == target,
+            "The cold start keeps the exact click time within a waveform bar");
+        Assert(!selection.TrySelect(duration.Add(TimeSpan.FromTicks(1)), duration, sourceLoaded: false) &&
+            !selection.TrySelect(TimeSpan.Zero, TimeSpan.Zero, sourceLoaded: false) &&
+            selection.GetStartPosition() == target, "Invalid and early selections keep the previous valid start");
+        Assert(selection.GetStartPosition(TimeSpan.Zero) == TimeSpan.Zero && selection.GetStartPosition() == target,
+            "An explicit timed playback request takes precedence without consuming the selection on failure");
+        Assert(selection.TrySelect(target!.Value, duration, sourceLoaded: true) && selection.PendingStart is null,
+            "An already loaded source seeks without queuing a later start");
+        Assert(selection.TrySelect(duration, duration, sourceLoaded: false) && selection.GetStartPosition() == duration,
+            "Selecting the end keeps the exact boundary");
+        selection.Clear();
+        Assert(selection.PendingStart is null && selection.GetStartPosition() == TimeSpan.Zero,
+            "Successful startup or switching tracks resets the pending start");
+
+        var person = Guid.NewGuid();
+        var otherPerson = Guid.NewGuid();
+        var portrait = Guid.NewGuid();
+        var vocals = Guid.NewGuid();
+        var composer = Guid.NewGuid();
+        MusicContributorItemResponse Credit(Guid personId, Guid roleId, string title, Guid? photo = null) =>
+            new() { PersonPublicId = personId, FirstName = "Same", LastName = "Name", ProfileMediaPublicId = photo,
+                MusicContributorTypePublicId = roleId, MusicContributorTypeTitle = title };
+
+        var grouped = MusicContributorCredits.Group([
+            Credit(person, vocals, "LeadVocal"), Credit(otherPerson, composer, "Composer"),
+            Credit(person, composer, "Composer", portrait), Credit(person, vocals, "LeadVocal"),
+            Credit(person, Guid.Empty, "Arranger"), Credit(person, Guid.Empty, "arranger"),
+            Credit(Guid.Empty, composer, "Composer")
+        ]).ToArray();
+        Assert(grouped.Select(credit => credit.Person.PersonPublicId).SequenceEqual([person, otherPerson]) &&
+            grouped[0].PortraitPublicId == portrait &&
+            grouped[0].Roles.Select(role => role.MusicContributorTypeTitle).SequenceEqual(["LeadVocal", "Composer", "Arranger"]) &&
+            grouped[1].Roles is [{ MusicContributorTypeTitle: "Composer" }],
+            "A single card keeps all distinct roles and the available portrait for the same person ID in API order");
+    }
+
     private static async Task MusicDetailsScopesAndLifetime()
     {
+        TrackSeekSelectionAndContributorGrouping();
         WaveformTimestampRoundTrip();
         LyricHeaderTimingUsesTimedWords();
         CoverPreviewEndpoints();
@@ -126,7 +171,7 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsRead: true);
-            Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorCount: 2, ContributorsWithPortrait: 1, CoverOpen: false },
+            Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorCount: 1, ContributorsWithPortrait: 1, CoverOpen: false },
                 "Read returns bounded metadata and loaded portrait count");
             Assert((await peer.Call("get_music_details")).MusicDetails is { Duration: "3:00", LyricLineCount: 4, ActiveLyricLineOrder: 1 },
                 "The approved detail reader receives whole-second duration and the active timed lyric line");
@@ -209,7 +254,8 @@ internal static partial class Program
                 "Switching back to speakers exposes no previous headset measurements");
             Assert(!(await peer.Call(repeat)).Success && !host.MusicDetailsPage.RepeatEnabled, "Read cannot set repeat");
             Assert(!(await peer.Call(download)).Success && !host.MusicDetailsPage.Downloaded, "Track read consent cannot download or reveal local files");
-            Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorPublicIds: [var contributorId] } &&
+            Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorCount: 1, ContributorPublicIds: [var contributorId],
+                Contributors: [{ Roles: [{ DisplayName: "Lead vocals" }, { DisplayName: "Composer" }] }] } &&
                 contributorId == SyntheticMusicDetails.ContributorId && !(await peer.Call(contributor)).Success,
                 "Track read discovers contributor IDs without authorizing navigation");
             Assert((await peer.Call("get_music_details")).MusicDetails?.Insights is
@@ -225,6 +271,13 @@ internal static partial class Program
                 { Section: "album", AlbumAvailable: true, TrackPublicIds: [var related] } &&
                 related == SyntheticMusicDetails.RelatedId && !(await peer.Call(showArtists)).Success,
                 "Track read discovers the selected rail without driver consent");
+            var seek = new McpTrackPlaybackSeek(host.MusicDetailsPage.ReadState().MusicPublicId, 68527);
+            McpRequest Seek(McpTrackPlaybackSeek selection) => new()
+            {
+                Operation = "set_music_details", MusicDetails = new() { SeekPlaybackPosition = selection }
+            };
+            Assert(!(await peer.Call(Seek(seek))).Success && host.MusicDetailsPage.ReadState().PlaybackPositionInMilliseconds == 0,
+                "Track read consent cannot move the playhead");
             var playSection = new McpRequest
             {
                 Operation = "set_music_details",
@@ -251,6 +304,19 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
+            Assert((await peer.Call(Seek(seek with { PositionInMilliseconds = null }))).Code == "invalid_arguments" &&
+                (await peer.Call(Seek(seek with { PositionInMilliseconds = -1 }))).Code == "invalid_arguments" &&
+                (await peer.Call(Seek(seek with { PositionInMilliseconds = 180001 }))).Code == "playback_seek_unavailable" &&
+                (await peer.Call(Seek(seek with { MusicPublicId = Guid.NewGuid() }))).Code == "playback_seek_unavailable" &&
+                (await peer.Call(Seek(seek) with { MusicDetails = new() { SeekPlaybackPosition = seek, PlayLyricWord = lyricWord } })).Code
+                    == "invalid_arguments", "Playhead selection rejects malformed, mixed, out-of-range and stale actions");
+            Assert((await peer.Call(Seek(seek))) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.ReadState() is { IsPlaying: false, PlaybackPositionInMilliseconds: 68527 },
+                "Selecting a position is exact without starting playback or granting read access");
+            await host.Ui(() => host.MusicDetailsPage.Active = false);
+            Assert((await peer.Call(Seek(seek))).Code == "page_unavailable", "A closed track page cannot move the playhead");
+            await host.Ui(() => host.MusicDetailsPage.Active = true);
+
             McpRequest SelectLetter(McpLyricLetterPlayback selection) =>
                 playLetter with { MusicDetails = new() { PlayLyricLetter = selection } };
             Assert((await peer.Call(SelectLetter(lyricLetter with { MusicPublicId = Guid.NewGuid() }))).Code == "lyric_letter_unavailable" &&
@@ -813,7 +879,10 @@ internal static partial class Program
             PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
             TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
-            ContributorCount = 2, ContributorsWithPortrait = 1, ContributorPublicIds = [ContributorId], HeadsetListeningMode = _mode,
+            ContributorCount = 1, ContributorsWithPortrait = 1, ContributorPublicIds = [ContributorId],
+            Contributors = [new(ContributorId, [new(Guid.Empty, "Lead vocals"), new(Guid.Empty, "Composer")])],
+            CanSeekPlayback = Active && !Loading && !CoverOpen, PlaybackPositionInMilliseconds = _playheadMilliseconds,
+            HeadsetListeningMode = _mode,
             Insights = new(_period, _insightPanel, false, false, 3, 8, 2, [new(DateTimeOffset.UnixEpoch, 3)])
             {
                 CommentsStatus = new(false, false), PulseStatus = new(false, false),
@@ -920,6 +989,16 @@ internal static partial class Program
         public bool SetAudience(string view)
         {
             Audience = view == "closed" ? null : view;
+            return true;
+        }
+
+        private int _playheadMilliseconds;
+
+        public bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds)
+        {
+            if (!Active || Loading || CoverOpen || _id != musicPublicId || positionInMilliseconds is < 0 or > 180000)
+                return false;
+            _playheadMilliseconds = positionInMilliseconds;
             return true;
         }
 

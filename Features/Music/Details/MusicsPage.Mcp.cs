@@ -91,6 +91,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         PlaybackDeviceCount = ViewModel.AudioDevices.Count,
         PlaybackDeviceSelected = ViewModel.SelectedAudioDevice is not null,
         IsPlaying = ViewModel.IsPlaying,
+        CanSeekPlayback = !_isCoverPreviewOpen && ViewModel.CanSeekPlayback,
+        PlaybackPositionInMilliseconds = ViewModel.PlaybackPositionInMilliseconds,
         RepeatEnabled = ViewModel.IsRepeatEnabled,
         MixerAvailable = ViewModel.IsStemMixAvailable,
         MixerEnabled = ViewModel.IsStemMixerEnabled,
@@ -104,7 +106,10 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         CoverOpen = _isCoverPreviewOpen,
         ContributorCount = ViewModel.Contributors.Count,
         ContributorsWithPortrait = ViewModel.Contributors.Count(credit => credit.Portrait is not null),
-        ContributorPublicIds = ViewModel.Contributors.Select(credit => credit.PersonPublicId).Where(id => id != Guid.Empty).Distinct().Take(64).ToArray(),
+        ContributorPublicIds = ViewModel.Contributors.Take(64).Select(credit => credit.PersonPublicId).ToArray(),
+        Contributors = ViewModel.Contributors.Take(64).Select(credit => new McpMusicContributor(credit.PersonPublicId,
+            credit.Roles.Take(32).Select(role => new McpMusicContributorRole(role.PublicId,
+                role.DisplayName(Localization.Revision))).ToArray())).ToArray(),
         Insights = ReadMusicInsights(),
         TrackStories = new(ViewModel.IsTrackStoriesLoading, ViewModel.TrackStoriesLoadFailed,
             ViewModel.Stories.Take(64).Select(story => story.PublicId).ToArray(),
@@ -114,6 +119,10 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
             ViewModel.IsCommentsDetailsSelected ? ViewModel.DiscussionLoadFailed : ViewModel.RelatedFailed,
             ViewModel.RelatedTracks?.Take(30).Select(music => music.PublicId).ToArray() ?? [])
     };
+
+    bool IMcpMusicDetailsPage.SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds) =>
+        IsMusicDetailsActive && MusicPublicId == musicPublicId && !_isCoverPreviewOpen &&
+        ViewModel.TrySelectPlaybackPosition(TimeSpan.FromMilliseconds(positionInMilliseconds));
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
     bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);

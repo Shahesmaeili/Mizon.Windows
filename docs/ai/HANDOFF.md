@@ -1,5 +1,11 @@
 # Windows handoff
 
+## Track playhead and contributor roles — 2026-12-09
+
+The upper waveform retains the selected position while playback is idle or
+paused. A person now appears once with every credited role. See
+[implementation and checks](tasks/2026-12-09-track-seek-contributor-roles.md).
+
 ## Interactive waveform sections — 2026-12-09
 
 Waveform section buttons play from their exact start and react to hover or

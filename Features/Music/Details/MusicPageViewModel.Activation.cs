@@ -39,8 +39,7 @@ public partial class MusicPageViewModel
             while (_isPlaybackTransitioning || _isStemMixerSwitching) await Task.Delay(25, token);
             token.ThrowIfCancellationRequested();
             if (!IsCurrentMusicLoad(musicPublicId, token)) return false;
-            hasLiveSource = HasCurrentTrackSource &&
-                _audioPlayerService.AudioPlayerState is AudioPlayerState.Playing or AudioPlayerState.Paused;
+            hasLiveSource = HasLoadedTrackSource;
             if (hasLiveSource || _musicMediaResponse is not null || _musicFileReadyTask.IsCompleted) break;
             await _musicFileReadyTask.WaitAsync(token);
         }
@@ -74,12 +73,13 @@ public partial class MusicPageViewModel
         try
         {
             token.ThrowIfCancellationRequested();
+            var playbackStart = _playbackSelection.GetStartPosition(startPosition);
             var mixed = IsStemMixerEnabled && IsStemMixAvailable
-                && await TryStartStemMixAsync(musicPublicId, token, startPosition);
+                && await TryStartStemMixAsync(musicPublicId, token, playbackStart);
             if (!mixed)
             {
                 token.ThrowIfCancellationRequested();
-                await PlayMainTrackAsync(media, musicPublicId, startPosition ?? TimeSpan.Zero);
+                await PlayMainTrackAsync(media, musicPublicId, playbackStart);
             }
             // Native AudioGraph node creation itself cannot be cancelled. Retire a late
             // source before a newer activation gets the playback guard.
@@ -89,13 +89,22 @@ public partial class MusicPageViewModel
                 token.ThrowIfCancellationRequested();
                 return false;
             }
-            _playingMusicPublicId = musicPublicId;
-            if (_audioPlayerService.AudioPlayerState == AudioPlayerState.Playing)
-                _playbackActivity.RecordStarted(musicPublicId);
-            UpdateTrackPlaybackPresentation();
-            return _audioPlayerService.AudioPlayerState == AudioPlayerState.Playing;
+            if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing)
+                return false;
+
+            OnTrackPlaybackStarted(musicPublicId);
+            return true;
         }
         finally { _isPlaybackTransitioning = false; }
+    }
+
+    private void OnTrackPlaybackStarted(Guid musicPublicId)
+    {
+        _playingMusicPublicId = musicPublicId;
+        if (HasCurrentTrackSource) _playbackSelection.Clear();
+        UpdateTrackPlaybackPresentation();
+        UpdatePlaybackPosition(_audioPlayerService.Position, forceLyrics: true);
+        _playbackActivity.RecordStarted(musicPublicId);
     }
 
     private async Task PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position)
