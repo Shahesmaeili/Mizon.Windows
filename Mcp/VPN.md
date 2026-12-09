@@ -8,7 +8,7 @@ is reported separately and must not be presented as VPN protection.
 | Tool | Input | Consent | Effect |
 | --- | --- | --- | --- |
 | `mizon_get_vpn_state` | None | VPN read | Read the active page's bounded snapshot. |
-| `mizon_set_vpn_particles` | Required `enabled: boolean` | VPN control | Set the display preference for the Earth globe and decorative particles. Windows motion preference still applies. |
+| `mizon_set_vpn_particles` | Required `enabled: boolean` | VPN control | Set the Earth globe's animation preference. The map stays visible. Windows motion preference still applies. |
 | `mizon_open_vpn_settings` | None | VPN control | Invoke the page's existing operation for `ms-settings:network-vpn`. No arbitrary URI or configuration is accepted. |
 
 VPN read and VPN control are separate, initially unchecked permissions in the
@@ -17,7 +17,7 @@ Only the user can approve them inside Mizon. Control-only calls return an outcom
 without VPN state; redaction also covers responses accidentally carrying VPN
 data from another adapter. A successful settings launch only means Windows
 accepted the launch, not that the user connected or configured a tunnel.
-For particle changes, success with `code=applied_not_saved` means the preference
+For globe animation changes, success with `code=applied_not_saved` means the preference
 was applied for this session but could not be persisted. Even control-only clients
 receive that action outcome. Do not claim it will survive restart. With read
 consent, `isPreferenceSaved` describes persistence independently of live state.
