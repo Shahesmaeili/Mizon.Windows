@@ -12,6 +12,8 @@ public sealed record McpVpnState
     public string? LastErrorCode { get; init; }
     public string NetworkStatus { get; init; } = "unknown";
     public bool ParticlesEnabled { get; init; }
+    public bool GlobeAnimationEnabled { get; init; }
+    public string? GlobeCountryCode { get; init; }
     public bool MotionAllowed { get; init; }
 }
 

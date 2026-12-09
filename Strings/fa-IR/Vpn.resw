@@ -22,7 +22,7 @@
   <data name="NotConfigured" xml:space="preserve"><value>پیکربندی نشده · اتصال میزون فعال نیست</value></data>
   <data name="AppearanceTitle" xml:space="preserve"><value>حال‌وهوای تو</value></data>
   <data name="Particles" xml:space="preserve"><value>ذرات تعاملی</value></data>
-  <data name="ParticlesHelp" xml:space="preserve"><value>نمایش یا پنهان‌کردن ذرات متحرک؛ انتخابت روی این دستگاه ذخیره می‌شود.</value></data>
+  <data name="ParticlesHelp" xml:space="preserve"><value>نمایش یا پنهان‌کردن کرهٔ زمین و ذرات تزئینی. انتخابت روی این دستگاه ذخیره می‌شود.</value></data>
   <data name="On" xml:space="preserve"><value>روشن</value></data>
   <data name="Off" xml:space="preserve"><value>خاموش</value></data>
   <data name="MotionDescription" xml:space="preserve"><value>وقتی این صفحه در دید نیست، حرکت ذرات متوقف می‌شود.</value></data>
@@ -41,4 +41,6 @@
   <data name="EnvironmentError" xml:space="preserve"><value>اطلاعات اتصال ویندوز فعلاً در دسترس نیست.</value></data>
   <data name="SettingsTimeout" xml:space="preserve"><value>باز شدن تنظیمات ویندوز بیش از حد طول کشید. دوباره تلاش کن.</value></data>
   <data name="SettingsError" xml:space="preserve"><value>تنظیمات VPN ویندوز باز نشد. دوباره تلاش کن.</value></data>
+  <data name="GlobeName" xml:space="preserve"><value>کرهٔ تعاملی زمین</value></data>
+  <data name="GlobeControls" xml:space="preserve"><value>برای چرخاندن کره آن را بکشید یا کلیدهای جهت را بزنید. برای زوم اسکرول کنید یا پیج‌آپ و پیج‌داون را بزنید. برای انتخاب کشور روی آن بزنید یا با اینتر مرکز را انتخاب کنید. روی دستهٔ ایکس‌باکس با A وارد شوید، با آنالوگ یا جهت‌ها بچرخانید، با تریگرها زوم کنید، با X انتخاب کنید و با B خارج شوید.</value></data>
 </root>

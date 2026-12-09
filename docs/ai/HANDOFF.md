@@ -2,6 +2,11 @@
 
 Updated: 2026-12-09. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
+## DevWinUI ParticleGlobe on VPN — 2026-12-09
+
+VPN shows the original DevWinUI globe and its offline country map in the
+center of the page. See [integration and checks](tasks/2026-12-09-vpn-particle-globe.md).
+
 ## Track playhead and contributor roles — 2026-12-09
 
 The upper waveform retains the selected position while playback is idle or
