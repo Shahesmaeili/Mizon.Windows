@@ -554,6 +554,11 @@ internal static partial class Program
                 MusicWaveformTimeline.GetSegmentSpan(10_000, 20_001, TimeSpan.FromSeconds(20)) == (750d, 750d) &&
                 MusicWaveformTimeline.GetSegmentSpan(900, 800, duration) is null,
             "Structure markers share the seek timeline and clip precisely to the recording");
+        Assert(new[] { -1.01, -1.0, 0, 3.0, 6.99, 7.0 }
+                .Select(MusicWaveformTimeline.GetBarLane)
+                .SequenceEqual(new[] { WaveformBarLane.Seek, WaveformBarLane.None, WaveformBarLane.None,
+                    WaveformBarLane.None, WaveformBarLane.None, WaveformBarLane.Comment }),
+            "The section lane excludes both bar actions right up to the exact seek and comment edges.");
         var markerTops = Enumerable.Range(0, 5).Select(MusicWaveformTimeline.GetCommentMarkerTop).ToArray();
         var seekLaneEnd = MusicWaveformTimeline.Height * 2 / 3;
         Assert(markerTops.Distinct().Count() == 5 && markerTops.All(top => top - seekLaneEnd >= 6

@@ -20,7 +20,10 @@ public sealed partial class MusicsPage
     private void WaveformStructure_PointerEntered(object sender, PointerRoutedEventArgs args)
     {
         if (args.Pointer.PointerDeviceType != PointerDeviceType.Touch && sender is Button button)
+        {
+            ViewModel.ClearWaveformHover();
             SetWaveformStructureEmphasis(button, true);
+        }
     }
 
     private void WaveformStructure_PointerExited(object sender, PointerRoutedEventArgs args)
@@ -54,19 +57,16 @@ public sealed partial class MusicsPage
         if (animate)
         {
             line.ScaleTransition ??= new Vector3Transition { Duration = WaveformStructureMotionDuration };
-            line.TranslationTransition ??= new Vector3Transition { Duration = WaveformStructureMotionDuration };
             line.OpacityTransition ??= new ScalarTransition { Duration = WaveformStructureMotionDuration };
         }
         else
         {
             line.ScaleTransition = null;
-            line.TranslationTransition = null;
             line.OpacityTransition = null;
         }
 
-        line.CenterPoint = new Vector3(0, 1, 0);
+        line.CenterPoint = new Vector3(0, (float)line.Height / 2, 0);
         line.Scale = emphasized ? new Vector3(1, 2, 1) : Vector3.One;
-        line.Translation = emphasized ? new Vector3(0, -3, 0) : Vector3.Zero;
         line.Opacity = emphasized ? 1 : .8;
     }
 
