@@ -1,5 +1,12 @@
 # Windows handoff
 
+## VPN globe and glass controls — 2026-12-12
+
+The VPN page turns off the globe grid, scanlines and glitch bands. The
+floating controls use a translucent dock, a circular power button and
+three color-coded readouts. The dock supports Windows high contrast and
+continues to use the existing VPN page and scoped MCP operations.
+
 ## Full-page VPN globe — 2026-12-09
 
 The globe fills the available VPN page. The floating dock contains the existing

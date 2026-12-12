@@ -15,6 +15,88 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="ms-appx:///Features/Vpn/Globe/ParticleGlobe.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <LinearGradientBrush x:Key="VpnDockGlass" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#B912263D" Offset="0"/>
+                        <GradientStop Color="#94101B30" Offset="0.52"/>
+                        <GradientStop Color="#840A1123" Offset="1"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="VpnDockRim" Color="#4573B5E4"/>
+                    <SolidColorBrush x:Key="VpnMetricGlass" Color="#242A4566"/>
+                    <SolidColorBrush x:Key="VpnDownloadAccent" Color="#7FFFE3"/>
+                    <SolidColorBrush x:Key="VpnUploadAccent" Color="#CBD0FF"/>
+                    <SolidColorBrush x:Key="VpnPingAccent" Color="#FFD598"/>
+                    <LinearGradientBrush x:Key="VpnPowerFace" StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#C03994B9" Offset="0"/>
+                        <GradientStop Color="#C011466D" Offset="0.64"/>
+                        <GradientStop Color="#B0122747" Offset="1"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="VpnPowerRim" Color="#9E83F3FF"/>
+                    <SolidColorBrush x:Key="VpnPowerGlyph" Color="#E2FCFF"/>
+                    <SolidColorBrush x:Key="VpnPowerInteraction" Color="#BB8BEFFF"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="VpnDockGlass" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="VpnDockRim" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="VpnMetricGlass" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="VpnDownloadAccent" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="VpnUploadAccent" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="VpnPingAccent" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="VpnPowerFace" Color="{ThemeResource SystemColorWindowColor}"/>
+                    <SolidColorBrush x:Key="VpnPowerRim" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="VpnPowerGlyph" Color="{ThemeResource SystemColorWindowTextColor}"/>
+                    <SolidColorBrush x:Key="VpnPowerInteraction" Color="{ThemeResource SystemColorHighlightColor}"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Style x:Key="VpnPowerButtonStyle" TargetType="Button">
+                <Setter Property="Width" Value="54"/>
+                <Setter Property="Height" Value="54"/>
+                <Setter Property="CornerRadius" Value="27"/>
+                <Setter Property="UseSystemFocusVisuals" Value="True"/>
+                <Setter Property="Foreground" Value="{ThemeResource VpnPowerGlyph}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="Transparent">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal"/>
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="InteractionRing.Opacity" Value="0.8"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="InteractionRing.Opacity" Value="1"/>
+                                                <Setter Target="PowerContent.Opacity" Value="0.72"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="PowerContent.Opacity" Value="0.45"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border Background="{ThemeResource VpnPowerFace}" BorderBrush="{ThemeResource VpnPowerRim}"
+                                        BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}"/>
+                                <Border x:Name="InteractionRing" BorderBrush="{ThemeResource VpnPowerInteraction}" BorderThickness="2"
+                                        CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" IsHitTestVisible="False"/>
+                                <ContentPresenter x:Name="PowerContent" Content="{TemplateBinding Content}"
+                                                  Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="VpnMetricTileStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource VpnMetricGlass}"/>
+                <Setter Property="CornerRadius" Value="16"/>
+                <Setter Property="Padding" Value="4,7"/>
+            </Style>
             <Style x:Key="VpnMetricLabelStyle" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
                 <Setter Property="FontSize" Value="12"/>
@@ -35,6 +117,7 @@
                              MinWidth="0" MinHeight="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                              FlowDirection="LeftToRight" IsTabStop="True" TabIndex="1"
                              UseSystemFocusVisuals="True" IsFocusEngagementEnabled="True"
+                             ShowGrid="False" ShowScanlines="False" ShowGlitch="False"
                              ShowCoordinateTicker="False" ShowCursorReticle="False" ShowCountryTooltip="False"
                              ShowMarkerLabels="False" ShowEventLabels="False"
                              IsCountrySelectionEnabled="True" CountryClicked="EarthGlobe_CountryClicked"
@@ -42,11 +125,10 @@
                              AutomationProperties.Name="{x:Bind Text('GlobeName', Localization.Revision), Mode=OneWay}"
                              AutomationProperties.HelpText="{x:Bind Text('GlobeControls', Localization.Revision), Mode=OneWay}"/>
 
-        <Border HorizontalAlignment="Stretch" VerticalAlignment="Bottom" MaxWidth="496"
-                Margin="12,0,12,12" Padding="10" CornerRadius="20" BorderThickness="1" RequestedTheme="Dark"
-                Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}">
-            <Grid ColumnSpacing="10">
+        <Border HorizontalAlignment="Stretch" VerticalAlignment="Bottom" MaxWidth="452"
+                Margin="10,0,10,14" Padding="8" CornerRadius="27" BorderThickness="1" RequestedTheme="Dark"
+                Background="{ThemeResource VpnDockGlass}" BorderBrush="{ThemeResource VpnDockRim}">
+            <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
@@ -54,40 +136,57 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <Button x:Name="VpnPowerButton" Style="{StaticResource AccentButtonStyle}" Click="OpenWindowsSettings_Click"
-                        Width="48" Height="48" Padding="0" CornerRadius="24" TabIndex="0"
-                        input:CursorExtensions.Cursor="Hand" VerticalAlignment="Center" UseSystemFocusVisuals="True"
+                <Button x:Name="VpnPowerButton" Style="{StaticResource VpnPowerButtonStyle}" Click="OpenWindowsSettings_Click"
+                        TabIndex="0" input:CursorExtensions.Cursor="Hand" VerticalAlignment="Center"
                         IsEnabled="{x:Bind ViewModel.IsActive, Mode=OneWay}"
                         AutomationProperties.Name="{x:Bind Text('OpenSettings', Localization.Revision), Mode=OneWay}"
                         AutomationProperties.HelpText="{x:Bind PowerHelp(ViewModel.LastErrorCode, Localization.Revision), Mode=OneWay}"
                         ToolTipService.ToolTip="{x:Bind PowerHelp(ViewModel.LastErrorCode, Localization.Revision), Mode=OneWay}">
                     <Grid Width="24" Height="24" AutomationProperties.AccessibilityView="Raw">
-                        <icon:SymbolIcon Symbol="Power" FontSize="20"
+                        <icon:SymbolIcon Symbol="Power" FontSize="23" Foreground="{ThemeResource VpnPowerGlyph}"
                                          Visibility="{x:Bind PowerIconVisibility(ViewModel.IsBusy), Mode=OneWay}"/>
                         <ProgressRing Width="20" Height="20" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                                      Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                      Foreground="{ThemeResource VpnPowerGlyph}"
                                       Visibility="{x:Bind PowerBusyVisibility(ViewModel.IsBusy), Mode=OneWay}"/>
                     </Grid>
                 </Button>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                    <icon:SymbolIcon Symbol="ArrowDownload" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
-                    <TextBlock Style="{StaticResource VpnMetricLabelStyle}" AutomationProperties.AccessibilityView="Raw" Text="{x:Bind Text('Download', Localization.Revision), Mode=OneWay}"/>
-                    <TextBlock Style="{StaticResource VpnMetricValueStyle}" Text="—"
-                               AutomationProperties.Name="{x:Bind Text('DownloadUnavailable', Localization.Revision), Mode=OneWay}"/>
-                </StackPanel>
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                    <icon:SymbolIcon Symbol="ArrowUpload" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
-                    <TextBlock Style="{StaticResource VpnMetricLabelStyle}" AutomationProperties.AccessibilityView="Raw" Text="{x:Bind Text('Upload', Localization.Revision), Mode=OneWay}"/>
-                    <TextBlock Style="{StaticResource VpnMetricValueStyle}" Text="—"
-                               AutomationProperties.Name="{x:Bind Text('UploadUnavailable', Localization.Revision), Mode=OneWay}"/>
-                </StackPanel>
-                <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="1">
-                    <icon:SymbolIcon Symbol="TopSpeed" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
-                    <TextBlock Style="{StaticResource VpnMetricLabelStyle}" AutomationProperties.AccessibilityView="Raw" Text="{x:Bind Text('Ping', Localization.Revision), Mode=OneWay}"/>
-                    <TextBlock Style="{StaticResource VpnMetricValueStyle}" Text="—"
-                               AutomationProperties.Name="{x:Bind Text('PingUnavailable', Localization.Revision), Mode=OneWay}"/>
-                </StackPanel>
+                <Border Grid.Column="1" Style="{StaticResource VpnMetricTileStyle}">
+                    <StackPanel VerticalAlignment="Center" Spacing="3">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                            <icon:SymbolIcon Symbol="ArrowDownload" FontSize="17" Foreground="{ThemeResource VpnDownloadAccent}"
+                                             AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock Style="{StaticResource VpnMetricValueStyle}" Text="—"
+                                       AutomationProperties.Name="{x:Bind Text('DownloadUnavailable', Localization.Revision), Mode=OneWay}"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource VpnMetricLabelStyle}" AutomationProperties.AccessibilityView="Raw"
+                                   Text="{x:Bind Text('Download', Localization.Revision), Mode=OneWay}"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource VpnMetricTileStyle}">
+                    <StackPanel VerticalAlignment="Center" Spacing="3">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                            <icon:SymbolIcon Symbol="ArrowUpload" FontSize="17" Foreground="{ThemeResource VpnUploadAccent}"
+                                             AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock Style="{StaticResource VpnMetricValueStyle}" Text="—"
+                                       AutomationProperties.Name="{x:Bind Text('UploadUnavailable', Localization.Revision), Mode=OneWay}"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource VpnMetricLabelStyle}" AutomationProperties.AccessibilityView="Raw"
+                                   Text="{x:Bind Text('Upload', Localization.Revision), Mode=OneWay}"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="3" Style="{StaticResource VpnMetricTileStyle}">
+                    <StackPanel VerticalAlignment="Center" Spacing="3">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+                            <icon:SymbolIcon Symbol="TopSpeed" FontSize="17" Foreground="{ThemeResource VpnPingAccent}"
+                                             AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock Style="{StaticResource VpnMetricValueStyle}" Text="—"
+                                       AutomationProperties.Name="{x:Bind Text('PingUnavailable', Localization.Revision), Mode=OneWay}"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource VpnMetricLabelStyle}" AutomationProperties.AccessibilityView="Raw"
+                                   Text="{x:Bind Text('Ping', Localization.Revision), Mode=OneWay}"/>
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
     </Grid>
