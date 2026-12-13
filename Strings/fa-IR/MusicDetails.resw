@@ -247,4 +247,6 @@
   <data name="PlaylistInsightTitle" xml:space="preserve"><value>آهنگ در پلی‌لیست‌ها</value></data>
   <data name="PlaylistInsightCount" xml:space="preserve"><value>{0:N0} پلی‌لیست</value></data>
   <data name="PlaylistInsightLatest" xml:space="preserve"><value>آخرین اضافه‌شده · {0}</value></data>
+  <data name="ShareTrack" xml:space="preserve"><value>اشتراک‌گذاری آهنگ</value></data>
+  <data name="ShareTrackFailed" xml:space="preserve"><value>اشتراک‌گذاری لینک آهنگ انجام نشد.</value></data>
 </root>

@@ -1151,11 +1151,13 @@ public partial class MusicPageViewModel : MainViewModel
         }
     }
 
-    private Task CopyLinkAsync(object? parameter, CancellationToken cancellationToken)
+    internal string? GetTrackLink() =>
+        AppDeepLinkCatalog.TryCreate("music-details", _musicPublicId, null, null, null, out var route)
+            ? route.ToUri() : null;
+
+    internal bool TryCopyTrackLink()
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!AppDeepLinkCatalog.TryCreate("music-details", _musicPublicId, null, null, null, out var route) ||
-            route.ToUri() is not { } link) return Task.CompletedTask;
+        if (GetTrackLink() is not { } link) return false;
 
         var data = new DataPackage();
         data.SetText(link);
@@ -1164,6 +1166,13 @@ public partial class MusicPageViewModel : MainViewModel
         var localization = LocalizationService.Current;
         _teachingTipService.ShowMessage(localization.GetString("MusicDetails/CopiedTitle"),
             localization.GetString("MusicDetails/CopiedMessage"), localization.GetString("MusicDetails/Dismiss"));
+        return true;
+    }
+
+    private Task CopyLinkAsync(object? parameter, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        TryCopyTrackLink();
         return Task.CompletedTask;
     }
 

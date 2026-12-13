@@ -1,0 +1,20 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Mizon.Windows.Infrastructure.Localization;
+
+namespace Mizon.Windows.Features.Music.Details.Controls;
+
+public sealed partial class TrackShareButton : UserControl
+{
+    public TrackShareButton() => InitializeComponent();
+
+    public event RoutedEventHandler? ShareRequested;
+    public event RoutedEventHandler? CopyRequested;
+
+    public LocalizationService Localization => LocalizationService.Current;
+
+    private string Text(string key, int revision) => Localization.GetString($"MusicDetails/{key}", revision);
+
+    private void Share_Click(object sender, RoutedEventArgs args) => ShareRequested?.Invoke(this, args);
+    private void Copy_Click(object sender, RoutedEventArgs args) => CopyRequested?.Invoke(this, args);
+}

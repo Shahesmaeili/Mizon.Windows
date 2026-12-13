@@ -10,6 +10,7 @@ public sealed record McpMusicDetailsRequest
     public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
     public McpLyricLetterPlayback? PlayLyricLetter { get; init; }
     public McpLyricWordPlayback? PlayLyricWord { get; init; }
+    public string? ShareAction { get; init; }
     public string? DownloadAction { get; init; }
     public bool? NoiseCancellation { get; init; }
     public bool? SpatialAudio { get; init; }
@@ -46,6 +47,7 @@ public sealed record McpMusicDetailsState
     public int ViewsCount { get; init; }
     public int OnlineViewersCount { get; init; }
     public int LiveListenerCount { get; init; }
+    public bool CanShareTrack { get; init; }
     public bool MusicVideoAvailable { get; init; }
     public bool TrackDownloaded { get; init; }
     public bool TrackDownloading { get; init; }

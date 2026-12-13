@@ -555,6 +555,7 @@ namespace Mizon.Windows.Features.Music.Details
 
         private void MusicPage_Unloaded(object sender, RoutedEventArgs e)
         {
+            _trackShareRequest?.Cancel();
             if (IsLoaded || !_pageActive) return;
             _pageActive = false;
             TrackDownloadProgressRing.IsActive = false;
