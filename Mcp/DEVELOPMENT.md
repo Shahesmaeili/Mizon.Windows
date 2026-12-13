@@ -274,3 +274,7 @@ Track details exposes a bounded reaction list with each type ID, emoji, count,
 selection, and pending state. The track details control grant accepts
 `reactionTypePublicId` for one reaction from the active page and reuses the same
 cancellable transfer and rollback as the native reaction button.
+
+Track insights exposes up to five recent playlists in `RecentPlaylists`.
+The track-details control grant accepts `openPlaylistPublicId` for one
+of those rows on the active page and uses the same navigation as its card.

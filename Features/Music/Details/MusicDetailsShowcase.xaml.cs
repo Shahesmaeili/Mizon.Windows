@@ -21,7 +21,8 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private MusicPageViewModel? _viewModel;
     private Flyout? _details;
     private StackPanel? _detailContent;
-    private Button? _close, _popupPlaylist;
+    private Button? _close;
+    private StackPanel? _popupPlaylists;
     private ListView? _buckets;
     private TextBlock? _popupTitle, _popupSummary;
     private string? _panel;
@@ -69,7 +70,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         ResetViewSeries();
         Comments.Reset();
         Playlists.Reset();
-        LatestPlaylistButton.Visibility = Visibility.Collapsed;
+        ResetOrbitPlaylists();
         Pulse.Reset();
         _panel = null;
         _details?.Hide();
@@ -178,8 +179,6 @@ public sealed partial class MusicDetailsShowcase : UserControl
         if (sender is Button { Tag: string panel }) ShowPanel(panel);
     }
 
-    private void LatestPlaylist_Click(object sender, RoutedEventArgs args) => OpenLatestPlaylist();
-
     private bool OpenLatestPlaylist()
     {
         if (_viewModel is not { } model || !IsLoaded || Playlists.Result?.Latest is not { } latest)
@@ -202,9 +201,8 @@ public sealed partial class MusicDetailsShowcase : UserControl
         _detailContent.Children.Add(_popupTitle);
         _detailContent.Children.Add(_popupSummary);
         _detailContent.Children.Add(_buckets);
-        _popupPlaylist = new() { Visibility = Visibility.Collapsed, MinHeight = 40, UseSystemFocusVisuals = true };
-        _popupPlaylist.Click += LatestPlaylist_Click;
-        _detailContent.Children.Add(_popupPlaylist);
+        _popupPlaylists = new() { Visibility = Visibility.Collapsed, Spacing = 5 };
+        _detailContent.Children.Add(_popupPlaylists);
         _detailContent.Children.Add(_close);
         _details = new() { Content = _detailContent, Placement = FlyoutPlacementMode.Bottom };
         _details.Closed += (_, _) => _panel = null;
@@ -235,15 +233,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         var result = Playlists.Result;
         PlaylistSummary.Text = result is null ? ReadStatus(Playlists) : Format("PlaylistInsightCount", result.Total);
         PresentInsightSummary(PlaylistSummary, PlaylistSummarySkeleton, PlaylistMore, Playlists.IsLoading);
-        var latest = result?.Latest;
-        LatestPlaylistTitle.Text = latest?.Title ?? string.Empty;
-        LatestPlaylistButton.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
-        if (latest is not null)
-        {
-            var label = Format("PlaylistInsightLatest", latest.Title);
-            AutomationProperties.SetName(LatestPlaylistButton, label);
-            ToolTipService.SetToolTip(LatestPlaylistButton, label);
-        }
+        RenderOrbitPlaylists();
         if (_panel == "playlists") RenderPanel();
     }
 
@@ -267,7 +257,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
 
     private void RenderPanel()
     {
-        if (_panel is not { } panel || _detailContent is null || _popupTitle is null || _popupSummary is null || _buckets is null || _close is null || _popupPlaylist is null)
+        if (_panel is not { } panel || _detailContent is null || _popupTitle is null || _popupSummary is null || _buckets is null || _close is null || _popupPlaylists is null)
             return;
         _detailContent.FlowDirection = Localization.FlowDirection;
         _popupTitle.FontFamily = _popupSummary.FontFamily = _close.FontFamily = _buckets.FontFamily = Localization.TextFontFamily;
@@ -290,14 +280,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
                 ? pulse.AverageBpm is { } bpm ? $"{Format("InsightAverageBpm", bpm)}\n{Format("InsightPulseSamples", pulse.SampleCount)}" : Text("InsightsNoHeartRate")
                 : ReadStatus(Pulse)
         };
-        var latest = panel == "playlists" ? Playlists.Result?.Latest : null;
-        _popupPlaylist.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
-        _popupPlaylist.FontFamily = Localization.TextFontFamily;
-        _popupPlaylist.Content = latest is null ? null : new TextBlock
-        {
-            Text = Format("PlaylistInsightLatest", latest.Title),
-            TextWrapping = TextWrapping.Wrap
-        };
+        RenderOrbitPlaylistPanel(panel == "playlists");
         _buckets.Visibility = panel == "views" && series is not null ? Visibility.Visible : Visibility.Collapsed;
         _buckets.ItemsSource = panel == "views" ? series?.Buckets.Select(bucket =>
             Format("InsightBucket", FormatTime(bucket.StartUtc, series.Period), bucket.Views)).ToArray() : null;

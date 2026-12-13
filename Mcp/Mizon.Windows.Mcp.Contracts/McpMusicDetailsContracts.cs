@@ -10,6 +10,7 @@ public sealed record McpMusicDetailsRequest
     public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
     public McpLyricLetterPlayback? PlayLyricLetter { get; init; }
     public McpLyricWordPlayback? PlayLyricWord { get; init; }
+    public Guid? OpenPlaylistPublicId { get; init; }
     public Guid? ReactionTypePublicId { get; init; }
     public string? ShareAction { get; init; }
     public string? DownloadAction { get; init; }
@@ -136,6 +137,7 @@ public sealed record McpMusicInsights(string Period, string? OpenPanel, bool Loa
     public McpInsightStatus? ListeningStatus { get; init; }
     public McpInsightStatus? PlaylistStatus { get; init; }
     public int? PlaylistCount { get; init; }
+    public McpMusicPlaylistInsight[] RecentPlaylists { get; init; } = [];
     public McpMusicPlaylistInsight? LatestPlaylist { get; init; }
     public McpInsightStatus? PulseStatus { get; init; }
     public long? Replies { get; init; }

@@ -153,6 +153,7 @@ internal static partial class Program
         var adaptive = noise with { MusicDetails = new() { ListeningMode = "adaptive" } };
         var contributor = open with { MusicDetails = new() { ContributorPublicId = SyntheticMusicDetails.ContributorId } };
         var insights = open with { MusicDetails = new() { InsightPanel = "views" } };
+        var recentPlaylist = open with { MusicDetails = new() { OpenPlaylistPublicId = SyntheticMusicDetails.SecondPlaylistId } };
         var latestPlaylist = open with { MusicDetails = new() { InsightPanel = "open_latest_playlist" } };
         var copyLink = open with { MusicDetails = new() { ShareAction = "copy_link" } };
         var shareTrack = open with { MusicDetails = new() { ShareAction = "open_windows_share" } };
@@ -172,6 +173,7 @@ internal static partial class Program
             Assert(!(await peer.Call(copyLink)).Success && !(await peer.Call(shareTrack)).Success,
                 "Unapproved peers cannot access the clipboard or open Windows Share");
             Assert(!(await peer.Call(reaction)).Success, "Unapproved peers cannot change the active track's reactions");
+            Assert(!(await peer.Call(recentPlaylist)).Success, "Unapproved peers cannot open recent playlists");
             Assert((await peer.Call("get_music_details")).Code == "approval_required", "Track details need in-app consent");
             await host.Approve(id, true, true, true, musicRead: true, musicControl: true, personRead: true);
             Assert((await peer.Call("get_music_details")) is { Success: false, MusicDetails: null } && !(await peer.Call(open)).Success,
@@ -390,6 +392,9 @@ internal static partial class Program
                 "Authorized clipboard and Windows Share requests dispatch their distinct track actions");
             Assert((await peer.Call(reaction)).Success && host.MusicDetailsPage.ReactionSelected,
                 "Authorized reactions use the active track action");
+            Assert((await peer.Call(recentPlaylist)).Success &&
+                host.MusicDetailsPage.OpenedLatestPlaylist == SyntheticMusicDetails.SecondPlaylistId,
+                "Authorized users can open another visible playlist by ID");
             host.MusicDetailsPage.DestinationsAvailable = false;
             Assert((await peer.Call(latestPlaylist)).Code == "insights_unavailable" && (await peer.Call(musicVideo)).Code == "insights_unavailable",
                 "Unavailable destinations cannot be opened");
@@ -397,6 +402,8 @@ internal static partial class Program
                 "Inactive track link never reaches the clipboard action");
             Assert((await peer.Call(reaction)).Code == "reaction_unavailable" && host.MusicDetailsPage.ReactionSelected,
                 "Unavailable reactions leave the current selection intact");
+            Assert((await peer.Call(recentPlaylist)).Code == "playlist_unavailable",
+                "A previously displayed playlist is unavailable after access changes");
             host.MusicDetailsPage.DestinationsAvailable = true;
             Assert((await peer.Call(period with { MusicDetails = new() { InsightPeriod = "all" } })).Code == "invalid_arguments" &&
                 (await peer.Call(period with { MusicDetails = new() { InsightPeriod = "monthly", InsightPanel = "closed" } })).Code == "invalid_arguments",
@@ -918,6 +925,8 @@ internal static partial class Program
                 CommentsStatus = new(false, false), PulseStatus = new(false, false),
                 Replies = 1, Listeners = 5, PulseSampleCount = 0,
                 PlaylistCount = DestinationsAvailable ? 2 : 0,
+                RecentPlaylists = DestinationsAvailable ? [new(LatestPlaylistId, "Latest fixture", DateTimeOffset.UnixEpoch),
+                    new(SecondPlaylistId, "Earlier fixture", DateTimeOffset.UnixEpoch.AddDays(-1))] : [],
                 LatestPlaylist = DestinationsAvailable ? new(LatestPlaylistId, "Latest fixture", DateTimeOffset.UnixEpoch) : null
             },
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
@@ -970,6 +979,15 @@ internal static partial class Program
         }
 
         public void SetRepeatEnabled(bool enabled) => RepeatEnabled = enabled;
+        internal static readonly Guid SecondPlaylistId = Guid.NewGuid();
+
+        public bool OpenRecentPlaylist(Guid id)
+        {
+            if (!DestinationsAvailable || (id != LatestPlaylistId && id != SecondPlaylistId)) return false;
+            OpenedLatestPlaylist = id;
+            return true;
+        }
+
         internal static readonly Guid LatestPlaylistId = Guid.NewGuid();
         internal Guid? OpenedLatestPlaylist { get; private set; }
         internal bool OpenedMusicVideo { get; private set; }
