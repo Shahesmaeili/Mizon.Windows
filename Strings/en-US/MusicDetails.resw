@@ -248,4 +248,5 @@
   <data name="PlaylistInsightLatest" xml:space="preserve"><value>Latest addition · {0}</value></data>
   <data name="ShareTrack" xml:space="preserve"><value>Share track</value></data>
   <data name="ShareTrackFailed" xml:space="preserve"><value>The track link could not be shared.</value></data>
+  <data name="ContinueOnAnotherDevice" xml:space="preserve"><value>Continue on another device</value></data>
 </root>

@@ -248,4 +248,5 @@
   <data name="PlaylistInsightLatest" xml:space="preserve"><value>آخرین اضافه‌شده · {0}</value></data>
   <data name="ShareTrack" xml:space="preserve"><value>اشتراک‌گذاری آهنگ</value></data>
   <data name="ShareTrackFailed" xml:space="preserve"><value>اشتراک‌گذاری لینک آهنگ انجام نشد.</value></data>
+  <data name="ContinueOnAnotherDevice" xml:space="preserve"><value>ادامه روی دستگاه دیگر</value></data>
 </root>
