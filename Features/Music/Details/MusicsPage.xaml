@@ -338,6 +338,11 @@
                                                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                             </Grid>
                                         </Button>
+                                        <Button Padding="10" IsEnabled="False"
+                                                AutomationProperties.Name="{x:Bind Text('ContinueOnAnotherDevice', Localization.Revision), Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind Text('ContinueOnAnotherDevice', Localization.Revision), Mode=OneWay}">
+                                            <FontIcon Glyph="&#xE703;" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
+                                        </Button>
                                     </WrapPanel>
                                 </discovery:MusicHeadingPanel>
                                 <!--<ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" HorizontalScrollMode="Enabled">
