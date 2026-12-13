@@ -134,12 +134,16 @@ public sealed record McpMusicInsights(string Period, string? OpenPanel, bool Loa
 {
     public McpInsightStatus? CommentsStatus { get; init; }
     public McpInsightStatus? ListeningStatus { get; init; }
+    public McpInsightStatus? PlaylistStatus { get; init; }
+    public int? PlaylistCount { get; init; }
+    public McpMusicPlaylistInsight? LatestPlaylist { get; init; }
     public McpInsightStatus? PulseStatus { get; init; }
     public long? Replies { get; init; }
     public long? TimedComments { get; init; }
     public long? Listeners { get; init; }
     public long? PulseSampleCount { get; init; }
 }
+public sealed record McpMusicPlaylistInsight(Guid PublicId, string Title, DateTimeOffset AddedAt);
 public sealed record McpInsightStatus(bool Loading, bool Failed);
 public sealed record McpMusicViewBucket(DateTimeOffset StartUtc, long Views);
 

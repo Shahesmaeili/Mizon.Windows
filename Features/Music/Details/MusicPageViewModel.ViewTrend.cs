@@ -22,8 +22,17 @@ public partial class MusicPageViewModel
     internal async ValueTask<MusicCommentInsightsResponse?> ReadCommentInsightsAsync(Guid track, CancellationToken token) =>
         (await MizonApi.SendRequestAsync(new MusicCommentInsightsOperation(new() { MusicPublicId = track }), token)).Content;
 
-    internal async ValueTask<MusicListeningInsightsResponse?> ReadListeningInsightsAsync(Guid track, CancellationToken token) =>
-        (await MizonApi.SendRequestAsync(new MusicListeningInsightsOperation(new() { MusicPublicId = track }), token)).Content;
+    internal async ValueTask<MusicPlaylistInsightsResponse?> ReadPlaylistInsightsAsync(Guid track, CancellationToken token) =>
+        (await MizonApi.SendRequestAsync(new MusicPlaylistInsightsOperation(new() { MusicPublicId = track }), token)).Content;
+
+    internal bool OpenInsightPlaylist(Guid track, Guid playlist)
+    {
+        if (track == Guid.Empty || track != CurrentMusicPublicId || playlist == Guid.Empty || NavigationService.CurrentInternalPage is not MusicsPage)
+            return false;
+
+        NavigationService.OpenMusicPlaylist(playlist);
+        return true;
+    }
 
     internal async ValueTask<MusicPulseInsightsResponse?> ReadPulseInsightsAsync(Guid track, CancellationToken token) =>
         (await MizonApi.SendRequestAsync(new MusicPulseInsightsOperation(new() { MusicPublicId = track }), token)).Content;

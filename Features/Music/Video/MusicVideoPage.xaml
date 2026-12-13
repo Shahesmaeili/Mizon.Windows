@@ -6,7 +6,7 @@
     FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}"
     FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
-    <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="VideoDetails" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="1400" Margin="20,16" Spacing="14" XYFocusKeyboardNavigation="Enabled">
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0">
                 <icon:SymbolIcon Symbol="Video" FontSize="22" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"

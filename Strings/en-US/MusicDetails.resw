@@ -244,4 +244,7 @@
   <data name="RoleDirector" xml:space="preserve"><value>Director</value></data>
   <data name="RoleArtwork" xml:space="preserve"><value>Artwork</value></data>
   <data name="RolePublisher" xml:space="preserve"><value>Publisher</value></data>
+  <data name="PlaylistInsightTitle" xml:space="preserve"><value>Track in playlists</value></data>
+  <data name="PlaylistInsightCount" xml:space="preserve"><value>{0:N0} playlists</value></data>
+  <data name="PlaylistInsightLatest" xml:space="preserve"><value>Latest addition · {0}</value></data>
 </root>

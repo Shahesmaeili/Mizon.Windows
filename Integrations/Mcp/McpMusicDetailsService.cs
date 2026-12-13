@@ -265,13 +265,13 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
                 return Invalid();
             var applied = insight switch
             {
-                { InsightPanel: "pulse" or "comments" or "views" or "listening" or "closed", InsightPeriod: null } => page.SetInsightPanel(insight.InsightPanel),
+                { InsightPanel: "pulse" or "comments" or "views" or "playlists" or "open_latest_playlist" or "open_music_video" or "listening" or "closed", InsightPeriod: null } => page.SetInsightPanel(insight.InsightPanel),
                 { InsightPeriod: "daily" or "monthly" or "yearly", InsightPanel: null } => page.SetInsightPeriod(insight.InsightPeriod),
                 _ => (bool?)null
             };
             if (applied is null) return Invalid();
             return applied.Value
-                ? new() { Success = true, Code = "ok", Message = "Updated track insights.", MusicDetails = page.ReadState() }
+                ? new() { Success = true, Code = "ok", Message = "Updated track insights.", MusicDetails = ReferenceEquals(page, getPage()) ? page.ReadState() : null }
                 : new() { Code = "insights_unavailable", Message = "The active track insights are unavailable." };
         }
 
