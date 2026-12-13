@@ -22,7 +22,11 @@
                 VerticalAlignment="Center" input:CursorExtensions.Cursor="Hand"
                 AutomationProperties.Name="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}" Click="Copy_Click">
-            <FontIcon Glyph="&#xE8C8;" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
+            <Grid>
+                <FontIcon x:Name="CopyIcon" Glyph="&#xE8C8;" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
+                <ProgressRing x:Name="CopyProgress" Width="18" Height="18" Visibility="Collapsed"
+                              IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+            </Grid>
         </Button>
     </Grid>
 </UserControl>

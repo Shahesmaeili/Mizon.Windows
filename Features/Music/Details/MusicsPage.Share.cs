@@ -10,7 +10,22 @@ public sealed partial class MusicsPage
     private CancellationTokenSource? _trackShareRequest;
 
     private void TrackShareRequested(object sender, RoutedEventArgs args) => TryShareTrack();
-    private void TrackCopyRequested(object sender, RoutedEventArgs args) => TryCopyActiveTrack();
+    private async void TrackCopyRequested(object sender, RoutedEventArgs args)
+    {
+        if (!IsMusicDetailsActive || TrackShareActions.IsCopyPending) return;
+
+        var track = MusicPublicId;
+        TrackShareActions.SetCopyPending(true);
+        try
+        {
+            await Task.Yield();
+            if (MusicPublicId == track) TryCopyActiveTrack();
+        }
+        finally
+        {
+            TrackShareActions.SetCopyPending(false);
+        }
+    }
 
     private bool TryCopyActiveTrack()
     {

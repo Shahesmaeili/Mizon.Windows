@@ -87,13 +87,6 @@ namespace Mizon.Windows.Features.Music.Details
             await RunTrackToolbarActionAsync(ShortcutIcon, ShortcutProgress,
                 () => ViewModel.DesktopShortcutAsync(null, CancellationToken.None));
 
-        private async void TrackToolbarCopy_Click(object sender, RoutedEventArgs args) =>
-            await RunTrackToolbarActionAsync(ToolbarCopyIcon, ToolbarCopyProgress, () =>
-            {
-                TryCopyActiveTrack();
-                return Task.CompletedTask;
-            });
-
         private async void PictureInPicture_Click(object sender, RoutedEventArgs args) =>
             await RunTrackToolbarActionAsync(FloatingIcon, FloatingProgress, async () =>
             {
@@ -108,16 +101,14 @@ namespace Mizon.Windows.Features.Music.Details
 
         private async Task RunTrackToolbarActionAsync(FrameworkElement icon, ProgressRing progress, Func<Task> action)
         {
-            if (!IsMusicDetailsActive || progress.IsActive) return;
+            if (progress.IsActive) return;
 
-            var track = MusicPublicId;
             icon.Visibility = Visibility.Collapsed;
             progress.Visibility = Visibility.Visible;
             progress.IsActive = true;
             try
             {
-                await Task.Yield();
-                if (IsMusicDetailsActive && MusicPublicId == track) await action();
+                await action();
             }
             finally
             {
