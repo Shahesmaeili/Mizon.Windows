@@ -225,6 +225,7 @@ namespace Mizon.Windows.Features.Music.Details
 
         protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs args)
         {
+            _reactionEffectRequest?.Cancel();
             TrackInsights.Detach();
             CloseTrackStorySurfaces();
             CancelCommentNavigation();
@@ -580,6 +581,7 @@ namespace Mizon.Windows.Features.Music.Details
 
         private void MusicPage_Unloaded(object sender, RoutedEventArgs e)
         {
+            _reactionEffectRequest?.Cancel();
             _trackShareRequest?.Cancel();
             if (IsLoaded || !_pageActive) return;
             _pageActive = false;

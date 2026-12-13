@@ -46,6 +46,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         ViewsCount = ViewModel.ViewsCount,
         OnlineViewersCount = ViewModel.LiveViewsCount,
         LiveListenerCount = ViewModel.MusicListeners.Count,
+        Reactions = ViewModel.Reactions.Take(32).Select(row => new McpTrackReaction(row.MusicReactionTypePublicId,
+            row.Emoji, row.Count, row.ReactedByMe, row.IsSaving)).ToArray(),
         CanShareTrack = ViewModel.GetTrackLink() is not null,
         MusicVideoAvailable = ViewModel.HasMusicVideo,
         TrackDownloaded = ViewModel.GetCompletedMusicDownloadPath() is not null,
@@ -128,6 +130,10 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
     bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);
+    Task<bool> IMcpMusicDetailsPage.ToggleReactionAsync(Guid id, CancellationToken token) =>
+        IsMusicDetailsActive && ViewModel.Reactions.FirstOrDefault(row => row.MusicReactionTypePublicId == id) is { } reaction
+            ? ViewModel.ToggleTrackReactionAsync(reaction, token) : Task.FromResult(false);
+
     bool IMcpMusicDetailsPage.ApplyShareAction(string action) => action == "copy_link" ? TryCopyActiveTrack() : TryShareTrack();
     bool IMcpMusicDetailsPage.SetInsightPanel(string panel) =>
         IsMusicDetailsActive && (panel == "open_music_video" ? OpenMusicVideo() : TrackInsights.ShowPanel(panel));

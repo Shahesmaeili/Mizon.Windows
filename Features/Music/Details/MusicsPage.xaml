@@ -783,22 +783,19 @@
                                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
                                                   AutomationProperties.Name="{x:Bind Text('Reactions', Localization.Revision), Mode=OneWay}">
                                         <ItemsRepeater VerticalAlignment="Top" HorizontalAlignment="Right" ItemsSource="{Binding Reactions, Mode=OneWay}">
-                                            <ItemsRepeater.Resources>
-                                                <converters:BoolToBrushConverter x:Key="ReactionBorderConverter" NullBrush="Transparent" FalseBrush="Transparent" TrueBrush="#0078D4"/>
-                                            </ItemsRepeater.Resources>
                                             <ItemsRepeater.Layout>
                                                 <StackLayout Orientation="Horizontal" Spacing="4"/>
                                             </ItemsRepeater.Layout>
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate>
-                                                    <ToggleButton input:CursorExtensions.Cursor="Hand" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" Padding="6,4,6,4" CornerRadius="8" IsChecked="{Binding ReactedByMe, Mode=OneWay}" AutomationProperties.Name="{Binding Emoji}" AutomationProperties.ItemStatus="{Binding Count}" Command="{Binding DataContext.ReactionCommand, ElementName=MainGrid}" CommandParameter="{Binding MusicReactionTypePublicId}" BorderThickness="0">
+                                                    <ToggleButton input:CursorExtensions.Cursor="Hand" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" Padding="6,4,6,4" CornerRadius="8" IsChecked="{Binding ReactedByMe, Mode=OneWay}" AutomationProperties.Name="{Binding Emoji}" AutomationProperties.ItemStatus="{Binding Count}" Click="TrackReaction_Click" BorderThickness="0">
                                                         <StackPanel Orientation="Horizontal">
                                                             <StackPanel.ChildrenTransitions>
                                                                 <TransitionCollection>
                                                                     <RepositionThemeTransition IsStaggeringEnabled="False"/>
                                                                 </TransitionCollection>
                                                             </StackPanel.ChildrenTransitions>
-                                                            <TextBlock FontSize="16" Text="{Binding Emoji}"/>
+                                                            <trackControls:ReactionEmoji Width="18" Height="18" Emoji="{Binding Emoji}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                                             <TextBlock FontSize="14" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="4,0,0,0" Visibility="{Binding Count, Converter={StaticResource IntToVisibilityConverter}}" Text="{Binding Count}"/>
                                                         </StackPanel>
                                                     </ToggleButton>

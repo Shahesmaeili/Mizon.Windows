@@ -156,6 +156,7 @@ internal static partial class Program
         var latestPlaylist = open with { MusicDetails = new() { InsightPanel = "open_latest_playlist" } };
         var copyLink = open with { MusicDetails = new() { ShareAction = "copy_link" } };
         var shareTrack = open with { MusicDetails = new() { ShareAction = "open_windows_share" } };
+        var reaction = open with { MusicDetails = new() { ReactionTypePublicId = SyntheticMusicDetails.ReactionId } };
         var musicVideo = open with { MusicDetails = new() { InsightPanel = "open_music_video" } };
         var period = open with { MusicDetails = new() { InsightPeriod = "yearly" } };
         var story = open with { MusicDetails = new() { TrackStory = SyntheticMusicDetails.StoryId.ToString("D") } };
@@ -170,6 +171,7 @@ internal static partial class Program
             var id = peer.Hello.Connection!.Id;
             Assert(!(await peer.Call(copyLink)).Success && !(await peer.Call(shareTrack)).Success,
                 "Unapproved peers cannot access the clipboard or open Windows Share");
+            Assert(!(await peer.Call(reaction)).Success, "Unapproved peers cannot change the active track's reactions");
             Assert((await peer.Call("get_music_details")).Code == "approval_required", "Track details need in-app consent");
             await host.Approve(id, true, true, true, musicRead: true, musicControl: true, personRead: true);
             Assert((await peer.Call("get_music_details")) is { Success: false, MusicDetails: null } && !(await peer.Call(open)).Success,
@@ -393,11 +395,15 @@ internal static partial class Program
             Assert((await peer.Call(copyLink)).Success && host.MusicDetailsPage.LastShareAction == "copy_link" &&
                 (await peer.Call(shareTrack)).Success && host.MusicDetailsPage.LastShareAction == "open_windows_share",
                 "Authorized clipboard and Windows Share requests dispatch their distinct track actions");
+            Assert((await peer.Call(reaction)).Success && host.MusicDetailsPage.ReactionSelected,
+                "Authorized reactions use the active track action");
             host.MusicDetailsPage.DestinationsAvailable = false;
             Assert((await peer.Call(latestPlaylist)).Code == "insights_unavailable" && (await peer.Call(musicVideo)).Code == "insights_unavailable",
                 "Unavailable destinations cannot be opened");
             Assert((await peer.Call(copyLink)).Code == "track_share_unavailable",
                 "Inactive track link never reaches the clipboard action");
+            Assert((await peer.Call(reaction)).Code == "reaction_unavailable" && host.MusicDetailsPage.ReactionSelected,
+                "Unavailable reactions leave the current selection intact");
             host.MusicDetailsPage.DestinationsAvailable = true;
             Assert((await peer.Call(period with { MusicDetails = new() { InsightPeriod = "all" } })).Code == "invalid_arguments" &&
                 (await peer.Call(period with { MusicDetails = new() { InsightPeriod = "monthly", InsightPanel = "closed" } })).Code == "invalid_arguments",
@@ -977,6 +983,17 @@ internal static partial class Program
         internal Guid? OpenedLatestPlaylist { get; private set; }
         internal bool OpenedMusicVideo { get; private set; }
         internal bool DestinationsAvailable { get; set; } = true;
+
+        internal static readonly Guid ReactionId = new("dddb93a5-815d-4c36-aeb0-39f26050eaaa");
+        internal bool ReactionSelected { get; private set; }
+
+        public Task<bool> ToggleReactionAsync(Guid id, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!DestinationsAvailable || id != ReactionId) return Task.FromResult(false);
+            ReactionSelected = !ReactionSelected;
+            return Task.FromResult(true);
+        }
 
         internal string? LastShareAction { get; private set; }
 

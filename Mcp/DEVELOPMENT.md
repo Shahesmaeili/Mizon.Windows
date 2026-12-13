@@ -274,3 +274,8 @@ Track details exposes `CanShareTrack` and uses `shareAction: "copy_link"` or
 `"open_windows_share"` under the track details control grant. Both use the
 same active-track checks and actions as the buttons. Opening Windows Share
 presents the OS surface for the user to select a recipient.
+
+Track details exposes a bounded reaction list with each type ID, emoji, count,
+selection, and pending state. The track details control grant accepts
+`reactionTypePublicId` for one reaction from the active page and reuses the same
+cancellable transfer and rollback as the native reaction button.

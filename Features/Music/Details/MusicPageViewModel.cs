@@ -56,7 +56,6 @@ public partial class MusicPageViewModel : MainViewModel
     public RelayCommand PlayCommand { get; }
     public RelayCommand CopyLinkCommand { get; }
     public RelayCommand DesktopShortcutCommand { get; }
-    public RelayCommand ReactionCommand { get; }
 
 
 
@@ -365,7 +364,6 @@ public partial class MusicPageViewModel : MainViewModel
         PlayCommand = new RelayCommand(PlayAsync);
         CopyLinkCommand = new RelayCommand(CopyLinkAsync);
         DesktopShortcutCommand = new RelayCommand(DesktopShortcutAsync, (_, _) => !_isCreatingDesktopShortcut);
-        ReactionCommand = new RelayCommand(ReactionAsync);
 
         _audioPlayerService.PositionUpdated += AudioPlayerService_PositionUpdated;
         _audioPlayerService.StateUpdated += AudioPlayerService_StateUpdated;
@@ -1371,27 +1369,44 @@ public partial class MusicPageViewModel : MainViewModel
         });
     }
 
-    private async Task ReactionAsync(object? parameter, CancellationToken cancellationToken)
+    internal async Task<bool> ToggleTrackReactionAsync(MusicReactionItemViewModel reaction, CancellationToken cancellationToken = default)
     {
-        if (Guid.TryParse(parameter?.ToString(), out Guid musicReactionTypePublicId))
+        if (_musicPublicId == Guid.Empty || reaction.IsSaving || !Reactions.Contains(reaction)) return false;
+
+        var track = _musicPublicId;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(
+            _musicLoadCancellationTokenSource?.Token ?? CancellationToken.None, cancellationToken);
+        var token = request.Token;
+        var previous = reaction.ReactedByMe;
+        var previousCount = reaction.Count;
+        reaction.IsSaving = true;
+        reaction.ReactedByMe = !previous;
+        reaction.Count = Math.Max(0, previousCount + (previous ? -1 : 1));
+        var committed = false;
+        try
         {
-            var musicReactionItemViewModel = Reactions.Where(r => r.MusicReactionTypePublicId == musicReactionTypePublicId).FirstOrDefault();
-
-            if (musicReactionItemViewModel is null)
-                return;
-
-            musicReactionItemViewModel.ReactedByMe = !musicReactionItemViewModel.ReactedByMe;
-
-            if (musicReactionItemViewModel.ReactedByMe)
-                musicReactionItemViewModel.Count++;
-            else musicReactionItemViewModel.Count--;
-
-            var baseApiResponse = await MizonApi.SendRequestAsync(new MusicReactionOperation(new()
+            var response = await MizonApi.SendRequestAsync(new MusicReactionOperation(new()
             {
-                MusicPublicId = _musicPublicId,
-                MusicReactionTypePublicId = musicReactionTypePublicId,
-                Reacted = musicReactionItemViewModel.ReactedByMe,
-            }), cancellationToken);
+                MusicPublicId = track,
+                MusicReactionTypePublicId = reaction.MusicReactionTypePublicId,
+                Reacted = !previous,
+            }), token);
+            return committed = response.IsSuccess && !token.IsCancellationRequested;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        catch (Exception error)
+        {
+            AppLog.Error("Track reaction could not be saved.", error);
+            return false;
+        }
+        finally
+        {
+            if (!committed)
+            {
+                reaction.ReactedByMe = previous;
+                reaction.Count = previousCount;
+            }
+            reaction.IsSaving = false;
         }
     }
 
@@ -2263,19 +2278,13 @@ public partial class MusicPageViewModel : MainViewModel
 
     private async Task GetMusicReactionsAsync(Guid musicPublicId, CancellationToken cancellationToken)
     {
-        var reactionTypesResponse = await MizonApi.SendRequestAsync(new MusicReactionTypesOperation(new()), cancellationToken);
-
-        if (!reactionTypesResponse.IsSuccess)
-            return;
-
-        var reactionsResponse = await MizonApi.SendRequestAsync(new MusicReactionsOperation(new()
-        {
-            MusicPublicId = musicPublicId,
-        }), cancellationToken);
-
-        // The view model instance is retained while navigating between songs.
-        // Ignore any response that belongs to an earlier navigation.
-        if (!reactionsResponse.IsSuccess || _musicPublicId != musicPublicId)
+        var typesTask = MizonApi.SendRequestAsync(new MusicReactionTypesOperation(new()), cancellationToken).AsTask();
+        var reactionsTask = MizonApi.SendRequestAsync(new MusicReactionsOperation(new() { MusicPublicId = musicPublicId }), cancellationToken).AsTask();
+        await Task.WhenAll(typesTask, reactionsTask);
+        var reactionTypesResponse = await typesTask;
+        var reactionsResponse = await reactionsTask;
+        if (cancellationToken.IsCancellationRequested || !reactionTypesResponse.IsSuccess ||
+            !reactionsResponse.IsSuccess || _musicPublicId != musicPublicId)
             return;
 
         var reactions = reactionTypesResponse.Content!.MusicReactionTypes
