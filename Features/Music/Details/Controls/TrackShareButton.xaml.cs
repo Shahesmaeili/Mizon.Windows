@@ -15,6 +15,13 @@ public sealed partial class TrackShareButton : UserControl
 
     private string Text(string key, int revision) => Localization.GetString($"MusicDetails/{key}", revision);
 
+    internal void SetSharePending(bool pending)
+    {
+        ShareIcon.Visibility = pending ? Visibility.Collapsed : Visibility.Visible;
+        ShareProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+        ShareProgress.IsActive = pending;
+    }
+
     private void Share_Click(object sender, RoutedEventArgs args) => ShareRequested?.Invoke(this, args);
     private void Copy_Click(object sender, RoutedEventArgs args) => CopyRequested?.Invoke(this, args);
 }
