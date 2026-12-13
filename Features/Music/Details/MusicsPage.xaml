@@ -338,13 +338,6 @@
                                                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                             </Grid>
                                         </Button>
-                                        <Button Click="TrackToolbarCopy_Click" Padding="10" input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}">
-                                            <Grid Width="16" Height="16">
-                                                <icon:SymbolIcon x:Name="ToolbarCopyIcon" Opacity="0.5" FontSize="16" Symbol="Copy" AutomationProperties.AccessibilityView="Raw"/>
-                                                <ProgressRing x:Name="ToolbarCopyProgress" Width="18" Height="18" Visibility="Collapsed"
-                                                              IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-                                            </Grid>
-                                        </Button>
                                     </WrapPanel>
                                 </discovery:MusicHeadingPanel>
                                 <!--<ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" HorizontalScrollMode="Enabled">

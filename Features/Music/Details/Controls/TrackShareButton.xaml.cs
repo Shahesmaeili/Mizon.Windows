@@ -22,6 +22,15 @@ public sealed partial class TrackShareButton : UserControl
         ShareProgress.IsActive = pending;
     }
 
+    internal bool IsCopyPending => CopyProgress.IsActive;
+
+    internal void SetCopyPending(bool pending)
+    {
+        CopyIcon.Visibility = pending ? Visibility.Collapsed : Visibility.Visible;
+        CopyProgress.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+        CopyProgress.IsActive = pending;
+    }
+
     private void Share_Click(object sender, RoutedEventArgs args) => ShareRequested?.Invoke(this, args);
     private void Copy_Click(object sender, RoutedEventArgs args) => CopyRequested?.Invoke(this, args);
 }
