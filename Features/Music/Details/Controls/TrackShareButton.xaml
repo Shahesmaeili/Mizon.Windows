@@ -14,7 +14,7 @@
                 ToolTipService.ToolTip="{x:Bind Text('ShareTrack', Localization.Revision), Mode=OneWay}" Click="Share_Click">
             <Grid>
                 <FontIcon x:Name="ShareIcon" Glyph="&#xE72D;" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
-                <ProgressRing x:Name="ShareProgress" Width="18" Height="18" Visibility="Collapsed"
+                <ProgressRing x:Name="ShareProgress" IsActive="False" Width="18" Height="18" Visibility="Collapsed"
                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
             </Grid>
         </Button>
@@ -24,7 +24,7 @@
                 ToolTipService.ToolTip="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}" Click="Copy_Click">
             <Grid>
                 <FontIcon x:Name="CopyIcon" Glyph="&#xE8C8;" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
-                <ProgressRing x:Name="CopyProgress" Width="18" Height="18" Visibility="Collapsed"
+                <ProgressRing x:Name="CopyProgress" IsActive="False" Width="18" Height="18" Visibility="Collapsed"
                               IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
             </Grid>
         </Button>
