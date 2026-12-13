@@ -16,7 +16,7 @@ public sealed partial class MusicsPage
 
     private void RefreshTrackDownloadButton()
     {
-        var downloading = ViewModel.IsMusicDownloading || (_usingTrackDownloadButton && !ViewModel.HasDownloadedMusic);
+        var downloading = ViewModel.IsMusicDownloading || _usingTrackDownloadButton;
         var label = Text(downloading ? "DownloadInProgress" : ViewModel.HasDownloadedMusic ? "OpenDownloadFolder" : "Download");
         TrackDownloadIcon.Symbol = ViewModel.HasDownloadedMusic ? Symbol.FolderOpen : Symbol.ArrowDownload;
         TrackDownloadIcon.Visibility = downloading ? Visibility.Collapsed : Visibility.Visible;

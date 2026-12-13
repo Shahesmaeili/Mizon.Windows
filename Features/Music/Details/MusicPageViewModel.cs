@@ -1176,7 +1176,7 @@ public partial class MusicPageViewModel : MainViewModel
         return Task.CompletedTask;
     }
 
-    private async Task DesktopShortcutAsync(object? parameter, CancellationToken cancellationToken)
+    internal async Task DesktopShortcutAsync(object? parameter, CancellationToken cancellationToken)
     {
         if (_musicPublicId == Guid.Empty || _isCreatingDesktopShortcut)
             return;

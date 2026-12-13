@@ -320,18 +320,30 @@
                                             <Grid Width="16" Height="16">
                                                 <icon:SymbolIcon x:Name="TrackDownloadIcon" Opacity="0.8" FontSize="16" Symbol="ArrowDownload"
                                                                  AutomationProperties.AccessibilityView="Raw"/>
-                                                <ProgressRing x:Name="TrackDownloadProgressRing" Width="16" Height="16" IsActive="False"
+                                                <ProgressRing x:Name="TrackDownloadProgressRing" Width="18" Height="18" IsHitTestVisible="False" IsActive="False"
                                                               Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw"/>
                                             </Grid>
                                         </Button>
-                                        <Button Padding="10" Command="{Binding DesktopShortcutCommand}" input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('Shortcut', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('Shortcut', Localization.Revision), Mode=OneWay}">
-                                            <icon:SymbolIcon Opacity="0.5" FontSize="16" Symbol="Desktop"/>
+                                        <Button Padding="10" Click="DesktopShortcut_Click" input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('Shortcut', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('Shortcut', Localization.Revision), Mode=OneWay}">
+                                            <Grid Width="16" Height="16">
+                                                <icon:SymbolIcon x:Name="ShortcutIcon" Opacity="0.5" FontSize="16" Symbol="Desktop" AutomationProperties.AccessibilityView="Raw"/>
+                                                <ProgressRing x:Name="ShortcutProgress" Width="18" Height="18" Visibility="Collapsed"
+                                                              IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                            </Grid>
                                         </Button>
                                         <Button Padding="10" Click="PictureInPicture_Click" input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('FloatingPlayer', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('FloatingPlayer', Localization.Revision), Mode=OneWay}">
-                                            <icon:SymbolIcon Opacity="0.5" FontSize="16" Symbol="PictureInPicture"/>
+                                            <Grid Width="16" Height="16">
+                                                <icon:SymbolIcon x:Name="FloatingIcon" Opacity="0.5" FontSize="16" Symbol="PictureInPicture" AutomationProperties.AccessibilityView="Raw"/>
+                                                <ProgressRing x:Name="FloatingProgress" Width="18" Height="18" Visibility="Collapsed"
+                                                              IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                            </Grid>
                                         </Button>
-                                        <Button Command="{Binding CopyLinkCommand}" Padding="10" input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}">
-                                            <icon:SymbolIcon Opacity="0.5" FontSize="16" Symbol="Copy"/>
+                                        <Button Click="TrackToolbarCopy_Click" Padding="10" input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}">
+                                            <Grid Width="16" Height="16">
+                                                <icon:SymbolIcon x:Name="ToolbarCopyIcon" Opacity="0.5" FontSize="16" Symbol="Copy" AutomationProperties.AccessibilityView="Raw"/>
+                                                <ProgressRing x:Name="ToolbarCopyProgress" Width="18" Height="18" Visibility="Collapsed"
+                                                              IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                                            </Grid>
                                         </Button>
                                     </WrapPanel>
                                 </discovery:MusicHeadingPanel>
