@@ -130,6 +130,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
     bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);
+    bool IMcpMusicDetailsPage.OpenRecentPlaylist(Guid id) =>
+        IsMusicDetailsActive && TrackInsights.OpenRecentPlaylist(id);
+
     Task<bool> IMcpMusicDetailsPage.ToggleReactionAsync(Guid id, CancellationToken token) =>
         IsMusicDetailsActive && ViewModel.Reactions.FirstOrDefault(row => row.MusicReactionTypePublicId == id) is { } reaction
             ? ViewModel.ToggleTrackReactionAsync(reaction, token) : Task.FromResult(false);
@@ -179,6 +182,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
             CommentsStatus = new(comments.IsLoading, comments.HasFailed),
             PlaylistStatus = new(playlists.IsLoading, playlists.HasFailed),
             PlaylistCount = playlists.Result?.Total,
+            RecentPlaylists = TrackInsights.RecentInsightPlaylists.Select(row => new McpMusicPlaylistInsight(row.PublicId, row.Title, row.AddedAt)).ToArray(),
             LatestPlaylist = playlists.Result?.Latest is { } latest ? new(latest.PublicId, latest.Title, latest.AddedAt) : null,
             PulseStatus = new(pulse.IsLoading, pulse.HasFailed),
             Replies = comments.Result?.Replies,

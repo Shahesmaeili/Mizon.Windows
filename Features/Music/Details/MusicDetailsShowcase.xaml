@@ -230,11 +230,50 @@
                                 Style="{StaticResource DiscoverySkeletonBlockStyle}" CornerRadius="4"
                                 IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                     </Grid>
-                    <Button x:Name="LatestPlaylistButton" Click="LatestPlaylist_Click" Padding="8,2"
-                            MinHeight="40" MaxWidth="220" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                            Visibility="Collapsed" UseSystemFocusVisuals="True" input:CursorExtensions.Cursor="Hand">
-                        <TextBlock x:Name="LatestPlaylistTitle" MaxLines="1" TextTrimming="CharacterEllipsis" FontSize="11"/>
-                    </Button>
+                    <Grid x:Name="PlaylistOrbit" ColumnDefinitions="*,Auto" ColumnSpacing="3" Margin="0,4,0,2"
+                          Visibility="Collapsed" XYFocusKeyboardNavigation="Enabled">
+                        <Grid MinWidth="0">
+                            <Border x:Name="PlaylistFarCard" Margin="12,0,12,0" Height="29" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.5"
+                                    CornerRadius="7" Background="#436FC0" Opacity="0.5" IsHitTestVisible="False"
+                                    AutomationProperties.AccessibilityView="Raw">
+                                <Border.RenderTransform><CompositeTransform Rotation="-4" TranslateY="-6"/></Border.RenderTransform>
+                            </Border>
+                            <Border x:Name="PlaylistNearCard" Margin="7,0,7,0" Height="32" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.5"
+                                    CornerRadius="8" Background="#6879CC" Opacity="0.75" IsHitTestVisible="False"
+                                    AutomationProperties.AccessibilityView="Raw">
+                                <Border.RenderTransform><CompositeTransform Rotation="3" TranslateY="-3"/></Border.RenderTransform>
+                            </Border>
+                            <Button x:Name="LatestPlaylistButton" Click="OrbitPlaylist_Click"
+                                    Height="38" Padding="8,4" CornerRadius="8" BorderThickness="1" BorderBrush="#448FC4FF"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Top"
+                                    UseSystemFocusVisuals="True" input:CursorExtensions.Cursor="Hand" RenderTransformOrigin="0.5,0.5">
+                                <Button.RenderTransform><CompositeTransform x:Name="PlaylistCardMotion"/></Button.RenderTransform>
+                                <Button.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#3E3993" Offset="0"/>
+                                        <GradientStop Color="#184966" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Button.Background>
+                                <Grid x:Name="PlaylistCardFace" ColumnDefinitions="Auto,*" ColumnSpacing="5">
+                                    <FontIcon Glyph="&#xE90B;" FontSize="13" Foreground="#CCDAEEFF" AutomationProperties.AccessibilityView="Raw"/>
+                                    <TextBlock x:Name="LatestPlaylistTitle" Grid.Column="1" MaxLines="1" FontSize="11"
+                                               Foreground="#FFF1F6FF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                            </Button>
+                        </Grid>
+                        <StackPanel x:Name="PlaylistOrbitPaging" Grid.Column="1" Spacing="1">
+                            <Button Click="PreviousOrbitPlaylist_Click" Padding="0" Width="28" Height="20" CornerRadius="6"
+                                    UseSystemFocusVisuals="True" input:CursorExtensions.Cursor="Hand"
+                                    AutomationProperties.Name="{x:Bind Text('PlaylistCardPrevious', Localization.Revision), Mode=OneWay}">
+                                <FontIcon Glyph="&#xE70E;" FontSize="9" AutomationProperties.AccessibilityView="Raw"/>
+                            </Button>
+                            <Button Click="NextOrbitPlaylist_Click" Padding="0" Width="28" Height="20" CornerRadius="6"
+                                    UseSystemFocusVisuals="True" input:CursorExtensions.Cursor="Hand"
+                                    AutomationProperties.Name="{x:Bind Text('PlaylistCardNext', Localization.Revision), Mode=OneWay}">
+                                <FontIcon Glyph="&#xE70D;" FontSize="9" AutomationProperties.AccessibilityView="Raw"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
                 <Button Grid.Column="2" HorizontalAlignment="Right" CornerRadius="0,8,8,0" VerticalAlignment="Stretch"
                         x:Name="PlaylistMore" Tag="playlists" Click="More_Click" UseSystemFocusVisuals="True"

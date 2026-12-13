@@ -250,4 +250,7 @@
   <data name="ShareTrack" xml:space="preserve"><value>Share track</value></data>
   <data name="ShareTrackFailed" xml:space="preserve"><value>The track link could not be shared.</value></data>
   <data name="ContinueOnAnotherDevice" xml:space="preserve"><value>Continue on another device</value></data>
+  <data name="PlaylistCardPrevious" xml:space="preserve"><value>Previous playlist</value></data>
+  <data name="PlaylistCardNext" xml:space="preserve"><value>Next playlist</value></data>
+  <data name="PlaylistCardPosition" xml:space="preserve"><value>{0} · playlist {1} of {2}</value></data>
 </root>
