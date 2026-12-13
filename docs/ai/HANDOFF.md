@@ -1,5 +1,17 @@
 # Windows handoff
 
+## Track music video button — 2026-12-13
+
+Track details uses the active video and optional cover from the existing Music
+contract. The cover button opens the music-video page in placeholder mode.
+Existing demo and music-video activation routes retain their playback behavior.
+
+## Track playlist insights — 2026-12-13
+
+The fourth track details card shows the count of other people's playlists the
+viewer may open, plus a native button for the latest addition. Track Details
+MCP permissions cover reading this widget and opening its current playlist.
+
 ## VPN globe and glass controls — 2026-12-12
 
 The VPN page turns off the globe grid, scanlines and glitch bands. The

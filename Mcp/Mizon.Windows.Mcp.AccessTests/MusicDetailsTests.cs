@@ -153,6 +153,8 @@ internal static partial class Program
         var adaptive = noise with { MusicDetails = new() { ListeningMode = "adaptive" } };
         var contributor = open with { MusicDetails = new() { ContributorPublicId = SyntheticMusicDetails.ContributorId } };
         var insights = open with { MusicDetails = new() { InsightPanel = "views" } };
+        var latestPlaylist = open with { MusicDetails = new() { InsightPanel = "open_latest_playlist" } };
+        var musicVideo = open with { MusicDetails = new() { InsightPanel = "open_music_video" } };
         var period = open with { MusicDetails = new() { InsightPeriod = "yearly" } };
         var story = open with { MusicDetails = new() { TrackStory = SyntheticMusicDetails.StoryId.ToString("D") } };
         var retryStories = story with { MusicDetails = new() { TrackStory = "retry" } };
@@ -263,6 +265,11 @@ internal static partial class Program
                          CommentsStatus: { Loading: false, Failed: false }, PulseStatus: { Loading: false, Failed: false } } &&
                 !(await peer.Call(insights)).Success && !(await peer.Call(period)).Success,
                 "Track read sees chart results without panel or period control");
+            Assert((await peer.Call("get_music_details")).MusicDetails?.Insights is
+                { PlaylistCount: 2, LatestPlaylist.PublicId: var playlistId } &&
+                playlistId == SyntheticMusicDetails.LatestPlaylistId &&
+                !(await peer.Call(latestPlaylist)).Success && !(await peer.Call(musicVideo)).Success,
+                "Track read exposes the current playlist without granting playlist or video navigation");
             Assert((await peer.Call("get_music_details")).MusicDetails?.TrackStories is
                 { StoryPublicIds: [var storyId], OpenStoryPublicId: null, Loading: false, Failed: true } &&
                 storyId == SyntheticMusicDetails.StoryId && !(await peer.Call(story)).Success && !(await peer.Call(retryStories)).Success,
@@ -368,6 +375,14 @@ internal static partial class Program
                 (await peer.Call(period)) is { Success: true, MusicDetails: null } &&
                 host.MusicDetailsPage.ReadState().Insights is { OpenPanel: "views", Period: "yearly" },
                 "Track control opens chart details and selects a period without readback");
+            Assert((await peer.Call(latestPlaylist)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.OpenedLatestPlaylist == SyntheticMusicDetails.LatestPlaylistId &&
+                (await peer.Call(musicVideo)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.OpenedMusicVideo,
+                "Track control opens the loaded playlist and music video without leaking readback");
+            host.MusicDetailsPage.DestinationsAvailable = false;
+            Assert((await peer.Call(latestPlaylist)).Code == "insights_unavailable" && (await peer.Call(musicVideo)).Code == "insights_unavailable",
+                "Unavailable destinations cannot be opened");
+            host.MusicDetailsPage.DestinationsAvailable = true;
             Assert((await peer.Call(period with { MusicDetails = new() { InsightPeriod = "all" } })).Code == "invalid_arguments" &&
                 (await peer.Call(period with { MusicDetails = new() { InsightPeriod = "monthly", InsightPanel = "closed" } })).Code == "invalid_arguments",
                 "Only one supported insight change is accepted");
@@ -886,7 +901,9 @@ internal static partial class Program
             Insights = new(_period, _insightPanel, false, false, 3, 8, 2, [new(DateTimeOffset.UnixEpoch, 3)])
             {
                 CommentsStatus = new(false, false), PulseStatus = new(false, false),
-                Replies = 1, Listeners = 5, PulseSampleCount = 0
+                Replies = 1, Listeners = 5, PulseSampleCount = 0,
+                PlaylistCount = DestinationsAvailable ? 2 : 0,
+                LatestPlaylist = DestinationsAvailable ? new(LatestPlaylistId, "Latest fixture", DateTimeOffset.UnixEpoch) : null
             },
             MixerAvailable = true, MixerEnabled = true, MixerActive = true, MixerBalance = 100, WaveformCommentCount = 1,
             WaveformCommentPublicIds = [CommentId], WaveformCommentPreviewPublicId = Preview,
@@ -938,8 +955,20 @@ internal static partial class Program
         }
 
         public void SetRepeatEnabled(bool enabled) => RepeatEnabled = enabled;
+        internal static readonly Guid LatestPlaylistId = Guid.NewGuid();
+        internal Guid? OpenedLatestPlaylist { get; private set; }
+        internal bool OpenedMusicVideo { get; private set; }
+        internal bool DestinationsAvailable { get; set; } = true;
+
         public bool SetInsightPanel(string panel)
         {
+            if (panel is "open_latest_playlist" or "open_music_video")
+            {
+                if (!DestinationsAvailable) return false;
+                if (panel == "open_latest_playlist") OpenedLatestPlaylist = LatestPlaylistId;
+                else OpenedMusicVideo = true;
+                return true;
+            }
             _insightPanel = panel == "closed" ? null : panel;
             return true;
         }

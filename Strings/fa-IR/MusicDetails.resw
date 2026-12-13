@@ -243,4 +243,7 @@
   <data name="RoleDirector" xml:space="preserve"><value>کارگردان</value></data>
   <data name="RoleArtwork" xml:space="preserve"><value>طراحی کاور</value></data>
   <data name="RolePublisher" xml:space="preserve"><value>ناشر</value></data>
+  <data name="PlaylistInsightTitle" xml:space="preserve"><value>آهنگ در پلی‌لیست‌ها</value></data>
+  <data name="PlaylistInsightCount" xml:space="preserve"><value>{0:N0} پلی‌لیست</value></data>
+  <data name="PlaylistInsightLatest" xml:space="preserve"><value>آخرین اضافه‌شده · {0}</value></data>
 </root>

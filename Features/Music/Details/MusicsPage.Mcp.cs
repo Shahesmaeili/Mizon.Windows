@@ -126,7 +126,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
     bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);
-    bool IMcpMusicDetailsPage.SetInsightPanel(string panel) => IsMusicDetailsActive && TrackInsights.ShowPanel(panel);
+    bool IMcpMusicDetailsPage.SetInsightPanel(string panel) =>
+        IsMusicDetailsActive && (panel == "open_music_video" ? OpenMusicVideo() : TrackInsights.ShowPanel(panel));
     bool IMcpMusicDetailsPage.SetInsightPeriod(string period) => IsMusicDetailsActive && TrackInsights.SetPeriod(period);
 
     Task<bool> IMcpMusicDetailsPage.ApplyTrackStoryAsync(string action, CancellationToken token)
@@ -160,18 +161,19 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
     {
         var views = TrackInsights.Views;
         var comments = TrackInsights.Comments;
-        var listening = TrackInsights.Listening;
+        var playlists = TrackInsights.Playlists;
         var pulse = TrackInsights.Pulse;
         return new(TrackInsights.Period, TrackInsights.OpenPanel, views.IsLoading, views.HasFailed,
-            views.Result?.Total, listening.Result?.Plays, comments.Result?.Total,
+            views.Result?.Total, null, comments.Result?.Total,
             views.Result?.Buckets.Select(bucket => new McpMusicViewBucket(bucket.StartUtc, bucket.Views)).ToArray() ?? [])
         {
             CommentsStatus = new(comments.IsLoading, comments.HasFailed),
-            ListeningStatus = new(listening.IsLoading, listening.HasFailed),
+            PlaylistStatus = new(playlists.IsLoading, playlists.HasFailed),
+            PlaylistCount = playlists.Result?.Total,
+            LatestPlaylist = playlists.Result?.Latest is { } latest ? new(latest.PublicId, latest.Title, latest.AddedAt) : null,
             PulseStatus = new(pulse.IsLoading, pulse.HasFailed),
             Replies = comments.Result?.Replies,
             TimedComments = comments.Result?.Timed,
-            Listeners = listening.Result?.Listeners,
             PulseSampleCount = pulse.Result?.SampleCount
         };
     }

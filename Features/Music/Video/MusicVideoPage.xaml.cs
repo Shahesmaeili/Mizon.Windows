@@ -36,6 +36,7 @@ public sealed partial class MusicVideoPage : Page
     private string? _messageKey;
 
     internal Guid MusicPublicId { get; private set; }
+    internal Guid MusicVideoPublicId { get; private set; }
     public LocalizationService Localization => LocalizationService.Current;
 
     public MusicVideoPage()
@@ -68,6 +69,16 @@ public sealed partial class MusicVideoPage : Page
         _loadCancellation = request;
         var navigation = args.Parameter is Dictionary<string, object> payload &&
             payload.TryGetValue(PageConstants.MUSIC_VIDEO, out var suppliedVideo) ? suppliedVideo : null;
+        MusicVideoPublicId = (navigation as MusicVideoNavigationData)?.Video.PublicId ?? Guid.Empty;
+        var placeholder = MusicPublicId != Guid.Empty && navigation is MusicVideoNavigationData { Placeholder: true };
+        VideoDetails.Visibility = placeholder ? Visibility.Collapsed : Visibility.Visible;
+        if (placeholder)
+        {
+            VideoLoading.IsActive = false;
+            _load = Task.FromResult(true);
+            return;
+        }
+
         _load = navigation is MusicVideoDemoNavigationData demo
             ? LoadDemoAsync(demo.Id, request.Token)
             : LoadAsync(MusicPublicId, navigation as MusicVideoNavigationData, request.Token);
@@ -103,6 +114,7 @@ public sealed partial class MusicVideoPage : Page
                 _persianTitle = details.PersianTitle;
             }
 
+            MusicVideoPublicId = video.PublicId;
             UpdateLanguage();
             var result = await _api.SendRequestAsync(new MediaOperation(new() { MediaPublicId = video.MediaPublicId }), token);
             token.ThrowIfCancellationRequested();
@@ -252,5 +264,5 @@ public sealed partial class MusicVideoPage : Page
     }
 }
 
-internal sealed record MusicVideoNavigationData(MusicVideoResponse Video, string Title, string? PersianTitle);
+internal sealed record MusicVideoNavigationData(MusicVideoResponse Video, string Title, string? PersianTitle, bool Placeholder = false);
 internal sealed record MusicVideoDemoNavigationData(string Id);

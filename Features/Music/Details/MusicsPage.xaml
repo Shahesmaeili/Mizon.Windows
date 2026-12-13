@@ -769,22 +769,6 @@
                                                 </Popup>
                                             </trackControls:AudioOutputMenuButton.Tag>
                                         </trackControls:AudioOutputMenuButton>
-                                        <Button Click="OpenMusicVideo_Click" CornerRadius="8" Padding="5,3,9,3" Margin="4,0"
-                                                Visibility="{x:Bind ViewModel.HasMusicVideo, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                ToolTipService.ToolTip="{x:Bind Text('OpenMusicVideo', Localization.Revision), Mode=OneWay}"
-                                                AutomationProperties.Name="{x:Bind Text('OpenMusicVideo', Localization.Revision), Mode=OneWay}">
-                                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                                <Border CornerRadius="5" Width="46" Height="28" Background="{ThemeResource ControlFillColorSecondaryBrush}">
-                                                    <Grid>
-                                                        <icon:SymbolIcon Symbol="Video" FontSize="15" AutomationProperties.AccessibilityView="Raw"/>
-                                                        <Image Stretch="UniformToFill" Source="{x:Bind ViewModel.MusicVideoCover, Mode=OneWay}"
-                                                               AutomationProperties.AccessibilityView="Raw"/>
-                                                    </Grid>
-                                                </Border>
-                                                <TextBlock FontSize="12" VerticalAlignment="Center"
-                                                           Text="{x:Bind Text('MusicVideo', Localization.Revision), Mode=OneWay}"/>
-                                            </StackPanel>
-                                        </Button>
                                     </WrapPanel>
                                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
                                                   AutomationProperties.Name="{x:Bind Text('Reactions', Localization.Revision), Mode=OneWay}">
@@ -854,12 +838,25 @@
                                             </ItemsRepeater.ItemTemplate>
                                         </ItemsRepeater>
                                     </ScrollViewer>
-                                    <trackControls:EdgeLighting Style="{StaticResource DefaultEdgeLightingStyle}" Grid.Column="1" CornerRadius="8" IsLighting="True" HighlightOffset="0" FadeOffset="0.5" MidOffset="0.3" StrokeThickness="1">
-                                        <StackPanel Orientation="Horizontal" BorderThickness="0" Margin="8">
-                                            <icon:SymbolIcon Opacity="0.6" IconVariant="Color" FontSize="18" Symbol="Premium"/>
-                                            <TextBlock Margin="8,0,8,0" Opacity="0.7" Text="{x:Bind Text('Doughnut', Localization.Revision), Mode=OneWay}"/>
-                                        </StackPanel>
-                                    </trackControls:EdgeLighting>
+                                    <Button Grid.Column="1" Click="OpenMusicVideo_Click" Width="96" Height="40" Padding="1"
+                                            CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                            VerticalAlignment="Center" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            UseSystemFocusVisuals="True" input:CursorExtensions.Cursor="Hand"
+                                            Visibility="{x:Bind ViewModel.HasMusicVideo, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            ToolTipService.ToolTip="{x:Bind Text('OpenMusicVideo', Localization.Revision), Mode=OneWay}"
+                                            AutomationProperties.Name="{x:Bind Text('OpenMusicVideo', Localization.Revision), Mode=OneWay}">
+                                        <Grid CornerRadius="7" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                                            <Border CornerRadius="7">
+                                                <Border.Background>
+                                                    <ImageBrush ImageSource="{x:Bind ViewModel.MusicVideoCover, Mode=OneWay}" Stretch="UniformToFill"/>
+                                                </Border.Background>
+                                            </Border>
+                                            <Border Background="#66000000" CornerRadius="7"/>
+                                            <icon:SymbolIcon Symbol="Video" FontSize="19" Foreground="White"
+                                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                             AutomationProperties.AccessibilityView="Raw"/>
+                                        </Grid>
+                                    </Button>
                                 </Grid>
                             </Grid>
                             <Slider x:Name="VolumeSlider" Grid.Column="2"

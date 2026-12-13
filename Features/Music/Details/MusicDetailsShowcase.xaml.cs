@@ -21,7 +21,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private MusicPageViewModel? _viewModel;
     private Flyout? _details;
     private StackPanel? _detailContent;
-    private Button? _close;
+    private Button? _close, _popupPlaylist;
     private ListView? _buckets;
     private TextBlock? _popupTitle, _popupSummary;
     private string? _panel;
@@ -44,7 +44,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
     internal string Period { get; private set; } = "monthly";
     internal TrackInsightLoad<MusicViewHistoryResponse> Views { get; } = new();
     internal TrackInsightLoad<MusicCommentInsightsResponse> Comments { get; } = new();
-    internal TrackInsightLoad<MusicListeningInsightsResponse> Listening { get; } = new();
+    internal TrackInsightLoad<MusicPlaylistInsightsResponse> Playlists { get; } = new();
     internal TrackInsightLoad<MusicPulseInsightsResponse> Pulse { get; } = new();
 
     internal void Attach(Guid track, MusicPageViewModel viewModel)
@@ -56,7 +56,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         Localization.PropertyChanged += LanguageChanged;
         _ = RefreshViewsAsync();
         _ = RefreshCommentsAsync();
-        _ = RefreshListeningAsync();
+        _ = RefreshPlaylistsAsync();
         _ = RefreshPulseAsync();
     }
 
@@ -68,7 +68,8 @@ public sealed partial class MusicDetailsShowcase : UserControl
         Views.Reset();
         ResetViewSeries();
         Comments.Reset();
-        Listening.Reset();
+        Playlists.Reset();
+        LatestPlaylistButton.Visibility = Visibility.Collapsed;
         Pulse.Reset();
         _panel = null;
         _details?.Hide();
@@ -123,11 +124,11 @@ public sealed partial class MusicDetailsShowcase : UserControl
         return Comments.ReadAsync(token => model.ReadCommentInsightsAsync(track, token), RenderComments, WriteError);
     }
 
-    private Task RefreshListeningAsync()
+    private Task RefreshPlaylistsAsync()
     {
         if (_viewModel is not { } model) return Task.CompletedTask;
         var track = _track;
-        return Listening.ReadAsync(token => model.ReadListeningInsightsAsync(track, token), RenderListening, WriteError);
+        return Playlists.ReadAsync(token => model.ReadPlaylistInsightsAsync(track, token), RenderPlaylists, WriteError);
     }
 
     private Task RefreshPulseAsync()
@@ -147,9 +148,12 @@ public sealed partial class MusicDetailsShowcase : UserControl
             _details?.Hide();
             return true;
         }
+        if (panel == "open_latest_playlist") return OpenLatestPlaylist();
+        if (panel == "listening") panel = "playlists";
+
         var anchor = panel switch
         {
-            "pulse" => PulseMore, "comments" => CommentsMore, "views" => ViewsMore, "listening" => ListeningMore, _ => null
+            "pulse" => PulseMore, "comments" => CommentsMore, "views" => ViewsMore, "playlists" => PlaylistMore, _ => null
         };
         if (anchor is null || !anchor.IsLoaded) return false;
         if (_panel == panel) return true;
@@ -160,7 +164,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         {
             "views" when Views.HasFailed => RefreshViewsAsync(),
             "comments" when Comments.HasFailed => RefreshCommentsAsync(),
-            "listening" when Listening.HasFailed => RefreshListeningAsync(),
+            "playlists" when Playlists.HasFailed => RefreshPlaylistsAsync(),
             "pulse" when Pulse.HasFailed => RefreshPulseAsync(),
             _ => Task.CompletedTask
         };
@@ -172,6 +176,18 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private void More_Click(object sender, RoutedEventArgs args)
     {
         if (sender is Button { Tag: string panel }) ShowPanel(panel);
+    }
+
+    private void LatestPlaylist_Click(object sender, RoutedEventArgs args) => OpenLatestPlaylist();
+
+    private bool OpenLatestPlaylist()
+    {
+        if (_viewModel is not { } model || !IsLoaded || Playlists.Result?.Latest is not { } latest)
+            return false;
+
+        var opened = model.OpenInsightPlaylist(_track, latest.PublicId);
+        if (opened) _details?.Hide();
+        return opened;
     }
 
     private void EnsureFlyout()
@@ -186,6 +202,9 @@ public sealed partial class MusicDetailsShowcase : UserControl
         _detailContent.Children.Add(_popupTitle);
         _detailContent.Children.Add(_popupSummary);
         _detailContent.Children.Add(_buckets);
+        _popupPlaylist = new() { Visibility = Visibility.Collapsed, MinHeight = 40, UseSystemFocusVisuals = true };
+        _popupPlaylist.Click += LatestPlaylist_Click;
+        _detailContent.Children.Add(_popupPlaylist);
         _detailContent.Children.Add(_close);
         _details = new() { Content = _detailContent, Placement = FlyoutPlacementMode.Bottom };
         _details.Closed += (_, _) => _panel = null;
@@ -211,12 +230,21 @@ public sealed partial class MusicDetailsShowcase : UserControl
         if (_panel == "comments") RenderPanel();
     }
 
-    private void RenderListening()
+    private void RenderPlaylists()
     {
-        var result = Listening.Result;
-        ListeningSummary.Text = result is null ? ReadStatus(Listening) : Format("InsightPlayTotal", result.Plays);
-        PresentInsightSummary(ListeningSummary, ListeningSummarySkeleton, ListeningMore, Listening.IsLoading);
-        if (_panel == "listening") RenderPanel();
+        var result = Playlists.Result;
+        PlaylistSummary.Text = result is null ? ReadStatus(Playlists) : Format("PlaylistInsightCount", result.Total);
+        PresentInsightSummary(PlaylistSummary, PlaylistSummarySkeleton, PlaylistMore, Playlists.IsLoading);
+        var latest = result?.Latest;
+        LatestPlaylistTitle.Text = latest?.Title ?? string.Empty;
+        LatestPlaylistButton.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
+        if (latest is not null)
+        {
+            var label = Format("PlaylistInsightLatest", latest.Title);
+            AutomationProperties.SetName(LatestPlaylistButton, label);
+            ToolTipService.SetToolTip(LatestPlaylistButton, label);
+        }
+        if (_panel == "playlists") RenderPanel();
     }
 
     private void RenderPulse()
@@ -239,14 +267,14 @@ public sealed partial class MusicDetailsShowcase : UserControl
 
     private void RenderPanel()
     {
-        if (_panel is not { } panel || _detailContent is null || _popupTitle is null || _popupSummary is null || _buckets is null || _close is null)
+        if (_panel is not { } panel || _detailContent is null || _popupTitle is null || _popupSummary is null || _buckets is null || _close is null || _popupPlaylist is null)
             return;
         _detailContent.FlowDirection = Localization.FlowDirection;
         _popupTitle.FontFamily = _popupSummary.FontFamily = _close.FontFamily = _buckets.FontFamily = Localization.TextFontFamily;
         _close.Content = Text("Dismiss");
         _popupTitle.Text = Text(panel switch
         {
-            "pulse" => "HeartRate", "comments" => "ListenerVoices", "views" => "ViewsTrend", _ => "ListeningPattern"
+            "pulse" => "HeartRate", "comments" => "ListenerVoices", "views" => "ViewsTrend", _ => "PlaylistInsightTitle"
         });
         var series = Views.Result;
         _popupSummary.Text = panel switch
@@ -255,13 +283,20 @@ public sealed partial class MusicDetailsShowcase : UserControl
             "comments" => Comments.Result is { } comments
                 ? $"{Format("InsightCommentTotal", comments.Total)}\n{Format("InsightReplies", comments.Replies)} · {Format("InsightTimedComments", comments.Timed)}"
                 : ReadStatus(Comments),
-            "listening" => Listening.Result is { } listening
-                ? $"{Format("InsightPlayTotal", listening.Plays)}\n{Format("InsightListeners", listening.Listeners)}"
-                    + (listening.LatestPlayUtc is { } latest ? $"\n{Format("InsightLatestPlay", latest.ToLocalTime().ToString("g", Culture))}" : string.Empty)
-                : ReadStatus(Listening),
+            "playlists" => Playlists.Result is { } playlists
+                ? Format("PlaylistInsightCount", playlists.Total)
+                : ReadStatus(Playlists),
             _ => Pulse.Result is { } pulse
                 ? pulse.AverageBpm is { } bpm ? $"{Format("InsightAverageBpm", bpm)}\n{Format("InsightPulseSamples", pulse.SampleCount)}" : Text("InsightsNoHeartRate")
                 : ReadStatus(Pulse)
+        };
+        var latest = panel == "playlists" ? Playlists.Result?.Latest : null;
+        _popupPlaylist.Visibility = latest is null ? Visibility.Collapsed : Visibility.Visible;
+        _popupPlaylist.FontFamily = Localization.TextFontFamily;
+        _popupPlaylist.Content = latest is null ? null : new TextBlock
+        {
+            Text = Format("PlaylistInsightLatest", latest.Title),
+            TextWrapping = TextWrapping.Wrap
         };
         _buckets.Visibility = panel == "views" && series is not null ? Visibility.Visible : Visibility.Collapsed;
         _buckets.ItemsSource = panel == "views" ? series?.Buckets.Select(bucket =>
@@ -284,7 +319,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
         if (args.PropertyName != nameof(LocalizationService.Revision)) return;
         RenderViews();
         RenderComments();
-        RenderListening();
+        RenderPlaylists();
         RenderPulse();
     }
 }

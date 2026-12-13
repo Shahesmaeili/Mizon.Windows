@@ -69,15 +69,18 @@ namespace Mizon.Windows.Features.Music.Details
         }
         private string AudienceButtonLabel(string key, int count, int revision) =>
             Localization.Format("MusicDetails/AudienceButtonLabel", Text(key, revision), count);
-        private void OpenMusicVideo_Click(object sender, RoutedEventArgs args)
+        private void OpenMusicVideo_Click(object sender, RoutedEventArgs args) => OpenMusicVideo();
+
+        private bool OpenMusicVideo()
         {
-            if (!IsMusicDetailsActive || !ViewModel.HasMusicVideo || ViewModel.MusicVideo is not { } video) return;
+            if (!IsMusicDetailsActive || !ViewModel.HasMusicVideo || ViewModel.MusicVideo is not { } video) return false;
 
             ViewModel.NavigationService.InternalNavigate(typeof(MusicVideoPage), new()
             {
                 [PageConstants.MUSIC_ID] = MusicPublicId,
-                [PageConstants.MUSIC_VIDEO] = new MusicVideoNavigationData(video, ViewModel.Title, ViewModel.PersianTitle?.Trim('(', ')'))
+                [PageConstants.MUSIC_VIDEO] = new MusicVideoNavigationData(video, ViewModel.Title, ViewModel.PersianTitle?.Trim('(', ')'), Placeholder: true)
             });
+            return true;
         }
 
         private async void PictureInPicture_Click(object sender, RoutedEventArgs args)
