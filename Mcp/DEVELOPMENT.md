@@ -264,3 +264,8 @@ owns local discovery preference changes. Scope and transport checks live under
 - Report what was implemented and checked, including any test blocked by missing
   user consent or unavailable services. Do not call unexecuted app integration,
   visual behavior or every existing feature verified.
+
+Track details exposes `CanShareTrack` and uses `shareAction: "copy_link"` or
+`"open_windows_share"` under the track details control grant. Both use the
+same active-track checks and actions as the buttons. Opening Windows Share
+presents the OS surface for the user to select a recipient.

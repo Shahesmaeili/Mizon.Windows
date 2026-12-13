@@ -46,6 +46,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         ViewsCount = ViewModel.ViewsCount,
         OnlineViewersCount = ViewModel.LiveViewsCount,
         LiveListenerCount = ViewModel.MusicListeners.Count,
+        CanShareTrack = ViewModel.GetTrackLink() is not null,
         MusicVideoAvailable = ViewModel.HasMusicVideo,
         TrackDownloaded = ViewModel.GetCompletedMusicDownloadPath() is not null,
         TrackDownloading = ViewModel.IsMusicDownloading,
@@ -126,6 +127,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     bool IMcpMusicDetailsPage.SetCoverOpen(bool open) => SetCoverPreview(open, restoreFocus: true);
     bool IMcpMusicDetailsPage.OpenContributor(Guid id) => OpenTrackContributor(id);
+    bool IMcpMusicDetailsPage.ApplyShareAction(string action) => action == "copy_link" ? TryCopyActiveTrack() : TryShareTrack();
     bool IMcpMusicDetailsPage.SetInsightPanel(string panel) =>
         IsMusicDetailsActive && (panel == "open_music_video" ? OpenMusicVideo() : TrackInsights.ShowPanel(panel));
     bool IMcpMusicDetailsPage.SetInsightPeriod(string period) => IsMusicDetailsActive && TrackInsights.SetPeriod(period);

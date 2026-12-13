@@ -11,7 +11,6 @@
     <Page.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="ms-appx:///Features/Music/Details/MusicSupportStyles.xaml"/>
                 <ResourceDictionary Source="ms-appx:///Features/Music/Details/Controls/EdgeLighting.xaml"/>
                 <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
@@ -533,41 +532,8 @@
                                 </ScrollViewer>
                                 <discovery:MusicHeadingPanel Grid.Row="2" Margin="0,8,0,0">
                                     <WrapPanel HorizontalAlignment="Left" LineSpacing="8">
-                                        <controls2:AuthActionButton Style="{StaticResource MusicSupportButtonStyle}" Margin="0,0,4,0"
-                                                HoverScale="1.11" PressedScale="0.89"
-                                                AutomationProperties.Name="{x:Bind Text('Support', Localization.Revision), Mode=OneWay}"
-                                                ToolTipService.ToolTip="{x:Bind Text('Support', Localization.Revision), Mode=OneWay}">
-                                            <icon:SymbolIcon Symbol="Heart" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                                             AutomationProperties.AccessibilityView="Raw"/>
-                                            <controls2:AuthActionButton.Flyout>
-                                                <Flyout Placement="BottomEdgeAlignedLeft">
-                                                    <StackPanel Width="250" Spacing="10" XYFocusKeyboardNavigation="Enabled"
-                                                                FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}">
-                                                        <Border CornerRadius="12" Padding="11,10" Background="{ThemeResource SupportPlate}"
-                                                                BorderBrush="{ThemeResource SupportOutline}" BorderThickness="1">
-                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
-                                                                <Border Width="32" Height="32" CornerRadius="12" Background="{ThemeResource SupportMedallion}">
-                                                                    <icon:SymbolIcon Symbol="Heart" Foreground="{ThemeResource SupportInk}" FontSize="17"
-                                                                                     AutomationProperties.AccessibilityView="Raw"/>
-                                                                </Border>
-                                                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                                                           Text="{x:Bind Text('Support', Localization.Revision), Mode=OneWay}"/>
-                                                            </Grid>
-                                                        </Border>
-                                                        <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                   Text="{x:Bind Text('SupportInfo', Localization.Revision), Mode=OneWay}"/>
-                                                        <Button HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.CopyLinkCommand}"
-                                                                input:CursorExtensions.Cursor="Hand">
-                                                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                                                <icon:SymbolIcon Symbol="Copy" Foreground="{ThemeResource SupportInk}" FontSize="14"
-                                                                                 AutomationProperties.AccessibilityView="Raw"/>
-                                                                <TextBlock Text="{x:Bind Text('CopyLink', Localization.Revision), Mode=OneWay}"/>
-                                                            </StackPanel>
-                                                        </Button>
-                                                    </StackPanel>
-                                                </Flyout>
-                                            </controls2:AuthActionButton.Flyout>
-                                        </controls2:AuthActionButton>
+                                        <trackControls:TrackShareButton Margin="0,0,4,0"
+                                                ShareRequested="TrackShareRequested" CopyRequested="TrackCopyRequested"/>
                                         <DropDownButton Style="{StaticResource TrackMenuButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                                         Content="{x:Bind Text('AddToPlaylist', Localization.Revision), Mode=OneWay}">
                                             <DropDownButton.Flyout>

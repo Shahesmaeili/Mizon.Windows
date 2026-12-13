@@ -154,6 +154,8 @@ internal static partial class Program
         var contributor = open with { MusicDetails = new() { ContributorPublicId = SyntheticMusicDetails.ContributorId } };
         var insights = open with { MusicDetails = new() { InsightPanel = "views" } };
         var latestPlaylist = open with { MusicDetails = new() { InsightPanel = "open_latest_playlist" } };
+        var copyLink = open with { MusicDetails = new() { ShareAction = "copy_link" } };
+        var shareTrack = open with { MusicDetails = new() { ShareAction = "open_windows_share" } };
         var musicVideo = open with { MusicDetails = new() { InsightPanel = "open_music_video" } };
         var period = open with { MusicDetails = new() { InsightPeriod = "yearly" } };
         var story = open with { MusicDetails = new() { TrackStory = SyntheticMusicDetails.StoryId.ToString("D") } };
@@ -166,6 +168,8 @@ internal static partial class Program
         {
             await using var peer = await host.ConnectAsync(proof);
             var id = peer.Hello.Connection!.Id;
+            Assert(!(await peer.Call(copyLink)).Success && !(await peer.Call(shareTrack)).Success,
+                "Unapproved peers cannot access the clipboard or open Windows Share");
             Assert((await peer.Call("get_music_details")).Code == "approval_required", "Track details need in-app consent");
             await host.Approve(id, true, true, true, musicRead: true, musicControl: true, personRead: true);
             Assert((await peer.Call("get_music_details")) is { Success: false, MusicDetails: null } && !(await peer.Call(open)).Success,
@@ -379,9 +383,14 @@ internal static partial class Program
                 host.MusicDetailsPage.OpenedLatestPlaylist == SyntheticMusicDetails.LatestPlaylistId &&
                 (await peer.Call(musicVideo)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.OpenedMusicVideo,
                 "Track control opens the loaded playlist and music video without leaking readback");
+            Assert((await peer.Call(copyLink)).Success && host.MusicDetailsPage.LastShareAction == "copy_link" &&
+                (await peer.Call(shareTrack)).Success && host.MusicDetailsPage.LastShareAction == "open_windows_share",
+                "Authorized clipboard and Windows Share requests dispatch their distinct track actions");
             host.MusicDetailsPage.DestinationsAvailable = false;
             Assert((await peer.Call(latestPlaylist)).Code == "insights_unavailable" && (await peer.Call(musicVideo)).Code == "insights_unavailable",
                 "Unavailable destinations cannot be opened");
+            Assert((await peer.Call(copyLink)).Code == "track_share_unavailable",
+                "Inactive track link never reaches the clipboard action");
             host.MusicDetailsPage.DestinationsAvailable = true;
             Assert((await peer.Call(period with { MusicDetails = new() { InsightPeriod = "all" } })).Code == "invalid_arguments" &&
                 (await peer.Call(period with { MusicDetails = new() { InsightPeriod = "monthly", InsightPanel = "closed" } })).Code == "invalid_arguments",
@@ -959,6 +968,15 @@ internal static partial class Program
         internal Guid? OpenedLatestPlaylist { get; private set; }
         internal bool OpenedMusicVideo { get; private set; }
         internal bool DestinationsAvailable { get; set; } = true;
+
+        internal string? LastShareAction { get; private set; }
+
+        public bool ApplyShareAction(string action)
+        {
+            if (!DestinationsAvailable) return false;
+            LastShareAction = action;
+            return true;
+        }
 
         public bool SetInsightPanel(string panel)
         {
