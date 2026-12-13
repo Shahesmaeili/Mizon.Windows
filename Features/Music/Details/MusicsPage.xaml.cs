@@ -83,16 +83,50 @@ namespace Mizon.Windows.Features.Music.Details
             return true;
         }
 
-        private async void PictureInPicture_Click(object sender, RoutedEventArgs args)
-        {
-            try { await ((App)App.Current).Services.GetRequiredService<PictureInPictureService>().ShowMusicAsync(); }
-            catch (Exception error)
+        private async void DesktopShortcut_Click(object sender, RoutedEventArgs args) =>
+            await RunTrackToolbarActionAsync(ShortcutIcon, ShortcutProgress,
+                () => ViewModel.DesktopShortcutAsync(null, CancellationToken.None));
+
+        private async void TrackToolbarCopy_Click(object sender, RoutedEventArgs args) =>
+            await RunTrackToolbarActionAsync(ToolbarCopyIcon, ToolbarCopyProgress, () =>
             {
-                AppLog.Error("Unable to open the picture-in-picture player.", error);
-                ((App)App.Current).Services.GetRequiredService<TeachingTipService>()
-                    .ShowMessage(Text("FloatingPlayer"), Text("FloatingPlayerFailed"), Text("Dismiss"));
+                TryCopyActiveTrack();
+                return Task.CompletedTask;
+            });
+
+        private async void PictureInPicture_Click(object sender, RoutedEventArgs args) =>
+            await RunTrackToolbarActionAsync(FloatingIcon, FloatingProgress, async () =>
+            {
+                try { await ((App)App.Current).Services.GetRequiredService<PictureInPictureService>().ShowMusicAsync(); }
+                catch (Exception error)
+                {
+                    AppLog.Error("Unable to open the picture-in-picture player.", error);
+                    ((App)App.Current).Services.GetRequiredService<TeachingTipService>()
+                        .ShowMessage(Text("FloatingPlayer"), Text("FloatingPlayerFailed"), Text("Dismiss"));
+                }
+            });
+
+        private async Task RunTrackToolbarActionAsync(FrameworkElement icon, ProgressRing progress, Func<Task> action)
+        {
+            if (!IsMusicDetailsActive || progress.IsActive) return;
+
+            var track = MusicPublicId;
+            icon.Visibility = Visibility.Collapsed;
+            progress.Visibility = Visibility.Visible;
+            progress.IsActive = true;
+            try
+            {
+                await Task.Yield();
+                if (IsMusicDetailsActive && MusicPublicId == track) await action();
+            }
+            finally
+            {
+                progress.IsActive = false;
+                progress.Visibility = Visibility.Collapsed;
+                icon.Visibility = Visibility.Visible;
             }
         }
+
         private Compositor _compositor = App.MainMizonWindow!.Compositor;
         private SpringVector3NaturalMotionAnimation? _musicSpringVector3NaturalMotionAnimation;
         private Visual? _musicVisual;
