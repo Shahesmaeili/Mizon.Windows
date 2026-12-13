@@ -10,6 +10,7 @@ public sealed record McpMusicDetailsRequest
     public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
     public McpLyricLetterPlayback? PlayLyricLetter { get; init; }
     public McpLyricWordPlayback? PlayLyricWord { get; init; }
+    public Guid? ReactionTypePublicId { get; init; }
     public string? ShareAction { get; init; }
     public string? DownloadAction { get; init; }
     public bool? NoiseCancellation { get; init; }
@@ -47,6 +48,7 @@ public sealed record McpMusicDetailsState
     public int ViewsCount { get; init; }
     public int OnlineViewersCount { get; init; }
     public int LiveListenerCount { get; init; }
+    public McpTrackReaction[] Reactions { get; init; } = [];
     public bool CanShareTrack { get; init; }
     public bool MusicVideoAvailable { get; init; }
     public bool TrackDownloaded { get; init; }
@@ -148,3 +150,5 @@ public sealed record McpMusicViewBucket(DateTimeOffset StartUtc, long Views);
 public sealed record McpTrackStories(bool Loading, bool Failed, Guid[] StoryPublicIds, Guid? OpenStoryPublicId, bool AddPreviewOpen);
 
 public sealed record McpTrackRelated(string? Section, bool AlbumAvailable, bool Loading, bool Failed, Guid[] TrackPublicIds);
+
+public sealed record McpTrackReaction(Guid TypePublicId, string Emoji, int Count, bool ReactedByMe, bool IsSaving);
