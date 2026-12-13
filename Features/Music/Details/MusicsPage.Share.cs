@@ -28,12 +28,11 @@ public sealed partial class MusicsPage
 
     private bool TryShareTrack()
     {
-        if (!IsMusicDetailsActive || ViewModel.GetTrackLink() is not { } link ||
+        if (_trackShareRequest is not null || !IsMusicDetailsActive || ViewModel.GetTrackLink() is not { } link ||
             App.MainMizonWindow is not { } window) return false;
 
         var track = MusicPublicId;
         var title = string.IsNullOrWhiteSpace(ViewModel.Title) ? Text("ShareTrack") : ViewModel.Title;
-        _trackShareRequest?.Cancel();
 
         try
         {
@@ -42,6 +41,7 @@ public sealed partial class MusicsPage
             var pending = new CancellationTokenSource();
             _trackShareRequest = pending;
             manager.DataRequested += OnDataRequested;
+            TrackShareActions.SetSharePending(true);
             _ = ExpireTrackShareAsync();
             try
             {
@@ -79,7 +79,11 @@ public sealed partial class MusicsPage
                 finally
                 {
                     manager.DataRequested -= OnDataRequested;
-                    if (ReferenceEquals(_trackShareRequest, pending)) _trackShareRequest = null;
+                    if (ReferenceEquals(_trackShareRequest, pending))
+                    {
+                        _trackShareRequest = null;
+                        TrackShareActions.SetSharePending(false);
+                    }
                     pending.Dispose();
                 }
             }
