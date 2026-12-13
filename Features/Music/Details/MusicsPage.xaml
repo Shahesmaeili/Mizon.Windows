@@ -534,7 +534,7 @@
                                     <WrapPanel HorizontalAlignment="Left" LineSpacing="8">
                                         <trackControls:TrackShareButton Margin="0,0,4,0"
                                                 ShareRequested="TrackShareRequested" CopyRequested="TrackCopyRequested"/>
-                                        <DropDownButton Style="{StaticResource TrackMenuButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                        <DropDownButton Height="32" VerticalAlignment="Center" Style="{StaticResource TrackMenuButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                                         Content="{x:Bind Text('AddToPlaylist', Localization.Revision), Mode=OneWay}">
                                             <DropDownButton.Flyout>
                                                 <MenuFlyout x:Name="MusicPlaylistsMenuFlyout" Placement="Bottom" Opened="MusicPlaylistsFlyout_Opened">
