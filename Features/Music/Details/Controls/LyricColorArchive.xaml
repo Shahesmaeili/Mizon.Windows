@@ -1,7 +1,8 @@
 <UserControl
     x:Class="Mizon.Windows.Features.Music.Details.Controls.LyricColorArchive"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shared="using:Mizon.Windows.Shared.Controls"
     Height="520"
     Foreground="{ThemeResource TextFillColorPrimaryBrush}"
     XYFocusKeyboardNavigation="Enabled"
