@@ -1,6 +1,8 @@
 LyricColorArchive uses portions of DevWinUI ColorArchiveScroll.
 Source: https://github.com/ghost1372/DevWinUI/tree/0dfa5a462f14f3b8eb4bcf50194f8fe3c3fe5411/dev/DevWinUI/Controls/Native/ColorArchive
 The packaged LyricArchiveTick.wav is generated with ColorArchiveScroll.BuildTickWav’s parameters.
+TimedLyricHeader uses the BottomToTop transition from DevWinUI TextBlockHelper.
+Source: https://github.com/ghost1372/DevWinUI/blob/0dfa5a462f14f3b8eb4bcf50194f8fe3c3fe5411/dev/DevWinUI.Base/Helpers/TextBlockHelper/TextBlockHelper.cs
 
 MIT License
 
