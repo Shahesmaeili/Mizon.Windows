@@ -37,20 +37,32 @@
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid FlowDirection="LeftToRight">
-        <Canvas x:Name="PlaybackHighlights" IsHitTestVisible="False">
-            <details:TrackSegmentIndicator x:Name="WordHighlight" Width="24" Height="24" CornerRadius="4" Background="{ThemeResource LyricPlaybackWordBrush}"/>
-            <details:TrackSegmentIndicator x:Name="LetterHighlight" Width="12" Height="24" CornerRadius="2" Background="{ThemeResource LyricPlaybackLetterBrush}"/>
-        </Canvas>
-        <TextBlock x:Name="LyricText" Margin="4,2" TextReadingOrder="DetectFromContent" TextAlignment="Center"
-            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" IsHitTestVisible="False"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-            <Run x:Name="LyricRun"/>
+    <Grid FlowDirection="LeftToRight" SizeChanged="LineViewport_SizeChanged">
+        <Grid.Clip>
+            <RectangleGeometry x:Name="LineViewportClip"/>
+        </Grid.Clip>
+        <TextBlock x:Name="OutgoingLyric" Margin="4,2" TextReadingOrder="DetectFromContent" TextAlignment="Center"
+                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Visibility="Collapsed"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                   IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
+            <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
         </TextBlock>
-        <Canvas IsHitTestVisible="False">
-            <Border x:Name="PointerHighlight" BorderThickness="1" CornerRadius="3"
-                BorderBrush="{ThemeResource LyricPointerBrush}" Opacity="0"/>
-        </Canvas>
-        <Canvas x:Name="WordTargets" SizeChanged="WordTargets_SizeChanged" TabFocusNavigation="Once" XYFocusKeyboardNavigation="Enabled"/>
+        <Grid x:Name="CurrentLine">
+            <Grid.RenderTransform><TranslateTransform x:Name="CurrentLineTranslation"/></Grid.RenderTransform>
+            <Canvas x:Name="PlaybackHighlights" IsHitTestVisible="False">
+                <details:TrackSegmentIndicator x:Name="WordHighlight" Width="24" Height="24" CornerRadius="4" Background="{ThemeResource LyricPlaybackWordBrush}"/>
+                <details:TrackSegmentIndicator x:Name="LetterHighlight" Width="12" Height="24" CornerRadius="2" Background="{ThemeResource LyricPlaybackLetterBrush}"/>
+            </Canvas>
+            <TextBlock x:Name="LyricText" Margin="4,2" TextReadingOrder="DetectFromContent" TextAlignment="Center"
+                TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" IsHitTestVisible="False"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                <Run x:Name="LyricRun"/>
+            </TextBlock>
+            <Canvas IsHitTestVisible="False">
+                <Border x:Name="PointerHighlight" BorderThickness="1" CornerRadius="3"
+                    BorderBrush="{ThemeResource LyricPointerBrush}" Opacity="0"/>
+            </Canvas>
+            <Canvas x:Name="WordTargets" SizeChanged="WordTargets_SizeChanged" TabFocusNavigation="Once" XYFocusKeyboardNavigation="Enabled"/>
+        </Grid>
     </Grid>
 </UserControl>

@@ -6,9 +6,11 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Mizon.Windows.Shared.Controls;
 using Windows.Foundation;
 using Windows.System;
+using Windows.UI.ViewManagement;
 
 namespace Mizon.Windows.Features.Music.Details.Controls;
 
@@ -19,6 +21,11 @@ public sealed partial class TimedLyricHeader : UserControl
     internal static FontFamily ResolveLyricFont(string text) =>
         text.Any(static c => c is >= '\u0600' and <= '\u08ff' or >= '\ufb50' and <= '\ufeff')
             ? PersianFont : DefaultFont;
+
+    private const double LineSlideOffset = 20;
+    private static readonly TimeSpan LineSlideDuration = TimeSpan.FromMilliseconds(250);
+    private readonly UISettings _motionSettings = new();
+    private Storyboard? _lineSlide;
 
     private LyricHeaderTimeline? _line;
     private Rect[] _letterBounds = [];
@@ -37,6 +44,7 @@ public sealed partial class TimedLyricHeader : UserControl
         Unloaded += (_, _) =>
         {
             if (IsLoaded) return;
+            StopLineSlide();
             LayoutUpdated -= BuildWordLayout;
             _layoutPending = false;
             WordTargets.Children.Clear();
@@ -54,14 +62,18 @@ public sealed partial class TimedLyricHeader : UserControl
         _playHint = playHint;
         if (!ReferenceEquals(_line, line))
         {
-            _line = line;
+            var previous = _line;
+            var previousText = LyricRun.Text;
             var text = line?.Text ?? string.Empty;
+            var changed = previous?.LineOrder != line?.LineOrder || previousText != text;
+            _line = line;
             LyricText.FontFamily = LyricRun.FontFamily = ResolveLyricFont(text);
             LyricRun.Text = text;
             LyricText.InvalidateArrange();
             ResetHighlights();
             WordTargets.IsHitTestVisible = false;
             QueueWordLayout();
+            if (changed) AnimateLineChange(previousText, text);
         }
         else if (hintChanged)
         {
@@ -70,6 +82,84 @@ public sealed partial class TimedLyricHeader : UserControl
         }
 
         UpdatePlayback(activeLetter);
+    }
+
+    private void LineViewport_SizeChanged(object sender, SizeChangedEventArgs args) =>
+        LineViewportClip.Rect = new Rect(0, 0, args.NewSize.Width, args.NewSize.Height);
+
+    private void AnimateLineChange(string previousText, string text)
+    {
+        StopLineSlide();
+        if (!IsLoaded || XamlRoot?.IsHostVisible != true || !_motionSettings.AnimationsEnabled) return;
+
+        var hasOutgoing = !string.IsNullOrEmpty(previousText);
+        var hasIncoming = !string.IsNullOrEmpty(text);
+        if (!hasOutgoing && !hasIncoming) return;
+
+        var storyboard = new Storyboard();
+        if (hasOutgoing)
+        {
+            OutgoingLyric.Text = previousText;
+            OutgoingLyric.FontFamily = ResolveLyricFont(previousText);
+            OutgoingLyric.Visibility = Visibility.Visible;
+            AddLineSlide(storyboard, OutgoingLyric, fromOpacity: 1, toOpacity: 0,
+                fromY: 0, toY: -LineSlideOffset, delay: TimeSpan.Zero);
+        }
+        if (hasIncoming)
+        {
+            CurrentLine.Opacity = 0;
+            CurrentLineTranslation.Y = LineSlideOffset;
+            AddLineSlide(storyboard, CurrentLine, fromOpacity: 0, toOpacity: 1,
+                fromY: LineSlideOffset, toY: 0, delay: hasOutgoing ? LineSlideDuration : TimeSpan.Zero);
+        }
+
+        _lineSlide = storyboard;
+        storyboard.Completed += LineSlide_Completed;
+        storyboard.Begin();
+    }
+
+    // Adapted from DevWinUI TextBlockHelper's BottomToTop transition.
+    // The incoming layer includes the timed highlights and native word hit targets.
+    private static void AddLineSlide(Storyboard storyboard, UIElement layer, double fromOpacity, double toOpacity,
+        double fromY, double toY, TimeSpan delay)
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var opacity = new DoubleAnimation
+        {
+            From = fromOpacity, To = toOpacity, BeginTime = delay, Duration = new Duration(LineSlideDuration),
+            EasingFunction = ease
+        };
+        Storyboard.SetTarget(opacity, layer);
+        Storyboard.SetTargetProperty(opacity, "Opacity");
+
+        var translation = new DoubleAnimation
+        {
+            From = fromY, To = toY, BeginTime = delay, Duration = new Duration(LineSlideDuration),
+            EasingFunction = ease
+        };
+        Storyboard.SetTarget(translation, layer);
+        Storyboard.SetTargetProperty(translation, "(UIElement.RenderTransform).(TranslateTransform.Y)");
+        storyboard.Children.Add(opacity);
+        storyboard.Children.Add(translation);
+    }
+
+    private void LineSlide_Completed(object? sender, object args)
+    {
+        if (ReferenceEquals(sender, _lineSlide)) StopLineSlide();
+    }
+
+    private void StopLineSlide()
+    {
+        if (_lineSlide is { } storyboard)
+        {
+            storyboard.Completed -= LineSlide_Completed;
+            _lineSlide = null;
+            storyboard.Stop();
+        }
+        CurrentLine.Opacity = 1;
+        CurrentLineTranslation.Y = 0;
+        OutgoingLyric.Visibility = Visibility.Collapsed;
+        OutgoingLyric.Text = string.Empty;
     }
 
     internal void UpdatePlayback(int activeLetter)
