@@ -15,7 +15,6 @@ using Windows.Foundation;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Windows.System;
-using Windows.UI;
 using Windows.UI.ViewManagement;
 
 namespace Mizon.Windows.Features.Music.Details.Controls;
@@ -30,12 +29,7 @@ public sealed partial class LyricColorArchive : UserControl
     private const double ActiveAnchor = .68;
     private const double RowLeading = 1.9;
     private const double ScrollThreshold = 90;
-    private const byte TintAlpha = 26;
     private const int MaximumRulerMarks = 64;
-
-    // The sample's eight hues, strengthened for the requested 10% overlay.
-    private static readonly uint[] GalleryColors =
-        [0xD76B27, 0x2563EB, 0x158441, 0xD9383A, 0x5449D7, 0xD6A000, 0x0096A6, 0xBA35B9];
 
     private static readonly Uri RowTickSource = new("ms-appx:///Assets/Audio/LyricArchiveTick.wav");
 
@@ -51,13 +45,11 @@ public sealed partial class LyricColorArchive : UserControl
     private ObservableCollection<MusicLyricLineItemViewModel>? _lines;
     private int? _latestPlaybackOrder;
     private int _active = -1;
-    private int _colorIndex;
     private double _position, _targetPosition;
     private double _wheelDelta, _touchDelta;
     private double _fontSize, _rowHeight, _anchorY, _rowWidth, _rowLeft;
     private double _rulerY = double.NaN, _lastFrame = double.NaN;
-    private double _red = 215, _green = 107, _blue = 39;
-    private double _targetRed = 215, _targetGreen = 107, _targetBlue = 39;
+    private bool _rightToLeft;
     private bool _rendering, _refreshQueued, _focusActiveAfterMotion;
 
     internal event Action<MusicLyricLineItemViewModel>? LineInvoked;
@@ -158,26 +150,19 @@ public sealed partial class LyricColorArchive : UserControl
     private void SelectIndex(int index, bool snap, bool moveFocus)
     {
         if (_lines is not { Count: > 0 } lines) return;
-        var count = lines.Count;
-        var wrapped = Mod(index, count);
-        if (_active != wrapped)
+        index = Math.Clamp(index, 0, lines.Count - 1);
+        if (_active != index)
         {
             var playTick = _active >= 0 && !snap;
-            if (_active >= 0 && !snap)
+            _active = index;
+            _targetPosition = index;
+            var rightToLeft = ReadsRightToLeft(lines[index].Text);
+            if (_rightToLeft != rightToLeft)
             {
-                var delta = index - _active;
-                if (Math.Abs(delta) > count / 2)
-                    delta = Mod(delta + count / 2, count) - count / 2;
-                _targetPosition += delta;
+                _rightToLeft = rightToLeft;
+                _rulerY = double.NaN;
+                LayoutStage();
             }
-            else _targetPosition = wrapped;
-            _active = wrapped;
-            var next = Random.Shared.Next(GalleryColors.Length - 1);
-            _colorIndex = next >= _colorIndex ? next + 1 : next;
-            var rgb = GalleryColors[_colorIndex];
-            _targetRed = (rgb >> 16) & 255;
-            _targetGreen = (rgb >> 8) & 255;
-            _targetBlue = rgb & 255;
             if (playTick) PlayRowTick();
         }
 
@@ -185,10 +170,6 @@ public sealed partial class LyricColorArchive : UserControl
         if (snap || !_settings.AnimationsEnabled)
         {
             _position = _targetPosition;
-            _red = _targetRed;
-            _green = _targetGreen;
-            _blue = _targetBlue;
-            PushColor();
             ApplyRows();
             FinishFocus();
         }
@@ -241,9 +222,11 @@ public sealed partial class LyricColorArchive : UserControl
         _clip.Rect = new Rect(0, 0, width, height);
         var showRuler = width >= RulerBreakpoint;
         Ruler.Visibility = showRuler ? Visibility.Visible : Visibility.Collapsed;
-        _rowLeft = showRuler ? RulerGutter : CompactGutter;
-        _rowWidth = Math.Max(0, width - _rowLeft - 24);
-        _fontSize = Math.Clamp(_rowWidth * .065, 20, 44);
+        Ruler.HorizontalAlignment = _rightToLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        var gutter = showRuler ? RulerGutter : CompactGutter;
+        _rowLeft = _rightToLeft ? 24 : gutter;
+        _rowWidth = Math.Max(0, width - gutter - 24);
+        _fontSize = Math.Clamp(_rowWidth * .05, 16, 26);
         _rowHeight = _fontSize * RowLeading;
         _anchorY = height * ActiveAnchor;
         foreach (var row in _realized.Values) ApplyRowLayout(row);
@@ -254,15 +237,12 @@ public sealed partial class LyricColorArchive : UserControl
     private void ApplyRows()
     {
         if (_rowHeight <= 0 || _rowWidth <= 0 || _lines is not { Count: > 0 } lines || _active < 0) return;
-        var count = lines.Count;
-        var firstIndex = (int)Math.Ceiling(_position - _anchorY / _rowHeight - .5);
-        var lastIndex = (int)Math.Floor(_position + (ActualHeight - _anchorY) / _rowHeight + .5);
+        var firstIndex = Math.Max(0, (int)Math.Ceiling(_position - _anchorY / _rowHeight - .5));
+        var lastIndex = Math.Min(lines.Count - 1, (int)Math.Floor(_position + (ActualHeight - _anchorY) / _rowHeight + .5));
         _retired.Clear();
         foreach (var (index, row) in _realized)
         {
-            var distance = WrappedDistance(index, count);
-            var unwrapped = _position + distance;
-            if (unwrapped >= firstIndex - .002 && unwrapped <= lastIndex + .002) continue;
+            if (index >= firstIndex && index <= lastIndex) continue;
             if (row.Button.FocusState != FocusState.Unfocused)
             {
                 // Preserve keyboard focus while playback moves the old row offscreen.
@@ -277,11 +257,9 @@ public sealed partial class LyricColorArchive : UserControl
             RecycleRow(_realized[index]);
             _realized.Remove(index);
         }
-        for (var i = firstIndex; i <= lastIndex; i++)
+        for (var index = firstIndex; index <= lastIndex; index++)
         {
-            var index = Mod(i, count);
-            var distance = WrappedDistance(index, count);
-            if (Math.Abs(_position + distance - i) > .002) continue;
+            var distance = index - _position;
             if (!_realized.TryGetValue(index, out var row))
             {
                 row = _recycled.Count > 0 ? _recycled.Pop() : CreateRow();
@@ -292,9 +270,8 @@ public sealed partial class LyricColorArchive : UserControl
 
             var absolute = Math.Abs(distance);
             row.Transform.TranslateY = distance * _rowHeight;
-            row.Transform.TranslateX = 18 * (1 - Math.Min(1, absolute));
+            row.Transform.TranslateX = (_rightToLeft ? -1 : 1) * 18 * (1 - Math.Min(1, absolute));
             var opacity = Math.Max(.08, 1 / (1 + 1.6 * absolute));
-            if (count >= 6) opacity *= Math.Clamp((count / 2.0 - absolute) / 1.5, 0, 1);
             row.Button.Opacity = opacity;
             row.Button.IsTabStop = index == _active;
         }
@@ -318,10 +295,12 @@ public sealed partial class LyricColorArchive : UserControl
         var text = new TextBlock
         {
             FontWeight = FontWeights.SemiBold, TextReadingOrder = TextReadingOrder.DetectFromContent,
+            TextAlignment = TextAlignment.Start,
             TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false
         };
-        var time = new TextBlock { Opacity = .7, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        var time = new TextBlock { Opacity = .7, FlowDirection = FlowDirection.LeftToRight,
+            VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         var content = new Grid { ColumnSpacing = 16, ColumnDefinitions = { new() { Width = new GridLength(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } } };
         Grid.SetColumn(time, 1);
         content.Children.Add(text);
@@ -335,13 +314,14 @@ public sealed partial class LyricColorArchive : UserControl
             if (button.DataContext is MusicLyricLineItemViewModel line) InvokeLine(line, button.FocusState == FocusState.Keyboard);
         };
         Rows.Children.Add(button);
-        return new(button, text, time, transform);
+        return new(button, content, text, time, transform);
     }
 
     private static void BindRow(Row row, MusicLyricLineItemViewModel line)
     {
         row.Button.DataContext = line;
         row.Button.Visibility = Visibility.Visible;
+        row.Content.FlowDirection = ReadsRightToLeft(line.Text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         row.Text.FontFamily = line.LineFont;
         row.Text.Text = line.Text;
         var offset = TimeSpan.FromMilliseconds(Math.Max(0, line.StartTimeInMilliseconds));
@@ -367,19 +347,28 @@ public sealed partial class LyricColorArchive : UserControl
         _recycled.Push(row);
     }
 
-    private double WrappedDistance(int index, int count)
+    private static bool ReadsRightToLeft(string text)
     {
-        var distance = index - _position;
-        return distance - count * Math.Round(distance / count);
+        foreach (var character in text)
+        {
+            if (!char.IsLetter(character)) continue;
+            return character is >= '\u0590' and <= '\u08ff' or >= '\ufb1d' and <= '\ufefc';
+        }
+        return false;
     }
-
-    private static int Mod(int index, int length) => ((index % length) + length) % length;
 
     private void ScrollRows(object sender, PointerRoutedEventArgs args)
     {
         if (_active < 0) return;
         var properties = args.GetCurrentPoint(Stage).Properties;
-        if (properties.IsHorizontalMouseWheel) return;
+        if (properties.IsHorizontalMouseWheel || _lines is null) return;
+        // Let the parent page continue scrolling once the lyric list reaches an edge.
+        if ((_active == 0 && properties.MouseWheelDelta > 0) ||
+            (_active == _lines.Count - 1 && properties.MouseWheelDelta < 0))
+        {
+            _wheelDelta = 0;
+            return;
+        }
         _wheelDelta += -properties.MouseWheelDelta * .75;
         Drain(ref _wheelDelta);
         args.Handled = true;
@@ -456,7 +445,6 @@ public sealed partial class LyricColorArchive : UserControl
         while (_marks.Count < marks)
         {
             var dash = new Rectangle { Width = 10, Height = 2, Fill = Foreground, IsHitTestVisible = false };
-            Canvas.SetLeft(dash, 24);
             _marks.Add(dash);
             Ruler.Children.Add(dash);
         }
@@ -471,6 +459,7 @@ public sealed partial class LyricColorArchive : UserControl
             var targetWidth = 10 + 26 * boost + (i == activeSlot ? 12 : 0);
             if (!ReferenceEquals(dash.Fill, Foreground)) dash.Fill = Foreground;
             dash.Width = Approach(dash.Width, targetWidth, factor, .2, ref moving);
+            Canvas.SetLeft(dash, _rightToLeft ? RulerGutter - 24 - dash.Width : 24);
             dash.Opacity = i == activeSlot ? 1 : .35 + .45 * boost;
         }
         return moving;
@@ -504,11 +493,6 @@ public sealed partial class LyricColorArchive : UserControl
             _position = Approach(_position, _targetPosition, motion ? 1 - Math.Exp(-dt * 9) : 1, .002, ref moving);
             ApplyRows();
         }
-        var colorFactor = motion ? 1 - Math.Exp(-dt * 6) : 1;
-        _red = Approach(_red, _targetRed, colorFactor, .3, ref moving);
-        _green = Approach(_green, _targetGreen, colorFactor, .3, ref moving);
-        _blue = Approach(_blue, _targetBlue, colorFactor, .3, ref moving);
-        PushColor();
         moving |= UpdateRuler(motion ? 1 - Math.Exp(-dt * 14) : 1);
         if (_position == _targetPosition) FinishFocus();
         if (!moving) StopRendering();
@@ -522,12 +506,6 @@ public sealed partial class LyricColorArchive : UserControl
         return current;
     }
 
-    private void PushColor()
-    {
-        var color = Color.FromArgb(TintAlpha, (byte)Math.Round(_red), (byte)Math.Round(_green), (byte)Math.Round(_blue));
-        if (ColorTint.Color != color) ColorTint.Color = color;
-    }
-
     private void FinishFocus()
     {
         if (!_focusActiveAfterMotion) return;
@@ -538,5 +516,5 @@ public sealed partial class LyricColorArchive : UserControl
             row.Button.Focus(FocusState.Keyboard);
     }
 
-    private sealed record Row(Button Button, TextBlock Text, TextBlock Time, CompositeTransform Transform);
+    private sealed record Row(Button Button, Grid Content, TextBlock Text, TextBlock Time, CompositeTransform Transform);
 }
