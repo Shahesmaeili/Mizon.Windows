@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:shared="using:Mizon.Windows.Shared.Controls"
     Height="520"
+    FlowDirection="LeftToRight"
     Foreground="{ThemeResource TextFillColorPrimaryBrush}"
     XYFocusKeyboardNavigation="Enabled"
     IsTabStop="False">
@@ -11,21 +12,14 @@
         <Style x:Key="ArchiveRowStyle" TargetType="shared:FeatureButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="0,0,2,0"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="CornerRadius" Value="9"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="UseSystemFocusVisuals" Value="True"/>
         </Style>
     </UserControl.Resources>
     <Grid x:Name="Stage" CornerRadius="0,0,8,8">
-        <Grid.Background>
-            <AcrylicBrush TintColor="Transparent" TintOpacity="0" TintLuminosityOpacity="0" Opacity="0.14"
-                          FallbackColor="Transparent"/>
-        </Grid.Background>
-        <Border IsHitTestVisible="False"
-                CornerRadius="0,0,8,8" AutomationProperties.AccessibilityView="Raw">
-            <Border.Background><SolidColorBrush x:Name="ColorTint" Color="#1AD76B27"/></Border.Background>
-        </Border>
         <Canvas x:Name="Rows" ManipulationMode="TranslateY" Background="Transparent"/>
         <Canvas x:Name="Ruler" Width="84" HorizontalAlignment="Left" FlowDirection="LeftToRight"
                 Background="Transparent" AutomationProperties.AccessibilityView="Raw"/>
