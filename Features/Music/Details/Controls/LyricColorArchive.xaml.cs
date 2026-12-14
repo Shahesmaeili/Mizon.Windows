@@ -10,7 +10,10 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Mizon.Windows.Shared.Controls;
+using Mizon.Windows.Infrastructure.Diagnostics;
 using Windows.Foundation;
+using Windows.Media.Core;
+using Windows.Media.Playback;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -30,10 +33,16 @@ public sealed partial class LyricColorArchive : UserControl
     private const byte TintAlpha = 26;
     private const int MaximumRulerMarks = 64;
 
+    // The sample's eight hues, strengthened for the requested 10% overlay.
     private static readonly uint[] GalleryColors =
-        [0xF4E4D4, 0xDCE8F7, 0xDDEBD8, 0xF6D5CB, 0x1F1F2E, 0xF7EBB5, 0xC9E7EA, 0xE7D7EE];
+        [0xD76B27, 0x2563EB, 0x158441, 0xD9383A, 0x5449D7, 0xD6A000, 0x0096A6, 0xBA35B9];
+
+    private static readonly Uri RowTickSource = new("ms-appx:///Assets/Audio/LyricArchiveTick.wav");
 
     private readonly UISettings _settings = new();
+    private MediaPlayer? _rowTickPlayer;
+    private MediaSource? _rowTickMedia;
+    private bool _rowTickUnavailable;
     private readonly Dictionary<int, Row> _realized = [];
     private readonly Stack<Row> _recycled = [];
     private readonly List<int> _retired = [];
@@ -47,8 +56,8 @@ public sealed partial class LyricColorArchive : UserControl
     private double _wheelDelta, _touchDelta;
     private double _fontSize, _rowHeight, _anchorY, _rowWidth, _rowLeft;
     private double _rulerY = double.NaN, _lastFrame = double.NaN;
-    private double _red = 244, _green = 228, _blue = 212;
-    private double _targetRed = 244, _targetGreen = 228, _targetBlue = 212;
+    private double _red = 215, _green = 107, _blue = 39;
+    private double _targetRed = 215, _targetGreen = 107, _targetBlue = 39;
     private bool _rendering, _refreshQueued, _focusActiveAfterMotion;
 
     internal event Action<MusicLyricLineItemViewModel>? LineInvoked;
@@ -84,6 +93,11 @@ public sealed partial class LyricColorArchive : UserControl
         if (_lines is not null) _lines.CollectionChanged -= LinesChanged;
         _lines = lines;
         if (_lines is not null) _lines.CollectionChanged += LinesChanged;
+        else
+        {
+            ReleaseRowTick();
+            _rowTickUnavailable = false;
+        }
         ResetRows();
         ApplyPlaybackLine(snap: true);
     }
@@ -148,6 +162,7 @@ public sealed partial class LyricColorArchive : UserControl
         var wrapped = Mod(index, count);
         if (_active != wrapped)
         {
+            var playTick = _active >= 0 && !snap;
             if (_active >= 0 && !snap)
             {
                 var delta = index - _active;
@@ -163,6 +178,7 @@ public sealed partial class LyricColorArchive : UserControl
             _targetRed = (rgb >> 16) & 255;
             _targetGreen = (rgb >> 8) & 255;
             _targetBlue = rgb & 255;
+            if (playTick) PlayRowTick();
         }
 
         _focusActiveAfterMotion |= moveFocus;
@@ -177,6 +193,44 @@ public sealed partial class LyricColorArchive : UserControl
             FinishFocus();
         }
         StartRendering();
+    }
+
+    private void PlayRowTick()
+    {
+        if (_rowTickUnavailable || XamlRoot?.IsHostVisible != true) return;
+        try
+        {
+            if (_rowTickPlayer is null)
+            {
+                _rowTickPlayer = new MediaPlayer
+                {
+                    AutoPlay = false,
+                    AudioCategory = MediaPlayerAudioCategory.SoundEffects,
+                    Volume = .25
+                };
+                _rowTickPlayer.CommandManager.IsEnabled = false;
+                _rowTickMedia = MediaSource.CreateFromUri(RowTickSource);
+                _rowTickPlayer.Source = _rowTickMedia;
+            }
+            else if (_rowTickPlayer.PlaybackSession.CanSeek)
+                _rowTickPlayer.PlaybackSession.Position = TimeSpan.Zero;
+
+            _rowTickPlayer.Play();
+        }
+        catch (Exception error)
+        {
+            _rowTickUnavailable = true;
+            ReleaseRowTick();
+            AppLog.Error("Lyric archive tick could not play.", error);
+        }
+    }
+
+    private void ReleaseRowTick()
+    {
+        _rowTickPlayer?.Dispose();
+        _rowTickPlayer = null;
+        _rowTickMedia?.Dispose();
+        _rowTickMedia = null;
     }
 
     private void LayoutStage()
