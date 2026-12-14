@@ -9,8 +9,11 @@ public sealed partial class MusicsPage
 {
     private CancellationTokenSource? _lyricHeaderPlayback;
 
-    private void RefreshLyricHeader() =>
+    private void RefreshLyricHeader()
+    {
         CurrentLyricText.Update(ViewModel.LyricHeader, ViewModel.ActiveLyricHeaderGrapheme, Text("PlayFromLyricWord"));
+        RefreshLyricArchive();
+    }
 
     private async void LyricHeader_WordInvoked(LyricHeaderTimeline line, int index)
     {
@@ -51,6 +54,11 @@ public sealed partial class MusicsPage
             ViewModel.LyricHeader?.LineOrder != lineOrder || start is not int positionMs)
             return false;
 
+        return await PlayLyricPositionAsync(track, positionMs, token);
+    }
+
+    private async Task<bool> PlayLyricPositionAsync(Guid track, int positionMs, CancellationToken token)
+    {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
         _lyricHeaderPlayback?.Cancel();
         _lyricHeaderPlayback = request;

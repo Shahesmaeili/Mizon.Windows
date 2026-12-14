@@ -283,3 +283,7 @@ cancellable transfer and rollback as the native reaction button.
 Track insights exposes up to five recent playlists in `RecentPlaylists`.
 The track-details control grant accepts `openPlaylistPublicId` for one
 of those rows on the active page and uses the same navigation as its card.
+
+The track-details grant can read bounded lyric row orders and timestamps.
+Its control counterpart uses `playLyricLine` with the current public
+track ID and an existing lyric row order.

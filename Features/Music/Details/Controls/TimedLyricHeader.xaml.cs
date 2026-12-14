@@ -15,6 +15,11 @@ namespace Mizon.Windows.Features.Music.Details.Controls;
 public sealed partial class TimedLyricHeader : UserControl
 {
     private static readonly FontFamily PersianFont = new("ms-appx:///Assets/Fonts/IRANSANS.TTF#IRANSans");
+    private static readonly FontFamily DefaultFont = new("Segoe UI");
+    internal static FontFamily ResolveLyricFont(string text) =>
+        text.Any(static c => c is >= '\u0600' and <= '\u08ff' or >= '\ufb50' and <= '\ufeff')
+            ? PersianFont : DefaultFont;
+
     private LyricHeaderTimeline? _line;
     private Rect[] _letterBounds = [];
     private readonly Dictionary<int, Rect> _wordBounds = [];
@@ -51,10 +56,7 @@ public sealed partial class TimedLyricHeader : UserControl
         {
             _line = line;
             var text = line?.Text ?? string.Empty;
-            if (text.Any(static c => c is >= '\u0600' and <= '\u08ff'))
-                LyricText.FontFamily = PersianFont;
-            else
-                LyricText.ClearValue(TextBlock.FontFamilyProperty);
+            LyricText.FontFamily = LyricRun.FontFamily = ResolveLyricFont(text);
             LyricRun.Text = text;
             LyricText.InvalidateArrange();
             ResetHighlights();

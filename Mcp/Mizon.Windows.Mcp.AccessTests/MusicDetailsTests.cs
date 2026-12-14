@@ -309,6 +309,10 @@ internal static partial class Program
             var playLetter = new McpRequest { Operation = "set_music_details", MusicDetails = new() { PlayLyricLetter = lyricLetter } };
             var lyricWord = new McpLyricWordPlayback(lyricLetter.MusicPublicId, 1, 0);
             var playWord = new McpRequest { Operation = "set_music_details", MusicDetails = new() { PlayLyricWord = lyricWord } };
+            var lineRequest = new McpRequest { Operation = "set_music_details", MusicDetails = new()
+                { PlayLyricLine = new(lyricLetter.MusicPublicId, 1) } };
+            Assert(!(await peer.Call(lineRequest)).Success && host.MusicDetailsPage.LastPlayedArchiveLine is null,
+                "Reading track details does not grant playback from a lyric row");
             Assert((await peer.Call("get_music_details")).MusicDetails?.LyricHeader is
                 { ActiveWordIndex: 0, Words: [{ Index: 0, Text: "مَن", StartTimeInMilliseconds: 2000 }] } &&
                 !(await peer.Call(playWord)).Success && host.MusicDetailsPage.LastPlayedLyricWord is null,
@@ -1091,6 +1095,16 @@ internal static partial class Program
                 return false;
             _playheadMilliseconds = positionInMilliseconds;
             return true;
+        }
+
+        internal int? LastPlayedArchiveLine { get; private set; }
+
+        public Task<bool> PlayLyricLineAsync(Guid track, int order, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Active || Loading || track != _id || order != 1) return Task.FromResult(false);
+            LastPlayedArchiveLine = order;
+            return Task.FromResult(true);
         }
 
         internal int? LastPlayedLyricWord { get; private set; }

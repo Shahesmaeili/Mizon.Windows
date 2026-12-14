@@ -609,6 +609,7 @@ namespace Mizon.Windows.Features.Music.Details
             ClearWaveformCommentEmphasis();
             _waveformStructurePlayback?.Cancel();
             _lyricHeaderPlayback?.Cancel();
+            ResetLyricArchive();
             CurrentLyricText.WordInvoked -= LyricHeader_WordInvoked;
             ClearCoverTransition();
             CoverArtwork.SizeChanged -= CoverArtwork_SizeChanged;

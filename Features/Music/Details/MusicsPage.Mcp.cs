@@ -21,6 +21,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         MusicPublicId = MusicPublicId,
         Title = ViewModel.Title,
         Duration = ViewModel.Duration,
+        LyricArchiveExpanded = TrackLyricsExpander.IsExpanded,
+        LyricRows = ViewModel.Lyrics.Take(256).Select(row => new McpLyricArchiveRow(row.LineOrder, row.StartTimeInMilliseconds)).ToArray(),
         LyricLineCount = ViewModel.Lyrics.Count,
         ActiveLyricLineOrder = ViewModel.ActiveLyricLineOrder,
         LyricHeader = ViewModel.LyricHeader is { Graphemes.Length: > 0 } lyric ? new(lyric.LineOrder,
@@ -227,6 +229,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         ? ViewModel.DownloadCurrentMusicAsync(token) : RevealDownloadedTrackAsync(token);
 
     bool IMcpMusicDetailsPage.SetAudience(string view) => SetTrackAudience(view);
+
+    Task<bool> IMcpMusicDetailsPage.PlayLyricLineAsync(Guid track, int order, CancellationToken token) =>
+        PlayArchiveLineAsync(track, order, token);
 
     Task<bool> IMcpMusicDetailsPage.PlayLyricWordAsync(Guid musicPublicId, int lineOrder, int wordIndex, CancellationToken token) =>
         PlayLyricHeaderWordAsync(musicPublicId, lineOrder, wordIndex, token);

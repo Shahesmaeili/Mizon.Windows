@@ -20,6 +20,7 @@ internal interface IMcpMusicDetailsPage
     Task<bool> SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
     Task<bool> SetHeadsetSpatialAudioAsync(bool enabled, CancellationToken token) => Task.FromResult(false);
     bool OpenContributor(Guid id) => false;
+    Task<bool> PlayLyricLineAsync(Guid track, int order, CancellationToken token) => Task.FromResult(false);
     bool OpenRecentPlaylist(Guid id) => false;
     Task<bool> ToggleReactionAsync(Guid id, CancellationToken token) => Task.FromResult(false);
     bool ApplyShareAction(string action) => false;
@@ -64,6 +65,17 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.MusicDetails is { PlayLyricLine: { } line } action)
+        {
+            token.ThrowIfCancellationRequested();
+            if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) || line.MusicPublicId == Guid.Empty ||
+                line.LineOrder < 0 || action != new McpMusicDetailsRequest { PlayLyricLine = line })
+                return Invalid();
+            if (getPage() is not { } target || !await target.PlayLyricLineAsync(line.MusicPublicId, line.LineOrder, token))
+                return new() { Code = "lyric_line_unavailable", Message = "This lyric line is unavailable on the active track." };
+            token.ThrowIfCancellationRequested();
+            return new() { Success = true, Code = "ok", Message = "Selected the lyric line for playback." };
+        }
         if (request.MusicDetails?.SeekPlaybackPosition is not null)
             return Execute(request, token);
         if (request.MusicDetails is { PlayLyricLetter: not null } or { PlayLyricWord: not null })
@@ -255,7 +267,7 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
         if (getPage() is not { } page)
             return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
 
-        if (HasUnrelatedArguments(request) || request.MusicDetails is { OpenPlaylistPublicId: not null } or { ReactionTypePublicId: not null } or { DownloadAction: not null } or { PlayWaveformStructure: not null } or { PlayLyricLetter: not null } or { PlayLyricWord: not null } or
+        if (HasUnrelatedArguments(request) || request.MusicDetails is { PlayLyricLine: not null } or { OpenPlaylistPublicId: not null } or { ReactionTypePublicId: not null } or { DownloadAction: not null } or { PlayWaveformStructure: not null } or { PlayLyricLetter: not null } or { PlayLyricWord: not null } or
             { NoiseCancellation: not null } or { SpatialAudio: not null } or { ListeningMode: not null } or { TrackStory: not null } or { TrackRelated: not null })
             return Invalid();
 
