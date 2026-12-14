@@ -1,6 +1,7 @@
 using Mizon.Windows.Shared.Mvvm;
 using Microsoft.UI.Xaml.Media;
 using System.Collections.ObjectModel;
+using Mizon.Windows.Features.Music.Details.Controls;
 
 namespace Mizon.Windows.Features.Music.Details;
 
@@ -15,6 +16,9 @@ public sealed class MusicLyricLineItemViewModel : ViewModelBase
     public string Text { get; init; } = string.Empty;
     public ObservableCollection<MusicLyricWordItemViewModel> Words { get; } = [];
 
+    public FontFamily LineFont => TimedLyricHeader.ResolveLyricFont(Text);
+    public double LineOpacity => IsActive ? 1 : .68;
+
     public bool HasTimedWords => Words.Count > 0;
 
     public string UntimedText => HasTimedWords ? string.Empty : Text;
@@ -28,6 +32,7 @@ public sealed class MusicLyricLineItemViewModel : ViewModelBase
                 return;
 
             OnPropertyChanged(nameof(Background));
+            OnPropertyChanged(nameof(LineOpacity));
         }
     }
 

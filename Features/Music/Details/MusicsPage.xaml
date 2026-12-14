@@ -880,7 +880,7 @@
                                 </Grid>
                             </StackPanel>
                         </Grid>
-                        <Expander Grid.Row="2" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch"
+                        <Expander x:Name="TrackLyricsExpander" Expanding="TrackLyrics_Expanding" Collapsed="TrackLyrics_Collapsed" Grid.Row="2" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch"
                                   Padding="0" HorizontalContentAlignment="Stretch"
                                   AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}">
                             <Expander.Header>
@@ -920,41 +920,39 @@
                                 </Grid>
                             </Expander.Header>
                             <Expander.Content>
-                                <Grid>
+                                <Grid CornerRadius="0,0,8,8">
+                                    <Grid.Background>
+                                        <AcrylicBrush TintColor="Transparent" TintOpacity="0" TintLuminosityOpacity="0.03"
+                                                      FallbackColor="Transparent"/>
+                                    </Grid.Background>
+                                    <Border IsHitTestVisible="False" CornerRadius="0,0,8,8" AutomationProperties.AccessibilityView="Raw">
+                                        <Border.Background><SolidColorBrush x:Name="TrackLyricsTint" Color="#1A527FE2"/></Border.Background>
+                                    </Border>
                                     <TextBlock Margin="16,8,16,16" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                Text="{x:Bind Text('LyricsUnavailable', Localization.Revision), Mode=OneWay}"
                                                Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}"/>
-                                    <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" IsTabStop="True"
+                                    <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled"
+                                                  VerticalScrollBarVisibility="Auto" XYFocusKeyboardNavigation="Enabled"
                                                   Visibility="{x:Bind LyricsContentVisibility(ViewModel.Lyrics.Count), Mode=OneWay}">
-                                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Lyrics}" Margin="16,8,16,16">
-                                        <ItemsRepeater.ItemTemplate>
-                                            <DataTemplate x:DataType="viewmodels:MusicLyricLineItemViewModel">
-                                                <Border Background="{Binding Background}" CornerRadius="8" Padding="10,8" Margin="0,3">
-                                                    <StackPanel Spacing="4">
-                                                        <!-- Lines with no word timing are highlighted as a whole. -->
-                                                        <TextBlock Text="{Binding UntimedText}" FontSize="14" TextAlignment="Start" TextReadingOrder="DetectFromContent" TextWrapping="Wrap"/>
-                                                        <!-- Timed words are rendered separately so only the active word receives the blue background. -->
-                                                        <ItemsControl ItemsSource="{Binding Words}">
-                                                            <ItemsControl.ItemsPanel>
-                                                                <ItemsPanelTemplate>
-                                                                    <WrapPanel ItemSpacing="4" LineSpacing="6"/>
-                                                                </ItemsPanelTemplate>
-                                                            </ItemsControl.ItemsPanel>
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate x:DataType="viewmodels:MusicLyricWordItemViewModel">
-                                                                    <Border Background="{Binding Background}" CornerRadius="5" Padding="4,2">
-                                                                        <TextBlock Text="{Binding Text}" FontSize="14" TextReadingOrder="DetectFromContent"/>
-                                                                    </Border>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                        <ItemsRepeater.Layout>
-                                            <StackLayout Spacing="4"/>
-                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater x:Name="TrackLyricsRows" Loaded="TrackLyricsRows_Loaded" ItemsSource="{x:Bind ViewModel.Lyrics}" Margin="12,10,12,10">
+                                            <ItemsRepeater.ItemTemplate>
+                                                <DataTemplate x:DataType="viewmodels:MusicLyricLineItemViewModel">
+                                                    <Button Click="TrackLyricLine_Click" Margin="0" Padding="12,10" CornerRadius="9" MinHeight="44"
+                                                            Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="True"
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text}">
+                                                        <Grid ColumnDefinitions="3,*" ColumnSpacing="10">
+                                                            <Border CornerRadius="2" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                                    Visibility="{x:Bind IsActive, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                                    AutomationProperties.AccessibilityView="Raw"/>
+                                                            <TextBlock Grid.Column="1" Text="{x:Bind Text}" FontFamily="{x:Bind LineFont}"
+                                                                       FontSize="17" TextReadingOrder="DetectFromContent" TextWrapping="Wrap"
+                                                                       Opacity="{x:Bind LineOpacity, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw"/>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsRepeater.ItemTemplate>
+                                            <ItemsRepeater.Layout><StackLayout Spacing="4"/></ItemsRepeater.Layout>
                                         </ItemsRepeater>
                                     </ScrollViewer>
                                 </Grid>

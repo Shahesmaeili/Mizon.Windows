@@ -9,6 +9,7 @@ public sealed record McpMusicDetailsRequest
     public McpTrackPlaybackSeek? SeekPlaybackPosition { get; init; }
     public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
     public McpLyricLetterPlayback? PlayLyricLetter { get; init; }
+    public McpLyricArchivePlayback? PlayLyricLine { get; init; }
     public McpLyricWordPlayback? PlayLyricWord { get; init; }
     public Guid? OpenPlaylistPublicId { get; init; }
     public Guid? ReactionTypePublicId { get; init; }
@@ -42,6 +43,8 @@ public sealed record McpMusicDetailsState
     public bool WaveformStructureLoading { get; init; }
     public McpMusicFileStructure[] WaveformStructures { get; init; } = [];
     public bool WaveformCommentsLoading { get; init; }
+    public McpLyricArchiveRow[] LyricRows { get; init; } = [];
+    public bool LyricArchiveExpanded { get; init; }
     public int LyricLineCount { get; init; }
     public int? ActiveLyricLineOrder { get; init; }
     public McpLyricHeader? LyricHeader { get; init; }
@@ -154,3 +157,6 @@ public sealed record McpTrackStories(bool Loading, bool Failed, Guid[] StoryPubl
 public sealed record McpTrackRelated(string? Section, bool AlbumAvailable, bool Loading, bool Failed, Guid[] TrackPublicIds);
 
 public sealed record McpTrackReaction(Guid TypePublicId, string Emoji, int Count, bool ReactedByMe, bool IsSaving);
+
+public sealed record McpLyricArchivePlayback(Guid MusicPublicId, int LineOrder);
+public sealed record McpLyricArchiveRow(int LineOrder, int StartTimeInMilliseconds);
