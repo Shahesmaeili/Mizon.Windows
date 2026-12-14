@@ -19,12 +19,12 @@
     </UserControl.Resources>
     <Grid x:Name="Stage" CornerRadius="0,0,8,8">
         <Grid.Background>
-            <AcrylicBrush TintColor="Transparent" TintOpacity="0" TintLuminosityOpacity="0.03"
+            <AcrylicBrush TintColor="Transparent" TintOpacity="0" TintLuminosityOpacity="0" Opacity="0.14"
                           FallbackColor="Transparent"/>
         </Grid.Background>
         <Border IsHitTestVisible="False"
                 CornerRadius="0,0,8,8" AutomationProperties.AccessibilityView="Raw">
-            <Border.Background><SolidColorBrush x:Name="ColorTint" Color="#1AF4E4D4"/></Border.Background>
+            <Border.Background><SolidColorBrush x:Name="ColorTint" Color="#1AD76B27"/></Border.Background>
         </Border>
         <Canvas x:Name="Rows" ManipulationMode="TranslateY" Background="Transparent"/>
         <Canvas x:Name="Ruler" Width="84" HorizontalAlignment="Left" FlowDirection="LeftToRight"

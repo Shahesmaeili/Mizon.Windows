@@ -914,7 +914,7 @@
                                 </Grid>
                             </StackPanel>
                         </Grid>
-                        <Expander x:Name="TrackLyricsExpander" Expanding="TrackLyrics_Expanding" Collapsed="TrackLyrics_Collapsed" Grid.Row="2" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch"
+                        <Expander x:Name="TrackLyricsExpander" Background="Transparent" Expanding="TrackLyrics_Expanding" Collapsed="TrackLyrics_Collapsed" Grid.Row="2" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch"
                                   Padding="0" HorizontalContentAlignment="Stretch"
                                   AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}">
                             <Expander.Header>
