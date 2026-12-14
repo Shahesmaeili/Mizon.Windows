@@ -11,6 +11,7 @@
 		<Content Include="Assets\AppIcon\**\*" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Shared\Controls\FlipSide.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Shared\Controls\SkeletonShimmer.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+		<Content Include="Features\Music\Details\Controls\LyricColorArchive.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Features\Vpn\Particles\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
 		<Content Include="Features\Vpn\Globe\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
 		<EmbeddedResource Include="Features\Vpn\Globe\Map\WorldMap.bin" LogicalName="Mizon.Vpn.WorldMap.bin" />

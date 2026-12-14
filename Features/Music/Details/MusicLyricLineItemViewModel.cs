@@ -17,7 +17,6 @@ public sealed class MusicLyricLineItemViewModel : ViewModelBase
     public ObservableCollection<MusicLyricWordItemViewModel> Words { get; } = [];
 
     public FontFamily LineFont => TimedLyricHeader.ResolveLyricFont(Text);
-    public double LineOpacity => IsActive ? 1 : .68;
 
     public bool HasTimedWords => Words.Count > 0;
 
@@ -32,7 +31,6 @@ public sealed class MusicLyricLineItemViewModel : ViewModelBase
                 return;
 
             OnPropertyChanged(nameof(Background));
-            OnPropertyChanged(nameof(LineOpacity));
         }
     }
 
