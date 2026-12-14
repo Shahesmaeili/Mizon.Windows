@@ -26,6 +26,7 @@ public sealed partial class TimedLyricHeader : UserControl
     private static readonly TimeSpan LineSlideDuration = TimeSpan.FromMilliseconds(250);
     private readonly UISettings _motionSettings = new();
     private Storyboard? _lineSlide;
+    private EventHandler<object>? _lineSlideCompleted;
 
     private LyricHeaderTimeline? _line;
     private Rect[] _letterBounds = [];
@@ -107,14 +108,16 @@ public sealed partial class TimedLyricHeader : UserControl
         }
         if (hasIncoming)
         {
-            CurrentLine.Opacity = 0;
-            CurrentLineTranslation.Y = LineSlideOffset;
             AddLineSlide(storyboard, CurrentLine, fromOpacity: 0, toOpacity: 1,
                 fromY: LineSlideOffset, toY: 0, delay: hasOutgoing ? LineSlideDuration : TimeSpan.Zero);
         }
 
         _lineSlide = storyboard;
-        storyboard.Completed += LineSlide_Completed;
+        _lineSlideCompleted = (_, _) =>
+        {
+            if (ReferenceEquals(_lineSlide, storyboard)) StopLineSlide();
+        };
+        storyboard.Completed += _lineSlideCompleted;
         storyboard.Begin();
     }
 
@@ -123,41 +126,38 @@ public sealed partial class TimedLyricHeader : UserControl
     private static void AddLineSlide(Storyboard storyboard, UIElement layer, double fromOpacity, double toOpacity,
         double fromY, double toY, TimeSpan delay)
     {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var opacity = new DoubleAnimation
-        {
-            From = fromOpacity, To = toOpacity, BeginTime = delay, Duration = new Duration(LineSlideDuration),
-            EasingFunction = ease
-        };
-        Storyboard.SetTarget(opacity, layer);
-        Storyboard.SetTargetProperty(opacity, "Opacity");
-
-        var translation = new DoubleAnimation
-        {
-            From = fromY, To = toY, BeginTime = delay, Duration = new Duration(LineSlideDuration),
-            EasingFunction = ease
-        };
-        Storyboard.SetTarget(translation, layer);
-        Storyboard.SetTargetProperty(translation, "(UIElement.RenderTransform).(TranslateTransform.Y)");
-        storyboard.Children.Add(opacity);
-        storyboard.Children.Add(translation);
+        AddSlideKeyFrames(storyboard, layer, "Opacity", fromOpacity, toOpacity, delay);
+        AddSlideKeyFrames(storyboard, layer, "(UIElement.RenderTransform).(TranslateTransform.Y)", fromY, toY, delay);
     }
 
-    private void LineSlide_Completed(object? sender, object args)
+    private static void AddSlideKeyFrames(Storyboard storyboard, UIElement layer, string property,
+        double from, double to, TimeSpan delay)
     {
-        if (ReferenceEquals(sender, _lineSlide)) StopLineSlide();
+        // Keep the offset in the animation. Stopping or finishing always leaves the layer in its normal position.
+        var animation = new DoubleAnimationUsingKeyFrames();
+        animation.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(TimeSpan.Zero), Value = from });
+        if (delay > TimeSpan.Zero)
+            animation.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(delay), Value = from });
+        animation.KeyFrames.Add(new EasingDoubleKeyFrame
+        {
+            KeyTime = KeyTime.FromTimeSpan(delay + LineSlideDuration), Value = to,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+
+        Storyboard.SetTarget(animation, layer);
+        Storyboard.SetTargetProperty(animation, property);
+        storyboard.Children.Add(animation);
     }
 
     private void StopLineSlide()
     {
         if (_lineSlide is { } storyboard)
         {
-            storyboard.Completed -= LineSlide_Completed;
+            storyboard.Completed -= _lineSlideCompleted;
+            _lineSlideCompleted = null;
             _lineSlide = null;
             storyboard.Stop();
         }
-        CurrentLine.Opacity = 1;
-        CurrentLineTranslation.Y = 0;
         OutgoingLyric.Visibility = Visibility.Collapsed;
         OutgoingLyric.Text = string.Empty;
     }

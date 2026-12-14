@@ -48,7 +48,7 @@
             <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
         </TextBlock>
         <Grid x:Name="CurrentLine">
-            <Grid.RenderTransform><TranslateTransform x:Name="CurrentLineTranslation"/></Grid.RenderTransform>
+            <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
             <Canvas x:Name="PlaybackHighlights" IsHitTestVisible="False">
                 <details:TrackSegmentIndicator x:Name="WordHighlight" Width="24" Height="24" CornerRadius="4" Background="{ThemeResource LyricPlaybackWordBrush}"/>
                 <details:TrackSegmentIndicator x:Name="LetterHighlight" Width="12" Height="24" CornerRadius="2" Background="{ThemeResource LyricPlaybackLetterBrush}"/>
