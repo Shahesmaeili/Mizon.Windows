@@ -954,41 +954,14 @@
                                 </Grid>
                             </Expander.Header>
                             <Expander.Content>
-                                <Grid CornerRadius="0,0,8,8">
-                                    <Grid.Background>
-                                        <AcrylicBrush TintColor="Transparent" TintOpacity="0" TintLuminosityOpacity="0.03"
-                                                      FallbackColor="Transparent"/>
-                                    </Grid.Background>
-                                    <Border IsHitTestVisible="False" CornerRadius="0,0,8,8" AutomationProperties.AccessibilityView="Raw">
-                                        <Border.Background><SolidColorBrush x:Name="TrackLyricsTint" Color="#1A527FE2"/></Border.Background>
-                                    </Border>
+                                <Grid>
                                     <TextBlock Margin="16,8,16,16" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                Text="{x:Bind Text('LyricsUnavailable', Localization.Revision), Mode=OneWay}"
                                                Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}"/>
-                                    <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled"
-                                                  VerticalScrollBarVisibility="Auto" XYFocusKeyboardNavigation="Enabled"
-                                                  Visibility="{x:Bind LyricsContentVisibility(ViewModel.Lyrics.Count), Mode=OneWay}">
-                                        <ItemsRepeater x:Name="TrackLyricsRows" Loaded="TrackLyricsRows_Loaded" ItemsSource="{x:Bind ViewModel.Lyrics}" Margin="12,10,12,10">
-                                            <ItemsRepeater.ItemTemplate>
-                                                <DataTemplate x:DataType="viewmodels:MusicLyricLineItemViewModel">
-                                                    <Button Click="TrackLyricLine_Click" Margin="0" Padding="12,10" CornerRadius="9" MinHeight="44"
-                                                            Background="Transparent" BorderThickness="0" UseSystemFocusVisuals="True"
-                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                                            input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Text}">
-                                                        <Grid ColumnDefinitions="3,*" ColumnSpacing="10">
-                                                            <Border CornerRadius="2" Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                                                    Visibility="{x:Bind IsActive, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                                                    AutomationProperties.AccessibilityView="Raw"/>
-                                                            <TextBlock Grid.Column="1" Text="{x:Bind Text}" FontFamily="{x:Bind LineFont}"
-                                                                       FontSize="17" TextReadingOrder="DetectFromContent" TextWrapping="Wrap"
-                                                                       Opacity="{x:Bind LineOpacity, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw"/>
-                                                        </Grid>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsRepeater.ItemTemplate>
-                                            <ItemsRepeater.Layout><StackLayout Spacing="4"/></ItemsRepeater.Layout>
-                                        </ItemsRepeater>
-                                    </ScrollViewer>
+                                    <trackControls:LyricColorArchive x:Name="TrackLyricArchive" HorizontalAlignment="Stretch"
+                                                     Loaded="TrackLyricArchive_Loaded"
+                                                     AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"
+                                                     Visibility="{x:Bind LyricsContentVisibility(ViewModel.Lyrics.Count), Mode=OneWay}"/>
                                 </Grid>
                             </Expander.Content>
                         </Expander>
