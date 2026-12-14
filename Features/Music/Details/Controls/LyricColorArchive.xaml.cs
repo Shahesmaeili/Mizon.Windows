@@ -27,6 +27,7 @@ public sealed partial class LyricColorArchive : UserControl
     private const double CompactGutter = 28;
     private const double RulerBreakpoint = 768;
     private const double ActiveAnchor = .68;
+    private const double StageVerticalPadding = 12;
     private const double RowLeading = 1.9;
     private const double ScrollThreshold = 90;
     private const int MaximumRulerMarks = 64;
@@ -237,8 +238,12 @@ public sealed partial class LyricColorArchive : UserControl
     private void ApplyRows()
     {
         if (_rowHeight <= 0 || _rowWidth <= 0 || _lines is not { Count: > 0 } lines || _active < 0) return;
-        var firstIndex = Math.Max(0, (int)Math.Ceiling(_position - _anchorY / _rowHeight - .5));
-        var lastIndex = Math.Min(lines.Count - 1, (int)Math.Floor(_position + (ActualHeight - _anchorY) / _rowHeight + .5));
+        // Follow the active row in the middle of the song without scrolling beyond the lyrics.
+        var contentHeight = lines.Count * _rowHeight + 2 * StageVerticalPadding;
+        var preferredOffset = StageVerticalPadding + (_position + .5) * _rowHeight - _anchorY;
+        var offset = Math.Clamp(preferredOffset, 0, Math.Max(0, contentHeight - ActualHeight));
+        var firstIndex = Math.Max(0, (int)Math.Floor((offset - StageVerticalPadding) / _rowHeight));
+        var lastIndex = Math.Min(lines.Count - 1, (int)Math.Ceiling((offset + ActualHeight - StageVerticalPadding) / _rowHeight) - 1);
         _retired.Clear();
         foreach (var (index, row) in _realized)
         {
@@ -269,7 +274,7 @@ public sealed partial class LyricColorArchive : UserControl
             }
 
             var absolute = Math.Abs(distance);
-            row.Transform.TranslateY = distance * _rowHeight;
+            row.Transform.TranslateY = index * _rowHeight - offset;
             row.Transform.TranslateX = (_rightToLeft ? -1 : 1) * 18 * (1 - Math.Min(1, absolute));
             var opacity = Math.Max(.08, 1 / (1 + 1.6 * absolute));
             row.Button.Opacity = opacity;
@@ -282,7 +287,7 @@ public sealed partial class LyricColorArchive : UserControl
         row.Button.Width = _rowWidth;
         row.Button.Height = _rowHeight;
         Canvas.SetLeft(row.Button, _rowLeft);
-        Canvas.SetTop(row.Button, _anchorY - _rowHeight / 2);
+        Canvas.SetTop(row.Button, StageVerticalPadding);
         // Keep two lines within the archive's fixed leading on narrow windows.
         var compact = _rowWidth < 480;
         row.Text.FontSize = compact ? _fontSize * .88 : _fontSize;
