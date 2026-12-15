@@ -10,6 +10,10 @@
     Loaded="Browser_Loaded" Unloaded="Browser_Unloaded" SizeChanged="Browser_SizeChanged"
     FontFamily="/Assets/Fonts/IRANSANS.TTF#IRANSans">
     <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ms-appx:///Themes/MusicLoadingLayouts.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
         <!-- The native item presenters use these resources rather than the container's CornerRadius. -->
         <CornerRadius x:Key="GridViewItemCornerRadius">16</CornerRadius>
         <CornerRadius x:Key="ListViewItemCornerRadius">13</CornerRadius>
@@ -219,7 +223,8 @@
                 <TextBlock Grid.Column="4" Text="{x:Bind RankText}" FontSize="12" Opacity="0.4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </library:PlaylistItemSurface>
         </DataTemplate>
-    </UserControl.Resources>
+    </ResourceDictionary>
+  </UserControl.Resources>
     <Grid x:Name="BrowserRoot" RowSpacing="16" MinWidth="0">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid x:Name="HeaderRoot" CornerRadius="20" Background="{ThemeResource CardBackgroundFillColorSecondary}" BorderBrush="#18FFFFFF" BorderThickness="1">
@@ -234,10 +239,20 @@
                         <TextBlock x:Name="LibraryOwnerLabel" Text="کتابخانهٔ شخصی" FontSize="10" Foreground="{StaticResource LibraryAccent}" VerticalAlignment="Center"/>
                         <icon:SymbolIcon Symbol="MusicNote1" FontSize="12" Foreground="{StaticResource LibraryAccent}"/>
                     </StackPanel>
-                    <TextBlock x:Name="Heading" Text="پلی‌لیست‌های تو" FontSize="28" FontWeight="Bold" HorizontalAlignment="Right" FlowDirection="RightToLeft" TextAlignment="Right" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" AutomationProperties.HeadingLevel="Level1">
-                        <TextBlock.Foreground><LinearGradientBrush StartPoint="1,0" EndPoint="0,0"><GradientStop Color="#E7D9FC"/><GradientStop Color="{ThemeResource SystemBaseHighColor}" Offset="1"/></LinearGradientBrush></TextBlock.Foreground>
-                    </TextBlock>
-                    <TextBlock x:Name="Subtitle" Text="مجموعه‌ای با سلیقهٔ خودت" FontSize="12" Opacity="0.65" HorizontalAlignment="Right" FlowDirection="RightToLeft" TextAlignment="Right" TextWrapping="Wrap" MaxLines="2"/>
+                    <Grid>
+                        <TextBlock x:Name="Heading" Text="پلی‌لیست‌های تو" FontSize="28" FontWeight="Bold" HorizontalAlignment="Right" FlowDirection="RightToLeft" TextAlignment="Right" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" AutomationProperties.HeadingLevel="Level1">
+                            <TextBlock.Foreground><LinearGradientBrush StartPoint="1,0" EndPoint="0,0"><GradientStop Color="#E7D9FC"/><GradientStop Color="{ThemeResource SystemBaseHighColor}" Offset="1"/></LinearGradientBrush></TextBlock.Foreground>
+                        </TextBlock>
+                        <Border x:Name="HeadingSkeleton" Visibility="Collapsed" Style="{StaticResource DiscoverySkeletonBlockStyle}"
+                                Height="15" Width="132" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                CornerRadius="5" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
+                    <Grid>
+                        <TextBlock x:Name="Subtitle" Text="مجموعه‌ای با سلیقهٔ خودت" FontSize="12" Opacity="0.65" HorizontalAlignment="Right" FlowDirection="RightToLeft" TextAlignment="Right" TextWrapping="Wrap" MaxLines="2"/>
+                        <Border x:Name="SubtitleSkeleton" Visibility="Collapsed" Style="{StaticResource DiscoverySkeletonBlockStyle}"
+                                Height="7" Width="92" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                CornerRadius="3" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
                     <StackPanel x:Name="LibrarySummary" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="7">
                         <Border Padding="10,5" CornerRadius="8" Background="#12C7A0F6" BorderBrush="#22C7A0F6" BorderThickness="1">
                             <StackPanel Orientation="Horizontal" Spacing="5"><TextBlock Text="پلی‌لیست" FontSize="11" Foreground="{StaticResource LibraryAccent}"/><TextBlock Text="{x:Bind Library.PlaylistCountText, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource LibraryAccent}"/></StackPanel>
@@ -254,6 +269,8 @@
                         <icon:SymbolIcon x:Name="HeroNote" Symbol="MusicNote1" FontSize="46" Foreground="{StaticResource LibraryAccent}" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Image x:Name="HeroCover" Source="{x:Bind Details.CoverImage, Mode=OneWay}" Stretch="UniformToFill"/>
                         <Border Background="#0C111826" IsHitTestVisible="False"/>
+                        <Border x:Name="ArtworkSkeleton" Visibility="Collapsed" Style="{StaticResource DiscoverySkeletonBlockStyle}"
+                                CornerRadius="15" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                     </Grid>
                 </Grid>
                 <Grid x:Name="HeaderActions" Grid.Row="1" Grid.ColumnSpan="2" ColumnSpacing="8">
@@ -278,7 +295,7 @@
         <Grid Grid.Row="2" RowSpacing="10">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <uc:DiscoverySectionHeader x:Name="SectionHeader" Title="مجموعه‌های تو" Icon="MusicNote1" AccentColor="#C7A0F6" IsCompact="True"/>
-            <controls2:WidgetLoadHost x:Name="LoadingHost" Grid.Row="1" IsLoading="True" LoadingText="در حال دریافت کتابخانه" SkeletonHeight="160">
+            <controls2:WidgetLoadHost x:Name="LoadingHost" Grid.Row="1" SkeletonTemplate="{StaticResource PlaylistCardsLoadingLayout}" IsLoading="True" LoadingText="در حال دریافت کتابخانه">
                 <Grid>
                     <GridView x:Name="PlaylistList" FlowDirection="RightToLeft" ItemsSource="{x:Bind Library.VisiblePlaylists}" ItemTemplate="{StaticResource PlaylistCard}"
                         ItemContainerStyle="{StaticResource LibraryCardContainer}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Playlist_Click"

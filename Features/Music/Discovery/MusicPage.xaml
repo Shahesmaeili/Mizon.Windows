@@ -19,6 +19,10 @@
     FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
   <Page.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ms-appx:///Themes/MusicLoadingLayouts.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
     <Style
       x:Key="Caption"
       TargetType="TextBlock">
@@ -49,6 +53,7 @@
         Property="Padding"
         Value="18" />
     </Style>
+    </ResourceDictionary>
   </Page.Resources>
   <Grid
     x:Name="LayoutRoot" Background="Transparent">
@@ -148,7 +153,7 @@
             x:Name="MainFeed"
             Padding="0,0,0,48"
             Spacing="28">
-            <controls:WidgetLoadHost x:Name="FeaturedMediaHost" WidgetName="{x:Bind Localization.GetString('MusicHome/HeroName', Localization.Revision), Mode=OneWay}" SkeletonHeight="300"
+            <controls:WidgetLoadHost x:Name="FeaturedMediaHost" WidgetName="{x:Bind Localization.GetString('MusicHome/HeroName', Localization.Revision), Mode=OneWay}" SkeletonTemplate="{StaticResource FeatureHeroLoadingLayout}"
                                     IsLoading="{x:Bind Features.IsLoading, Mode=OneWay}" HasError="{x:Bind Features.HasError, Mode=OneWay}"
                                     LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingFeatures', Localization.Revision), Mode=OneWay}" ReadyText="{x:Bind Localization.GetString('MusicHome/FeaturesReady', Localization.Revision), Mode=OneWay}"
                                     ErrorText="{x:Bind Localization.GetString('MusicHome/FeaturesFailed', Localization.Revision), Mode=OneWay}">
@@ -158,7 +163,7 @@
                 OpenMusicRequested="MainFeature_OpenMusicRequested" PlayMusicRequested="MainFeature_PlayMusicRequested" />
             </controls:WidgetLoadHost>
             <controls:WidgetLoadHost IsLoading="{x:Bind FeaturedArtists.IsLoading, Mode=OneWay}"
-                  SkeletonHeight="212" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingArtists', Localization.Revision), Mode=OneWay}">
+                  SkeletonTemplate="{StaticResource ArtistSpotlightLoadingLayout}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingArtists', Localization.Revision), Mode=OneWay}">
                 <StackPanel Spacing="8">
                   <items:ArtistSpotlight x:Name="FeaturedArtist"
                     ItemsSource="{x:Bind FeaturedArtists.Spotlights, Mode=OneWay}"
@@ -181,7 +186,7 @@
                 RefreshRequested="Stories_RefreshRequested" />
             <items:MusicGenresPanel ViewModel="{x:Bind ViewModel}"
                 RefreshRequested="Genres_RefreshRequested" />
-            <controls:WidgetLoadHost IsLoading="{x:Bind FeaturedArtists.IsLoading, Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/TopArtists', Localization.Revision), Mode=OneWay}" SkeletonHeight="410" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingArtists', Localization.Revision), Mode=OneWay}">
+            <controls:WidgetLoadHost IsLoading="{x:Bind FeaturedArtists.IsLoading, Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/TopArtists', Localization.Revision), Mode=OneWay}" SkeletonTemplate="{StaticResource ArtistRailLoadingLayout}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingArtists', Localization.Revision), Mode=OneWay}">
               <StackPanel
                 x:Name="TopArtistsSection" Visibility="{x:Bind FeaturedArtists.ArtistsVisibility, Mode=OneWay}"
                 Spacing="12">
@@ -237,7 +242,7 @@
             </controls:WidgetLoadHost>
             <video:MusicVideoShowcase x:Name="MusicVideos"/>
             <controls:WidgetLoadHost IsLoading="{x:Bind Discovery.IsLoading, Mode=OneWay}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingMusic', Localization.Revision), Mode=OneWay}"
-                WidgetName="{x:Bind Localization.GetString('MusicHome/DiscoverNext', Localization.Revision), Mode=OneWay}" SkeletonHeight="385">
+                WidgetName="{x:Bind Localization.GetString('MusicHome/DiscoverNext', Localization.Revision), Mode=OneWay}" SkeletonTemplate="{StaticResource DiscoverNextLoadingLayout}">
               <StackPanel
                 x:Name="RecommendedSection"
                 Spacing="12">
@@ -257,7 +262,7 @@
               </StackPanel>
             </controls:WidgetLoadHost>
             <controls:WidgetLoadHost IsLoading="{x:Bind Discovery.IsLoading, Mode=OneWay}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingMusic', Localization.Revision), Mode=OneWay}"
-                WidgetName="{x:Bind Localization.GetString('MusicHome/ReturnToMood', Localization.Revision), Mode=OneWay}" SkeletonHeight="175">
+                WidgetName="{x:Bind Localization.GetString('MusicHome/ReturnToMood', Localization.Revision), Mode=OneWay}" SkeletonTemplate="{StaticResource RecentLoadingLayout}">
               <StackPanel
                 x:Name="RecentSection"
                 Spacing="12">
@@ -327,7 +332,7 @@
             <controls:WidgetLoadHost x:Name="LibraryWidget" WidgetName="{x:Bind Localization.GetString('MusicHome/Library', Localization.Revision), Mode=OneWay}"
                                      IsLoading="{x:Bind Library.IsLoading, Mode=OneWay}"
                                      HasError="{x:Bind Library.HasError, Mode=OneWay}"
-                                     SkeletonHeight="360" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingLibrary', Localization.Revision), Mode=OneWay}"
+                                     SkeletonTemplate="{StaticResource LibraryLoadingLayout}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingLibrary', Localization.Revision), Mode=OneWay}"
                                      ReadyText="{x:Bind Localization.GetString('MusicHome/LibraryReady', Localization.Revision), Mode=OneWay}"
                                      ErrorText="{x:Bind Localization.GetString('MusicHome/LibraryFailed', Localization.Revision), Mode=OneWay}">
               <library:MusicLibraryPanel ViewModel="{x:Bind Library}"
@@ -359,7 +364,7 @@
             x:Name="CommunityRail"
             Spacing="18"
             Padding="0,0,0,48">
-            <controls:WidgetLoadHost x:Name="TrendingWidget" WidgetName="{x:Bind Localization.GetString('MusicHome/Trending', Localization.Revision), Mode=OneWay}" IsLoading="{x:Bind Discovery.IsLoading, Mode=OneWay}"
+            <controls:WidgetLoadHost x:Name="TrendingWidget" SkeletonTemplate="{StaticResource TrendingLoadingLayout}" WidgetName="{x:Bind Localization.GetString('MusicHome/Trending', Localization.Revision), Mode=OneWay}" IsLoading="{x:Bind Discovery.IsLoading, Mode=OneWay}"
                                      LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingTrending', Localization.Revision), Mode=OneWay}" ReadyText="{x:Bind Localization.GetString('MusicHome/TrendingReady', Localization.Revision), Mode=OneWay}">
               <items:TrendingMusicPanel
                 ItemsSource="{x:Bind Discovery.TrendingMusics}"
@@ -368,7 +373,7 @@
             <controls:WidgetLoadHost x:Name="FollowingActivitiesHost" WidgetName="{x:Bind Localization.GetString('MusicHome/FriendsListening', Localization.Revision), Mode=OneWay}"
                                      IsLoading="{x:Bind FollowingActivities.IsLoading, Mode=OneWay}"
                                      HasError="{x:Bind FollowingActivities.HasError, Mode=OneWay}"
-                                     SkeletonHeight="320" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingFriends', Localization.Revision), Mode=OneWay}"
+                                     SkeletonTemplate="{StaticResource FriendsLoadingLayout}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingFriends', Localization.Revision), Mode=OneWay}"
                                      ReadyText="{x:Bind Localization.GetString('MusicHome/FriendsReady', Localization.Revision), Mode=OneWay}"
                                      ErrorText="{x:Bind Localization.GetString('MusicHome/FriendsFailed', Localization.Revision), Mode=OneWay}">
               <items:FriendMusicActivityPanel

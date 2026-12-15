@@ -1,3 +1,4 @@
+using Mizon.Windows.Features.Music.Discovery;
 using Mizon.Windows.Infrastructure.Localization;
 using Mizon.Windows.Shared.Accessibility;
 using Mizon.Windows.Shell.Navigation;
@@ -74,7 +75,7 @@ public sealed partial class MusicLibraryPanel : UserControl
     private void UpdateLayout(double width)
     {
         if (!_initialized || !double.IsFinite(width) || width <= 0) return;
-        var wide = width >= 560;
+        var wide = width >= MusicHomeGeometry.WidgetWideWidth;
         if (_wide == wide) return;
         _wide = wide;
 
