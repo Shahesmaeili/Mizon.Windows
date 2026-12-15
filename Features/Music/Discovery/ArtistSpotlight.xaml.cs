@@ -106,7 +106,7 @@ public sealed partial class ArtistSpotlight : UserControl
     {
         _clip.Rect = new global::Windows.Foundation.Rect(0, 0, Math.Max(0, width), Math.Max(0, height));
         if (width <= 0) return;
-        var state = width < 640 ? "Compact" : "Wide";
+        var state = width < MusicHomeGeometry.SpotlightWideWidth ? "Compact" : "Wide";
         if (_layout != state && VisualStateManager.GoToState(this, state, false))
         {
             _layout = state;

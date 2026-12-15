@@ -1,0 +1,38 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:music="using:Mizon.Windows.Features.Music.Discovery">
+    <DataTemplate x:Key="FeatureHeroLoadingLayout">
+        <music:MusicLoadingLayout Kind="FeatureHero"/>
+    </DataTemplate>
+    <DataTemplate x:Key="ArtistSpotlightLoadingLayout">
+        <music:MusicLoadingLayout Kind="ArtistSpotlight"/>
+    </DataTemplate>
+    <DataTemplate x:Key="ArtistRailLoadingLayout">
+        <music:MusicLoadingLayout Kind="ArtistRail"/>
+    </DataTemplate>
+    <DataTemplate x:Key="GenresLoadingLayout">
+        <music:MusicLoadingLayout Kind="Genres"/>
+    </DataTemplate>
+    <DataTemplate x:Key="DiscoverNextLoadingLayout">
+        <music:MusicLoadingLayout Kind="DiscoverNext"/>
+    </DataTemplate>
+    <DataTemplate x:Key="RecentLoadingLayout">
+        <music:MusicLoadingLayout Kind="Recent"/>
+    </DataTemplate>
+    <DataTemplate x:Key="LibraryLoadingLayout">
+        <music:MusicLoadingLayout Kind="Library"/>
+    </DataTemplate>
+    <DataTemplate x:Key="FriendsLoadingLayout">
+        <music:MusicLoadingLayout Kind="Friends"/>
+    </DataTemplate>
+    <DataTemplate x:Key="TrendingLoadingLayout">
+        <music:MusicLoadingLayout Kind="Trending"/>
+    </DataTemplate>
+    <DataTemplate x:Key="PlaylistCardsLoadingLayout">
+        <music:MusicLoadingLayout Kind="PlaylistCards"/>
+    </DataTemplate>
+    <DataTemplate x:Key="PlaylistTracksLoadingLayout">
+        <music:MusicLoadingLayout Kind="PlaylistTracks"/>
+    </DataTemplate>
+</ResourceDictionary>

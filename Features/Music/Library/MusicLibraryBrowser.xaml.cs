@@ -1,3 +1,4 @@
+using Mizon.Windows.Features.Music.Discovery;
 using Mizon.Windows.Features.Authentication;
 using Mizon.Windows.Features.Music.Catalog;
 using Mizon.Windows.Features.Music.Details;
@@ -70,6 +71,8 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
         _playlistId = playlistId;
         _page = 0; _cursors.Clear(); _cursors.Add(null);
         var detail = playlistId.HasValue;
+        LoadingHost.SkeletonTemplate = (DataTemplate)Resources[detail ? "PlaylistTracksLoadingLayout" : "PlaylistCardsLoadingLayout"];
+        ShowHeaderSkeleton(true);
         PlaylistList.Visibility = detail ? Visibility.Collapsed : Visibility.Visible;
         MusicList.Visibility = detail ? Visibility.Visible : Visibility.Collapsed;
         PlaylistActions.Visibility = detail ? Visibility.Visible : Visibility.Collapsed;
@@ -99,6 +102,7 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
             ? await Details.LoadAsync(id, cursor, page * 20) : await Library.LoadPageAsync(cursor, 20);
         if (_disposed || revision != _revision) return;
         _busy = false; LoadingHost.IsLoading = false;
+        ShowHeaderSkeleton(false);
         if (success)
         {
             _page = page;
@@ -399,6 +403,16 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
         _playlistGridPanel = null;
     }
 
+    private void ShowHeaderSkeleton(bool loading)
+    {
+        Heading.Opacity = loading ? 0 : 1;
+        Subtitle.Opacity = loading ? 0 : .65;
+        HeroNote.Opacity = loading ? 0 : .6;
+        HeroCover.Opacity = loading ? 0 : 1;
+        var visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+        HeadingSkeleton.Visibility = SubtitleSkeleton.Visibility = ArtworkSkeleton.Visibility = visibility;
+    }
+
     private void Browser_SizeChanged(object sender, SizeChangedEventArgs args) => ApplyResponsiveLayout();
     private void PlaylistGridPanel_Loaded(object sender, RoutedEventArgs args)
     {
@@ -422,7 +436,6 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
             HeroBody.ColumnSpacing = compact ? 12 : 24;
             HeroBody.RowSpacing = compact ? 10 : 16;
             HeroInfo.Spacing = compact ? 6 : 10;
-            LoadingHost.SkeletonHeight = compact ? 90 : 160;
             HeroOverline.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             LibrarySummary.Visibility = !_playlistId.HasValue && !compact ? Visibility.Visible : Visibility.Collapsed;
             HeroArtwork.Width = HeroArtwork.Height = compact ? (narrow ? 64 : 84) : (_playlistId.HasValue ? 166 : 128);
@@ -436,9 +449,7 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
         }
         if (_playlistGridPanel is not null)
         {
-            var width = Math.Max(1, ActualWidth - 2);
-            var columns = Math.Clamp((int)(width / 220), 1, 6);
-            var itemWidth = Math.Floor(width / columns);
+            var itemWidth = MusicHomeGeometry.PlaylistColumnWidth(ActualWidth);
             if (Math.Abs(_playlistGridPanel.ItemWidth - itemWidth) > 0.5) _playlistGridPanel.ItemWidth = itemWidth;
         }
     }

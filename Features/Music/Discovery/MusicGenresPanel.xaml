@@ -10,6 +10,10 @@
     FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
     Language="{x:Bind Localization.LanguageTag, Mode=OneWay}">
     <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="ms-appx:///Themes/MusicLoadingLayouts.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
         <Style x:Key="Caption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -182,8 +186,9 @@
           </Grid>
       </catalog:DiscoveryCardButton>
     </DataTemplate>
-    </UserControl.Resources>
-            <controls2:WidgetLoadHost IsLoading="{x:Bind ViewModel.IsHomeGenresLoading, Mode=OneWay}" SkeletonHeight="180" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingGenres', Localization.Revision), Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/MusicGenres', Localization.Revision), Mode=OneWay}">
+    </ResourceDictionary>
+  </UserControl.Resources>
+            <controls2:WidgetLoadHost IsLoading="{x:Bind ViewModel.IsHomeGenresLoading, Mode=OneWay}" SkeletonTemplate="{StaticResource GenresLoadingLayout}" LoadingText="{x:Bind Localization.GetString('MusicHome/LoadingGenres', Localization.Revision), Mode=OneWay}" WidgetName="{x:Bind Localization.GetString('MusicHome/MusicGenres', Localization.Revision), Mode=OneWay}">
               <StackPanel
                 Spacing="10">
                 <uc:DiscoverySectionToolbar Title="{x:Bind Localization.GetString('MusicHome/GenreHeading', Localization.Revision), Mode=OneWay}" Icon="MusicNote1" AccentColor="#F0A4BE">

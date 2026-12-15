@@ -161,7 +161,7 @@ public sealed partial class FriendMusicActivityPanel : UserControl
     private void UpdateColumns(double width, bool force = false)
     {
         if (!double.IsFinite(width) || width <= 0) return;
-        var columns = width >= 560 && _items.Length > 1 ? 2 : 1;
+        var columns = width >= MusicHomeGeometry.WidgetWideWidth && _items.Length > 1 ? 2 : 1;
         if (!force && _columns == columns) return;
         if (_columns != columns)
         {

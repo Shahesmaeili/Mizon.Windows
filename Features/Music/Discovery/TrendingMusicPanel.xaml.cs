@@ -139,7 +139,7 @@ public sealed partial class TrendingMusicPanel : UserControl
     private void UpdateLayout(double width)
     {
         if (!double.IsFinite(width) || width <= 0) return;
-        var wide = width >= 560 && _ranked.Length > 0;
+        var wide = width >= MusicHomeGeometry.WidgetWideWidth && _ranked.Length > 0;
         var rowSpacing = wide || _ranked.Length == 0 ? 0 : 8;
         if (_rowSpacing != rowSpacing)
         {

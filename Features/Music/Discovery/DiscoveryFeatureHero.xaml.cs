@@ -746,11 +746,11 @@ public sealed partial class DiscoveryFeatureHero : UserControl
     {
         if (!_initialized || !double.IsFinite(width) || width <= 0) return;
         width = Math.Max(1, width - HeroSurface.Margin.Left - HeroSurface.Margin.Right);
-        var height = Math.Clamp(width * 360d / 770d, 190, 340);
+        var height = MusicHomeGeometry.HeroHeight(width);
         if (Math.Abs(HeroSurface.Height - height) > .5) HeroSurface.Height = height;
         var bounds = new global::Windows.Foundation.Rect(0, 0, width, height);
         if (_clip.Rect != bounds) _clip.Rect = bounds;
-        var state = width >= 560 ? "WideHero" : "CompactHero";
+        var state = width >= MusicHomeGeometry.HeroWideWidth ? "WideHero" : "CompactHero";
         if (_layoutState != state && VisualStateManager.GoToState(this, state, false))
         {
             _layoutState = state;
