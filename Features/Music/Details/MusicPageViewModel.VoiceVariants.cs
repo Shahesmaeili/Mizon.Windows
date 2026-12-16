@@ -9,9 +9,10 @@ namespace Mizon.Windows.Features.Music.Details;
 
 public partial class MusicPageViewModel
 {
-    internal IReadOnlyList<MusicVoiceVariantItem> VoiceVariants { get; private set; } = [];
+    internal MusicVoiceVariantItem[] VoiceVariants { get; private set; } = [];
     internal MusicVoiceVariantItem? SelectedVoiceVariant { get; private set; }
     private string? _selectedVoiceMixPath;
+    private (Guid MusicId, MusicVoiceVariantItem Variant, string MixPath)? _playingVoiceVariant;
 
     public bool HasVoiceVariants { get => field; private set => SetField(ref field, value); }
     public bool IsVoiceVariantLoading { get => field; private set => SetField(ref field, value); }
@@ -29,7 +30,16 @@ public partial class MusicPageViewModel
             if (response.IsSuccess && response.Content is { } content && IsCurrentMusicLoad(musicId, token))
             {
                 VoiceVariants = content.Items;
-                HasVoiceVariants = VoiceVariants.Count != 0;
+                if (HasCurrentTrackSource && _audioPlayerService.AudioPlayerState != AudioPlayerState.Idle &&
+                    _playingVoiceVariant is { } playing && playing.MusicId == musicId)
+                {
+                    SelectedVoiceVariant = playing.Variant;
+                    _selectedVoiceMixPath = playing.MixPath;
+                    SelectedVoiceName = playing.Variant.Name;
+                    if (!VoiceVariants.Any(item => item.PublicId == playing.Variant.PublicId))
+                        VoiceVariants = [playing.Variant, .. content.Items.Take(31)];
+                }
+                HasVoiceVariants = VoiceVariants.Length != 0;
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -106,6 +116,8 @@ public partial class MusicPageViewModel
             SelectedVoiceVariant = variant;
             _selectedVoiceMixPath = variant is null ? null : mix;
             SelectedVoiceName = variant?.Name;
+            if (HasCurrentTrackSource && _audioPlayerService.AudioPlayerState != AudioPlayerState.Idle)
+                RememberPlayingVoiceVariant(musicId);
             _vocalsCachedPath = null;
             _instrumentalCachedPath = null;
             return true;
@@ -123,6 +135,11 @@ public partial class MusicPageViewModel
                 IsVoiceVariantLoading = false;
         }
     }
+
+    private void RememberPlayingVoiceVariant(Guid musicId) =>
+        _playingVoiceVariant = SelectedVoiceVariant is { } variant && _selectedVoiceMixPath is { } path
+            ? (musicId, variant, path)
+            : null;
 
     private bool VoiceLoadFailed(Guid musicId, CancellationToken token)
     {

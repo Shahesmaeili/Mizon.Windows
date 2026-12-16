@@ -80,7 +80,7 @@ public partial class MusicPageViewModel
             if (!mixed)
             {
                 token.ThrowIfCancellationRequested();
-                await PlayMainTrackAsync(media, musicPublicId, playbackStart);
+                await PlayMainTrackAsync(media, musicPublicId, playbackStart, token);
             }
             // Native AudioGraph node creation itself cannot be cancelled. Retire a late
             // source before a newer activation gets the playback guard.
@@ -102,17 +102,26 @@ public partial class MusicPageViewModel
     private void OnTrackPlaybackStarted(Guid musicPublicId)
     {
         _playingMusicPublicId = musicPublicId;
+        RememberPlayingVoiceVariant(musicPublicId);
         if (HasCurrentTrackSource) _playbackSelection.Clear();
         UpdateTrackPlaybackPresentation();
         UpdatePlaybackPosition(_audioPlayerService.Position, forceLyrics: true);
         _playbackActivity.RecordStarted(musicPublicId);
     }
 
-    private async Task PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position)
+    private async Task PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position, CancellationToken token)
     {
-        if (_selectedVoiceMixPath is { } variantPath && File.Exists(variantPath))
+        if (SelectedVoiceVariant is { } variant)
         {
-            await _audioPlayerService.PlayAsync(variantPath, position);
+            var cachedPath = _selectedVoiceMixPath;
+            if (cachedPath is null || !File.Exists(cachedPath))
+                cachedPath = await DownloadStemAsync(variant.MixMediaPublicId, token);
+            if (!IsCurrentMusicLoad(musicId, token)) return;
+            _selectedVoiceMixPath = cachedPath;
+            if (_selectedVoiceMixPath is { } variantPath)
+                await _audioPlayerService.PlayAsync(variantPath, position);
+            else
+                VoiceLoadFailed(musicId, token);
             return;
         }
 
