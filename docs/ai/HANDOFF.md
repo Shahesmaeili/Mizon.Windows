@@ -1,5 +1,10 @@
 # Windows handoff
 
+## Track voice renditions — 2026-12-16
+
+See the [voice rendition handoff](tasks/2026-12-16-track-voice-renditions.md).
+
+
 Updated: 2026-12-09. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
 ## Track music video button — 2026-12-13

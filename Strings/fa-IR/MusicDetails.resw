@@ -253,4 +253,7 @@
   <data name="PlaylistCardPrevious" xml:space="preserve"><value>پلی‌لیست قبلی</value></data>
   <data name="PlaylistCardNext" xml:space="preserve"><value>پلی‌لیست بعدی</value></data>
   <data name="PlaylistCardPosition" xml:space="preserve"><value>{0} · پلی‌لیست {1} از {2}</value></data>
+  <data name="TrackVoice" xml:space="preserve"><value>صدای خواننده</value></data>
+  <data name="OriginalVoice" xml:space="preserve"><value>صدای اصلی</value></data>
+  <data name="TrackVoiceError" xml:space="preserve"><value>این صدا بارگیری نشد. دوباره تلاش کنید.</value></data>
 </root>

@@ -293,6 +293,15 @@ internal static partial class Program
                 { Section: "album", AlbumAvailable: true, TrackPublicIds: [var related] } &&
                 related == SyntheticMusicDetails.RelatedId && !(await peer.Call(showArtists)).Success,
                 "Track read discovers the selected rail without driver consent");
+            var voiceTrack = host.MusicDetailsPage.ReadState().MusicPublicId;
+            var voiceSelection = new McpRequest
+            {
+                Operation = "set_music_details",
+                MusicDetails = new() { SelectVoiceVariant = new(voiceTrack, SyntheticMusicDetails.VoiceId) }
+            };
+            Assert((await peer.Call("get_music_details")).MusicDetails?.VoiceVariants is [{ Name: "Demo voice" }] &&
+                !(await peer.Call(voiceSelection)).Success && host.MusicDetailsPage.SelectedVoiceId is null,
+                "Voice discovery uses the approved track read, while selection requires control");
             var seek = new McpTrackPlaybackSeek(host.MusicDetailsPage.ReadState().MusicPublicId, 68527);
             McpRequest Seek(McpTrackPlaybackSeek selection) => new()
             {
@@ -330,6 +339,19 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
+            Assert((await peer.Call(voiceSelection)) is { Success: true, MusicDetails: null } &&
+                host.MusicDetailsPage.SelectedVoiceId == SyntheticMusicDetails.VoiceId,
+                "Track control selects a loaded voice and does not disclose state without read consent");
+            Assert((await peer.Call(voiceSelection with { MusicDetails = new() { SelectVoiceVariant = new(Guid.NewGuid(), null) } }))
+                    .Code == "voice_unavailable" &&
+                (await peer.Call(voiceSelection with { MusicDetails = new() { SelectVoiceVariant = new(voiceTrack, Guid.NewGuid()) } }))
+                    .Code == "voice_unavailable" &&
+                (await peer.Call(voiceSelection with { MusicDetails = voiceSelection.MusicDetails! with { CoverOpen = true } }))
+                    .Code == "invalid_arguments",
+                "Voice selection rejects stale tracks, unknown voices and mixed actions");
+            Assert((await peer.Call(voiceSelection with { MusicDetails = new() { SelectVoiceVariant = new(voiceTrack, null) } }))
+                    .Success && host.MusicDetailsPage.SelectedVoiceId is null,
+                "A null selection restores the original voice");
             Assert((await peer.Call(Seek(seek with { PositionInMilliseconds = null }))).Code == "invalid_arguments" &&
                 (await peer.Call(Seek(seek with { PositionInMilliseconds = -1 }))).Code == "invalid_arguments" &&
                 (await peer.Call(Seek(seek with { PositionInMilliseconds = 180001 }))).Code == "playback_seek_unavailable" &&
@@ -892,7 +914,9 @@ internal static partial class Program
 
         public McpMusicDetailsState ReadState() => new()
         {
-            MusicPublicId = _id, Title = "Synthetic track", Duration = "3:00",
+            MusicPublicId = _id,
+            VoiceVariants = [new(VoiceId, "Demo voice")],
+            SelectedVoiceVariantPublicId = SelectedVoiceId, Title = "Synthetic track", Duration = "3:00",
             LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
             LyricHeader = Loading ? null : new(1, 0, [new(0, "مَ", 2010)])
             {
@@ -1088,6 +1112,17 @@ internal static partial class Program
         }
 
         private int _playheadMilliseconds;
+
+        internal static readonly Guid VoiceId = Guid.NewGuid();
+        internal Guid? SelectedVoiceId { get; private set; }
+
+        public Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Active || _id != musicId || (variantId.HasValue && variantId != VoiceId)) return Task.FromResult(false);
+            SelectedVoiceId = variantId;
+            return Task.FromResult(true);
+        }
 
         public bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds)
         {
