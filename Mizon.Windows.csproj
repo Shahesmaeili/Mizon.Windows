@@ -327,7 +327,8 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 	<ItemGroup>
-	  <ProjectReference Include="..\..\Mizon.API\Mizon.API.Client\Mizon.API.Client.csproj" />
+	  <ProjectReference Include="..\..\Mizon.API\Mizon.API.Client\Mizon.API.Client.csproj" Condition="'$(MizonApiClientProject)' == ''" />
+      <ProjectReference Include="$(MizonApiClientProject)" Condition="'$(MizonApiClientProject)' != ''" />
 	</ItemGroup>
   <Import Project="Build\TaskbarPreviewXaml.targets" />
   <Import Project="Build\AppMetadata.targets" />

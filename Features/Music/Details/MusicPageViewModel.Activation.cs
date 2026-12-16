@@ -1,3 +1,4 @@
+using System.IO;
 using Mizon.Windows.Features.Music.Playback;
 using Mizon.Windows.Shell.Navigation;
 using Mizon.API.Client.Responses.Media;
@@ -109,6 +110,12 @@ public partial class MusicPageViewModel
 
     private async Task PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position)
     {
+        if (_selectedVoiceMixPath is { } variantPath && File.Exists(variantPath))
+        {
+            await _audioPlayerService.PlayAsync(variantPath, position);
+            return;
+        }
+
         var source = ResolveTrackSource(media);
         await _audioPlayerService.PlayAsync(source.PlaybackPath, position);
         if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing) return;

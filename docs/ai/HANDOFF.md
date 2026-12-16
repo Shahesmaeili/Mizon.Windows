@@ -1,5 +1,10 @@
 # Windows handoff
 
+## Track voice renditions — 2026-12-16
+
+See the [voice rendition handoff](tasks/2026-12-16-track-voice-renditions.md).
+
+
 ## Track music video button — 2026-12-13
 
 Track details uses the active video and optional cover from the existing Music

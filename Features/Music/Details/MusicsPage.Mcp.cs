@@ -20,6 +20,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
     {
         MusicPublicId = MusicPublicId,
         Title = ViewModel.Title,
+        VoiceVariants = ViewModel.VoiceVariants.Select(item => new McpTrackVoiceVariant(item.PublicId, item.Name)).ToArray(),
+        SelectedVoiceVariantPublicId = ViewModel.SelectedVoiceVariant?.PublicId,
+        VoiceVariantLoading = ViewModel.IsVoiceVariantLoading,
         Duration = ViewModel.Duration,
         LyricArchiveExpanded = TrackLyricsExpander.IsExpanded,
         LyricRows = ViewModel.Lyrics.Take(256).Select(row => new McpLyricArchiveRow(row.LineOrder, row.StartTimeInMilliseconds)).ToArray(),
@@ -124,6 +127,11 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
             ViewModel.IsCommentsDetailsSelected ? ViewModel.DiscussionLoadFailed : ViewModel.RelatedFailed,
             ViewModel.RelatedTracks?.Take(30).Select(music => music.PublicId).ToArray() ?? [])
     };
+
+    Task<bool> IMcpMusicDetailsPage.SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token) =>
+        IsMusicDetailsActive && MusicPublicId == musicId
+            ? ViewModel.SelectVoiceVariantAsync(musicId, variantId, token)
+            : Task.FromResult(false);
 
     bool IMcpMusicDetailsPage.SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds) =>
         IsMusicDetailsActive && MusicPublicId == musicPublicId && !_isCoverPreviewOpen &&

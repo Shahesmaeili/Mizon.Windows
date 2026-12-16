@@ -857,6 +857,7 @@ public partial class MusicPageViewModel : MainViewModel
             _ = GetMusicContributorsAsync(musicPublicId, cancellationToken);
             _ = GetMusicLyricsAsync(musicPublicId, cancellationToken);
             _ = GetMusicReactionsAsync(musicPublicId, cancellationToken);
+            _ = LoadVoiceVariantsAsync(musicPublicId, cancellationToken);
             _ = GetMusicStoriesAsync(musicPublicId, cancellationToken);
             _viewRecording = (musicPublicId, ViewAsync(musicPublicId, cancellationToken));
 
@@ -910,6 +911,7 @@ public partial class MusicPageViewModel : MainViewModel
 
     private void ResetMusicPresentation(bool retainRelatedTab)
     {
+        ResetVoiceVariants();
         IsMusicDownloading = false;
         HasDownloadedMusic = false;
         MusicDownloadProgress = 0;
@@ -1844,7 +1846,7 @@ public partial class MusicPageViewModel : MainViewModel
             {
                 var media = await GetMusicMediaAsync(token);
                 if (media is not null && IsCurrentMusicLoad(musicPublicId, token) && IsStemMixerActive)
-                    await _audioPlayerService.SwitchToMainAsync(ResolveTrackSource(media).PlaybackPath, token);
+                    await _audioPlayerService.SwitchToMainAsync(_selectedVoiceMixPath ?? ResolveTrackSource(media).PlaybackPath, token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -1899,7 +1901,8 @@ public partial class MusicPageViewModel : MainViewModel
             File.Exists(_vocalsCachedPath) && File.Exists(_instrumentalCachedPath))
             return (_vocalsCachedPath, _instrumentalCachedPath);
 
-        if (_vocalsMediaPublicId is not { } vocalsId || _instrumentalMediaPublicId is not { } instrumentalId)
+        if ((SelectedVoiceVariant?.VocalsMediaPublicId ?? _vocalsMediaPublicId) is not { } vocalsId ||
+            (SelectedVoiceVariant?.InstrumentalMediaPublicId ?? _instrumentalMediaPublicId) is not { } instrumentalId)
             return null;
 
         var vocalsTask = DownloadStemAsync(vocalsId, token);

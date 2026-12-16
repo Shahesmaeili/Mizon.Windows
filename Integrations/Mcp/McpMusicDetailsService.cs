@@ -10,6 +10,7 @@ internal interface IMcpMusicDetailsPage
     McpMusicDetailsState ReadState();
     bool SetCoverOpen(bool open);
     bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds);
+    Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token) => Task.FromResult(false);
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
@@ -75,6 +76,21 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
                 return new() { Code = "lyric_line_unavailable", Message = "This lyric line is unavailable on the active track." };
             token.ThrowIfCancellationRequested();
             return new() { Success = true, Code = "ok", Message = "Selected the lyric line for playback." };
+        }
+        if (request.MusicDetails is { SelectVoiceVariant: { } selection } voice)
+        {
+            token.ThrowIfCancellationRequested();
+            if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
+                selection.MusicPublicId == Guid.Empty || selection.VariantPublicId == Guid.Empty ||
+                voice != new McpMusicDetailsRequest { SelectVoiceVariant = selection })
+                return Invalid();
+            if (getPage() is not { } target || target.ReadState().MusicPublicId != selection.MusicPublicId ||
+                !await target.SelectVoiceVariantAsync(selection.MusicPublicId, selection.VariantPublicId, token))
+                return new() { Code = "voice_unavailable", Message = "This voice is unavailable on the active track." };
+            token.ThrowIfCancellationRequested();
+            var state = ReferenceEquals(target, getPage()) ? target.ReadState() : null;
+            return new() { Success = true, Code = "ok", Message = "Updated the track voice.",
+                MusicDetails = state?.MusicPublicId == selection.MusicPublicId ? state : null };
         }
         if (request.MusicDetails?.SeekPlaybackPosition is not null)
             return Execute(request, token);

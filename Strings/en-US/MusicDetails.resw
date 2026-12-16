@@ -252,4 +252,7 @@
   <data name="PlaylistCardPrevious" xml:space="preserve"><value>Previous playlist</value></data>
   <data name="PlaylistCardNext" xml:space="preserve"><value>Next playlist</value></data>
   <data name="PlaylistCardPosition" xml:space="preserve"><value>{0} · playlist {1} of {2}</value></data>
+  <data name="TrackVoice" xml:space="preserve"><value>Track voice</value></data>
+  <data name="OriginalVoice" xml:space="preserve"><value>Original voice</value></data>
+  <data name="TrackVoiceError" xml:space="preserve"><value>This voice could not be loaded. Try again.</value></data>
 </root>
