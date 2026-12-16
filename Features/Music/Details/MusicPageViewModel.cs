@@ -1523,7 +1523,7 @@ public partial class MusicPageViewModel : MainViewModel
                 if (media is null || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
                     return;
 
-                await PlayMainTrackAsync(media, musicPublicId, startPosition);
+                await PlayMainTrackAsync(media, musicPublicId, startPosition, cancellationToken);
             }
 
             if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing)
