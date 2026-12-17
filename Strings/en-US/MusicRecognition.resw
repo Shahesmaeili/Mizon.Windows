@@ -20,4 +20,6 @@
   <data name="MicrophoneUnavailable" xml:space="preserve"><value>Microphone unavailable. Check access in Windows settings.</value></data>
   <data name="Cancelled" xml:space="preserve"><value>Listening stopped</value></data>
   <data name="ConnectionFailed" xml:space="preserve"><value>Song recognition could not connect</value></data>
+  <data name="Hum" xml:space="preserve"><value>Search by humming</value></data>
+  <data name="HumListening" xml:space="preserve"><value>Hum the melody...</value></data>
 </root>

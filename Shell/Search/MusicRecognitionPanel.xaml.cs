@@ -18,6 +18,9 @@ public sealed partial class MusicRecognitionPanel : UserControl
 {
     private readonly ObservableCollection<RecognitionTrackRow> _rows = [];
     private CancellationTokenSource? _active;
+    private TaskCompletionSource? _sessionEnded;
+    private bool _humming;
+    private int _presentationGeneration;
     private CancellationTokenSource? _finishCapture;
     private Window? _window;
     private string? _status;
@@ -35,14 +38,17 @@ public sealed partial class MusicRecognitionPanel : UserControl
 
     private static string Text(string key) => LocalizationService.Current.GetString("MusicRecognition/" + key);
 
-    internal async Task StartAsync(RecognitionCaptureMode mode)
+    internal async Task StartAsync(RecognitionCaptureMode mode, bool humming = false)
     {
         EndPresentation();
         _rows.Clear();
         Results.Visibility = Visibility.Collapsed;
         var active = new CancellationTokenSource(TimeSpan.FromSeconds(16));
         using var finish = new CancellationTokenSource();
+        var sessionEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sessionEnded = sessionEnded;
         _active = active;
+        _humming = humming;
         _finishCapture = finish;
         _mode = mode;
         var token = active.Token;
@@ -57,6 +63,8 @@ public sealed partial class MusicRecognitionPanel : UserControl
         AutomationProperties.SetName(StopButton, Text("Stop"));
         ToolTipService.SetToolTip(StopButton, Text("Stop"));
         AutomationProperties.SetName(Results, Text("Results"));
+        HumButton.Content = Text("Hum");
+        HumButton.IsEnabled = !humming;
         SetStatus("connecting", busy: true);
         var canRecord = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var outcome = new CaptureOutcome();
@@ -66,7 +74,12 @@ public sealed partial class MusicRecognitionPanel : UserControl
         try
         {
             var socket = ((App)Application.Current).Services.GetRequiredService<Lazy<MizonSocket>>().Value;
-            await foreach (var update in socket.RecognizeMusicAsync(CaptureAsync(canRecord.Task, meter, finish.Token, outcome, token), token))
+            var updates = humming
+                ? socket.RecognizeMelodyAsync(CaptureAsync(
+                    MicrophoneFingerprintCapture.ReadMelodyAsync(canRecord.Task, meter, finish.Token, token), outcome, token), token)
+                : socket.RecognizeMusicAsync(CaptureAsync(
+                    MicrophoneFingerprintCapture.ReadAsync(canRecord.Task, meter, finish.Token, token), outcome, token), token);
+            await foreach (var update in updates)
             {
                 if (_active != active)
                     break;
@@ -75,6 +88,8 @@ public sealed partial class MusicRecognitionPanel : UserControl
                 Populate(update.Matches);
                 var status = outcome.IsFailed ? "microphone_unavailable" : update.Status;
                 SetStatus(status, status is "listening" or "searching");
+                if (humming && status == "listening")
+                    StatusText.Text = Text("HumListening");
                 if (status is not ("listening" or "searching"))
                     break;
             }
@@ -98,18 +113,19 @@ public sealed partial class MusicRecognitionPanel : UserControl
             {
                 _active = null;
                 _finishCapture = null;
+                HumButton.IsEnabled = true;
                 CaptureMeterChanged?.Invoke(null);
                 DetachWindow();
             }
             active.Dispose();
+            sessionEnded.TrySetResult();
         }
     }
 
-    private static async IAsyncEnumerable<AudioFingerprintBatch> CaptureAsync(Task canRecord, RecognitionLevelMeter meter,
-        CancellationToken finish, CaptureOutcome outcome,
+    private static async IAsyncEnumerable<T> CaptureAsync<T>(IAsyncEnumerable<T> input, CaptureOutcome outcome,
         [EnumeratorCancellation] CancellationToken token)
     {
-        await using var reader = MicrophoneFingerprintCapture.ReadAsync(canRecord, meter, finish, token).GetAsyncEnumerator();
+        await using var reader = input.GetAsyncEnumerator(token);
         while (true)
         {
             try
@@ -124,6 +140,22 @@ public sealed partial class MusicRecognitionPanel : UserControl
             }
             yield return reader.Current;
         }
+    }
+
+    private async void Hum_Click(object sender, RoutedEventArgs args)
+    {
+        HumButton.IsEnabled = false;
+        int generation = _presentationGeneration;
+        if (_active is { IsCancellationRequested: false } active && _sessionEnded is { } ended)
+        {
+            await active.CancelAsync();
+            await ended.Task;
+        }
+        if (generation != _presentationGeneration || !IsLoaded)
+            return;
+        var recording = StartAsync(RecognitionCaptureMode.HandsFree, humming: true);
+        FocusPrimary();
+        await recording;
     }
 
     internal void FocusPrimary() => StopButton.Focus(FocusState.Programmatic);
@@ -157,7 +189,7 @@ public sealed partial class MusicRecognitionPanel : UserControl
         var index = 0;
         foreach (var match in matches)
         {
-            var target = new RecognitionTrackRow(match.MusicPublicId, match.Title, match.PersianTitle, match.Artist);
+            var target = new RecognitionTrackRow(match.MusicPublicId, match.Title, match.PersianTitle, match.Artist, match.PositionMilliseconds);
             if (index >= _rows.Count)
                 _rows.Add(target);
             else if (_rows[index] != target)
@@ -228,7 +260,8 @@ public sealed partial class MusicRecognitionPanel : UserControl
             RecognitionCaptureMode.Finishing => "finishing",
             _ => "hands_free",
         } : "inactive";
-        MusicRecognitionMcpSession.Current.Update(this, status, busy, _rows.Select(row => row.PublicId).ToArray(), mode);
+        MusicRecognitionMcpSession.Current.Update(this, status, busy, _rows.Select(row => row.PublicId).ToArray(), mode,
+            _humming ? "humming" : "recording", _rows.Select(row => row.PositionMilliseconds).ToArray());
     }
 
     private void Stop_Click(object sender, RoutedEventArgs args)
@@ -270,6 +303,7 @@ public sealed partial class MusicRecognitionPanel : UserControl
 
     internal void EndPresentation()
     {
+        _presentationGeneration++;
         var active = _active;
         _active = null;
         _finishCapture = null;
@@ -294,8 +328,9 @@ public sealed partial class MusicRecognitionPanel : UserControl
     }
 }
 
-public sealed record RecognitionTrackRow(Guid PublicId, string OriginalTitle, string? PersianTitle, string? Artist)
+public sealed record RecognitionTrackRow(Guid PublicId, string OriginalTitle, string? PersianTitle, string? Artist, int PositionMilliseconds)
 {
+    public string TimeLabel => TimeSpan.FromMilliseconds(PositionMilliseconds).ToString(@"m\:ss");
     public string Title => LocalizationService.Current.IsPersian
         && !string.IsNullOrWhiteSpace(PersianTitle) ? PersianTitle : OriginalTitle;
 }

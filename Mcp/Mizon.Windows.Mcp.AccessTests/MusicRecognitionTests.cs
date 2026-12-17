@@ -34,8 +34,8 @@ internal static partial class Program
             var active = await client.Call(read);
             Assert(active.MusicRecognition is { Status: "searching", IsActive: true, Mode: "hold" } state && state.MusicPublicIds.SequenceEqual(found),
                 "Separate recognition consent exposes the current ranked public IDs over the app pipe");
-            await host.Ui(() => session.Update(owner, "searching", true, found, "locked"));
-            Assert((await client.Call(read)).MusicRecognition is { Mode: "locked", IsActive: true },
+            await host.Ui(() => session.Update(owner, "searching", true, found, "locked", "humming", [9200, 33200]));
+            Assert((await client.Call(read)).MusicRecognition is { Mode: "locked", IsActive: true, SearchType: "humming", MatchPositionsMilliseconds: [9200, 33200] },
                 "The approved read reports locked capture while normal audio upload continues");
             await host.Ui(() => session.Update(owner, "searching", true, found, "finishing"));
             Assert((await client.Call(read)).MusicRecognition is { Mode: "finishing", IsActive: true },

@@ -20,4 +20,6 @@
   <data name="MicrophoneUnavailable" xml:space="preserve"><value>میکروفون در دسترس نیست. دسترسی را در تنظیمات ویندوز بررسی کنید.</value></data>
   <data name="Cancelled" xml:space="preserve"><value>شنیدن متوقف شد</value></data>
   <data name="ConnectionFailed" xml:space="preserve"><value>اتصال برای تشخیص آهنگ برقرار نشد</value></data>
+  <data name="Hum" xml:space="preserve"><value>جست‌وجو با زمزمه</value></data>
+  <data name="HumListening" xml:space="preserve"><value>ملودی آهنگ را زمزمه کن…</value></data>
 </root>

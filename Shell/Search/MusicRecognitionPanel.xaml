@@ -10,6 +10,7 @@
     <Grid RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Grid ColumnSpacing="10">
@@ -26,7 +27,8 @@
                 <SymbolIcon Symbol="Stop"/>
             </Button>
         </Grid>
-        <ListView x:Name="Results" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
+        <Button x:Name="HumButton" Grid.Row="1" HorizontalAlignment="Left" Click="Hum_Click"/>
+        <ListView x:Name="Results" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="True"
                   Visibility="Collapsed" ItemClick="Result_Click">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="local:RecognitionTrackRow">
@@ -38,6 +40,7 @@
                         <SymbolIcon Symbol="Audio" Opacity="0.7"/>
                         <StackPanel Grid.Column="1" Spacing="2">
                             <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                            <TextBlock Text="{x:Bind TimeLabel}" FlowDirection="LeftToRight" FontSize="12"/>
                             <TextBlock Text="{x:Bind Artist}" TextTrimming="CharacterEllipsis"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"/>
                         </StackPanel>

@@ -67,7 +67,8 @@ public sealed record McpExplorerMenuState(string Language, McpExplorerMenuItem[]
 
 public sealed record McpExplorerMenuItem(string Key, string Title, string Route, string Logo);
 
-public sealed record McpMusicRecognitionState(string Status, bool IsActive, Guid[] MusicPublicIds, string Mode = "inactive");
+public sealed record McpMusicRecognitionState(string Status, bool IsActive, Guid[] MusicPublicIds,
+    string Mode = "inactive", string SearchType = "inactive", int[]? MatchPositionsMilliseconds = null);
 
 public sealed record McpConnectionStatus
 {
