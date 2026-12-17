@@ -1,4 +1,3 @@
-using FluentIcons.Common;
 using Mizon.Windows.Infrastructure.Localization;
 using Mizon.Windows.Shared.Imaging;
 using Microsoft.UI.Composition;
@@ -12,7 +11,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using System.Globalization;
 using System.Numerics;
-using Symbol = FluentIcons.Common.Symbol;
+using Mizon.Windows.Shell;
 
 namespace Mizon.Windows.Features.Music.Playback.PictureInPicture;
 
@@ -39,14 +38,15 @@ public sealed partial class PictureInPictureWindow
         var height = args.NewSize.Height;
         var width = args.NewSize.Width;
         var compact = width < 330 || height < 190;
-        var size = Math.Clamp(Math.Min(height - 66, width * .40), 34, 156);
+        var inset = compact ? 8 : 12;
+        var size = Math.Clamp(Math.Min(height - LayoutRoot.RowDefinitions[2].Height.Value - 2 * inset, width * .45), 0, 180);
         ArtworkHost.Width = ArtworkHost.Height = size;
         TrackTitle.FontSize = compact ? 12 : 16;
         StateBadge.Visibility = height >= 220 && width >= 330 ? Visibility.Visible : Visibility.Collapsed;
         ControlColumn.Spacing = compact ? 2 : 5;
         TransportColumn.RowSpacing = compact ? 1 : 3;
         PlayerBody.ColumnSpacing = compact ? 8 : 13;
-        PlayerBody.Margin = compact ? new Thickness(8, 0, 8, 2) : new Thickness(12, 0, 12, 3);
+        PlayerBody.Margin = new Thickness(inset);
         UpdateCaptionInset();
         if (_artworkGlow is not null) _artworkGlow.Size = new Vector2((float)size, (float)size);
     }
@@ -89,7 +89,7 @@ public sealed partial class PictureInPictureWindow
         ((SolidColorBrush)Root.Resources["PipAccent"]).Color = readable;
         ArtworkEdgeTint.Color = WithAlpha(readable, 90);
         AmbientTint.Color = WithAlpha(_accent, 56);
-        PlayTint.Color = MixWithWhite(_accent, .82);
+        WindowNativeInterop.SetWindowBorderColor(this, _accent);
         if (_artworkShadow is not null) _artworkShadow.Color = _accent;
         _wasPlaying = null;
     }
@@ -134,7 +134,8 @@ public sealed partial class PictureInPictureWindow
             if (_wasPlaying != playing)
             {
                 _wasPlaying = playing;
-                PlayIcon.Symbol = playing ? Symbol.Pause : Symbol.Play;
+                PlayIcon.AnimationDuration = _settings.AnimationsEnabled ? MusicTransportMotion.TransitionDuration : TimeSpan.Zero;
+                PlayIcon.IsSecondary = playing;
                 AutomationProperties.SetName(PlayButton, Text(playing ? "Pause" : "Play"));
                 var stateColor = playing ? _accent : global::Windows.UI.Color.FromArgb(255, 230, 255, 13);
                 StateFill.Color = WithAlpha(stateColor, 18);
@@ -145,7 +146,7 @@ public sealed partial class PictureInPictureWindow
             if (_displayedDuration != duration)
             {
                 _displayedDuration = duration;
-                SeekSlider.Maximum = Math.Max(1, duration);
+                SeekSlider.Maximum = duration > 0 ? duration : 1;
                 DurationText.Text = Format(session.Duration);
             }
             if (!_seekPointer.HasValue && !_seekDebounce.IsRunning)
@@ -162,12 +163,9 @@ public sealed partial class PictureInPictureWindow
                 _artworkPath = session.ArtworkPath;
                 Artwork.Source = ImageSourceFactory.Create(_artworkPath, 480);
             }
-            if (!session.IsVideo)
-            {
-                var intensity = playing && _settings.AnimationsEnabled ? session.Intensity : 0;
-                Pulse(intensity);
-                if (StateBadge.Visibility == Visibility.Visible) AnimateLevel(intensity);
-            }
+            UpdateCoverPulse(!session.IsVideo && playing && _settings.AnimationsEnabled);
+            if (!session.IsVideo && StateBadge.Visibility == Visibility.Visible)
+                AnimateLevel(playing && _settings.AnimationsEnabled ? session.Intensity : 0);
             var keyboardFocus = session.IsVideo && Root.XamlRoot is { } root
                 && FocusManager.GetFocusedElement(root) is Control { FocusState: FocusState.Keyboard };
             SetControlsHidden(session.IsVideo && session.IsPlaying && !busy && !_seekPointer.HasValue
@@ -186,7 +184,6 @@ public sealed partial class PictureInPictureWindow
     private void ApplyLanguage()
     {
         var localization = LocalizationService.Current;
-        TrackMetadata.FlowDirection = localization.FlowDirection;
         TrackTitle.FontFamily = TrackSubtitle.FontFamily = localization.TextFontFamily;
         StateText.FontFamily = ErrorText.FontFamily = VolumeTitle.FontFamily = localization.TextFontFamily;
         ErrorText.FlowDirection = localization.FlowDirection;
@@ -261,7 +258,7 @@ public sealed partial class PictureInPictureWindow
     private void SyncSeekRail()
     {
         if (SeekSlider is null || SeekElapsed is null || SeekRemaining is null) return;
-        var fraction = Math.Clamp(SeekSlider.Value / Math.Max(1, SeekSlider.Maximum), 0, 1);
+        var fraction = Math.Clamp(SeekSlider.Value / SeekSlider.Maximum, 0, 1);
         if (fraction == _seekFraction) return;
         _seekFraction = fraction;
         SeekElapsed.Width = new GridLength(fraction, GridUnitType.Star);
@@ -293,19 +290,40 @@ public sealed partial class PictureInPictureWindow
     }
     private void ControlsFlyout_Opened(object sender, object args) { ++_openFlyouts; ShowControls(); }
     private void ControlsFlyout_Closed(object sender, object args) { _openFlyouts = Math.Max(0, _openFlyouts - 1); ShowControls(); }
-    private void Pulse(float value)
+    private void UpdateCoverPulse(bool playing)
     {
-        var target = _settings.AnimationsEnabled ? 1 + Math.Clamp(value, 0, 1) * .018 : 1;
-        if (Math.Abs(target - _lastPulse) < .001) return;
-        _lastPulse = target;
+        if (playing)
+        {
+            if (!_coverRefresh.IsRunning) _coverRefresh.Start();
+            return;
+        }
+
+        _coverRefresh.Stop();
+        Pulse(0);
+    }
+
+    private void CoverRefresh_Tick(DispatcherQueueTimer sender, object args)
+    {
+        if (_session is { IsVideo: false, IsPlaying: true } session && _settings.AnimationsEnabled)
+            Pulse(session.Intensity);
+        else
+            UpdateCoverPulse(false);
+    }
+
+    private void Pulse(float intensity)
+    {
+        if (_lastPulse == intensity || !ArtworkHost.IsLoaded) return;
+        _lastPulse = intensity;
         var visual = ElementCompositionPreview.GetElementVisual(ArtworkHost);
+        if (!_settings.AnimationsEnabled)
+        {
+            visual.StopAnimation("Scale");
+            visual.Scale = Vector3.One;
+            return;
+        }
+
         visual.CenterPoint = new Vector3((float)ArtworkHost.ActualWidth / 2, (float)ArtworkHost.ActualHeight / 2, 0);
-        using var animation = visual.Compositor.CreateVector3KeyFrameAnimation();
-        animation.InsertExpressionKeyFrame(0, "this.StartingValue");
-        animation.InsertKeyFrame(1, new Vector3((float)target, (float)target, 1));
-        animation.Duration = TimeSpan.FromMilliseconds(200);
-        if (_settings.AnimationsEnabled) visual.StartAnimation("Scale", animation);
-        else { visual.StopAnimation("Scale"); visual.Scale = Vector3.One; }
+        CoverWaveformSpring.Apply(visual, ref _coverSpring, intensity);
     }
     private void AnimateLevel(float intensity)
     {
