@@ -9,7 +9,7 @@ using WinRT.Interop;
 
 namespace Mizon.Windows.Shell;
 
-public class WindowNativeInterop
+public partial class WindowNativeInterop
 {
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
@@ -19,6 +19,30 @@ public class WindowNativeInterop
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, DWMWINDOWATTRIBUTE dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint hwnd);
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmGetWindowAttribute(nint hwnd, DWMWINDOWATTRIBUTE attribute, out NativeRect bounds, int bytes);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    internal static uint GetWindowDpi(Window window) => GetDpiForWindow(WindowNative.GetWindowHandle(window));
+
+    internal static System.Drawing.Rectangle GetVisibleFrameBounds(Window window)
+    {
+        var result = DwmGetWindowAttribute(WindowNative.GetWindowHandle(window),
+            DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, out var bounds, sizeof(int) * 4);
+        return result >= 0 ? System.Drawing.Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom) : default;
+    }
 
     private const int GWL_STYLE = -16;
     private const int WS_SYSMENU = 0x00080000;

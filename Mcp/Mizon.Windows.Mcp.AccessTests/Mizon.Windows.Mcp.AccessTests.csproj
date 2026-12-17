@@ -27,6 +27,7 @@
     <Compile Include="..\..\..\..\Mizon.API\Mizon.API\IApiResponse.cs;..\..\..\..\Mizon.API\Mizon.API.Client\Responses\Musics\MusicContributorsResponse.cs" Link="Production\%(Filename)%(Extension)" />
     <Compile Include="..\..\Features\Music\Video\MusicVideoDemoCatalog.cs" Link="Production\MusicVideoDemoCatalog.cs" />
     <Compile Include="..\..\Features\Music\Video\MusicVideoStageLayout.cs" Link="Production\MusicVideoStageLayout.cs" />
+    <Compile Include="..\..\Features\Music\Playback\PictureInPicture\FloatingPlayerSnapGeometry.cs" Link="Production\FloatingPlayerSnapGeometry.cs" />
     <Compile Include="..\..\Features\Music\Details\CoverPreviewPose.cs" Link="Production\CoverPreviewPose.cs" />
     <Compile Include="..\..\Features\Music\Details\TrackInsightLoad.cs" Link="Production\TrackInsightLoad.cs" />
     <Compile Include="..\..\Features\Music\Details\TrackDetailsTabState.cs" Link="Production\TrackDetailsTabState.cs" />

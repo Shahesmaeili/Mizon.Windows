@@ -1,4 +1,5 @@
 using Mizon.Windows.Integrations.Audio;
+using Mizon.Windows.Features.Music.Playback.PictureInPicture;
 using Mizon.Windows.Integrations.Audio.AirPods;
 using Mizon.Windows.Integrations.Audio.Xbox;
 using Mizon.Windows.Integrations.Mcp;
@@ -115,6 +116,15 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         WaveformCommentPreviewPublicId = _previewComment?.PublicId,
         CoverAvailable = !string.IsNullOrWhiteSpace(ViewModel.CoverImagePath),
         CoverOpen = _isCoverPreviewOpen,
+        FloatingPlayerCorner = ((App)App.Current).Services.GetRequiredService<PictureInPictureService>()
+            .ReadTrackSnapCorner(MusicPublicId) switch
+        {
+            FloatingPlayerCorner.TopLeft => McpFloatingPlayerCorner.TopLeft,
+            FloatingPlayerCorner.TopRight => McpFloatingPlayerCorner.TopRight,
+            FloatingPlayerCorner.BottomLeft => McpFloatingPlayerCorner.BottomLeft,
+            FloatingPlayerCorner.BottomRight => McpFloatingPlayerCorner.BottomRight,
+            _ => null
+        },
         ContributorCount = ViewModel.Contributors.Count,
         ContributorsWithPortrait = ViewModel.Contributors.Count(credit => credit.Portrait is not null),
         ContributorPublicIds = ViewModel.Contributors.Take(64).Select(credit => credit.PersonPublicId).ToArray(),

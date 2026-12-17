@@ -26,6 +26,8 @@ public sealed partial class PictureInPictureWindow
         {
             _dragPointerSource = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
             _dragPointerSource.RegionsChanged += DragPointer_RegionsChanged;
+            _dragPointerSource.EnteredMoveSize += DragPointer_EnteredMoveSize;
+            _dragPointerSource.ExitedMoveSize += DragPointer_ExitedMoveSize;
             // Keep the entire singer viewport in client input so touch and pen
             // can scroll between people even when starting between two chips.
             _dragExceptions = [ReturnButton, VolumeButton, SingerScroll, PreviousButton, PlayButton, NextButton, SeekZone];
@@ -112,6 +114,7 @@ public sealed partial class PictureInPictureWindow
 
     private void DetachDragRegions()
     {
+        DetachCornerSnap();
         foreach (var control in _dragExceptions) control.SizeChanged -= DragControl_SizeChanged;
         _dragExceptions = [];
         if (_dragXamlRoot is not null) _dragXamlRoot.Changed -= DragXamlRoot_Changed;
@@ -121,6 +124,8 @@ public sealed partial class PictureInPictureWindow
             if (_dragPointerSource is { } pointer)
             {
                 pointer.RegionsChanged -= DragPointer_RegionsChanged;
+                pointer.EnteredMoveSize -= DragPointer_EnteredMoveSize;
+                pointer.ExitedMoveSize -= DragPointer_ExitedMoveSize;
                 pointer.ClearRegionRects(NonClientRegionKind.Passthrough);
             }
         }
