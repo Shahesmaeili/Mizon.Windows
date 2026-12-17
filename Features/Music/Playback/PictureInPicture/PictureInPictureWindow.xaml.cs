@@ -52,6 +52,8 @@ public sealed partial class PictureInPictureWindow : Window
     private bool _accentInitialized;
     private global::Windows.UI.Color _accent = global::Windows.UI.Color.FromArgb(255, 145, 222, 197);
     private bool? _wasPlaying;
+    private bool _wasBusy;
+    private int _volumePercent = -1;
 
     public PictureInPictureWindow(IPictureInPictureSession session)
     {
@@ -127,7 +129,8 @@ public sealed partial class PictureInPictureWindow : Window
             VideoSurface.Visibility = session.IsVideo ? Visibility.Visible : Visibility.Collapsed;
             VideoScrim.Visibility = session.IsVideo ? Visibility.Visible : Visibility.Collapsed;
             MusicHero.Visibility = session.IsVideo ? Visibility.Collapsed : Visibility.Visible;
-            ControlColumn.VerticalAlignment = session.IsVideo ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+            ControlColumn.VerticalAlignment = session.IsVideo ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
+            QueueDragRegionsUpdate();
             UpdateSeekRailState();
             Refresh();
             _refresh.Start();
@@ -230,7 +233,11 @@ public sealed partial class PictureInPictureWindow : Window
     private void Volume_ValueChanged(object sender, RangeBaseValueChangedEventArgs args)
     {
         if (_updating || _closed || _session is null) return;
-        try { _session.Volume = args.NewValue / 100; }
+        try
+        {
+            _session.Volume = args.NewValue / 100;
+            UpdateVolumePresentation(args.NewValue);
+        }
         catch (Exception error) { ShowError(error); }
     }
     private Task RunAsync(Func<IPictureInPictureSession, Task> action)
@@ -294,6 +301,7 @@ public sealed partial class PictureInPictureWindow : Window
     {
         _closed = true;
         AppWindow.Changed -= AppWindow_Changed;
+        DetachDragRegions();
         LocalizationService.Current.PropertyChanged -= LanguageChanged;
         // Disconnect the backdrop target and release the window's reference.
         SystemBackdrop = null;
