@@ -26,6 +26,9 @@ public sealed partial class PictureInPictureWindow : Window
     private readonly UISettings _settings = new();
     private bool _closed, _updating, _commandBusy;
     private uint? _seekPointer;
+    private bool _seekPointerOver;
+    private bool _seekRailExpanded;
+    private double _seekFraction = -1;
     private bool _presented;
     private string? _statusKey;
     private long _positionSecond = -1;
@@ -67,6 +70,7 @@ public sealed partial class PictureInPictureWindow : Window
             _seekPointer = args.Pointer.PointerId;
             _seekDebounce.Stop();
             _seekIdentity = _session.MediaIdentity;
+            UpdateSeekRailState();
         };
         _seekReleased = (_, args) => FinishPointerSeek(args.Pointer.PointerId, commit: true);
         _seekLost = (_, args) => FinishPointerSeek(args.Pointer.PointerId, commit: true);
@@ -134,6 +138,8 @@ public sealed partial class PictureInPictureWindow : Window
             VideoSurface.Visibility = session.IsVideo ? Visibility.Visible : Visibility.Collapsed;
             VideoScrim.Visibility = session.IsVideo ? Visibility.Visible : Visibility.Collapsed;
             MusicHero.Visibility = session.IsVideo ? Visibility.Collapsed : Visibility.Visible;
+            ControlColumn.VerticalAlignment = session.IsVideo ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+            UpdateSeekRailState();
             Refresh();
             _refresh.Start();
         }
@@ -152,7 +158,9 @@ public sealed partial class PictureInPictureWindow : Window
 
     private void Seek_ValueChanged(object sender, RangeBaseValueChangedEventArgs args)
     {
-        if (_updating || _closed || _session is null) return;
+        if (_closed) return;
+        SyncSeekRail();
+        if (_updating || _session is null) return;
         SetPositionText(args.NewValue);
         if (_seekPointer.HasValue) return;
         _seekIdentity = _session.MediaIdentity;
@@ -162,6 +170,7 @@ public sealed partial class PictureInPictureWindow : Window
     {
         if (_seekPointer != pointerId) return;
         _seekPointer = null;
+        UpdateSeekRailState();
         if (commit) CommitSeek();
         else { _seekIdentity = null; Refresh(); }
     }
@@ -284,6 +293,7 @@ public sealed partial class PictureInPictureWindow : Window
         ElementCompositionPreview.GetElementVisual(ArtworkHost).StopAnimation("Scale");
         ElementCompositionPreview.GetElementVisual(LayoutRoot).StopAnimation("Opacity");
         ElementCompositionPreview.GetElementVisual(VideoScrim).StopAnimation("Opacity");
+        ElementCompositionPreview.GetElementVisual(SeekRail).StopAnimation("Scale.Y");
         ElementCompositionPreview.GetElementVisual(LevelOne).StopAnimation("Scale");
         ElementCompositionPreview.GetElementVisual(LevelTwo).StopAnimation("Scale");
         ElementCompositionPreview.GetElementVisual(LevelThree).StopAnimation("Scale");
