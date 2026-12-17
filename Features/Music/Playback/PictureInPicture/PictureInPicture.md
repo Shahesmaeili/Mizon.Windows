@@ -39,7 +39,7 @@ The film/episode/music-video detail pages are not implemented in the current app
 
 - Native Small size, content extended into the title bar and the Windows-owned close button. Caption insets account for DPI; no duplicate close button is drawn.
 - The artwork extends beneath the caption at left with equal vertical clearance. Drag anywhere on the artwork or unused surface; the controls, singer viewport and seek rail keep client input. The cover's backend `PrimaryAccentColor` supplies the native frame, cover glow and transport accent.
-- The right side groups previous/play/next in a dock and places the volume and return actions alongside the track title and the shared vocalist chips. The play button reflects pending playback work, and the volume flyout shows the current percentage.
+- The right side groups previous/play/next in a dock and places volume next to the shared vocalist chips. The return action sits beside the native Close button in the caption, using the WinUI caption-button style and the system button dimensions. The play button reflects pending playback work, and the volume flyout shows the current percentage.
 - Acrylic remains active across focus changes. The bottom seek rail is overlaid, so it reserves no additional space below the artwork. It expands when hovered, focused or dragged, and pointer input uses the full-width rail coordinates.
 - Space toggles playback without a shortcut tooltip. Ctrl+Left/Right seeks ten seconds. Escape or Xbox B closes PiP when its flyout is closed. Native controls provide touch, pen and directional navigation.
 - Video controls fade after inactivity; mouse/keyboard input reveals them. Keyboard focus and open flyouts keep controls visible.

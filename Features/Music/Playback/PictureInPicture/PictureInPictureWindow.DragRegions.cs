@@ -25,6 +25,7 @@ public sealed partial class PictureInPictureWindow
         try
         {
             _dragPointerSource = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+            _dragPointerSource.RegionsChanged += DragPointer_RegionsChanged;
             // Keep the entire singer viewport in client input so touch and pen
             // can scroll between people even when starting between two chips.
             _dragExceptions = [ReturnButton, VolumeButton, SingerScroll, PreviousButton, PlayButton, NextButton, SeekZone];
@@ -37,6 +38,31 @@ public sealed partial class PictureInPictureWindow
         {
             AppLog.Information($"Floating player caption input is unavailable ({error.GetType().Name}).");
             DetachDragRegions();
+        }
+    }
+
+    private RectInt32? GetNativeCloseBounds()
+    {
+        if (_dragPointerSource is not { } pointer) return null;
+        try
+        {
+            foreach (var bounds in pointer.GetRegionRects(NonClientRegionKind.Close))
+                if (bounds.Width > 0 && bounds.Height > 0) return bounds;
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException) { }
+        return null;
+    }
+
+    private void DragPointer_RegionsChanged(InputNonClientPointerSource sender, NonClientRegionsChangedEventArgs args)
+    {
+        foreach (var kind in args.ChangedRegions)
+        {
+            if (kind != NonClientRegionKind.Close) continue;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_closed) UpdateCaptionInset();
+            });
+            return;
         }
     }
 
@@ -90,7 +116,14 @@ public sealed partial class PictureInPictureWindow
         _dragExceptions = [];
         if (_dragXamlRoot is not null) _dragXamlRoot.Changed -= DragXamlRoot_Changed;
         _dragXamlRoot = null;
-        try { _dragPointerSource?.ClearRegionRects(NonClientRegionKind.Passthrough); }
+        try
+        {
+            if (_dragPointerSource is { } pointer)
+            {
+                pointer.RegionsChanged -= DragPointer_RegionsChanged;
+                pointer.ClearRegionRects(NonClientRegionKind.Passthrough);
+            }
+        }
         catch (Exception error) when (error is COMException or ArgumentException or InvalidOperationException) { }
         _registeredDragExceptions = [];
         _dragPointerSource = null;
