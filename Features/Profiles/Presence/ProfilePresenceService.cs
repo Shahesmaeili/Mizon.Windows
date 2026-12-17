@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace Mizon.Windows.Features.Profiles.Presence;
 
 /// <summary>
-/// The signed-in shell reports this window's focus and shares the account's
+/// The signed-in shell reports activity from the main and floating windows and shares the account's
 /// confirmed presence with the header and taskbar over the existing connection.
 /// </summary>
 public sealed class ProfilePresenceService : IProfilePresenceService, IDisposable
@@ -26,6 +26,9 @@ public sealed class ProfilePresenceService : IProfilePresenceService, IDisposabl
     private long _sendVersion;
     private int _retryCount;
     private bool _disposed;
+    private bool _pictureInPictureOpen;
+
+    private bool WantsOnline => _state.HasSession && (_state.IsWindowActive || _pictureInPictureOpen);
 
     internal ProfilePresenceService(Func<IProfilePresenceTransport> createTransport,
         Action<long, ProfilePresenceState> publish, Action<Exception> reportError, TimeProvider? timeProvider = null)
@@ -71,9 +74,23 @@ public sealed class ProfilePresenceService : IProfilePresenceService, IDisposabl
         lock (_gate)
         {
             if (_disposed || _state.IsWindowActive == active) return;
+            var wasOnline = WantsOnline;
             _state = _state with { IsWindowActive = active };
-            SynchronizeLocked();
+            if (WantsOnline != wasOnline) SynchronizeLocked();
             RefreshLocked(forceNotification: true);
+        }
+    }
+
+    internal void SetPictureInPictureOpen(bool open)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _pictureInPictureOpen == open) return;
+            var wasOnline = WantsOnline;
+            _pictureInPictureOpen = open;
+            if (WantsOnline == wasOnline) return;
+            SynchronizeLocked();
+            RefreshLocked();
         }
     }
 
@@ -98,7 +115,7 @@ public sealed class ProfilePresenceService : IProfilePresenceService, IDisposabl
         // under this gate orders rapid activation, deactivation and account changes.
         try
         {
-            var task = _transport.SetWindowPresenceAsync(_state.HasSession && _state.IsWindowActive, _lifetime.Token);
+            var task = _transport.SetWindowPresenceAsync(WantsOnline, _lifetime.Token);
             _ = ObserveAsync(task, version);
         }
         catch (Exception error)
@@ -165,7 +182,7 @@ public sealed class ProfilePresenceService : IProfilePresenceService, IDisposabl
         {
             IsConnected = connected,
             HasConfirmedState = accountOnline.HasValue || windowConfirmed,
-            IsOnline = accountOnline ?? (windowConfirmed && _state.IsWindowActive)
+            IsOnline = accountOnline ?? (windowConfirmed && WantsOnline)
         };
         if (windowConfirmed || !connected)
         {
@@ -182,7 +199,7 @@ public sealed class ProfilePresenceService : IProfilePresenceService, IDisposabl
     }
 
     private bool IsWindowConfirmed(ProfilePresenceTransportState transport) =>
-        transport.IsConnected && transport.ConfirmedWindowOnline is { } online && online == _state.IsWindowActive;
+        transport.IsConnected && transport.ConfirmedWindowOnline is { } online && online == WantsOnline;
 
     private async Task ObserveAccountWatchAsync(IProfilePresenceTransport transport, CancellationTokenSource watch)
     {

@@ -69,6 +69,47 @@ catch (ObjectDisposedException) { count++; }
 service.Dispose();
 Check(errors == 0, "Normal lifecycle has no unobserved errors");
 
+var pipTransport = new FakeTransport { FailWatch = true };
+using (var pip = new ProfilePresenceService(() => pipTransport, (_, _) => { }, _ => { }))
+{
+    pip.SetSession(true, 3);
+    pip.SetWindowActive(true);
+    pipTransport.SetState(true, true);
+    var onlineReports = pipTransport.CallCount;
+    pip.SetPictureInPictureOpen(true);
+    pip.SetWindowActive(false);
+    Check(pipTransport.CallCount == onlineReports && pipTransport.Intent,
+        "An open floating player keeps the existing online intent when the main window loses focus");
+    Check(pip.ReadState() is { IsWindowActive: false, IsOnline: true, HasConfirmedState: true },
+        "Floating playback keeps presence online without reporting main-window focus");
+
+    pipTransport.SetState(false, null);
+    Check(!pip.ReadState().IsOnline && !pip.ReadState().IsConnected,
+        "An open floating player cannot keep unconfirmed presence online through a disconnect");
+    pipTransport.SetState(true, true);
+    Check(pip.ReadState().IsOnline, "A fresh confirmation restores presence for the open floating player");
+
+    pip.SetPictureInPictureOpen(false);
+    Check(!pipTransport.Intent && !pip.ReadState().IsOnline,
+        "Closing the last local window source clears the online intent");
+    pipTransport.SetState(true, false);
+    pip.SetPictureInPictureOpen(true);
+    Check(pipTransport.Intent && !pip.ReadState().IsOnline,
+        "Opening a floating player from an inactive main window waits for server confirmation");
+    pipTransport.SetState(true, true);
+    pip.SetWindowActive(true);
+    onlineReports = pipTransport.CallCount;
+    pip.SetPictureInPictureOpen(false);
+    Check(pipTransport.CallCount == onlineReports && pip.ReadState().IsOnline,
+        "Closing the floating player keeps an active main window online without another send");
+
+    pip.SetPictureInPictureOpen(true);
+    pip.SetSession(false, 3);
+    pipTransport.SetState(true, true);
+    Check(!pipTransport.Intent && !pip.ReadState().HasSession && !pip.ReadState().IsOnline,
+        "Sign-out clears presence even if floating-window cleanup or a server callback is late");
+}
+
 var sharedTransport = new FakeTransport();
 var sharedClock = new TestClock();
 var sharedPublications = new List<(long Session, ProfilePresenceState State)>();
