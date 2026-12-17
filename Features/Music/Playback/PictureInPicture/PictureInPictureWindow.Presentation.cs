@@ -20,9 +20,9 @@ public sealed partial class PictureInPictureWindow
 {
     private void Root_Loaded(object sender, RoutedEventArgs args)
     {
-        UpdateCaptionInset();
         EnsureArtworkGlow();
         AttachDragRegions();
+        UpdateCaptionInset();
         UpdateSeekRailState(initialize: true);
         if (_presented) return;
         if (Root.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is null)
@@ -58,12 +58,34 @@ public sealed partial class PictureInPictureWindow
     {
         var scale = Root.XamlRoot?.RasterizationScale ?? 1;
         var caption = AppWindow.TitleBar;
-        var captionHeight = Math.Max(LayoutRoot.RowDefinitions[0].Height.Value, caption.Height / scale);
-        var controlTop = Math.Max(0, captionHeight - PlayerBody.Margin.Top);
+        var left = Math.Max(0, caption.LeftInset / scale);
+        var right = Math.Max(0, caption.RightInset / scale);
+        var onLeft = left > right;
+        var width = onLeft ? left : right;
+        var height = caption.Height > 0 ? caption.Height / scale : 30;
+        var top = 0d;
+
+        if (GetNativeCloseBounds() is { } close && AppWindow.ClientSize.Width > 0)
+        {
+            onLeft = close.X + close.Width / 2d < AppWindow.ClientSize.Width / 2d;
+            width = close.Width / scale;
+            height = close.Height / scale;
+            top = Math.Max(0, close.Y / scale);
+            if (onLeft) left = Math.Max(left, (close.X + close.Width) / scale);
+            else right = Math.Max(right, (AppWindow.ClientSize.Width - close.X) / scale);
+        }
+
+        Grid.SetColumn(ReturnButton, onLeft ? 1 : 3);
+        ReturnButton.Width = width > 0 ? width : 46;
+        ReturnButton.Height = height;
+        ReturnButton.Margin = new Thickness(0, top, 0, 0);
+        LeftCaptionInset.Width = new GridLength(left);
+        RightCaptionInset.Width = new GridLength(right);
+        Header.Height = Math.Max(caption.Height / scale, top + height);
+
+        var controlTop = Math.Max(0, Math.Max(30, Header.Height) - PlayerBody.Margin.Top);
         if (ControlColumn.Margin.Top != controlTop)
             ControlColumn.Margin = new Thickness(0, controlTop, 0, 0);
-        LeftCaptionInset.Width = new GridLength(Math.Max(0, caption.LeftInset / scale));
-        RightCaptionInset.Width = new GridLength(Math.Max(0, caption.RightInset / scale));
         QueueDragRegionsUpdate();
     }
     private void EnsureArtworkGlow()

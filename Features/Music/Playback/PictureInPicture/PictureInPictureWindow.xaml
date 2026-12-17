@@ -79,13 +79,9 @@
                 </Grid>
                 <Grid x:Name="ControlColumn" Grid.Column="1" Margin="0,18,0,0" ColumnSpacing="3"
                       RowDefinitions="28,30,*,40" ColumnDefinitions="*,28">
-                    <TextBlock x:Name="TrackTitle" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"
+                    <TextBlock x:Name="TrackTitle" Grid.ColumnSpan="2" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"
                                TextReadingOrder="DetectFromContent" TextAlignment="Left" TextTrimming="CharacterEllipsis"
                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
-                    <controls:FeatureButton x:Name="ReturnButton" Grid.Column="1"
-                                            Style="{StaticResource PipUtilityButton}" Click="Return_Click">
-                        <icon:SymbolIcon Symbol="FullScreenMaximize" FontSize="13"/>
-                    </controls:FeatureButton>
                     <Grid Grid.Row="1">
                         <TextBlock x:Name="TrackSubtitle" VerticalAlignment="Center" FontSize="11"
                                    TextReadingOrder="DetectFromContent" TextAlignment="Left" TextTrimming="CharacterEllipsis"
@@ -147,15 +143,6 @@
                 </Grid>
             </Grid>
 
-            <Grid x:Name="Header" Canvas.ZIndex="2">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="LeftCaptionInset" Width="0"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition x:Name="RightCaptionInset" Width="45"/>
-                </Grid.ColumnDefinitions>
-                <Grid x:Name="DragRegion" Grid.Column="1" Background="Transparent"/>
-            </Grid>
-
             <Grid x:Name="SeekZone" Grid.RowSpan="2" Height="18" VerticalAlignment="Bottom" Background="Transparent" FlowDirection="LeftToRight"
                   PointerEntered="SeekZone_PointerEntered" PointerExited="SeekZone_PointerExited">
                 <Grid x:Name="SeekRail" Height="6" VerticalAlignment="Bottom" Background="#38FFFFFF"
@@ -179,6 +166,37 @@
                         PointerReleased="SeekPointer_Released" PointerCanceled="SeekPointer_Canceled"
                         PointerCaptureLost="SeekPointer_Canceled"/>
             </Grid>
+        </Grid>
+        <Grid x:Name="Header" Height="30" VerticalAlignment="Top" FlowDirection="LeftToRight">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LeftCaptionInset" Width="0"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition x:Name="RightCaptionInset" Width="46"/>
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="DragRegion" Grid.Column="2" Background="Transparent"/>
+            <Button x:Name="ReturnButton" Grid.Column="3" Width="46" Height="30"
+                    Style="{StaticResource WindowCaptionButton}" CornerRadius="0" Padding="0"
+                    IsTabStop="True" UseSystemFocusVisuals="True" Click="Return_Click">
+                <Button.Content>
+                    <PathGeometry>
+                        <PathFigure StartPoint="5,0">
+                            <LineSegment Point="9,0"/>
+                            <LineSegment Point="9,4"/>
+                        </PathFigure>
+                        <PathFigure StartPoint="9,0">
+                            <LineSegment Point="4,5"/>
+                        </PathFigure>
+                        <PathFigure StartPoint="3,2">
+                            <LineSegment Point="0,2"/>
+                            <LineSegment Point="0,9"/>
+                            <LineSegment Point="7,9"/>
+                            <LineSegment Point="7,6"/>
+                        </PathFigure>
+                    </PathGeometry>
+                </Button.Content>
+            </Button>
         </Grid>
         <Border x:Name="ErrorPanel" Visibility="Collapsed" Background="#F0442027" CornerRadius="10" Padding="10" Margin="12,38,12,0" VerticalAlignment="Top" IsHitTestVisible="False">
             <TextBlock x:Name="ErrorText" TextWrapping="Wrap" FontFamily="/Assets/Fonts/IRANSANS.TTF#IRANSans" FontSize="11" FlowDirection="RightToLeft" AutomationProperties.LiveSetting="Assertive"/>
