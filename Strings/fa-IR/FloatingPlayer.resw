@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Play" xml:space="preserve"><value>پخش</value></data>
+  <data name="Pause" xml:space="preserve"><value>مکث</value></data>
+  <data name="Playing" xml:space="preserve"><value>در حال پخش</value></data>
+  <data name="Ready" xml:space="preserve"><value>آمادهٔ پخش</value></data>
+  <data name="Loading" xml:space="preserve"><value>آماده‌سازی…</value></data>
+  <data name="Volume" xml:space="preserve"><value>بلندی صدا</value></data>
+  <data name="Position" xml:space="preserve"><value>موقعیت پخش</value></data>
+  <data name="Artwork" xml:space="preserve"><value>کاور آهنگ</value></data>
+  <data name="Previous" xml:space="preserve"><value>آهنگ قبلی</value></data>
+  <data name="Next" xml:space="preserve"><value>آهنگ بعدی</value></data>
+  <data name="Return" xml:space="preserve"><value>بازگشت به برنامه</value></data>
+  <data name="Size" xml:space="preserve"><value>اندازهٔ پنجره</value></data>
+  <data name="Small" xml:space="preserve"><value>کوچک</value></data>
+  <data name="Medium" xml:space="preserve"><value>متوسط</value></data>
+  <data name="Large" xml:space="preserve"><value>بزرگ</value></data>
+  <data name="Error" xml:space="preserve"><value>انجام عملیات ممکن نشد. دوباره تلاش کنید.</value></data>
+  <data name="Music" xml:space="preserve"><value>موسیقی</value></data>
+  <data name="Video" xml:space="preserve"><value>ویدیو</value></data>
+</root>
