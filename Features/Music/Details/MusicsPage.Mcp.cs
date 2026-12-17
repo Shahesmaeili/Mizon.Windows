@@ -20,6 +20,8 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
     {
         MusicPublicId = MusicPublicId,
         Title = ViewModel.Title,
+        RgbBrightnessPercent = ViewModel.RgbBrightnessPercent,
+        RgbPauseColorActive = ViewModel.RgbPauseColorActive,
         VoiceVariants = ViewModel.VoiceVariants.Select(item => new McpTrackVoiceVariant(item.PublicId, item.Name)).ToArray(),
         SelectedVoiceVariantPublicId = ViewModel.SelectedVoiceVariant?.PublicId,
         VoiceVariantLoading = ViewModel.IsVoiceVariantLoading,

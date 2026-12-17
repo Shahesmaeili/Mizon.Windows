@@ -205,6 +205,9 @@ internal static partial class Program
                 { Language: "en-US", PlaybackDeviceListReady: true, PlaybackDeviceCount: 2, PlaybackDeviceSelected: true,
                     PlaybackDeviceVolume: 0, PlaybackDeviceSilent: true, MusicVideoAvailable: true },
                 "Track readback reflects app language and bounded render-device availability without endpoint identifiers");
+            Assert((await peer.Call("get_music_details")).MusicDetails is
+                { RgbBrightnessPercent: 100, RgbPauseColorActive: true },
+                "The approved detail reader can observe the RGB pause target without another hardware action");
             await host.Ui(() => host.MusicDetailsPage.HeadphonesAttached = true);
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { PlaybackDeviceHasSeparateEarbudBatteries: true, PlaybackDeviceLeftBatteryPercent: 0, PlaybackDeviceRightBatteryPercent: 78,
@@ -921,6 +924,7 @@ internal static partial class Program
             AudiencePopup = Audience, ViewsCount = 15, OnlineViewersCount = 4, LiveListenerCount = 2,
             Language = Language, PlaybackDeviceListReady = true, PlaybackDeviceCount = 2, PlaybackDeviceSelected = true,
             PlaybackDeviceVolume = 0, PlaybackDeviceSilent = true, MusicVideoAvailable = true,
+            RgbBrightnessPercent = 100, RgbPauseColorActive = true,
             PlaybackDeviceLeftBatteryPercent = HeadphonesAttached ? (byte)0 : null,
             PlaybackDeviceBatteryPercent = XboxAttached ? (byte)82 : null,
             PlaybackDeviceIsCharging = XboxAttached ? DeviceIsCharging : null,

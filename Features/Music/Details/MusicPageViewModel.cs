@@ -381,16 +381,16 @@ public partial class MusicPageViewModel : MainViewModel
                 FinishStreamingCache();
             if (e.AudioPlayerState == AudioPlayerState.Playing)
             {
-                _rgbMusicLightingService.Resume();
+                if (HasCurrentTrackSource) _rgbMusicLightingService.Resume();
                 _lastPositionSecond = -1;
             }
             else
             {
                 ServerWaveformIntensity = 0f;
 
-                if (e.AudioPlayerState == AudioPlayerState.Paused)
+                if (HasCurrentTrackSource && e.AudioPlayerState == AudioPlayerState.Paused)
                     _rgbMusicLightingService.SetPaused();
-                else
+                else if (e.AudioPlayerState == AudioPlayerState.Idle)
                     _rgbMusicLightingService.SetIdle();
             }
 
@@ -398,6 +398,9 @@ public partial class MusicPageViewModel : MainViewModel
         });
 
     }
+
+    internal int? RgbBrightnessPercent => _rgbMusicLightingService.GetBrightnessPercent(_musicPublicId);
+    internal bool RgbPauseColorActive => _rgbMusicLightingService.IsPauseColor(_musicPublicId);
 
     private int _paintedPlayedBar = -1;
     private double _playedBarFraction;
@@ -431,7 +434,7 @@ public partial class MusicPageViewModel : MainViewModel
         if (!HasLoadedTrackSource)
             return;
 
-        _rgbMusicLightingService.Update(position, IsPlaying);
+        _rgbMusicLightingService.Update(_musicPublicId, position, IsPlaying);
         UpdateCoverPulseFromServerWaveform(position);
         PublishMusicPlaybackPresence(position, force: false);
         PresentPlaybackPosition(position, forceLyrics);
@@ -1726,6 +1729,7 @@ public partial class MusicPageViewModel : MainViewModel
 
             Title = musicResponse.Title;
             PrimaryAccentColor = musicResponse.MusicCover?.PrimaryAccentColor;
+            _rgbMusicLightingService.PreviewTrack(musicPublicId, PrimaryAccentColor);
 
             if (!string.IsNullOrWhiteSpace(musicResponse.PersianTitle))
                 PersianTitle = $"({musicResponse.PersianTitle})";
@@ -2046,7 +2050,11 @@ public partial class MusicPageViewModel : MainViewModel
             var waveformResponse = baseResponse.Content!;
             var waveforms = waveformResponse.Waveforms.OrderBy(x => x.OffsetInMilliseconds).ToList();
             _waveforms = waveforms;
-            _rgbMusicLightingService.Configure(waveformResponse.LightingProfile, waveforms);
+            if (_musicFilePublicId == musicFilePublicId)
+            {
+                _rgbMusicLightingService.PreviewTrack(musicPublicId, PrimaryAccentColor ?? waveformResponse.LightingProfile.PrimaryColor);
+                _rgbMusicLightingService.ConfigureWaveform(waveforms);
+            }
 
             if (waveforms.Count == 0)
             {
