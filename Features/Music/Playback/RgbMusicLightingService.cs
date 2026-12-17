@@ -1,3 +1,4 @@
+using System.IO;
 using Mizon.Windows.Features.Music.Discovery;
 using Mizon.Windows.Features.Music.Suggestions;
 using Mizon.Windows.Infrastructure.Diagnostics;
@@ -32,6 +33,7 @@ public sealed class RgbMusicLightingService : IDisposable
         AllowSynchronousContinuations = false
     });
     private RgbColor? _playbackColor;
+    private double _playbackBrightness = 1;
     private int _transitionVersion;
     private object? _cloudOwner;
     private MusicCloudLightFrame? _cloudFrame;
@@ -204,14 +206,15 @@ public sealed class RgbMusicLightingService : IDisposable
         // cover color can still drive physical LEDs at the requested 40-100% brightness.
         var maximumChannel = Math.Max(1, Math.Max((int)color.Red, Math.Max((int)color.Green, (int)color.Blue)));
         var colorScale = 255d / maximumChannel;
-        var red = (byte)Math.Round(Math.Min(255d, color.Red * colorScale * brightness));
-        var green = (byte)Math.Round(Math.Min(255d, color.Green * colorScale * brightness));
-        var blue = (byte)Math.Round(Math.Min(255d, color.Blue * colorScale * brightness));
+        var red = (byte)Math.Round(Math.Min(255d, color.Red * colorScale));
+        var green = (byte)Math.Round(Math.Min(255d, color.Green * colorScale));
+        var blue = (byte)Math.Round(Math.Min(255d, color.Blue * colorScale));
         lock (_outputGate)
         {
             var next = new RgbColor(red, green, blue);
-            if (_playbackColor == next && !transition) return;
+            if (_playbackColor == next && Math.Abs(_playbackBrightness - brightness) < 0.002 && !transition) return;
             _playbackColor = next;
+            _playbackBrightness = brightness;
             if (transition) _transitionVersion++;
             _outputFrames.Writer.TryWrite(0);
         }
@@ -222,6 +225,7 @@ public sealed class RgbMusicLightingService : IDisposable
         RGBSurface? surface = null;
         OpenRGBDeviceProvider? provider = null;
         CloudDevice[]? lights = null;
+        OpenRgbBrightnessConnection? hardware = null;
         var cloudWasShown = false;
         try
         {
@@ -233,10 +237,20 @@ public sealed class RgbMusicLightingService : IDisposable
             surface.Attach(provider.Devices.Where(SupportsCloud));
             lights = CaptureLights(surface);
             if (lights.Length == 0) return;
+            if (Array.Exists(lights, device => device.Brightness is not null))
+            {
+                try { hardware = new(); }
+                catch (Exception exception) when (exception is IOException or System.Net.Sockets.SocketException or OperationCanceledException)
+                {
+                    AppLog.Error("OpenRGB hardware brightness is unavailable.", exception);
+                }
+            }
             _isAvailable = true;
 
             RgbColor? current = null;
             RgbColor? transitionSource = null;
+            double brightness = 1;
+            double transitionBrightness = 1;
             var version = 0;
             long transitionStart = 0;
             while (await _outputFrames.Reader.WaitToReadAsync().ConfigureAwait(false))
@@ -248,16 +262,19 @@ public sealed class RgbMusicLightingService : IDisposable
                     _outputFrames.Reader.TryRead(out _);
                     RgbColor? target;
                     MusicCloudLightFrame? cloud;
+                    double targetBrightness;
                     var now = Environment.TickCount64;
                     lock (_outputGate)
                     {
                         target = _playbackColor;
+                        targetBrightness = _playbackBrightness;
                         cloud = _cloudFrame;
                         if (version != _transitionVersion)
                         {
                             version = _transitionVersion;
                             transitionStart = now;
                             transitionSource = current;
+                            transitionBrightness = brightness;
                         }
                     }
 
@@ -265,8 +282,31 @@ public sealed class RgbMusicLightingService : IDisposable
                     mix = progress * progress * (3 - 2 * progress);
                     current = transitionSource is { } source && target is { } end ? Blend(source, end, mix) : target;
                     var initialMix = transitionSource is null ? mix : 1d;
-                    ShowLights(surface, lights, current, cloud, cloudWasShown, initialMix,
-                        settling: progress >= 1 && transitionStart != 0);
+                    brightness = transitionBrightness + (targetBrightness - transitionBrightness) * mix;
+                    var settling = progress >= 1 && transitionStart != 0;
+                    if (hardware is not null && current is not null)
+                    {
+                        try
+                        {
+                            foreach (var device in lights)
+                            {
+                                if (device.Brightness is not { } level) continue;
+                                double targetLevel = transitionSource is null
+                                    ? level.OriginalFraction + (targetBrightness - level.OriginalFraction) * mix
+                                    : brightness;
+                                if (level.Apply(hardware, targetLevel, now, settling))
+                                    device.InvalidateColors();
+                            }
+                        }
+                        catch (Exception exception) when (exception is IOException or System.Net.Sockets.SocketException)
+                        {
+                            AppLog.Error("OpenRGB hardware brightness connection was lost.", exception);
+                            hardware.Dispose();
+                            hardware = null;
+                        }
+                    }
+                    ShowLights(surface, lights, current, cloud, cloudWasShown, initialMix, settling,
+                        brightness, hardware is not null);
                     cloudWasShown = cloud.HasValue;
                     if (progress >= 1) transitionStart = 0;
                     if (mix < 1)
@@ -293,6 +333,17 @@ public sealed class RgbMusicLightingService : IDisposable
             }
             try
             {
+                if (hardware is not null && lights is not null)
+                {
+                    foreach (var device in lights)
+                    {
+                        try { device.Brightness?.Restore(hardware); }
+                        catch (Exception exception) when (exception is IOException or System.Net.Sockets.SocketException)
+                        {
+                            AppLog.Error("OpenRGB brightness could not be restored.", exception);
+                        }
+                    }
+                }
                 if (surface is not null && lights is not null && cloudWasShown)
                     ShowLights(surface, lights, playback, null, restoreCloud: true);
                 surface?.Dispose();
@@ -300,6 +351,7 @@ public sealed class RgbMusicLightingService : IDisposable
             catch (Exception exception) { AppLog.Error("OpenRGB surface cleanup failed.", exception); }
             finally
             {
+                hardware?.Dispose();
                 try { provider?.Dispose(); }
                 catch (Exception exception) { AppLog.Error("OpenRGB connection cleanup failed.", exception); }
             }
@@ -340,7 +392,11 @@ public sealed class RgbMusicLightingService : IDisposable
                 var layout = source.Leds.Length <= 1
                     ? MusicCloudLightLayout.SingleZone
                     : info.DeviceType == RGBDeviceType.Keyboard ? MusicCloudLightLayout.PerKeyKeyboard : MusicCloudLightLayout.Peripheral;
-                controller = new(layout);
+                var mode = (uint)source.ActiveModeIndex < (uint)source.Modes.Length ? source.ActiveMode : null;
+                var brightness = mode is { SupportsBrightness: true } && mode.BrightnessMax > mode.BrightnessMin
+                    ? new OpenRgbBrightnessLevel(source.Index, mode)
+                    : null;
+                controller = new(layout, brightness);
                 controllers.Add(source.Index, controller);
             }
             var original = source.Colors;
@@ -359,7 +415,8 @@ public sealed class RgbMusicLightingService : IDisposable
     }
 
     private static void ShowLights(RGBSurface surface, CloudDevice[] devices, RgbColor? playback,
-        MusicCloudLightFrame? cloud, bool restoreCloud, double initialMix = 1, bool settling = false)
+        MusicCloudLightFrame? cloud, bool restoreCloud, double initialMix = 1, bool settling = false,
+        double brightness = 1, bool hardwareAvailable = false)
     {
         var now = Environment.TickCount64;
         var submitted = false;
@@ -375,7 +432,10 @@ public sealed class RgbMusicLightingService : IDisposable
             if (sample is null) device.Cadence = default;
             foreach (ref var light in CollectionsMarshal.AsSpan(device.Lights))
             {
-                var color = playback is { } active ? Blend(light.Original, active, initialMix) : light.Original;
+                var color = playback is { } active
+                    ? Blend(light.Original, hardwareAvailable && device.Brightness is not null
+                        ? active : Blend(default, active, brightness), initialMix)
+                    : light.Original;
                 if (sample is { } frame)
                 {
                     var desired = frame.BrightnessAt(light.Position, light.Spatial);
@@ -457,11 +517,18 @@ public sealed class RgbMusicLightingService : IDisposable
     private static byte BlendChannel(byte from, byte to, double progress) =>
         (byte)Math.Round(from + (to - from) * progress);
 
-    private sealed class CloudDevice(MusicCloudLightLayout layout)
+    private sealed class CloudDevice(MusicCloudLightLayout layout, OpenRgbBrightnessLevel? brightness)
     {
         internal readonly List<CloudLed> Lights = [];
         internal MusicCloudLightCadence PlaybackCadence;
         internal readonly MusicCloudLightLayout Layout = layout;
+        internal readonly OpenRgbBrightnessLevel? Brightness = brightness;
+
+        internal void InvalidateColors()
+        {
+            foreach (ref var light in CollectionsMarshal.AsSpan(Lights))
+                light.LastColor = null;
+        }
         internal MusicCloudLightCadence Cadence;
     }
 
