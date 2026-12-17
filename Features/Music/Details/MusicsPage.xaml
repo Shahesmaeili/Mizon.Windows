@@ -950,9 +950,25 @@
                             </Expander.Header>
                             <Expander.Content>
                                 <Grid>
-                                    <TextBlock Margin="16,8,16,16" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                               Text="{x:Bind Text('LyricsUnavailable', Localization.Revision), Mode=OneWay}"
-                                               Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}"/>
+                                    <Grid MinHeight="168" Padding="16,24"
+                                          Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    MaxWidth="320" Spacing="12">
+                                            <Border Width="48" Height="48" CornerRadius="24" HorizontalAlignment="Center"
+                                                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                                                    AutomationProperties.AccessibilityView="Raw">
+                                                <icon:SymbolIcon Symbol="TextAlignCenter" FontSize="20"
+                                                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
+                                                       TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold"
+                                                       FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"
+                                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                       Text="{x:Bind Text('LyricsUnavailable', Localization.Revision), Mode=OneWay}"/>
+                                        </StackPanel>
+                                    </Grid>
                                     <trackControls:LyricColorArchive x:Name="TrackLyricArchive" HorizontalAlignment="Stretch"
                                                      Loaded="TrackLyricArchive_Loaded"
                                                      AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"
