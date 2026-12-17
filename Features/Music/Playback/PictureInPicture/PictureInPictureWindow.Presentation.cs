@@ -22,6 +22,7 @@ public sealed partial class PictureInPictureWindow
     {
         UpdateCaptionInset();
         EnsureArtworkGlow();
+        UpdateSeekRailState(initialize: true);
         if (_presented) return;
         if (Root.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is null)
             PlayButton.Focus(FocusState.Programmatic);
@@ -37,11 +38,15 @@ public sealed partial class PictureInPictureWindow
     {
         var height = args.NewSize.Height;
         var width = args.NewSize.Width;
-        var size = Math.Clamp(Math.Min(height - 128, width * .38), 34, 128);
+        var compact = width < 330 || height < 190;
+        var size = Math.Clamp(Math.Min(height - 66, width * .40), 34, 156);
         ArtworkHost.Width = ArtworkHost.Height = size;
-        TrackTitle.FontSize = width < 330 ? 12 : 14;
-        StateBadge.Visibility = height >= 210 && width >= 330 ? Visibility.Visible : Visibility.Collapsed;
-        LayoutRoot.Padding = width < 330 ? new Thickness(8, 0, 8, 7) : new Thickness(12, 0, 12, 10);
+        TrackTitle.FontSize = compact ? 12 : 16;
+        StateBadge.Visibility = height >= 220 && width >= 330 ? Visibility.Visible : Visibility.Collapsed;
+        ControlColumn.Spacing = compact ? 2 : 5;
+        TransportColumn.RowSpacing = compact ? 1 : 3;
+        PlayerBody.ColumnSpacing = compact ? 8 : 13;
+        PlayerBody.Margin = compact ? new Thickness(8, 0, 8, 2) : new Thickness(12, 0, 12, 3);
         UpdateCaptionInset();
         if (_artworkGlow is not null) _artworkGlow.Size = new Vector2((float)size, (float)size);
     }
@@ -53,8 +58,8 @@ public sealed partial class PictureInPictureWindow
     {
         var scale = Root.XamlRoot?.RasterizationScale ?? 1;
         var caption = AppWindow.TitleBar;
-        LeftCaptionInset.Width = new GridLength(Math.Max(0, caption.LeftInset / scale - LayoutRoot.Padding.Left));
-        RightCaptionInset.Width = new GridLength(Math.Max(0, caption.RightInset / scale - LayoutRoot.Padding.Right));
+        LeftCaptionInset.Width = new GridLength(Math.Max(0, caption.LeftInset / scale));
+        RightCaptionInset.Width = new GridLength(Math.Max(0, caption.RightInset / scale));
     }
     private void EnsureArtworkGlow()
     {
@@ -148,6 +153,7 @@ public sealed partial class PictureInPictureWindow
                 var bounded = Math.Clamp(position, 0, SeekSlider.Maximum);
                 if (Math.Abs(SeekSlider.Value - bounded) > .01) SeekSlider.Value = bounded;
             }
+            SyncSeekRail();
             SetPositionText(SeekSlider.Value);
             var volume = Math.Clamp(session.Volume * 100, 0, 100);
             if (Math.Abs(VolumeSlider.Value - volume) > .01) VolumeSlider.Value = volume;
@@ -207,6 +213,59 @@ public sealed partial class PictureInPictureWindow
         var label = Text(key);
         AutomationProperties.SetName(element, label);
         ToolTipService.SetToolTip(element, label);
+    }
+
+    private void SeekZone_PointerEntered(object sender, PointerRoutedEventArgs args)
+    {
+        if (args.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch) return;
+        _seekPointerOver = true;
+        UpdateSeekRailState();
+    }
+
+    private void SeekZone_PointerExited(object sender, PointerRoutedEventArgs args)
+    {
+        if (args.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Touch) return;
+        _seekPointerOver = false;
+        UpdateSeekRailState();
+    }
+
+    private void Seek_FocusChanged(object sender, RoutedEventArgs args) => UpdateSeekRailState();
+
+    private void UpdateSeekRailState(bool initialize = false)
+    {
+        if (_closed || SeekRail is not { IsLoaded: true }) return;
+        var expanded = _seekPointerOver || _seekPointer.HasValue ||
+            SeekSlider.FocusState is FocusState.Keyboard or FocusState.Programmatic;
+        if (!initialize && expanded == _seekRailExpanded) return;
+        _seekRailExpanded = expanded;
+        SeekReadout.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        var visual = ElementCompositionPreview.GetElementVisual(SeekRail);
+        visual.CenterPoint = new Vector3(0, 6, 0);
+        const float collapsedScale = 1f / 3;
+        var scale = expanded ? 1f : collapsedScale;
+        if (initialize || !_settings.AnimationsEnabled)
+        {
+            visual.StopAnimation("Scale.Y");
+            visual.Scale = new Vector3(1, scale, 1);
+            return;
+        }
+
+        using var easing = visual.Compositor.CreateCubicBezierEasingFunction(new(.2f, .8f), Vector2.One);
+        using var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
+        animation.InsertExpressionKeyFrame(0, "this.StartingValue");
+        animation.InsertKeyFrame(1, scale, easing);
+        animation.Duration = TimeSpan.FromMilliseconds(150);
+        visual.StartAnimation("Scale.Y", animation);
+    }
+
+    private void SyncSeekRail()
+    {
+        if (SeekSlider is null || SeekElapsed is null || SeekRemaining is null) return;
+        var fraction = Math.Clamp(SeekSlider.Value / Math.Max(1, SeekSlider.Maximum), 0, 1);
+        if (fraction == _seekFraction) return;
+        _seekFraction = fraction;
+        SeekElapsed.Width = new GridLength(fraction, GridUnitType.Star);
+        SeekRemaining.Width = new GridLength(1 - fraction, GridUnitType.Star);
     }
 
     private void ShowControls()

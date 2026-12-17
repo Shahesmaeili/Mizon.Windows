@@ -39,7 +39,7 @@ The film/episode/music-video detail pages are not implemented in the current app
 
 - Native Small/Medium/Large sizes, content extended into the title bar and the Windows-owned close button. Caption insets account for DPI; no duplicate close button is drawn.
 - A compact transport dock and framed artwork use the existing Mizon visual language. The cover's backend `PrimaryAccentColor` supplies tint and glow, with a readable fallback; no additional image analysis or API is needed.
-- The window keeps a separate acrylic configuration active across focus changes. It inherits the effective theme and high-contrast settings. The title and artist occupy the caption drag area, outside the native control insets. Closing PiP detaches the backdrop.
+- The window keeps a separate acrylic configuration active across focus changes. It inherits the effective theme and high-contrast settings. The caption is reserved for dragging and native window controls. Artwork sits left and metadata/transport sit right. The full-width bottom seek rail thickens on horizontal pointer hover, keyboard focus or an active pointer seek. Closing PiP detaches the backdrop.
 - Space toggles playback without a shortcut tooltip. Ctrl+Left/Right seeks ten seconds. Escape or Xbox B closes PiP when its flyout is closed. Native controls provide touch, pen and directional navigation.
 - Video controls fade after inactivity; mouse/keyboard input reveals them. Keyboard focus and open flyouts keep controls visible.
 - English and Persian accessibility names, localized fonts and captions, and motion adapted to Windows animation preferences. The idle UI polls at a reduced cadence and only changes time labels when the displayed second changes.
