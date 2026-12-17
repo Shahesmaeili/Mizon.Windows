@@ -83,8 +83,39 @@ internal sealed class MicrophoneFingerprintCapture : IDisposable
         }
     }
 
+    private delegate void ProcessAudio(ReadOnlySpan<float> samples);
+
     internal static async IAsyncEnumerable<AudioFingerprintBatch> ReadAsync(Task permissionToRecord,
-        RecognitionLevelMeter level, CancellationToken finish,
+        RecognitionLevelMeter level, CancellationToken finish, [EnumeratorCancellation] CancellationToken token)
+    {
+        var points = new List<AudioFingerprintPoint>(250);
+        var extractor = new AudioFingerprintExtractor(points.Add);
+        int sequence = 0;
+        try
+        {
+            await foreach (var _ in ReadCoreAsync(permissionToRecord, level, finish, extractor.Append,
+                () => points.Count != 0, token).ConfigureAwait(false))
+                while (points.Count != 0)
+                    yield return TakeBatch(points, sequence++);
+        }
+        finally { extractor.ClearAudio(); }
+    }
+
+    internal static async IAsyncEnumerable<MelodyPitchBatch> ReadMelodyAsync(Task permissionToRecord,
+        RecognitionLevelMeter level, CancellationToken finish, [EnumeratorCancellation] CancellationToken token)
+    {
+        var pitches = new List<int>(40);
+        var extractor = new MelodyPitchExtractor();
+        await foreach (var sequence in ReadCoreAsync(permissionToRecord, level, finish,
+            pcm => extractor.Add(pcm, pitches), () => pitches.Count != 0, token).ConfigureAwait(false))
+        {
+            yield return new(sequence, pitches.ToArray());
+            pitches.Clear();
+        }
+    }
+
+    private static async IAsyncEnumerable<int> ReadCoreAsync(Task permissionToRecord,
+        RecognitionLevelMeter level, CancellationToken finish, ProcessAudio process, Func<bool> hasOutput,
         [EnumeratorCancellation] CancellationToken token)
     {
         // An unavailable or incompatible server never opens the microphone.
@@ -97,8 +128,6 @@ internal sealed class MicrophoneFingerprintCapture : IDisposable
         using var stopConnection = token.UnsafeRegister(static state => ((MicrophoneFingerprintCapture)state!).StopAcceptingAudio(), capture);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
 
-        var points = new List<AudioFingerprintPoint>(250);
-        var extractor = new AudioFingerprintExtractor(points.Add);
         var samples = 0;
         var lastSentAt = 0;
         var sequence = 0;
@@ -118,28 +147,27 @@ internal sealed class MicrophoneFingerprintCapture : IDisposable
                         var count = Math.Min(block.Length, CaptureSamples - samples);
                         var pcm = block.Samples.AsSpan(0, count);
                         level.Observe(pcm);
-                        extractor.Append(pcm);
+                        process(pcm);
                         samples += count;
                     }
                     finally { Release(block); }
 
-                    if (points.Count >= 384 || (points.Count != 0 && samples - lastSentAt >= AudioFingerprintExtractor.SampleRate / 3))
+                    if (hasOutput() && samples - lastSentAt >= AudioFingerprintExtractor.SampleRate / 3)
                     {
                         lastSentAt = samples;
-                        yield return TakeBatch(points, sequence++);
+                        yield return sequence++;
                     }
                 }
             }
 
             level.Stop();
             capture.StopAcceptingAudio();
-            while (points.Count != 0)
-                yield return TakeBatch(points, sequence++);
+            if (hasOutput())
+                yield return sequence++;
         }
         finally
         {
             level.Stop();
-            extractor.ClearAudio();
         }
     }
 
