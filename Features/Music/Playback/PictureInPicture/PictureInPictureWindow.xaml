@@ -178,7 +178,7 @@
             <Grid x:Name="DragRegion" Grid.Column="2" Background="Transparent"/>
             <Button x:Name="ReturnButton" Grid.Column="3" Width="46" Height="30"
                     Style="{StaticResource WindowCaptionButton}" CornerRadius="0" Padding="0"
-                    IsTabStop="True" UseSystemFocusVisuals="True" Click="Return_Click">
+                    IsTabStop="True" UseSystemFocusVisuals="True" Click="Return_Click" PointerEntered="Return_PointerEntered">
                 <Button.Content>
                     <PathGeometry>
                         <PathFigure StartPoint="5,0">

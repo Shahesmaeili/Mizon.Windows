@@ -26,6 +26,31 @@ public partial class WindowNativeInterop
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmGetWindowAttribute(nint hwnd, DWMWINDOWATTRIBUTE attribute, out NativeRect bounds, int bytes);
 
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static partial nint SendMessage(nint hwnd, uint message, nuint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out NativePoint point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    internal static void ClearCaptionHover(Window window)
+    {
+        if (!GetCursorPos(out var cursor)) return;
+        const uint mouseMoveInCaption = 0x00A0; // WM_NCMOUSEMOVE
+        const nuint noCaptionHit = 0; // HTNOWHERE
+        // WinUI can miss the native leave when input moves into a passthrough
+        // rectangle. Report a move with no caption hit so it clears its hot button.
+        var position = (nint)((cursor.X & 0xFFFF) | ((cursor.Y & 0xFFFF) << 16));
+        _ = SendMessage(WindowNative.GetWindowHandle(window), mouseMoveInCaption, noCaptionHit, position);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
     {

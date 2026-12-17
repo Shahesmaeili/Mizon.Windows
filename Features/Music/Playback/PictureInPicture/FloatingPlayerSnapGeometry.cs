@@ -1,4 +1,5 @@
-using System.Drawing;
+using Point = System.Drawing.Point;
+using Rectangle = System.Drawing.Rectangle;
 
 namespace Mizon.Windows.Features.Music.Playback.PictureInPicture;
 

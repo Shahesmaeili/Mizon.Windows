@@ -3,6 +3,7 @@ using Mizon.Windows.Shell;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 using System.Runtime.InteropServices;
 using Windows.Graphics;
 
@@ -68,6 +69,12 @@ public sealed partial class PictureInPictureWindow
         }
     }
 
+    private void Return_PointerEntered(object sender, PointerRoutedEventArgs args)
+    {
+        if (!_closed && args.Pointer.PointerDeviceType == PointerDeviceType.Mouse)
+            WindowNativeInterop.ClearCaptionHover(this);
+    }
+
     private void DragControl_SizeChanged(object sender, SizeChangedEventArgs args) => QueueDragRegionsUpdate();
     private void DragXamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => UpdateCaptionInset();
 
@@ -86,11 +93,17 @@ public sealed partial class PictureInPictureWindow
         try
         {
             var regions = new List<RectInt32>(_dragExceptions.Length);
+            var scale = Root.XamlRoot?.RasterizationScale ?? 1;
+            var captionLeft = (int)Math.Ceiling(LeftCaptionInset.Width.Value * scale);
+            var captionRight = (int)Math.Ceiling(RightCaptionInset.Width.Value * scale);
+            var customCaptionBounds = new RectInt32(clientBounds.X + captionLeft, clientBounds.Y,
+                Math.Max(0, clientBounds.Width - captionLeft - captionRight), clientBounds.Height);
             foreach (var control in _dragExceptions)
             {
                 if (control.Visibility == Visibility.Visible &&
                     TitleBarRegions.GetPixelBounds(control) is { } bounds &&
-                    TitleBarRegions.Intersect(bounds, clientBounds) is { } clipped)
+                    TitleBarRegions.Intersect(bounds,
+                        ReferenceEquals(control, ReturnButton) ? customCaptionBounds : clientBounds) is { } clipped)
                     regions.Add(clipped);
             }
 
