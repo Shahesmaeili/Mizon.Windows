@@ -19,6 +19,8 @@ public sealed partial class MusicsPage
         var item = new RadioMenuFlyoutItem
         {
             Text = title,
+            FontFamily = Localization.TextFontFamily,
+            Language = Localization.LanguageTag,
             GroupName = "TrackVoice",
             IsChecked = ViewModel.SelectedVoiceVariant?.PublicId == variantId
         };

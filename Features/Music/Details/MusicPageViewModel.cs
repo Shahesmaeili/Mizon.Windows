@@ -514,6 +514,7 @@ public partial class MusicPageViewModel : MainViewModel
     public ObservableCollection<MusicReactionItemViewModel> Reactions { get; } = [];
     public ObservableCollection<MusicContributorItemViewModel> Contributors { get; } = new();
     public ObservableCollection<MusicPlaylistItemViewModel> MusicPlaylists { get; } = [];
+    public bool IsTrackContributorsLoading { get => field; private set => SetField(ref field, value); }
     public ObservableCollection<MusicLyricLineItemViewModel> Lyrics { get; } = [];
 
     internal LyricHeaderTimeline? LyricHeader
@@ -1425,6 +1426,7 @@ public partial class MusicPageViewModel : MainViewModel
 
     private async Task GetMusicContributorsAsync(Guid musicPublicId, CancellationToken cancellationToken)
     {
+        IsTrackContributorsLoading = true;
         try
         {
             var response = await MizonApi.SendRequestAsync(new MusicContributorsOperation(new()
@@ -1449,6 +1451,8 @@ public partial class MusicPageViewModel : MainViewModel
                 });
             }
 
+            IsTrackContributorsLoading = false;
+
             // Share the download and decode if several cards use the same portrait.
             await Task.WhenAll(Contributors.Where(credit => credit.ProfileMediaPublicId.GetValueOrDefault() != Guid.Empty)
                 .GroupBy(credit => credit.ProfileMediaPublicId!.Value)
@@ -1457,6 +1461,10 @@ public partial class MusicPageViewModel : MainViewModel
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception error) { AppLog.Error("Music credits could not be loaded.", error); }
+        finally
+        {
+            if (IsCurrentMusicLoad(musicPublicId, cancellationToken)) IsTrackContributorsLoading = false;
+        }
     }
 
     private async Task LoadContributorProfileImageAsync(IGrouping<Guid, MusicContributorItemViewModel> credits,

@@ -745,6 +745,22 @@
                                                 </Popup>
                                             </trackControls:AudioOutputMenuButton.Tag>
                                         </trackControls:AudioOutputMenuButton>
+                                        <DropDownButton Style="{StaticResource TrackMenuButtonStyle}"
+                                                FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                                Visibility="{x:Bind ViewModel.HasVoiceVariants, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                AutomationProperties.Name="{x:Bind Text('TrackVoice', Localization.Revision), Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{x:Bind Text('TrackVoice', Localization.Revision), Mode=OneWay}"/>
+                                        <TextBlock Text="{x:Bind ViewModel.SelectedVoiceName, Mode=OneWay}" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
+                                        <Grid Width="14" Height="14">
+                                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsVoiceVariantLoading, Mode=OneWay}"
+                                                          Visibility="{x:Bind ViewModel.IsVoiceVariantLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                        </Grid>
+                                    </StackPanel>
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout Opening="VoiceVariantMenu_Opening"/>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
                                     </WrapPanel>
                                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
                                                   AutomationProperties.Name="{x:Bind Text('Reactions', Localization.Revision), Mode=OneWay}">
@@ -788,6 +804,25 @@
                                             </ItemsRepeater.ItemTemplate>
                                         </ItemsRepeater>
                                     </ScrollViewer>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6" MaxWidth="220" MinWidth="0"
+                                          HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                          IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"
+                                          Visibility="{x:Bind ViewModel.IsTrackContributorsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Border Height="30" Padding="4,2,6,2" CornerRadius="14"
+                                                BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+                                            <Grid ColumnDefinitions="24,*" ColumnSpacing="6">
+                                                <Border Height="24" CornerRadius="12" Style="{StaticResource TrackSkeletonBlock}"/>
+                                                <Border Grid.Column="1" Height="9" CornerRadius="4" VerticalAlignment="Center" Style="{StaticResource TrackSkeletonBlock}"/>
+                                            </Grid>
+                                        </Border>
+                                        <Border Grid.Column="1" Height="30" Padding="4,2,6,2" CornerRadius="14"
+                                                BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+                                            <Grid ColumnDefinitions="24,*" ColumnSpacing="6">
+                                                <Border Height="24" CornerRadius="12" Style="{StaticResource TrackSkeletonBlock}"/>
+                                                <Border Grid.Column="1" Height="9" CornerRadius="4" VerticalAlignment="Center" Style="{StaticResource TrackSkeletonBlock}"/>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
                                     <Button Grid.Column="1" Click="OpenMusicVideo_Click" Width="96" Height="40" Padding="1"
                                             CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
                                             VerticalAlignment="Center" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
@@ -858,27 +893,8 @@
                             </StackPanel>
                         </Grid>
                         <StackPanel Grid.Row="2">
-                        <Grid MinHeight="42">
-                            <StackPanel Spacing="6" HorizontalAlignment="Left"
-                                        Margin="0,10,0,0" VerticalAlignment="Top"
-                                        Visibility="{x:Bind ViewModel.HasVoiceVariants, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <DropDownButton AutomationProperties.Name="{x:Bind Text('TrackVoice', Localization.Revision), Mode=OneWay}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <TextBlock Text="{x:Bind Text('TrackVoice', Localization.Revision), Mode=OneWay}"/>
-                                        <TextBlock Text="{x:Bind ViewModel.SelectedVoiceName, Mode=OneWay}" MaxWidth="120" TextTrimming="CharacterEllipsis"/>
-                                        <Grid Width="14" Height="14">
-                                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsVoiceVariantLoading, Mode=OneWay}"
-                                                          Visibility="{x:Bind ViewModel.IsVoiceVariantLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                        </Grid>
-                                    </StackPanel>
-                                    <DropDownButton.Flyout>
-                                        <MenuFlyout Opening="VoiceVariantMenu_Opening"/>
-                                    </DropDownButton.Flyout>
-                                </DropDownButton>
-                                <TextBlock Text="{x:Bind Text('TrackVoiceError', Localization.Revision), Mode=OneWay}" AutomationProperties.LiveSetting="Polite"
+                            <TextBlock Text="{x:Bind Text('TrackVoiceError', Localization.Revision), Mode=OneWay}" AutomationProperties.LiveSetting="Polite"
                                            TextWrapping="Wrap" Visibility="{x:Bind ViewModel.HasVoiceVariantError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                            </StackPanel>
-                        </Grid>
                         <Expander x:Name="TrackLyricsExpander" Background="Transparent" Expanding="TrackLyrics_Expanding" Collapsed="TrackLyrics_Collapsed" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch"
                                   Padding="0" HorizontalContentAlignment="Stretch"
                                   AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}">
