@@ -71,8 +71,8 @@ public sealed partial class PictureInPictureWindow
             if (!_registeredDragExceptions.AsSpan().SequenceEqual(CollectionsMarshal.AsSpan(regions)))
             {
                 var rectangles = regions.ToArray();
+                if (_registeredDragExceptions.Length == 0) SetTitleBar(FullWindowDragRegion);
                 pointer.SetRegionRects(NonClientRegionKind.Passthrough, rectangles);
-                if (_registeredDragExceptions.Length == 0) SetTitleBar(Root);
                 _registeredDragExceptions = rectangles;
             }
         }
