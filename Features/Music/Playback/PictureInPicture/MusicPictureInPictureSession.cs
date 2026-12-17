@@ -20,8 +20,8 @@ public sealed class MusicPictureInPictureSession : IPictureInPictureSession
     private readonly NavigationService _navigation;
     private Guid _musicId;
     private Guid _observedPlayingId;
-    private string _title = "موسیقی";
-    private string _subtitle = "Mizon";
+    private string _title = string.Empty;
+    private string _subtitle = string.Empty;
     private string? _artwork;
     private string? _accentColor;
     private TimeSpan _duration;
@@ -152,8 +152,8 @@ public sealed class MusicPictureInPictureSession : IPictureInPictureSession
             if (playingId != Guid.Empty)
             {
                 _musicId = playingId;
-                _title = "موسیقی";
-                _subtitle = "Mizon";
+                _title = string.Empty;
+                _subtitle = string.Empty;
                 _artwork = null;
                 _accentColor = null;
                 _duration = TimeSpan.Zero;
@@ -166,7 +166,7 @@ public sealed class MusicPictureInPictureSession : IPictureInPictureSession
         else if (!string.IsNullOrWhiteSpace(_music.PersianTitle)) _title = _music.PersianTitle.Trim('(', ')');
         var names = string.Join("، ", _music.Contributors.Select(item => item.FullName)
             .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct());
-        _subtitle = string.IsNullOrWhiteSpace(names) ? "Mizon" : names;
+        _subtitle = names;
         if (!string.IsNullOrWhiteSpace(_music.CoverImagePath)) _artwork = _music.CoverImagePath;
         _accentColor = string.IsNullOrWhiteSpace(_music.PrimaryAccentColor) ? null : _music.PrimaryAccentColor;
         if (_music.PictureInPictureMusicDuration > TimeSpan.Zero) _duration = _music.PictureInPictureMusicDuration;

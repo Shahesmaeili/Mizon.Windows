@@ -364,9 +364,10 @@ public sealed class AppearanceSettingsService : INotifyPropertyChanged
 
 // DesktopAcrylicBackdrop has no Kind selector. Keep the prior glass defaults,
 // using the native controller and configuration with deterministic cleanup.
-internal sealed partial class AppearanceAcrylicBackdrop(DesktopAcrylicKind kind) : SystemBackdrop, IDisposable
+internal sealed partial class AppearanceAcrylicBackdrop(DesktopAcrylicKind kind, bool keepInputActive = false) : SystemBackdrop, IDisposable
 {
     private DesktopAcrylicController? _controller;
+    private SystemBackdropConfiguration? _alwaysActiveConfiguration;
     protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
     {
         base.OnTargetConnected(target, xamlRoot);
@@ -374,7 +375,7 @@ internal sealed partial class AppearanceAcrylicBackdrop(DesktopAcrylicKind kind)
         var controller = new DesktopAcrylicController { Kind = kind };
         try
         {
-            controller.SetSystemBackdropConfiguration(GetDefaultSystemBackdropConfiguration(target, xamlRoot));
+            controller.SetSystemBackdropConfiguration(GetConfiguration(target, xamlRoot));
             controller.AddSystemBackdropTarget(target);
             _controller = controller;
         }
@@ -387,8 +388,22 @@ internal sealed partial class AppearanceAcrylicBackdrop(DesktopAcrylicKind kind)
     protected override void OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
     {
         base.OnDefaultSystemBackdropConfigurationChanged(target, xamlRoot);
-        _controller?.SetSystemBackdropConfiguration(GetDefaultSystemBackdropConfiguration(target, xamlRoot));
+        _controller?.SetSystemBackdropConfiguration(GetConfiguration(target, xamlRoot));
     }
+    private SystemBackdropConfiguration GetConfiguration(ICompositionSupportsSystemBackdrop target, XamlRoot root)
+    {
+        var native = GetDefaultSystemBackdropConfiguration(target, root);
+        if (!keepInputActive) return native;
+
+        // WinUI owns and updates its default configuration when focus changes.
+        // Keep a separate configuration so only this window keeps its glass.
+        var configuration = _alwaysActiveConfiguration ??= new() { IsInputActive = true };
+        configuration.Theme = native.Theme;
+        configuration.IsHighContrast = native.IsHighContrast;
+        configuration.HighContrastBackgroundColor = native.HighContrastBackgroundColor;
+        return configuration;
+    }
+
     protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop target)
     {
         Dispose();
@@ -398,5 +413,6 @@ internal sealed partial class AppearanceAcrylicBackdrop(DesktopAcrylicKind kind)
     {
         _controller?.Dispose();
         _controller = null;
+        _alwaysActiveConfiguration = null;
     }
 }
