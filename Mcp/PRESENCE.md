@@ -18,7 +18,7 @@ identity; client names do not grant access.
 | `hasSession` | The shared service has a current signed-in session. |
 | `isWindowActive` | Mizon's main window is active. Reading does not activate it. |
 | `isConnected` | The presence SignalR connection is currently connected. |
-| `isOnline` | The signed-in account's indicator, including active windows on other devices. Older servers report only the current Windows window. |
+| `isOnline` | The signed-in account's indicator. Local intent stays online while the main window is active or the floating player is open. The indicator also includes confirmed presence on other devices when the server supports it. |
 | `hasConfirmedState` | The server has confirmed the displayed state. |
 
 These are the only presence fields. No account IDs, profile details, tokens,

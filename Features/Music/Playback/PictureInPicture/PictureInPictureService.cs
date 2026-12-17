@@ -1,5 +1,6 @@
 using Mizon.Windows.Features.Music.Details;
 using Mizon.Windows.Features.Music.Library;
+using Mizon.Windows.Features.Profiles.Presence;
 using Mizon.Windows.Shell;
 using Mizon.Windows.Shell.Navigation;
 using Microsoft.UI.Xaml;
@@ -13,6 +14,7 @@ public sealed class PictureInPictureService : IDisposable
     private readonly IAudioPlayerService _audio;
     private readonly MusicPlaylistPlaybackService _queue;
     private readonly NavigationService _navigation;
+    private readonly ProfilePresenceService _presence;
     private PictureInPictureWindow? _window;
     private MediaPlayerElement? _videoOwner;
     private readonly Window? _owner;
@@ -20,9 +22,10 @@ public sealed class PictureInPictureService : IDisposable
     private int _revision;
 
     public PictureInPictureService(MusicPageViewModel music, IAudioPlayerService audio,
-        MusicPlaylistPlaybackService queue, NavigationService navigation)
+        MusicPlaylistPlaybackService queue, NavigationService navigation, ProfilePresenceService presence)
     {
         _music = music; _audio = audio; _queue = queue; _navigation = navigation;
+        _presence = presence;
         _owner = App.MainMizonWindow;
         if (_owner is not null) _owner.Closed += OwnerClosed;
         _navigation.MainNavigationChanged += MainNavigationChanged;
@@ -88,6 +91,7 @@ public sealed class PictureInPictureService : IDisposable
                 var window = new PictureInPictureWindow(session);
                 window.Closed += WindowClosed;
                 _window = window;
+                _presence.SetPictureInPictureOpen(true);
             }
             else _window.SetSession(session);
             _window.Activate();
@@ -109,10 +113,13 @@ public sealed class PictureInPictureService : IDisposable
     public void Close() { ++_revision; _window?.Close(); }
     private void WindowClosed(object sender, WindowEventArgs args)
     {
-        if (sender is Window window) window.Closed -= WindowClosed;
+        if (sender is not PictureInPictureWindow window) return;
+        window.Closed -= WindowClosed;
+        if (!ReferenceEquals(_window, window)) return;
         _window = null;
         _videoOwner = null;
         ++_revision;
+        _presence.SetPictureInPictureOpen(false);
     }
     private void OwnerClosed(object sender, WindowEventArgs args) => Dispose();
     private void MainNavigationChanged(object? sender, NavigationChangedEventArgs args)
