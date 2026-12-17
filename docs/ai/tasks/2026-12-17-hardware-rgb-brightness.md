@@ -24,3 +24,8 @@ The check used the same production writer without interacting with playback
 UI or changing saved profiles.
 
 OpenRGB color readback matched the pre-test values for all three devices.
+
+Follow-up: controllers with five or fewer hardware increments keep their
+brightness at the hardware maximum. Their waveform envelope is applied to RGB
+channels; pause applies unscaled yellow. Fine-grained controllers keep hardware
+waveform modulation. Original hardware brightness is restored on release.

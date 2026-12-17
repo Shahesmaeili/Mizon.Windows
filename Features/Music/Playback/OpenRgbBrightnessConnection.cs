@@ -109,16 +109,20 @@ internal sealed class OpenRgbBrightnessLevel(int deviceId, Mode mode)
     private uint _current = Math.Clamp(mode.Brightness, mode.BrightnessMin, mode.BrightnessMax);
     private long _nextWrite;
 
+    // Coarse controllers expose an intensity cap, not enough steps for a smooth waveform.
+    internal bool UsesColorDimming => mode.BrightnessMax - mode.BrightnessMin <= 5;
+
     internal double OriginalFraction => (_original - mode.BrightnessMin) / (double)(mode.BrightnessMax - mode.BrightnessMin);
 
     internal bool Apply(OpenRgbBrightnessConnection connection, double fraction, long now, bool force)
     {
         var range = mode.BrightnessMax - mode.BrightnessMin;
-        var target = mode.BrightnessMin + (uint)Math.Round(range * Math.Clamp(fraction, 0d, 1d));
+        var target = UsesColorDimming ? mode.BrightnessMax
+            : mode.BrightnessMin + (uint)Math.Round(range * Math.Clamp(fraction, 0d, 1d));
         if (target == _current || !force && now < _nextWrite) return false;
         connection.Send(_command.Packet, _command.BrightnessOffset, target);
         _current = target;
-        _nextWrite = now + (range <= 5 ? 200 : 80);
+        _nextWrite = now + 80;
         return true;
     }
 

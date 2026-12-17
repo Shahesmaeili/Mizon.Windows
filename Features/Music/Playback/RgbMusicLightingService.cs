@@ -433,7 +433,7 @@ public sealed class RgbMusicLightingService : IDisposable
             foreach (ref var light in CollectionsMarshal.AsSpan(device.Lights))
             {
                 var color = playback is { } active
-                    ? Blend(light.Original, hardwareAvailable && device.Brightness is not null
+                    ? Blend(light.Original, hardwareAvailable && device.Brightness is { UsesColorDimming: false }
                         ? active : Blend(default, active, brightness), initialMix)
                     : light.Original;
                 if (sample is { } frame)
