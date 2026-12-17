@@ -1,6 +1,7 @@
 using Mizon.Windows.Features.Settings;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shell;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
@@ -37,8 +38,9 @@ public sealed partial class PictureInPictureWindow : Window
     private static readonly TimeSpan IdleRefresh = TimeSpan.FromMilliseconds(500);
     private object? _seekIdentity;
     private string? _artworkPath;
-    private double _lastPulse = 1;
-    private readonly PointerEventHandler _seekPressed, _seekReleased, _seekLost, _seekCanceled;
+    private float _lastPulse;
+    private SpringVector3NaturalMotionAnimation? _coverSpring;
+    private readonly DispatcherQueueTimer _coverRefresh;
     private readonly PointerEventHandler _pointerActivity;
     private readonly KeyEventHandler _keyActivity;
     private long _lastInteraction = Environment.TickCount64;
@@ -64,21 +66,9 @@ public sealed partial class PictureInPictureWindow : Window
         _seekDebounce.Interval = TimeSpan.FromMilliseconds(180);
         _seekDebounce.IsRepeating = false;
         _seekDebounce.Tick += Seek_Tick;
-        _seekPressed = (_, args) =>
-        {
-            if (_seekPointer.HasValue || _session is not { CanSeek: true }) return;
-            _seekPointer = args.Pointer.PointerId;
-            _seekDebounce.Stop();
-            _seekIdentity = _session.MediaIdentity;
-            UpdateSeekRailState();
-        };
-        _seekReleased = (_, args) => FinishPointerSeek(args.Pointer.PointerId, commit: true);
-        _seekLost = (_, args) => FinishPointerSeek(args.Pointer.PointerId, commit: true);
-        _seekCanceled = (_, args) => FinishPointerSeek(args.Pointer.PointerId, commit: false);
-        SeekSlider.AddHandler(UIElement.PointerPressedEvent, _seekPressed, true);
-        SeekSlider.AddHandler(UIElement.PointerReleasedEvent, _seekReleased, true);
-        SeekSlider.AddHandler(UIElement.PointerCaptureLostEvent, _seekLost, true);
-        SeekSlider.AddHandler(UIElement.PointerCanceledEvent, _seekCanceled, true);
+        _coverRefresh = DispatcherQueue.CreateTimer();
+        _coverRefresh.Interval = TimeSpan.FromMilliseconds(33);
+        _coverRefresh.Tick += CoverRefresh_Tick;
         _pointerActivity = (_, _) => ShowControls();
         _keyActivity = (_, args) =>
         {
@@ -124,7 +114,9 @@ public sealed partial class PictureInPictureWindow : Window
         _refresh.Stop();
         _seekDebounce.Stop();
         _seekPointer = null;
+        SeekPointerSurface.ReleasePointerCaptures();
         _seekIdentity = null;
+        UpdateCoverPulse(false);
         _session?.Dispose();
         _session = session;
         _artworkPath = null;
@@ -166,6 +158,48 @@ public sealed partial class PictureInPictureWindow : Window
         _seekIdentity = _session.MediaIdentity;
         _seekDebounce.Stop(); _seekDebounce.Start();
     }
+    private void SeekPointer_Pressed(object sender, PointerRoutedEventArgs args)
+    {
+        if (_seekPointer.HasValue || !SeekSlider.IsEnabled || _session is not { CanSeek: true } session ||
+            !args.GetCurrentPoint(SeekPointerSurface).Properties.IsLeftButtonPressed ||
+            !SeekPointerSurface.CapturePointer(args.Pointer)) return;
+
+        _seekPointer = args.Pointer.PointerId;
+        _seekDebounce.Stop();
+        _seekIdentity = session.MediaIdentity;
+        SeekSlider.Focus(FocusState.Pointer);
+        SetSeekFromPointer(args);
+        UpdateSeekRailState();
+        args.Handled = true;
+    }
+
+    private void SeekPointer_Moved(object sender, PointerRoutedEventArgs args)
+    {
+        if (_seekPointer != args.Pointer.PointerId) return;
+        SetSeekFromPointer(args);
+        args.Handled = true;
+    }
+
+    private void SeekPointer_Released(object sender, PointerRoutedEventArgs args)
+    {
+        if (_seekPointer != args.Pointer.PointerId) return;
+        SetSeekFromPointer(args);
+        FinishPointerSeek(args.Pointer.PointerId, commit: true);
+        SeekPointerSurface.ReleasePointerCapture(args.Pointer);
+        args.Handled = true;
+    }
+
+    private void SeekPointer_Canceled(object sender, PointerRoutedEventArgs args) =>
+        FinishPointerSeek(args.Pointer.PointerId, commit: false);
+
+    private void SetSeekFromPointer(PointerRoutedEventArgs args)
+    {
+        var width = SeekPointerSurface.ActualWidth;
+        if (width <= 0) return;
+        var x = args.GetCurrentPoint(SeekPointerSurface).Position.X;
+        SeekSlider.Value = Math.Clamp(x / width, 0, 1) * SeekSlider.Maximum;
+    }
+
     private void FinishPointerSeek(uint pointerId, bool commit)
     {
         if (_seekPointer != pointerId) return;
@@ -266,6 +300,7 @@ public sealed partial class PictureInPictureWindow : Window
         AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
         UpdateCaptionInset();
+        if (_accentInitialized) WindowNativeInterop.SetWindowBorderColor(this, _accent);
     }
     private void AddShortcut(VirtualKey key, VirtualKeyModifiers modifiers, Func<Task> action)
     {
@@ -282,15 +317,15 @@ public sealed partial class PictureInPictureWindow : Window
         SystemBackdrop = null;
         _refresh.Stop(); _refresh.Tick -= Refresh_Tick;
         _seekDebounce.Stop(); _seekDebounce.Tick -= Seek_Tick;
-        SeekSlider.RemoveHandler(UIElement.PointerPressedEvent, _seekPressed);
-        SeekSlider.RemoveHandler(UIElement.PointerReleasedEvent, _seekReleased);
-        SeekSlider.RemoveHandler(UIElement.PointerCaptureLostEvent, _seekLost);
-        SeekSlider.RemoveHandler(UIElement.PointerCanceledEvent, _seekCanceled);
+        _coverRefresh.Stop(); _coverRefresh.Tick -= CoverRefresh_Tick;
+        _seekPointer = null;
+        SeekPointerSurface.ReleasePointerCaptures();
         Root.RemoveHandler(UIElement.PointerMovedEvent, _pointerActivity);
         Root.RemoveHandler(UIElement.PointerPressedEvent, _pointerActivity);
         Root.RemoveHandler(UIElement.KeyDownEvent, _keyActivity);
         Root.KeyboardAccelerators.Clear();
         ElementCompositionPreview.GetElementVisual(ArtworkHost).StopAnimation("Scale");
+        _coverSpring?.Dispose();
         ElementCompositionPreview.GetElementVisual(LayoutRoot).StopAnimation("Opacity");
         ElementCompositionPreview.GetElementVisual(VideoScrim).StopAnimation("Opacity");
         ElementCompositionPreview.GetElementVisual(SeekRail).StopAnimation("Scale.Y");

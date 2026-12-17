@@ -524,21 +524,7 @@ namespace Mizon.Windows.Features.Music.Details
                 _coverPreviewMotion is not null || _musicVisual is null || !float.IsFinite(rms))
                 return;
 
-            float intensity = rms * 1f;
-            intensity = Math.Clamp(intensity, 0f, 1f); // بین 0 و 1
-
-            float scale = 1.0f + intensity * 0.10f;
-
-            if (_musicSpringVector3NaturalMotionAnimation == null)
-            {
-                _musicSpringVector3NaturalMotionAnimation = _compositor.CreateSpringVector3Animation();
-                _musicSpringVector3NaturalMotionAnimation.Target = "Scale";
-                _musicSpringVector3NaturalMotionAnimation.DampingRatio = 0.01f;
-                _musicSpringVector3NaturalMotionAnimation.Period = TimeSpan.FromMilliseconds(5);
-            }
-
-            _musicSpringVector3NaturalMotionAnimation.FinalValue = new Vector3(scale);
-            _musicVisual.StartAnimation("Scale", _musicSpringVector3NaturalMotionAnimation);
+            Playback.CoverWaveformSpring.Apply(_musicVisual, ref _musicSpringVector3NaturalMotionAnimation, rms);
         }
 
 
