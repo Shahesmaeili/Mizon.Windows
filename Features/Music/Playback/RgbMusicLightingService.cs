@@ -19,7 +19,10 @@ public sealed class RgbMusicLightingService : IDisposable
 {
     private const int TargetFrameIntervalMilliseconds = 33;
     private readonly List<WaveformResponse> _waveforms = [];
-    private readonly List<RgbColor> _palette = [];
+    private static readonly RgbColor DefaultColor = new(0, 180, 255);
+    private RgbColor? _primaryColor;
+    private Guid _trackId;
+    private const int TransitionMilliseconds = 520;
     private static readonly RgbColor PausedColor = new(230, 255, 13);
     private readonly Lock _outputGate = new();
     private readonly Channel<byte> _outputFrames = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
@@ -29,6 +32,7 @@ public sealed class RgbMusicLightingService : IDisposable
         AllowSynchronousContinuations = false
     });
     private RgbColor? _playbackColor;
+    private int _transitionVersion;
     private object? _cloudOwner;
     private MusicCloudLightFrame? _cloudFrame;
     private Microsoft.UI.Xaml.Window? _shutdownWindow;
@@ -45,68 +49,81 @@ public sealed class RgbMusicLightingService : IDisposable
 
     public bool IsAvailable => _isAvailable && Volatile.Read(ref _disposed) == 0;
 
-    public void Configure(MusicLightingProfileResponse profile, IEnumerable<WaveformResponse> waveforms)
+    internal int? GetBrightnessPercent(Guid trackId) =>
+        trackId == _trackId && IsAvailable && _primaryColor is not null
+            ? _isPaused ? 100 : (int)Math.Round(_smoothedBrightness * 100)
+            : null;
+
+    internal bool IsPauseColor(Guid trackId) => trackId == _trackId && IsAvailable && _isPaused;
+
+    public void PreviewTrack(Guid trackId, string? primaryColor)
     {
-        if (Volatile.Read(ref _disposed) != 0)
+        if (Volatile.Read(ref _disposed) != 0) return;
+        var color = TryParseColor(primaryColor, out var accent) ? accent : DefaultColor;
+        if (_trackId == trackId)
+        {
+            if (_primaryColor == color) return;
+            _primaryColor = color;
+            if (!_isPaused) ApplyFrame(color, _smoothedBrightness, transition: true);
             return;
-
-        _isPaused = false;
+        }
+        _trackId = trackId;
+        _primaryColor = color;
         _waveforms.Clear();
-        _waveforms.AddRange(waveforms.OrderBy(x => x.OffsetInMilliseconds));
-        _maximumRms = Math.Max(0.0001f, _waveforms.Count == 0 ? 1f : _waveforms.Max(x => Math.Abs(x.RMS)));
-        _maximumTransient = Math.Max(0.0001f, _waveforms.Count == 0 ? 1f : _waveforms.Max(x => Math.Abs(x.Transient)));
-
-        _palette.Clear();
-        if (TryParseColor(profile.PrimaryColor, out var primaryColor))
-            _palette.Add(primaryColor);
-
-        if (_palette.Count == 0)
-            _palette.Add(new(0, 180, 255));
-
-        _smoothedBrightness = MinimumPlaybackBrightness;
+        _isPaused = false;
+        _smoothedBrightness = 1;
+        _lastFrameTick = 0;
+        ApplyFrame(color, 1, transition: true);
         EnsureInitialized();
     }
 
-    public void Update(TimeSpan position, bool isPlaying)
+    public void ConfigureWaveform(IReadOnlyCollection<WaveformResponse> waveforms)
     {
-        if (!IsAvailable || _isPaused || _palette.Count == 0)
+        if (Volatile.Read(ref _disposed) != 0) return;
+        _waveforms.Clear();
+        _waveforms.AddRange(waveforms);
+        _maximumRms = Math.Max(0.0001f, _waveforms.Count == 0 ? 1f : _waveforms.Max(x => Math.Abs(x.RMS)));
+        _maximumTransient = Math.Max(0.0001f, _waveforms.Count == 0 ? 1f : _waveforms.Max(x => Math.Abs(x.Transient)));
+    }
+
+    public void Update(Guid trackId, TimeSpan position, bool isPlaying)
+    {
+        if (trackId != _trackId || !IsAvailable || !isPlaying || _isPaused || _primaryColor is not { } color)
             return;
 
         var tick = Environment.TickCount64;
-        if (tick - _lastFrameTick < TargetFrameIntervalMilliseconds)
-            return;
-
+        var elapsed = _lastFrameTick == 0 ? TargetFrameIntervalMilliseconds : tick - _lastFrameTick;
+        if (elapsed < TargetFrameIntervalMilliseconds) return;
         _lastFrameTick = tick;
-        var targetBrightness = isPlaying ? GetTargetBrightness(position) : MinimumPlaybackBrightness;
-        // The waveform is produced at roughly 40ms intervals. A fast attack and a
-        // noticeably slower release make transients visible instead of averaging them away.
-        var smoothing = targetBrightness > _smoothedBrightness ? 0.70d : 0.32d;
-        _smoothedBrightness += (targetBrightness - _smoothedBrightness) * smoothing;
-        ApplyFrame(GetPrimaryColor(), _smoothedBrightness);
+
+        var target = GetTargetBrightness(position);
+        var response = target > _smoothedBrightness ? 75d : 150d;
+        _smoothedBrightness += (target - _smoothedBrightness) * (1 - Math.Exp(-Math.Min(elapsed, 200) / response));
+        ApplyFrame(color, _smoothedBrightness);
     }
 
     public void SetIdle()
     {
         _isPaused = false;
-        Update(TimeSpan.Zero, isPlaying: false);
+        _smoothedBrightness = 1d;
+        if (_primaryColor is { } color)
+            ApplyFrame(color, 1d, transition: true);
     }
 
     public void Resume()
     {
+        var wasPaused = _isPaused;
         _isPaused = false;
-        _smoothedBrightness = MinimumPlaybackBrightness;
         _lastFrameTick = 0;
+        if (wasPaused && _primaryColor is { } color)
+            ApplyFrame(color, _smoothedBrightness, transition: true);
     }
 
     public void SetPaused()
     {
+        if (_isPaused || _primaryColor is null) return;
         _isPaused = true;
-        if (Volatile.Read(ref _disposed) != 0 || _palette.Count == 0)
-            return;
-
-        _smoothedBrightness = 1d;
-        _lastFrameTick = Environment.TickCount64;
-        ApplyFrame(PausedColor, 1d);
+        ApplyFrame(PausedColor, 1d, transition: true);
     }
 
     internal bool BeginCloud(object owner)
@@ -157,26 +174,31 @@ public sealed class RgbMusicLightingService : IDisposable
     private double GetTargetBrightness(TimeSpan position)
     {
         if (_waveforms.Count == 0)
-            return 0.75d;
+            return 1d;
 
-        var index = FindWaveformIndex((int)Math.Max(0d, position.TotalMilliseconds));
+        var offset = Math.Max(0d, position.TotalMilliseconds);
+        var index = FindWaveformIndex((int)Math.Min(int.MaxValue, offset));
         var frame = _waveforms[index];
+        var brightness = GetFrameBrightness(frame);
+        if (index + 1 == _waveforms.Count) return brightness;
+
+        var next = _waveforms[index + 1];
+        var span = next.OffsetInMilliseconds - frame.OffsetInMilliseconds;
+        if (span <= 0) return brightness;
+        var progress = Math.Clamp((offset - frame.OffsetInMilliseconds) / span, 0d, 1d);
+        return brightness + (GetFrameBrightness(next) - brightness) * progress;
+    }
+
+    private double GetFrameBrightness(WaveformResponse frame)
+    {
         var rms = Math.Clamp(Math.Abs(frame.RMS) / _maximumRms, 0f, 1f);
         var transient = Math.Clamp(Math.Abs(frame.Transient) / _maximumTransient, 0f, 1f);
-        // Keep a deliberately wide 40-100% envelope. RMS supplies the body of the
-        // animation while the strongly weighted transient makes every beat obvious.
-        return Math.Clamp(MinimumPlaybackBrightness + (Math.Pow(rms, 1.70d) * 0.28d) + (Math.Pow(transient, 0.60d) * 0.60d), MinimumPlaybackBrightness, 1d);
+        return Math.Clamp(MinimumPlaybackBrightness + (rms * 0.35d) + (transient * 0.37d), MinimumPlaybackBrightness, 1d);
     }
 
-    private RgbColor GetPrimaryColor()
+    private void ApplyFrame(RgbColor color, double brightness, bool transition = false)
     {
-        return _palette[0];
-    }
-
-    private void ApplyFrame(RgbColor color, double brightness)
-    {
-        if (Volatile.Read(ref _disposed) != 0 || _palette.Count == 0)
-            return;
+        if (Volatile.Read(ref _disposed) != 0) return;
 
         // Preserve the PrimaryAccentColor hue, but normalize its value so a naturally dark
         // cover color can still drive physical LEDs at the requested 40-100% brightness.
@@ -187,7 +209,10 @@ public sealed class RgbMusicLightingService : IDisposable
         var blue = (byte)Math.Round(Math.Min(255d, color.Blue * colorScale * brightness));
         lock (_outputGate)
         {
-            _playbackColor = new(red, green, blue);
+            var next = new RgbColor(red, green, blue);
+            if (_playbackColor == next && !transition) return;
+            _playbackColor = next;
+            if (transition) _transitionVersion++;
             _outputFrames.Writer.TryWrite(0);
         }
     }
@@ -210,20 +235,44 @@ public sealed class RgbMusicLightingService : IDisposable
             if (lights.Length == 0) return;
             _isAvailable = true;
 
-            await foreach (var _ in _outputFrames.Reader.ReadAllAsync().ConfigureAwait(false))
+            RgbColor? current = null;
+            RgbColor? transitionSource = null;
+            var version = 0;
+            long transitionStart = 0;
+            while (await _outputFrames.Reader.WaitToReadAsync().ConfigureAwait(false))
             {
-                if (Volatile.Read(ref _disposed) != 0) break;
-
-                RgbColor? playback;
-                MusicCloudLightFrame? cloud;
-                lock (_outputGate)
+                double mix;
+                do
                 {
-                    playback = _playbackColor;
-                    cloud = _cloudFrame;
+                    if (Volatile.Read(ref _disposed) != 0) return;
+                    _outputFrames.Reader.TryRead(out _);
+                    RgbColor? target;
+                    MusicCloudLightFrame? cloud;
+                    var now = Environment.TickCount64;
+                    lock (_outputGate)
+                    {
+                        target = _playbackColor;
+                        cloud = _cloudFrame;
+                        if (version != _transitionVersion)
+                        {
+                            version = _transitionVersion;
+                            transitionStart = now;
+                            transitionSource = current;
+                        }
+                    }
+
+                    var progress = transitionStart == 0 ? 1d : Math.Clamp((now - transitionStart) / (double)TransitionMilliseconds, 0d, 1d);
+                    mix = progress * progress * (3 - 2 * progress);
+                    current = transitionSource is { } source && target is { } end ? Blend(source, end, mix) : target;
+                    var initialMix = transitionSource is null ? mix : 1d;
+                    ShowLights(surface, lights, current, cloud, cloudWasShown, initialMix,
+                        settling: progress >= 1 && transitionStart != 0);
+                    cloudWasShown = cloud.HasValue;
+                    if (progress >= 1) transitionStart = 0;
+                    if (mix < 1)
+                        await Task.Delay(TargetFrameIntervalMilliseconds).ConfigureAwait(false);
                 }
-                if (playback is null && cloud is null && !cloudWasShown) continue;
-                ShowLights(surface, lights, playback, cloud, cloudWasShown);
-                cloudWasShown = cloud.HasValue;
+                while (mix < 1);
             }
         }
         catch (Exception exception)
@@ -291,7 +340,7 @@ public sealed class RgbMusicLightingService : IDisposable
                 var layout = source.Leds.Length <= 1
                     ? MusicCloudLightLayout.SingleZone
                     : info.DeviceType == RGBDeviceType.Keyboard ? MusicCloudLightLayout.PerKeyKeyboard : MusicCloudLightLayout.Peripheral;
-                controller = new(SupportsDirect(source), layout);
+                controller = new(layout);
                 controllers.Add(source.Index, controller);
             }
             var original = source.Colors;
@@ -310,13 +359,15 @@ public sealed class RgbMusicLightingService : IDisposable
     }
 
     private static void ShowLights(RGBSurface surface, CloudDevice[] devices, RgbColor? playback,
-        MusicCloudLightFrame? cloud, bool restoreCloud)
+        MusicCloudLightFrame? cloud, bool restoreCloud, double initialMix = 1, bool settling = false)
     {
         var now = Environment.TickCount64;
         var submitted = false;
         foreach (var device in devices)
         {
-            if (!device.Direct && cloud is null && !restoreCloud) continue;
+            if (cloud is null && playback is null && !restoreCloud) continue;
+            if (cloud is null && !restoreCloud && !settling &&
+                !device.PlaybackCadence.TrySubmit(now, device.Layout, out _)) continue;
             var seconds = 0f;
             if (cloud is not null && !device.Cadence.TrySubmit(now, device.Layout, out seconds)) continue;
 
@@ -324,7 +375,7 @@ public sealed class RgbMusicLightingService : IDisposable
             if (sample is null) device.Cadence = default;
             foreach (ref var light in CollectionsMarshal.AsSpan(device.Lights))
             {
-                var color = device.Direct && playback.HasValue ? playback.Value : light.Original;
+                var color = playback is { } active ? Blend(light.Original, active, initialMix) : light.Original;
                 if (sample is { } frame)
                 {
                     var desired = frame.BrightnessAt(light.Position, light.Spatial);
@@ -337,9 +388,11 @@ public sealed class RgbMusicLightingService : IDisposable
                         (byte)MathF.Round(color.Blue + (target - color.Blue) * mix));
                 }
                 else light.Gain = 0;
+                if (light.LastColor == color) continue;
+                light.LastColor = color;
                 light.Led.Color = new RGB.NET.Core.Color(255, (int)color.Red, (int)color.Green, (int)color.Blue);
+                submitted = true;
             }
-            submitted = true;
         }
 
         if (submitted) surface.Update();
@@ -397,10 +450,17 @@ public sealed class RgbMusicLightingService : IDisposable
         return true;
     }
 
-    private sealed class CloudDevice(bool direct, MusicCloudLightLayout layout)
+    private static RgbColor Blend(RgbColor from, RgbColor to, double progress) =>
+        new(BlendChannel(from.Red, to.Red, progress), BlendChannel(from.Green, to.Green, progress),
+            BlendChannel(from.Blue, to.Blue, progress));
+
+    private static byte BlendChannel(byte from, byte to, double progress) =>
+        (byte)Math.Round(from + (to - from) * progress);
+
+    private sealed class CloudDevice(MusicCloudLightLayout layout)
     {
         internal readonly List<CloudLed> Lights = [];
-        internal readonly bool Direct = direct;
+        internal MusicCloudLightCadence PlaybackCadence;
         internal readonly MusicCloudLightLayout Layout = layout;
         internal MusicCloudLightCadence Cadence;
     }
@@ -412,6 +472,7 @@ public sealed class RgbMusicLightingService : IDisposable
         internal readonly bool Spatial = spatial;
         internal readonly RgbColor Original = original;
         internal float Gain;
+        internal RgbColor? LastColor;
     }
     private readonly record struct RgbColor(byte Red, byte Green, byte Blue);
 }

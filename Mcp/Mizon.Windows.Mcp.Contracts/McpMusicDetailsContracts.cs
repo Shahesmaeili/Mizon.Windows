@@ -36,6 +36,8 @@ public sealed record McpMusicDetailsState
 {
     public Guid MusicPublicId { get; init; }
     public string? Title { get; init; }
+    public int? RgbBrightnessPercent { get; init; }
+    public bool RgbPauseColorActive { get; init; }
     public string? Duration { get; init; }
     public string? Language { get; init; }
     public bool MetadataLoading { get; init; }
