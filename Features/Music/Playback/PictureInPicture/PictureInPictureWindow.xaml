@@ -2,6 +2,8 @@
     x:Class="Mizon.Windows.Features.Music.Playback.PictureInPicture.PictureInPictureWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:credits="using:Mizon.Windows.Features.Music.Details.Controls"
+    xmlns:details="using:Mizon.Windows.Features.Music.Details"
     xmlns:controls="using:Mizon.Windows.Shared.Controls"
     xmlns:composition="using:Mizon.Windows.Shared.Composition"
     xmlns:icon="using:FluentIcons.WinUI">
@@ -15,10 +17,12 @@
             <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="PipAccent"/>
             <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="PipAccent"/>
             <Style x:Key="PipButton" TargetType="controls:FeatureButton">
-                <Setter Property="Width" Value="30"/>
-                <Setter Property="Height" Value="30"/>
+                <Setter Property="Width" Value="23"/>
+                <Setter Property="Height" Value="27"/>
                 <Setter Property="Padding" Value="0"/>
-                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="CornerRadius" Value="6"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="UseSystemFocusVisuals" Value="True"/>
                 <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource PipAccent}"/>
             </Style>
@@ -40,9 +44,8 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="30"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="24"/>
             </Grid.RowDefinitions>
-            <Grid x:Name="PlayerBody" Grid.RowSpan="2" Margin="10" ColumnSpacing="12" FlowDirection="LeftToRight">
+            <Grid x:Name="PlayerBody" Grid.RowSpan="2" Margin="8" ColumnSpacing="8" FlowDirection="LeftToRight">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Grid x:Name="MusicHero" VerticalAlignment="Center">
                     <Border CornerRadius="16" IsHitTestVisible="False">
@@ -56,55 +59,33 @@
                     <Grid x:Name="ArtworkHost" Width="104" Height="104"
                           HorizontalAlignment="Left" VerticalAlignment="Center">
                         <Grid x:Name="ArtworkGlowHost" IsHitTestVisible="False"/>
-                        <Border CornerRadius="15" Padding="3" BorderThickness="1" Background="#24090C0F">
-                            <Border.BorderBrush>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#65FFFFFF" Offset="0"/>
-                                    <GradientStop Color="#0CFFFFFF" Offset="0.6"/>
-                                    <GradientStop x:Name="ArtworkEdgeTint" Color="#4091DEC5" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.BorderBrush>
-                            <Grid CornerRadius="11" Background="#FF18212A">
-                                <icon:SymbolIcon Symbol="MusicNote1" FontSize="26" Foreground="{StaticResource PipAccent}" Opacity="0.35"/>
-                                <Image x:Name="Artwork" Stretch="UniformToFill"/>
-                            </Grid>
-                        </Border>
+                        <Grid CornerRadius="12" Background="{ThemeResource ControlFillColorDefaultBrush}">
+                            <icon:SymbolIcon Symbol="MusicNote1" FontSize="26" Foreground="{StaticResource PipAccent}" Opacity="0.35"/>
+                            <Image x:Name="Artwork" Stretch="UniformToFill"/>
+                        </Grid>
                     </Grid>
 
                 </Grid>
-                <StackPanel x:Name="ControlColumn" Grid.Column="1" Margin="0,30,0,0" VerticalAlignment="Center" Spacing="5">
+                <StackPanel x:Name="ControlColumn" Grid.Column="1" Margin="0,24,0,0" VerticalAlignment="Center" Spacing="3">
                     <StackPanel x:Name="TrackMetadata" Spacing="1">
                         <TextBlock x:Name="TrackTitle" FontSize="15" FontWeight="SemiBold"
                                    TextReadingOrder="DetectFromContent" TextAlignment="Left" TextTrimming="CharacterEllipsis" Foreground="#F5FFFFFF"/>
                         <TextBlock x:Name="TrackSubtitle" FontSize="10" TextReadingOrder="DetectFromContent" TextAlignment="Left" TextTrimming="CharacterEllipsis"
                                    Foreground="#BFFFFFFF"/>
+                        <ScrollViewer x:Name="SingerScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                            <ItemsRepeater x:Name="Singers">
+                                <ItemsRepeater.Layout><StackLayout Orientation="Horizontal" Spacing="6"/></ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="details:MusicContributorItemViewModel">
+                                        <credits:MusicContributorChip Contributor="{x:Bind}" ProfileInvoked="Singer_ProfileInvoked"/>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                        </ScrollViewer>
                     </StackPanel>
-                    <Border x:Name="StateBadge" HorizontalAlignment="Left"
-                        CornerRadius="8" Padding="6,3" BorderThickness="1" Margin="0,1,0,0">
-                        <Border.Background><SolidColorBrush x:Name="StateFill" Color="#1491DEC5"/></Border.Background>
-                        <Border.BorderBrush><SolidColorBrush x:Name="StateStroke" Color="#2091DEC5"/></Border.BorderBrush>
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock x:Name="StateText" FontFamily="/Assets/Fonts/IRANSANS.TTF#IRANSans" FontSize="9" LineHeight="12" LineStackingStrategy="BlockLineHeight" Foreground="{StaticResource PipAccent}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="2" Height="12" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                <Border x:Name="LevelOne" Width="2" Height="7" CornerRadius="1" Background="{StaticResource PipAccent}" VerticalAlignment="Center"/>
-                                <Border x:Name="LevelTwo" Width="2" Height="12" CornerRadius="1" Background="{StaticResource PipAccent}" VerticalAlignment="Center"/>
-                                <Border x:Name="LevelThree" Width="2" Height="9" CornerRadius="1" Background="{StaticResource PipAccent}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Grid x:Name="TransportColumn" RowSpacing="3">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
-                            <controls:FeatureButton x:Name="PreviousButton" Style="{StaticResource PipButton}" Click="Previous_Click"><icon:SymbolIcon Symbol="Previous" FontSize="16"/></controls:FeatureButton>
-                            <controls:FeatureButton x:Name="PlayButton" KeyboardAcceleratorPlacementMode="Hidden" Style="{StaticResource PipButton}" Width="38" Height="38" CornerRadius="19" Click="Play_Click">
-                                <composition:MorphingGeometry x:Name="PlayIcon" Width="19" Height="19"
-                                    FillColor="{ThemeResource TextFillColorPrimary}" PrimarySymbol="Play" SecondarySymbol="Pause" IconVariant="Regular"/>
-                            </controls:FeatureButton>
-                            <controls:FeatureButton x:Name="NextButton" Style="{StaticResource PipButton}" Click="Next_Click"><icon:SymbolIcon Symbol="Next" FontSize="16"/></controls:FeatureButton>
-                        </StackPanel>
-                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <controls:FeatureButton x:Name="VolumeButton" Style="{StaticResource PipButton}">
+                    <Grid x:Name="TransportColumn" ColumnDefinitions="Auto,*,Auto">
+                            <controls:FeatureButton x:Name="VolumeButton" VerticalAlignment="Center" Style="{StaticResource PipButton}">
                                 <icon:SymbolIcon Symbol="Speaker2" FontSize="14"/>
                                 <controls:FeatureButton.Flyout>
                                     <Flyout Opened="ControlsFlyout_Opened" Closed="ControlsFlyout_Closed">
@@ -112,13 +93,19 @@
                                     </Flyout>
                                 </controls:FeatureButton.Flyout>
                             </controls:FeatureButton>
-                            <controls:FeatureButton x:Name="ReturnButton" Style="{StaticResource PipButton}" Click="Return_Click"><icon:SymbolIcon Symbol="FullScreenMaximize" FontSize="13"/></controls:FeatureButton>
-                            <controls:FeatureButton x:Name="SizeButton" Style="{StaticResource PipButton}">
-                                <icon:SymbolIcon Symbol="MoreHorizontal" FontSize="14"/>
-                                <controls:FeatureButton.Flyout><MenuFlyout Opened="ControlsFlyout_Opened" Closed="ControlsFlyout_Closed"><MenuFlyoutItem x:Name="SmallSize" Tag="Small" Click="Size_Click"/><MenuFlyoutItem x:Name="MediumSize" Tag="Medium" Click="Size_Click"/><MenuFlyoutItem x:Name="LargeSize" Tag="Large" Click="Size_Click"/></MenuFlyout></controls:FeatureButton.Flyout>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <controls:FeatureButton x:Name="PreviousButton" Style="{StaticResource PipButton}" Click="Previous_Click"><icon:SymbolIcon Symbol="Previous" FontSize="14"/></controls:FeatureButton>
+                            <controls:FeatureButton x:Name="PlayButton" KeyboardAcceleratorPlacementMode="Hidden" Style="{StaticResource PipButton}"
+                                                    Width="34" Height="34" CornerRadius="17" BorderThickness="1"
+                                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                    Background="{ThemeResource ControlFillColorDefaultBrush}" Click="Play_Click">
+                                <composition:MorphingGeometry x:Name="PlayIcon" Width="17" Height="17"
+                                    FillColor="{ThemeResource TextFillColorPrimary}" PrimarySymbol="Play" SecondarySymbol="Pause" IconVariant="Regular"/>
                             </controls:FeatureButton>
+                            <controls:FeatureButton x:Name="NextButton" Style="{StaticResource PipButton}" Click="Next_Click"><icon:SymbolIcon Symbol="Next" FontSize="14"/></controls:FeatureButton>
                         </StackPanel>
-
+                        <controls:FeatureButton x:Name="ReturnButton" Grid.Column="2" Style="{StaticResource PipButton}" VerticalAlignment="Center"
+                                                Click="Return_Click"><icon:SymbolIcon Symbol="FullScreenMaximize" FontSize="13"/></controls:FeatureButton>
                     </Grid>
                 </StackPanel>
             </Grid>
@@ -132,7 +119,7 @@
                 <Grid x:Name="DragRegion" Grid.Column="1" Background="Transparent"/>
             </Grid>
 
-            <Grid x:Name="SeekZone" Grid.Row="2" Background="Transparent" FlowDirection="LeftToRight"
+            <Grid x:Name="SeekZone" Grid.RowSpan="2" Height="18" VerticalAlignment="Bottom" Background="Transparent" FlowDirection="LeftToRight"
                   PointerEntered="SeekZone_PointerEntered" PointerExited="SeekZone_PointerExited">
                 <Grid x:Name="SeekRail" Height="6" VerticalAlignment="Bottom" Background="#38FFFFFF"
                       IsHitTestVisible="False">

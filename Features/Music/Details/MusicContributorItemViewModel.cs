@@ -27,6 +27,7 @@ public sealed class MusicContributorItemViewModel : ViewModelBase
 public sealed class MusicContributorRoleViewModel(Guid publicId, string title, string? persianTitle)
 {
     public Guid PublicId { get; } = publicId;
+    public bool IsVocal => title is "LeadVocal" or "FeaturedVocal";
     public LocalizationService Localization => LocalizationService.Current;
 
     public string DisplayName(int revision)

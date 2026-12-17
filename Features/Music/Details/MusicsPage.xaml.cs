@@ -440,9 +440,8 @@ namespace Mizon.Windows.Features.Music.Details
 
         private void ContributorProfile_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button { Tag: Guid id } button)
-                OpenTrackContributor(id, button.CommandParameter as PersonPicture ??
-                    (button.Content as StackPanel)?.Children.OfType<PersonPicture>().FirstOrDefault());
+            if (sender is Controls.MusicContributorChip { Contributor: { } contributor } chip)
+                OpenTrackContributor(contributor.PersonPublicId, chip.Portrait);
         }
 
         private bool OpenTrackContributor(Guid id, PersonPicture? portrait = null)

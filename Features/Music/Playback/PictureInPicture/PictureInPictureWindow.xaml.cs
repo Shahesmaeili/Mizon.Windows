@@ -31,7 +31,6 @@ public sealed partial class PictureInPictureWindow : Window
     private bool _seekRailExpanded;
     private double _seekFraction = -1;
     private bool _presented;
-    private string? _statusKey;
     private long _positionSecond = -1;
     private double _displayedDuration = -1;
     private static readonly TimeSpan ActiveRefresh = TimeSpan.FromMilliseconds(160);
@@ -47,14 +46,12 @@ public sealed partial class PictureInPictureWindow : Window
     private int _openFlyouts;
     private bool _controlsHidden;
     private Task _pendingCommand = Task.CompletedTask;
-    private CompactOverlaySize? _size;
     private SpriteVisual? _artworkGlow;
     private DropShadow? _artworkShadow;
     private string? _accentText;
     private bool _accentInitialized;
     private global::Windows.UI.Color _accent = global::Windows.UI.Color.FromArgb(255, 145, 222, 197);
     private bool? _wasPlaying;
-    private float _lastLevel = -1;
 
     public PictureInPictureWindow(IPictureInPictureSession session)
     {
@@ -97,7 +94,7 @@ public sealed partial class PictureInPictureWindow : Window
             else
                 Root.Background = new SolidColorBrush(global::Windows.UI.Color.FromArgb(255, 24, 31, 40));
             ApplyLanguage();
-            SetSize(CompactOverlaySize.Large);
+            ConfigureSmallWindow();
             SetSession(session);
         }
         catch
@@ -270,27 +267,12 @@ public sealed partial class PictureInPictureWindow : Window
         try { _session?.ReturnToApp(); Close(); }
         catch (Exception error) { ShowError(error); }
     }
-    private void Size_Click(object sender, RoutedEventArgs args)
+    private void ConfigureSmallWindow()
     {
-        if (sender is not MenuFlyoutItem { Tag: string value } ||
-            !Enum.TryParse<CompactOverlaySize>(value, out var size)) return;
-
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_closed) return;
-            try { SetSize(size); }
-            catch (Exception error) { ShowError(error); }
-        });
-    }
-
-    private void SetSize(CompactOverlaySize size)
-    {
-        if (_size == size) return;
         // Size is controlled by the OS, in monitor-aware logical units.
         var presenter = CompactOverlayPresenter.Create();
-        presenter.InitialSize = size;
+        presenter.InitialSize = CompactOverlaySize.Small;
         AppWindow.SetPresenter(presenter);
-        _size = size;
         // Keep content beneath the native caption area; Windows owns its close
         // button. The AppWindow property also repairs a prior ResetToDefault.
         ExtendsContentIntoTitleBar = true;
@@ -329,9 +311,6 @@ public sealed partial class PictureInPictureWindow : Window
         ElementCompositionPreview.GetElementVisual(LayoutRoot).StopAnimation("Opacity");
         ElementCompositionPreview.GetElementVisual(VideoScrim).StopAnimation("Opacity");
         ElementCompositionPreview.GetElementVisual(SeekRail).StopAnimation("Scale.Y");
-        ElementCompositionPreview.GetElementVisual(LevelOne).StopAnimation("Scale");
-        ElementCompositionPreview.GetElementVisual(LevelTwo).StopAnimation("Scale");
-        ElementCompositionPreview.GetElementVisual(LevelThree).StopAnimation("Scale");
         ElementCompositionPreview.SetElementChildVisual(ArtworkGlowHost, null);
         _artworkGlow?.Dispose(); _artworkGlow = null;
         _artworkShadow?.Dispose(); _artworkShadow = null;
