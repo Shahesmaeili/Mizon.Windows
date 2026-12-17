@@ -21,7 +21,7 @@ public sealed class MusicPictureInPictureSession : IPictureInPictureSession
     private Guid _musicId;
     private Guid _observedPlayingId;
     private string _title = string.Empty;
-    private string _subtitle = string.Empty;
+    private MusicContributorItemViewModel[] _singers = [];
     private string? _artwork;
     private string? _accentColor;
     private TimeSpan _duration;
@@ -44,7 +44,15 @@ public sealed class MusicPictureInPictureSession : IPictureInPictureSession
     }
 
     public string Title { get { RefreshMetadata(); return _title; } }
-    public string Subtitle { get { RefreshMetadata(); return _subtitle; } }
+    public string Subtitle => string.Empty;
+    internal IReadOnlyList<MusicContributorItemViewModel> Singers { get { RefreshMetadata(); return _singers; } }
+
+    internal void OpenSinger(Guid id)
+    {
+        if (!Singers.Any(singer => singer.PersonPublicId == id)) return;
+        if (App.MainMizonWindow is MainWindow window) window.ActivateExistingWindow();
+        _navigation.OpenPersonProfile(id);
+    }
     public string? ArtworkPath { get { RefreshMetadata(); return _artwork; } }
     public string? AccentColor { get { RefreshMetadata(); return _accentColor; } }
     public bool IsVideo => false;
@@ -153,7 +161,7 @@ public sealed class MusicPictureInPictureSession : IPictureInPictureSession
             {
                 _musicId = playingId;
                 _title = string.Empty;
-                _subtitle = string.Empty;
+                _singers = [];
                 _artwork = null;
                 _accentColor = null;
                 _duration = TimeSpan.Zero;
@@ -164,9 +172,8 @@ public sealed class MusicPictureInPictureSession : IPictureInPictureSession
         _metadataDirty = false;
         if (!string.IsNullOrWhiteSpace(_music.Title)) _title = _music.Title;
         else if (!string.IsNullOrWhiteSpace(_music.PersianTitle)) _title = _music.PersianTitle.Trim('(', ')');
-        var names = string.Join("، ", _music.Contributors.Select(item => item.FullName)
-            .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct());
-        _subtitle = names;
+        var singers = _music.Contributors.Where(person => person.Roles.Any(role => role.IsVocal)).ToArray();
+        if (!_singers.SequenceEqual(singers)) _singers = singers;
         if (!string.IsNullOrWhiteSpace(_music.CoverImagePath)) _artwork = _music.CoverImagePath;
         _accentColor = string.IsNullOrWhiteSpace(_music.PrimaryAccentColor) ? null : _music.PrimaryAccentColor;
         if (_music.PictureInPictureMusicDuration > TimeSpan.Zero) _duration = _music.PictureInPictureMusicDuration;

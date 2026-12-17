@@ -35,18 +35,11 @@ public sealed partial class PictureInPictureWindow
     }
     private void Root_SizeChanged(object sender, SizeChangedEventArgs args)
     {
-        var height = args.NewSize.Height;
-        var width = args.NewSize.Width;
-        var compact = width < 330 || height < 190;
-        var inset = compact ? 8 : 12;
-        var size = Math.Clamp(Math.Min(height - LayoutRoot.RowDefinitions[2].Height.Value - 2 * inset, width * .45), 0, 180);
+        const double inset = 8;
+        const double transportWidth = 128;
+        var size = Math.Max(0, Math.Min(args.NewSize.Height - 2 * inset,
+            args.NewSize.Width - 3 * inset - transportWidth));
         ArtworkHost.Width = ArtworkHost.Height = size;
-        TrackTitle.FontSize = compact ? 12 : 16;
-        StateBadge.Visibility = height >= 220 && width >= 330 ? Visibility.Visible : Visibility.Collapsed;
-        ControlColumn.Spacing = compact ? 2 : 5;
-        TransportColumn.RowSpacing = compact ? 1 : 3;
-        PlayerBody.ColumnSpacing = compact ? 8 : 13;
-        PlayerBody.Margin = new Thickness(inset);
         UpdateCaptionInset();
         if (_artworkGlow is not null) _artworkGlow.Size = new Vector2((float)size, (float)size);
     }
@@ -87,7 +80,6 @@ public sealed partial class PictureInPictureWindow
         // Keep dark artwork accents legible on the slate surface; preserve its hue.
         var readable = MixWithWhite(_accent, .35);
         ((SolidColorBrush)Root.Resources["PipAccent"]).Color = readable;
-        ArtworkEdgeTint.Color = WithAlpha(readable, 90);
         AmbientTint.Color = WithAlpha(_accent, 56);
         WindowNativeInterop.SetWindowBorderColor(this, _accent);
         if (_artworkShadow is not null) _artworkShadow.Color = _accent;
@@ -115,7 +107,10 @@ public sealed partial class PictureInPictureWindow
             }
             var subtitle = session.Subtitle;
             if (TrackSubtitle.Text != subtitle) TrackSubtitle.Text = subtitle;
-            TrackSubtitle.Visibility = string.IsNullOrWhiteSpace(subtitle) ? Visibility.Collapsed : Visibility.Visible;
+            TrackSubtitle.Visibility = session.IsVideo && !string.IsNullOrWhiteSpace(subtitle) ? Visibility.Visible : Visibility.Collapsed;
+            var singers = (session as MusicPictureInPictureSession)?.Singers;
+            if (!ReferenceEquals(Singers.ItemsSource, singers)) Singers.ItemsSource = singers;
+            SingerScroll.Visibility = singers is { Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
             ApplyAccent(session.AccentColor);
             var busy = _commandBusy || session.IsBusy;
             PlayButton.IsEnabled = !busy;
@@ -125,21 +120,13 @@ public sealed partial class PictureInPictureWindow
             var playing = session.IsPlaying;
             var interval = playing ? ActiveRefresh : IdleRefresh;
             if (_refresh.Interval != interval) _refresh.Interval = interval;
-            var statusKey = busy ? "Loading" : playing ? "Playing" : "Ready";
-            if (_statusKey != statusKey)
-            {
-                _statusKey = statusKey;
-                StateText.Text = Text(statusKey);
-            }
             if (_wasPlaying != playing)
             {
                 _wasPlaying = playing;
                 PlayIcon.AnimationDuration = _settings.AnimationsEnabled ? MusicTransportMotion.TransitionDuration : TimeSpan.Zero;
                 PlayIcon.IsSecondary = playing;
                 AutomationProperties.SetName(PlayButton, Text(playing ? "Pause" : "Play"));
-                var stateColor = playing ? _accent : global::Windows.UI.Color.FromArgb(255, 230, 255, 13);
-                StateFill.Color = WithAlpha(stateColor, 18);
-                StateStroke.Color = WithAlpha(stateColor, 32);
+
             }
             var duration = Math.Max(0, session.Duration.TotalSeconds);
             var position = session.Position.TotalSeconds;
@@ -164,8 +151,7 @@ public sealed partial class PictureInPictureWindow
                 Artwork.Source = ImageSourceFactory.Create(_artworkPath, 480);
             }
             UpdateCoverPulse(!session.IsVideo && playing && _settings.AnimationsEnabled);
-            if (!session.IsVideo && StateBadge.Visibility == Visibility.Visible)
-                AnimateLevel(playing && _settings.AnimationsEnabled ? session.Intensity : 0);
+
             var keyboardFocus = session.IsVideo && Root.XamlRoot is { } root
                 && FocusManager.GetFocusedElement(root) is Control { FocusState: FocusState.Keyboard };
             SetControlsHidden(session.IsVideo && session.IsPlaying && !busy && !_seekPointer.HasValue
@@ -185,14 +171,11 @@ public sealed partial class PictureInPictureWindow
     {
         var localization = LocalizationService.Current;
         TrackTitle.FontFamily = TrackSubtitle.FontFamily = localization.TextFontFamily;
-        StateText.FontFamily = ErrorText.FontFamily = VolumeTitle.FontFamily = localization.TextFontFamily;
+        ErrorText.FontFamily = VolumeTitle.FontFamily = localization.TextFontFamily;
         ErrorText.FlowDirection = localization.FlowDirection;
         VolumeTitle.Text = Text("Volume");
         VolumeTitle.TextAlignment = localization.IsPersian ? TextAlignment.Right : TextAlignment.Left;
         ErrorText.Text = Text("Error");
-        SmallSize.Text = Text("Small");
-        MediumSize.Text = Text("Medium");
-        LargeSize.Text = Text("Large");
         AutomationProperties.SetName(Artwork, Text("Artwork"));
         AutomationProperties.SetName(SeekSlider, Text("Position"));
         AutomationProperties.SetName(VolumeSlider, Text("Volume"));
@@ -200,9 +183,7 @@ public sealed partial class PictureInPictureWindow
         SetButtonLabel(PreviousButton, "Previous");
         SetButtonLabel(NextButton, "Next");
         SetButtonLabel(ReturnButton, "Return");
-        SetButtonLabel(SizeButton, "Size");
         AutomationProperties.SetName(PlayButton, Text(_wasPlaying == true ? "Pause" : "Play"));
-        if (_statusKey is { } status) StateText.Text = Text(status);
     }
 
     private static void SetButtonLabel(FrameworkElement element, string key)
@@ -325,24 +306,10 @@ public sealed partial class PictureInPictureWindow
         visual.CenterPoint = new Vector3((float)ArtworkHost.ActualWidth / 2, (float)ArtworkHost.ActualHeight / 2, 0);
         CoverWaveformSpring.Apply(visual, ref _coverSpring, intensity);
     }
-    private void AnimateLevel(float intensity)
+    private void Singer_ProfileInvoked(object sender, RoutedEventArgs args)
     {
-        var level = float.IsFinite(intensity) ? Math.Clamp(intensity, 0, 1) : 0;
-        if (Math.Abs(level - _lastLevel) < .015f) return;
-        _lastLevel = level;
-        AnimateLevelBar(LevelOne, .35f + MathF.Sqrt(level) * .65f);
-        AnimateLevelBar(LevelTwo, .25f + MathF.Sqrt(level) * .75f);
-        AnimateLevelBar(LevelThree, .3f + MathF.Sqrt(level) * .7f);
-    }
-    private void AnimateLevelBar(FrameworkElement element, float scale)
-    {
-        var visual = ElementCompositionPreview.GetElementVisual(element);
-        visual.CenterPoint = new Vector3((float)element.ActualWidth / 2, (float)element.ActualHeight / 2, 0);
-        if (!_settings.AnimationsEnabled) { visual.StopAnimation("Scale"); visual.Scale = Vector3.One; return; }
-        using var animation = visual.Compositor.CreateVector3KeyFrameAnimation();
-        animation.InsertExpressionKeyFrame(0, "this.StartingValue");
-        animation.InsertKeyFrame(1, new Vector3(1, scale, 1));
-        animation.Duration = TimeSpan.FromMilliseconds(180);
-        visual.StartAnimation("Scale", animation);
+        if (sender is Details.Controls.MusicContributorChip { Contributor: { } singer } &&
+            _session is MusicPictureInPictureSession music)
+            music.OpenSinger(singer.PersonPublicId);
     }
 }
