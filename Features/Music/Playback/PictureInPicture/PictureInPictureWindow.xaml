@@ -50,6 +50,7 @@
             </Grid.Background>
         </Grid>
 
+        <Border x:Name="FullWindowDragRegion" Background="Transparent"/>
         <Grid x:Name="LayoutRoot">
             <Grid.RowDefinitions>
                 <RowDefinition Height="30"/>
@@ -89,7 +90,7 @@
                         <TextBlock x:Name="TrackSubtitle" VerticalAlignment="Center" FontSize="11"
                                    TextReadingOrder="DetectFromContent" TextAlignment="Left" TextTrimming="CharacterEllipsis"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                        <ScrollViewer x:Name="SingerScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+                        <ScrollViewer x:Name="SingerScroll" HorizontalAlignment="Left" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                                       VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
                             <ItemsRepeater x:Name="Singers">
                                 <ItemsRepeater.Layout><StackLayout Orientation="Horizontal" Spacing="6"/></ItemsRepeater.Layout>
