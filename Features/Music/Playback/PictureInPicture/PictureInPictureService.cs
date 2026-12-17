@@ -31,6 +31,8 @@ public sealed class PictureInPictureService : IDisposable
         _navigation.MainNavigationChanged += MainNavigationChanged;
     }
 
+    internal FloatingPlayerCorner? ReadTrackSnapCorner(Guid musicId) => _window?.ReadSnappedCorner(musicId);
+
     public async Task ShowMusicAsync()
     {
         EnsureAccess();

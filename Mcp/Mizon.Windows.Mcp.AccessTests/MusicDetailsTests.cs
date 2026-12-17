@@ -183,6 +183,12 @@ internal static partial class Program
             await host.Approve(id, false, false, false, detailsRead: true);
             Assert((await peer.Call("get_music_details")).MusicDetails is { ContributorCount: 1, ContributorsWithPortrait: 1, CoverOpen: false },
                 "Read returns bounded metadata and loaded portrait count");
+            await host.Ui(() => host.MusicDetailsPage.FloatingPlayerCorner = McpFloatingPlayerCorner.BottomLeft);
+            Assert((await peer.Call("get_music_details")).MusicDetails?.FloatingPlayerCorner == McpFloatingPlayerCorner.BottomLeft,
+                "The approved detail reader receives the active track's floating-player corner");
+            await host.Ui(() => host.MusicDetailsPage.FloatingPlayerCorner = null);
+            Assert((await peer.Call("get_music_details")).MusicDetails is { FloatingPlayerCorner: null },
+                "The read snapshot clears corner state when the current player no longer occupies a corner");
             Assert((await peer.Call("get_music_details")).MusicDetails is { Duration: "3:00", LyricLineCount: 4, ActiveLyricLineOrder: 1 },
                 "The approved detail reader receives whole-second duration and the active timed lyric line");
             Assert((await peer.Call("get_music_details")).MusicDetails is { MixerAvailable: true, MixerEnabled: true,
@@ -833,6 +839,7 @@ internal static partial class Program
 
     private sealed class SyntheticMusicDetails : IMcpMusicDetailsPage
     {
+        public McpFloatingPlayerCorner? FloatingPlayerCorner { get; set; }
         internal static readonly Guid StoryId = Guid.NewGuid();
         internal static readonly Guid RelatedId = Guid.NewGuid();
         private string _related = "album";
@@ -948,6 +955,7 @@ internal static partial class Program
             PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
             TrackDownloaded = Downloaded,
             CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
+            FloatingPlayerCorner = FloatingPlayerCorner,
             ContributorCount = 1, ContributorsWithPortrait = 1, ContributorPublicIds = [ContributorId],
             Contributors = [new(ContributorId, [new(Guid.Empty, "Lead vocals"), new(Guid.Empty, "Composer")])],
             CanSeekPlayback = Active && !Loading && !CoverOpen, PlaybackPositionInMilliseconds = _playheadMilliseconds,

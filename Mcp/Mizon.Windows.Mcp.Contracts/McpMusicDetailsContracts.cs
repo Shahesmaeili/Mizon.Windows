@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace Mizon.Windows.Mcp.Contracts;
 
 public sealed record McpMusicDetailsRequest
@@ -105,6 +108,7 @@ public sealed record McpMusicDetailsState
     public Guid? WaveformCommentPreviewPublicId { get; init; }
     public bool CoverAvailable { get; init; }
     public bool CoverOpen { get; init; }
+    public McpFloatingPlayerCorner? FloatingPlayerCorner { get; init; }
     public int ContributorCount { get; init; }
     public int ContributorsWithPortrait { get; init; }
     public Guid[] ContributorPublicIds { get; init; } = [];
@@ -115,6 +119,12 @@ public sealed record McpMusicDetailsState
     public McpTrackStories? TrackStories { get; init; }
     public McpTrackRelated? Related { get; init; }
 }
+
+[JsonConverter(typeof(McpFloatingPlayerCornerConverter))]
+public enum McpFloatingPlayerCorner { TopLeft, TopRight, BottomLeft, BottomRight }
+
+public sealed class McpFloatingPlayerCornerConverter()
+    : JsonStringEnumConverter<McpFloatingPlayerCorner>(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
 
 public sealed record McpTrackPlaybackSeek(Guid MusicPublicId, int? PositionInMilliseconds);
 public sealed record McpTrackVoiceSelection(Guid MusicPublicId, Guid? VariantPublicId);

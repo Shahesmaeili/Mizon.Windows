@@ -56,6 +56,9 @@ remains the latest confirmed device value while a command is pending.
 The same tool accepts either its existing `enabled` flag or an explicit
 `mode` drawn from the reported listening modes. These writes still require
 Headset control and return success only after confirmation by the headset.
+Track details read reports the active track's floating-player corner after a
+completed snap. The snapshot leaves it unset for free placement, a closed window,
+or another track. It exposes no desktop coordinates and adds no window move tool.
 Track details read returns up to 64 loaded contributor IDs.
 Track details control can open one of those IDs with `contributorPublicId`.
 Track details read includes the active insight period, state, aggregate
