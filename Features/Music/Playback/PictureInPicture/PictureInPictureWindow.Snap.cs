@@ -4,7 +4,8 @@ using Microsoft.UI.Windowing;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Shell;
 using System.Diagnostics;
-using System.Drawing;
+using Point = System.Drawing.Point;
+using Rectangle = System.Drawing.Rectangle;
 using System.Runtime.InteropServices;
 using Windows.Graphics;
 
