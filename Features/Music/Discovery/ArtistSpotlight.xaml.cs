@@ -107,13 +107,45 @@ public sealed partial class ArtistSpotlight : UserControl
         _clip.Rect = new global::Windows.Foundation.Rect(0, 0, Math.Max(0, width), Math.Max(0, height));
         if (width <= 0) return;
         var state = width < MusicHomeGeometry.SpotlightWideWidth ? "Compact" : "Wide";
-        if (_layout != state && VisualStateManager.GoToState(this, state, false))
-        {
-            _layout = state;
-            // StackLayout is not a visual element; set its orientation directly.
-            TracksLayout.Orientation = state == "Compact" ? Orientation.Horizontal : Orientation.Vertical;
-            TracksScroll.ChangeView(0, 0, null, true);
-        }
+        if (_layout == state) return;
+        _layout = state;
+        ApplyResponsiveLayout(state == "Compact");
+        TracksScroll.ChangeView(0, 0, null, true);
+    }
+
+    private void ApplyResponsiveLayout(bool compact)
+    {
+        Surface.Height = compact ? 244 : 220;
+        BottomTracksRow.Height = compact ? new(76) : new(0);
+        PortraitColumn.Width = compact ? new(0.65, GridUnitType.Star) : new(0.75, GridUnitType.Star);
+        TracksColumn.Width = compact ? new(0) : new(1, GridUnitType.Star);
+        InformationColumn.Width = compact ? new(1.35, GridUnitType.Star) : new(1.25, GridUnitType.Star);
+        InformationColumnPanel.Margin = compact ? new(4, 8, 10, 8) : new(12, 14, 16, 14);
+        InformationColumnPanel.RowSpacing = compact ? 8 : 10;
+        ArtistName.FontSize = compact ? 19 : 24;
+        ListeningInsight.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        Information.RowSpacing = compact ? 3 : 4;
+        InformationStatsRow.Height = compact ? new(49) : new(54);
+        Stats.Height = compact ? 49 : 54;
+        WeeklyPlaysText.FontSize = compact ? 16 : 18;
+        FollowersText.FontSize = compact ? 16 : 18;
+        SongsText.FontSize = compact ? 16 : 18;
+        PortraitOrbit.Width = compact ? 118 : 174;
+        PortraitOrbit.Height = compact ? 118 : 174;
+        StageLabel.Margin = compact ? new(10, 10, 0, 0) : new(14, 14, 0, 0);
+        StageCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        RotationHint.Visibility = !compact && ResetModelButton.Visibility == Visibility.Visible
+            ? Visibility.Visible : Visibility.Collapsed;
+        ProfileText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ProfileButton.Padding = compact ? new(4, 0, 4, 0) : new(6, 0, 6, 0);
+        Grid.SetColumn(TrackArea, compact ? 0 : 1);
+        Grid.SetColumnSpan(TrackArea, compact ? 3 : 1);
+        Grid.SetRow(TrackArea, compact ? 1 : 0);
+        TrackArea.Margin = compact ? new(12, 0, 12, 6) : new(10, 16, 10, 16);
+        TrackArea.RowSpacing = compact ? 2 : 8;
+        TracksScroll.HorizontalScrollMode = compact ? ScrollMode.Enabled : ScrollMode.Disabled;
+        TracksScroll.VerticalScrollMode = compact ? ScrollMode.Disabled : ScrollMode.Enabled;
+        TracksLayout.Orientation = compact ? Orientation.Horizontal : Orientation.Vertical;
     }
 
     private void RenderSelection()
@@ -257,7 +289,8 @@ public sealed partial class ArtistSpotlight : UserControl
             ArtistModel.Visibility = Visibility.Visible;
             ArtistModel.ModelPath = path;
             PortraitFallback.Visibility = Visibility.Collapsed;
-            ResetModelButton.Visibility = RotationHint.Visibility = Visibility.Visible;
+            ResetModelButton.Visibility = Visibility.Visible;
+            RotationHint.Visibility = _layout == "Compact" ? Visibility.Collapsed : Visibility.Visible;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { AppLog.Error("Featured artist model could not be loaded.", error); }

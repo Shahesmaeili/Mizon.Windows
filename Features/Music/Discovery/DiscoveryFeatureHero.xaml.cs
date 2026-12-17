@@ -751,11 +751,40 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         var bounds = new global::Windows.Foundation.Rect(0, 0, width, height);
         if (_clip.Rect != bounds) _clip.Rect = bounds;
         var state = width >= MusicHomeGeometry.HeroWideWidth ? "WideHero" : "CompactHero";
-        if (_layoutState != state && VisualStateManager.GoToState(this, state, false))
-        {
-            _layoutState = state;
-            BuildThumbnails();
-        }
+        if (_layoutState == state) return;
+        _layoutState = state;
+        ApplyResponsiveLayout(state == "CompactHero");
+        BuildThumbnails();
+    }
+
+    private void ApplyResponsiveLayout(bool compact)
+    {
+        Header.Margin = compact ? new(12, 12, 12, 0) : new(20, 20, 20, 0);
+        HeaderDetails.Spacing = compact ? 8 : 12;
+        StatusPanel.Margin = compact ? new(12, 50, 12, 0) : new(14, 58, 14, 0);
+        InformationGrid.Margin = compact ? new(12, 0, 12, 66) : new(20, 0, 20, 91);
+        InformationCenterColumn.Width = compact ? new(0) : new(3.5, GridUnitType.Star);
+        InformationGrid.ColumnSpacing = compact ? 5 : 10;
+        SongBadge.Margin = compact ? new(0) : new(0, 0, 0, 3);
+        MainTitle.FontSize = compact ? 16 : 22;
+        ArtistName.FontSize = compact ? 15 : 21;
+        SongBadge.Width = compact ? 28 : 40;
+        SongBadge.Height = compact ? 28 : 40;
+        ArtistBadge.Width = compact ? 28 : 40;
+        ArtistBadge.Height = compact ? 28 : 40;
+        CenterInformation.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ActivityLine.Margin = compact ? new(12, 0, 12, 53) : new(20, 0, 20, 70);
+        ActionsPanel.Margin = compact ? new(12, 0, 12, 12) : new(20, 0, 20, 20);
+        LeftAudienceTail.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        RightAudience.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        AudienceCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        OpenLabel.FontSize = compact ? 9 : 10;
+        OpenIcon.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        FavoriteButton.Padding = compact ? new(8, 0, 8, 0) : new(10, 0, 10, 0);
+        OpenButton.Padding = compact ? new(8, 0, 8, 0) : new(15, 0, 15, 0);
+        PageNumber.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        TopCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ThumbnailButtons.Spacing = compact ? 5 : 8;
     }
     private void Root_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
     {

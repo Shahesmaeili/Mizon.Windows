@@ -66,44 +66,6 @@
     </UserControl.Resources>
     <!-- Each section has its own space; compact layouts move only the track strip below. -->
     <Grid x:Name="Surface" Height="220" Background="Transparent" FlowDirection="LeftToRight">
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="Layouts">
-                <VisualState x:Name="Wide" />
-                <VisualState x:Name="Compact">
-                    <VisualState.Setters>
-                        <Setter Target="Surface.Height" Value="244" />
-                        <Setter Target="BottomTracksRow.Height" Value="76" />
-                        <Setter Target="PortraitColumn.Width" Value="0.65*" />
-                        <Setter Target="TracksColumn.Width" Value="0" />
-                        <Setter Target="InformationColumn.Width" Value="1.35*" />
-                        <Setter Target="InformationColumnPanel.Margin" Value="4,8,10,8" />
-                        <Setter Target="InformationColumnPanel.RowSpacing" Value="8" />
-                        <Setter Target="ArtistName.FontSize" Value="19" />
-                        <Setter Target="ListeningInsight.Visibility" Value="Collapsed" />
-                        <Setter Target="Information.RowSpacing" Value="3" />
-                        <Setter Target="InformationStatsRow.Height" Value="49" />
-                        <Setter Target="Stats.Height" Value="49" />
-                        <Setter Target="WeeklyPlaysText.FontSize" Value="16" />
-                        <Setter Target="FollowersText.FontSize" Value="16" />
-                        <Setter Target="SongsText.FontSize" Value="16" />
-                        <Setter Target="PortraitOrbit.Width" Value="118" />
-                        <Setter Target="PortraitOrbit.Height" Value="118" />
-                        <Setter Target="StageLabel.Margin" Value="10,10,0,0" />
-                        <Setter Target="StageCaption.Visibility" Value="Collapsed" />
-                        <Setter Target="RotationHint.Visibility" Value="Collapsed" />
-                        <Setter Target="ProfileText.Visibility" Value="Collapsed" />
-                        <Setter Target="ProfileButton.Padding" Value="4,0" />
-                        <Setter Target="TrackArea.(Grid.Column)" Value="0" />
-                        <Setter Target="TrackArea.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="TrackArea.(Grid.Row)" Value="1" />
-                        <Setter Target="TrackArea.Margin" Value="12,0,12,6" />
-                        <Setter Target="TrackArea.RowSpacing" Value="2" />
-                        <Setter Target="TracksScroll.HorizontalScrollMode" Value="Enabled" />
-                        <Setter Target="TracksScroll.VerticalScrollMode" Value="Disabled" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
         <Border CornerRadius="18" Background="{ThemeResource CardBackgroundFillColorSecondary}" BorderThickness="0" />
         <Grid x:Name="CardClip" CornerRadius="18">
             <Grid x:Name="ContentLayout">

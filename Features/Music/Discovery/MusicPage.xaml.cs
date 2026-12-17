@@ -273,12 +273,24 @@ public sealed partial class MusicPage : Page
         // Use the page's actual width, including when hosted in a narrower navigation frame.
         var state = width >= 1440 ? "WideLayout" : width >= 1040 ? "MediumLayout" : "NarrowLayout";
         if (_layoutState == state) return;
-        if (!VisualStateManager.GoToState(this, state, false)) return;
+        _layoutState = state;
+        var wide = state == "WideLayout";
+        var narrow = state == "NarrowLayout";
+        // Apply the layout on these concrete elements without reentering the
+        // projected GoToElementStateCore callback while WinUI handles a resize.
+        LeftColumn.MinWidth = wide ? 220 : 0;
+        LeftColumn.Width = wide ? new(20, GridUnitType.Star) : new(0);
+        CenterColumn.Width = new(wide ? 60 : narrow ? 1 : 80, GridUnitType.Star);
+        RightColumn.MinWidth = narrow ? 0 : 220;
+        RightColumn.Width = narrow ? new(0) : new(20, GridUnitType.Star);
+        PageContent.Margin = narrow ? new(14, 12, 14, 0) : new(28, 16, 28, 0);
+        CommunityScroll.Margin = new(wide || narrow ? 24 : 20, 0, 0, 0);
 
         // Only visible columns own a viewport; collapsed columns join the main feed.
-        MoveRail(EditorialRail, EditorialScroll, InlineEditorialHost, state == "WideLayout");
-        MoveRail(CommunityRail, CommunityScroll, InlineCommunityHost, state != "NarrowLayout");
-        _layoutState = state;
+        MoveRail(EditorialRail, EditorialScroll, InlineEditorialHost, wide);
+        MoveRail(CommunityRail, CommunityScroll, InlineCommunityHost, !narrow);
+        EditorialScroll.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+        CommunityScroll.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         SongSuggestion.PresentationViewport = state == "WideLayout" ? EditorialScroll : MainFeedScroll;
         SongSuggestion.QueueViewportRefresh();
     }
