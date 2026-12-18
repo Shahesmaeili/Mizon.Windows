@@ -82,8 +82,8 @@ public sealed partial class MusicsPage
         LyricsHeader.ColumnDefinitions[2].Width = sharedLyrics ? GridLength.Auto : new GridLength(0);
         Grid.SetRow(MixerControls, sharedLyrics ? 0 : 1);
         Grid.SetColumn(MixerControls, sharedLyrics ? 2 : 0);
-        Grid.SetColumnSpan(MixerControls, sharedLyrics ? 1 : 3);
-        MixerControls.Margin = new Thickness(0, sharedLyrics ? 0 : 8, 0, 0);
+        Grid.SetColumnSpan(MixerControls, sharedLyrics ? 1 : 4);
+        MixerControls.Margin = new Thickness(0, sharedLyrics ? 0 : 6, sharedLyrics ? 6 : 0, 0);
         CurrentLyricText.MaxWidth = Math.Clamp(width - (sharedLyrics ? 484 : 224), 1, 420);
     }
 }

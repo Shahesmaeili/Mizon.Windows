@@ -11,6 +11,7 @@ public sealed partial class MusicsPage
     private static readonly TimeSpan WaveformRevealDuration = TimeSpan.FromMilliseconds(390);
     private static readonly TimeSpan CommentRevealDuration = TimeSpan.FromMilliseconds(320);
     private Storyboard? _trackMetadataTransition;
+    private Storyboard? _contributorTransition;
     private (Visual Visual, InsetClip Clip)? _trackWaveformReveal;
     private (Visual Visual, InsetClip Clip)? _trackCommentReveal;
     private long _trackWaveformRevealStart;
@@ -26,6 +27,7 @@ public sealed partial class MusicsPage
         if (!_pageActive) return;
 
         var trackIsCurrent = IsMusicDetailsActive;
+        RefreshContributorLoading();
         var metadataPending = !trackIsCurrent || ViewModel.IsTrackMetadataLoading;
         var metadataFailed = trackIsCurrent && !metadataPending && ViewModel.TrackMetadataLoadFailed;
         if (metadataPending || metadataFailed)
@@ -62,6 +64,57 @@ public sealed partial class MusicsPage
         _trackCommentsPending = commentsPending;
         if (CanAnimateTrackLoad && (revealBars || revealComments))
             QueueTrackTimelineReveal(revealBars, revealComments);
+    }
+
+    private void RefreshContributorLoading()
+    {
+        if (!_pageActive) return;
+        if (ViewModel.IsTrackContributorsLoading)
+        {
+            StopContributorTransition();
+            ContributorSkeleton.Visibility = Visibility.Visible;
+            ContributorRail.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ContributorRail.Visibility = Visibility.Visible;
+        if (_contributorTransition is not null || ContributorSkeleton.Visibility != Visibility.Visible) return;
+        if (!CanAnimateTrackLoad)
+        {
+            StopContributorTransition();
+            return;
+        }
+
+        var transition = new Storyboard();
+        Fade(ContributorSkeleton, 1, 0);
+        if (ViewModel.Contributors.Count > 0) Fade(ContributorRail, 0, 1);
+        _contributorTransition = transition;
+        transition.Completed += ContributorTransition_Completed;
+        transition.Begin();
+
+        void Fade(UIElement element, double from, double to)
+        {
+            var animation = new DoubleAnimation { From = from, To = to, Duration = new Duration(TimeSpan.FromMilliseconds(180)) };
+            Storyboard.SetTarget(animation, element);
+            Storyboard.SetTargetProperty(animation, nameof(Opacity));
+            transition.Children.Add(animation);
+        }
+    }
+
+    private void ContributorTransition_Completed(object? sender, object args)
+    {
+        if (ReferenceEquals(sender, _contributorTransition)) StopContributorTransition();
+    }
+
+    private void StopContributorTransition()
+    {
+        if (_contributorTransition is { } transition)
+        {
+            _contributorTransition = null;
+            transition.Completed -= ContributorTransition_Completed;
+            transition.Stop();
+        }
+        ContributorSkeleton.Visibility = Visibility.Collapsed;
     }
 
     private void StartTrackMetadataTransition()
@@ -176,6 +229,7 @@ public sealed partial class MusicsPage
 
     private void StopTrackLoadMotion()
     {
+        StopContributorTransition();
         StopTrackMetadataTransition();
         StopTrackTimelineTransitions();
         if (!_trackMetadataPending)
