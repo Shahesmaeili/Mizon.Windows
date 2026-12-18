@@ -226,6 +226,7 @@ namespace Mizon.Windows.Features.Music.Details
         protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs args)
         {
             _reactionEffectRequest?.Cancel();
+            ReleaseWarmReaction();
             TrackInsights.Detach();
             CloseTrackStorySurfaces();
             CancelCommentNavigation();
@@ -567,6 +568,7 @@ namespace Mizon.Windows.Features.Music.Details
         private void MusicPage_Unloaded(object sender, RoutedEventArgs e)
         {
             _reactionEffectRequest?.Cancel();
+            ReleaseWarmReaction();
             _trackShareRequest?.Cancel();
             if (IsLoaded || !_pageActive) return;
             _pageActive = false;
@@ -627,6 +629,8 @@ namespace Mizon.Windows.Features.Music.Details
                 CreateOrUpdateSpringAnimation(ViewModel.ServerWaveformIntensity);
             else if (e.PropertyName is nameof(ViewModel.Title) or nameof(ViewModel.PersianTitle))
                 RefreshTrackTitle();
+            else if (e.PropertyName == nameof(ViewModel.IsTrackContributorsLoading))
+                RefreshContributorLoading();
             else if (e.PropertyName is nameof(ViewModel.IsTrackMetadataLoading) or nameof(ViewModel.TrackMetadataLoadFailed)
                 or nameof(ViewModel.IsTrackWaveformLoading) or nameof(ViewModel.IsTrackCommentsLoading))
                 RefreshTrackLoadingPresentation();

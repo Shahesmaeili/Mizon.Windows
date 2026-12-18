@@ -3,6 +3,7 @@ using Mizon.Windows.Features.Music.Details.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Mizon.Windows.Features.Profiles.Mood;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Shell;
@@ -13,6 +14,83 @@ namespace Mizon.Windows.Features.Music.Details;
 public sealed partial class MusicsPage
 {
     private CancellationTokenSource? _reactionEffectRequest;
+
+    private WarmReaction? _warmReaction;
+
+    private void TrackReaction_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (_warmReaction is null) WarmTrackReaction(sender);
+    }
+
+    private void TrackReaction_GotFocus(object sender, RoutedEventArgs args) => WarmTrackReaction(sender);
+    private void TrackReaction_PointerEntered(object sender, PointerRoutedEventArgs args) => WarmTrackReaction(sender);
+
+    private void WarmTrackReaction(object sender)
+    {
+        if (!_waveformAnimations.AnimationsEnabled || !IsMusicDetailsActive ||
+            sender is not ToggleButton { DataContext: MusicReactionItemViewModel reaction }) return;
+
+        var key = ReactionEmoji.Key(reaction.Emoji);
+        if (_warmReaction is { } current && current.Track == MusicPublicId && current.Key == key &&
+            !current.Cancellation.IsCancellationRequested) return;
+        ReleaseWarmReaction();
+        _warmReaction = new(MusicPublicId, key);
+    }
+
+    private void ReleaseWarmReaction()
+    {
+        _warmReaction?.Dispose();
+        _warmReaction = null;
+    }
+
+    private sealed class WarmReaction : IDisposable
+    {
+        internal readonly CancellationTokenSource Cancellation = new(TimeSpan.FromSeconds(15));
+        internal readonly AnimatedMoodEmoji Player = new()
+        {
+            IsLooping = false, RetainSourceOnUnload = true, Width = 208, Height = 208
+        };
+
+        internal Guid Track { get; }
+        internal string Key { get; }
+        internal Task<string?> Preparation { get; }
+
+        internal WarmReaction(Guid track, string key)
+        {
+            Track = track;
+            Key = key;
+            Preparation = PrepareAsync();
+        }
+
+        private async Task<string?> PrepareAsync()
+        {
+            var token = Cancellation.Token;
+            try
+            {
+                var model = ((App)App.Current).Services.GetRequiredService<HomePageViewModel>();
+                var catalog = await model.GetMoodTypesAsync(token);
+                var effects = catalog.FirstOrDefault(item => ReactionEmoji.Key(item.Emoji) == Key)?.EffectMediaPublicIds;
+                if (effects is not { Count: > 0 }) return null;
+
+                var path = await model.GetMoodMediaPathAsync(effects[Random.Shared.Next(effects.Count)], token);
+                await Player.PrepareAsync(path, token);
+                return path;
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
+            catch (Exception error)
+            {
+                AppLog.Error("Track reaction effect could not prepare.", error);
+                return null;
+            }
+        }
+
+        public void Dispose()
+        {
+            Cancellation.Cancel();
+            Player.Dispose();
+            Cancellation.Dispose();
+        }
+    }
 
     private async void TrackReaction_Click(object sender, RoutedEventArgs args)
     {
@@ -41,19 +119,20 @@ public sealed partial class MusicsPage
         _reactionEffectRequest = request;
         var token = request.Token;
         Popup? popup = null;
-        AnimatedMoodEmoji? player = null;
+        var key = ReactionEmoji.Key(reaction.Emoji);
+        var warm = _warmReaction;
+        if (warm is not null && warm.Track == track && warm.Key == key &&
+            (warm.Preparation.IsCompletedSuccessfully && warm.Preparation.Result is not null ||
+             !warm.Preparation.IsCompleted && !warm.Cancellation.IsCancellationRequested))
+            _warmReaction = null;
+        else
+            warm = new WarmReaction(track, key);
+        using var prepared = warm;
+        var player = prepared.Player;
         try
         {
-            var model = ((App)App.Current).Services.GetRequiredService<HomePageViewModel>();
-            var catalog = await model.GetMoodTypesAsync(token);
-            var emojiKey = ReactionEmoji.Key(reaction.Emoji);
-            var effects = catalog.FirstOrDefault(item => ReactionEmoji.Key(item.Emoji) == emojiKey)?.EffectMediaPublicIds;
-            if (effects is not { Count: > 0 }) return;
-
-            var path = await model.GetMoodMediaPathAsync(effects[Random.Shared.Next(effects.Count)], token);
-            token.ThrowIfCancellationRequested();
-            player = new AnimatedMoodEmoji { IsLooping = false, RetainSourceOnUnload = true, Width = 208, Height = 208 };
-            await player.PrepareAsync(path, token);
+            var path = await prepared.Preparation.WaitAsync(token);
+            if (path is null) return;
             token.ThrowIfCancellationRequested();
             if (!IsMusicDetailsActive || MusicPublicId != track || !button.IsLoaded ||
                 !ReferenceEquals(button.DataContext, reaction) || !root.IsHostVisible || !_waveformAnimations.AnimationsEnabled) return;
@@ -81,7 +160,6 @@ public sealed partial class MusicsPage
         finally
         {
             if (popup is not null) { popup.IsOpen = false; popup.Child = null; }
-            player?.Dispose();
             if (ReferenceEquals(_reactionEffectRequest, request)) _reactionEffectRequest = null;
         }
     }

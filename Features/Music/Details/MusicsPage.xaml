@@ -35,7 +35,9 @@
                 </Setter>
             </Style>
             <Style x:Key="TrackMenuButtonStyle" TargetType="DropDownButton">
-                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Height" Value="32"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
                 <Setter Property="Margin" Value="4,0"/>
             </Style>
             <Style x:Key="TrackPopupPresenterStyle" TargetType="FlyoutPresenter">
@@ -544,7 +546,7 @@
                                     <WrapPanel HorizontalAlignment="Left" LineSpacing="8">
                                         <trackControls:TrackShareButton x:Name="TrackShareActions" Margin="0,0,4,0"
                                                 ShareRequested="TrackShareRequested" CopyRequested="TrackCopyRequested"/>
-                                        <DropDownButton Height="32" VerticalAlignment="Center" Style="{StaticResource TrackMenuButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
+                                        <DropDownButton Style="{StaticResource TrackMenuButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                                         Content="{x:Bind Text('AddToPlaylist', Localization.Revision), Mode=OneWay}">
                                             <DropDownButton.Flyout>
                                                 <MenuFlyout x:Name="MusicPlaylistsMenuFlyout" Placement="Bottom" Opened="MusicPlaylistsFlyout_Opened">
@@ -804,7 +806,7 @@
                                             </ItemsRepeater.Layout>
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate>
-                                                    <ToggleButton input:CursorExtensions.Cursor="Hand" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" Padding="6,4,6,4" CornerRadius="8" IsChecked="{Binding ReactedByMe, Mode=OneWay}" AutomationProperties.Name="{Binding Emoji}" AutomationProperties.ItemStatus="{Binding Count}" Click="TrackReaction_Click" BorderThickness="0">
+                                                    <ToggleButton input:CursorExtensions.Cursor="Hand" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" Padding="6,4,6,4" CornerRadius="8" IsChecked="{Binding ReactedByMe, Mode=OneWay}" AutomationProperties.Name="{Binding Emoji}" AutomationProperties.ItemStatus="{Binding Count}" Click="TrackReaction_Click" Loaded="TrackReaction_Loaded" PointerEntered="TrackReaction_PointerEntered" GotFocus="TrackReaction_GotFocus" BorderThickness="0">
                                                         <StackPanel Orientation="Horizontal">
                                                             <StackPanel.ChildrenTransitions>
                                                                 <TransitionCollection>
@@ -825,7 +827,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <ScrollViewer VerticalAlignment="Center" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                                    <ScrollViewer x:Name="ContributorRail" VerticalAlignment="Center" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                                         <ItemsRepeater ItemsSource="{Binding Contributors, Mode=OneWay}">
                                             <ItemsRepeater.Layout>
                                                 <StackLayout Orientation="Horizontal" Spacing="6"/>
@@ -838,10 +840,9 @@
                                             </ItemsRepeater.ItemTemplate>
                                         </ItemsRepeater>
                                     </ScrollViewer>
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6" MaxWidth="220" MinWidth="0"
-                                          HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                          IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"
-                                          Visibility="{x:Bind ViewModel.IsTrackContributorsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Grid x:Name="ContributorSkeleton" ColumnDefinitions="*,*" ColumnSpacing="6" MaxWidth="220" MinWidth="0"
+                                          HorizontalAlignment="Stretch" VerticalAlignment="Center" Visibility="Collapsed"
+                                          IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                                         <Border Height="30" Padding="4,2,6,2" CornerRadius="14"
                                                 BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
                                             <Grid ColumnDefinitions="24,*" ColumnSpacing="6">
@@ -932,6 +933,9 @@
                         <Expander x:Name="TrackLyricsExpander" Background="Transparent" Expanding="TrackLyrics_Expanding" Collapsed="TrackLyrics_Collapsed" Margin="0,20,0,0" CornerRadius="0,0,8,8" HorizontalAlignment="Stretch"
                                   Padding="0" HorizontalContentAlignment="Stretch"
                                   AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}">
+                            <Expander.Resources>
+                                <Thickness x:Key="ExpanderChevronMargin">4,0,8,0</Thickness>
+                            </Expander.Resources>
                             <Expander.Header>
                                 <Grid x:Name="LyricsHeader" MinHeight="34">
                                     <Grid.RowDefinitions>
@@ -942,15 +946,18 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
                                         <icon:SymbolIcon Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="20" Symbol="TextAlignCenter"
                                                          AutomationProperties.AccessibilityView="Raw"/>
-                                        <TextBlock Opacity="0.8" VerticalAlignment="Center" Margin="8,0,0,0" Text="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"/>
+                                        <TextBlock FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Opacity="0.8" VerticalAlignment="Center" Margin="8,0,0,0" Text="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"/>
                                     </StackPanel>
                                     <trackControls:TimedLyricHeader x:Name="CurrentLyricText" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" Grid.Column="1"/>
-                                    <WrapPanel LineSpacing="8" HorizontalAlignment="Right" ItemSpacing="8" Margin="0,0,0,0" x:Name="MixerControls" Grid.Column="2" Visibility="{x:Bind ViewModel.IsStemMixAvailable, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" FlowDirection="LeftToRight" Spacing="6" Visibility="{x:Bind ViewModel.IsStemMixerEnabled, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <StackPanel x:Name="MixerControls" Grid.Column="2" Margin="0,0,6,0"
+                                                HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                FlowDirection="LeftToRight" Spacing="6"
+                                                Visibility="{x:Bind ViewModel.IsStemMixerEnabled, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <icon:SymbolIcon Symbol="MusicNote1" FontSize="14" Opacity="0.65"/>
                                             <Slider Width="150" Minimum="-100" Maximum="100" IsFocusEngagementEnabled="True"
                                                     AutomationProperties.Name="{x:Bind Text('MixBalance', Localization.Revision), Mode=OneWay}"
@@ -958,19 +965,27 @@
                                                     Value="{x:Bind ViewModel.StemMixBalance, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                             <icon:SymbolIcon Symbol="Mic" FontSize="14" Opacity="0.65"/>
                                         </StackPanel>
-                                        <ToggleButton IsChecked="{x:Bind ViewModel.IsStemMixerEnabled, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanToggleStemMixer, Mode=OneWay}" CornerRadius="8" Padding="10,6" ToolTipService.ToolTip="{x:Bind Text('StemMixer', Localization.Revision), Mode=OneWay}"
-                                                      AutomationProperties.Name="{x:Bind Text('StemMixer', Localization.Revision), Mode=OneWay}">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <icon:SymbolIcon Symbol="Mic" FontSize="16" Opacity="0.8"/>
-                                                <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsStemMixerLoading, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsStemMixerLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                            </StackPanel>
-                                        </ToggleButton>
-                                    </WrapPanel>
+                                    <ToggleButton Grid.Column="3" Padding="0" VerticalAlignment="Center"
+                                                  Width="{ThemeResource ExpanderChevronButtonSize}" Height="{ThemeResource ExpanderChevronButtonSize}"
+                                                  MinWidth="0" MinHeight="0" CornerRadius="{ThemeResource ControlCornerRadius}"
+                                                  input:CursorExtensions.Cursor="Hand"
+                                                  Visibility="{x:Bind ViewModel.IsStemMixAvailable, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                  IsChecked="{x:Bind ViewModel.IsStemMixerEnabled, Mode=TwoWay}"
+                                                  IsEnabled="{x:Bind ViewModel.CanToggleStemMixer, Mode=OneWay}"
+                                                  ToolTipService.ToolTip="{x:Bind Text('StemMixer', Localization.Revision), Mode=OneWay}"
+                                                  AutomationProperties.Name="{x:Bind Text('StemMixer', Localization.Revision), Mode=OneWay}">
+                                        <Grid>
+                                            <icon:SymbolIcon Symbol="Mic" FontSize="14"/>
+                                            <ProgressRing Width="20" Height="20" IsHitTestVisible="False"
+                                                          IsActive="{x:Bind ViewModel.IsStemMixerLoading, Mode=OneWay}"
+                                                          Visibility="{x:Bind ViewModel.IsStemMixerLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                        </Grid>
+                                    </ToggleButton>
                                 </Grid>
                             </Expander.Header>
                             <Expander.Content>
                                 <Grid>
-                                    <Grid MinHeight="{Binding Height, ElementName=TrackLyricArchive}" Padding="16,24"
+                                    <Grid MinHeight="144" Padding="16,16"
                                           Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}">
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                                                     MaxWidth="320" Spacing="12">
