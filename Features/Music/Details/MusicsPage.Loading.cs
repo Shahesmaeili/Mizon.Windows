@@ -14,6 +14,7 @@ public sealed partial class MusicsPage
     private Storyboard? _contributorTransition;
     private (Visual Visual, InsetClip Clip)? _trackWaveformReveal;
     private (Visual Visual, InsetClip Clip)? _trackCommentReveal;
+    private (Visual Visual, InsetClip Clip)? _trackStructureReveal;
     private long _trackWaveformRevealStart;
     private bool _trackMetadataPending = true;
     private bool _trackWaveformPending = true;
@@ -185,6 +186,25 @@ public sealed partial class MusicsPage
         StopTrackTimelineTransitions();
     }
 
+    private void RevealTrackStructures()
+    {
+        ReleaseClip(ref _trackStructureReveal);
+        TrackStructureLayer.Opacity = 1;
+        var structures = ViewModel.WaveformStructures;
+        if (!IsMusicDetailsActive || !CanAnimateTrackLoad || structures.Count == 0) return;
+
+        TrackStructureLayer.Opacity = 0;
+        var track = MusicPublicId;
+        if (!DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!ReferenceEquals(ViewModel.WaveformStructures, structures) || MusicPublicId != track || !_pageActive) return;
+            if (CanAnimateTrackLoad && TrackStructureLayer.IsLoaded)
+                StartTrackTimelineSweep(TrackStructureLayer, ref _trackStructureReveal, WaveformRevealDuration, TimeSpan.Zero);
+            TrackStructureLayer.Opacity = 1;
+        }))
+            TrackStructureLayer.Opacity = 1;
+    }
+
     private void StartTrackTimelineSweep(FrameworkElement target, ref (Visual Visual, InsetClip Clip)? reveal,
         TimeSpan duration, TimeSpan delay)
     {
@@ -212,11 +232,15 @@ public sealed partial class MusicsPage
     {
         ReleaseClip(ref _trackWaveformReveal);
         ReleaseClip(ref _trackCommentReveal);
+        ReleaseClip(ref _trackStructureReveal);
+        TrackStructureLayer.Opacity = 1;
         TrackWaveformLayer.Opacity = 1;
         TrackCommentLayer.Opacity = 1;
         _trackWaveformRevealStart = 0;
 
-        static void ReleaseClip(ref (Visual Visual, InsetClip Clip)? reveal)
+    }
+
+    private static void ReleaseClip(ref (Visual Visual, InsetClip Clip)? reveal)
         {
             if (reveal is not { } resources) return;
             var (visual, clip) = resources;
@@ -225,7 +249,6 @@ public sealed partial class MusicsPage
             clip.Dispose();
             reveal = null;
         }
-    }
 
     private void StopTrackLoadMotion()
     {

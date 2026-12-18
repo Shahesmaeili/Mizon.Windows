@@ -420,7 +420,7 @@
                                                 </ItemsRepeater.Layout>
                                             </ItemsRepeater>
                                         </Grid>
-                                        <ItemsControl Grid.Row="1" ItemsSource="{x:Bind ViewModel.WaveformStructures, Mode=OneWay}"
+                                        <ItemsControl x:Name="TrackStructureLayer" Grid.Row="1" ItemsSource="{x:Bind ViewModel.WaveformStructures, Mode=OneWay}"
                                                       XYFocusKeyboardNavigation="Enabled" UseLayoutRounding="False">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
