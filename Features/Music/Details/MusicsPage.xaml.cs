@@ -629,6 +629,8 @@ namespace Mizon.Windows.Features.Music.Details
                 CreateOrUpdateSpringAnimation(ViewModel.ServerWaveformIntensity);
             else if (e.PropertyName is nameof(ViewModel.Title) or nameof(ViewModel.PersianTitle))
                 RefreshTrackTitle();
+            else if (e.PropertyName == nameof(ViewModel.WaveformStructures))
+                RevealTrackStructures();
             else if (e.PropertyName == nameof(ViewModel.IsTrackContributorsLoading))
                 RefreshContributorLoading();
             else if (e.PropertyName is nameof(ViewModel.IsTrackMetadataLoading) or nameof(ViewModel.TrackMetadataLoadFailed)
