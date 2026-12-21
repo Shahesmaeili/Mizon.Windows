@@ -80,7 +80,8 @@ public partial class MusicPageViewModel
             if (!mixed)
             {
                 token.ThrowIfCancellationRequested();
-                await PlayMainTrackAsync(media, musicPublicId, playbackStart, token);
+                if (!await PlayMainTrackAsync(media, musicPublicId, playbackStart, token))
+                    return false;
             }
             // Native AudioGraph node creation itself cannot be cancelled. Retire a late
             // source before a newer activation gets the playback guard.
@@ -109,18 +110,16 @@ public partial class MusicPageViewModel
         _playbackActivity.RecordStarted(musicPublicId);
     }
 
-    private async Task PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position, CancellationToken token)
+    private async Task<bool> PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position, CancellationToken token)
     {
         if (SelectedVoiceVariant is not null)
         {
-            if (!await TryStartStemMixAsync(musicId, token, position))
-                VoiceLoadFailed(musicId, token);
-            return;
+            return await TryStartStemMixAsync(musicId, token, position) || VoiceLoadFailed(musicId, token);
         }
 
         var source = ResolveTrackSource(media);
         await _audioPlayerService.PlayAsync(source.PlaybackPath, position);
-        if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing) return;
+        if (_audioPlayerService.AudioPlayerState != AudioPlayerState.Playing) return false;
         FinishStreamingCache(musicId);
         if (source.IsStreaming)
             _cacheAfterStreaming = (musicId, media);
@@ -128,6 +127,7 @@ public partial class MusicPageViewModel
             _ = EnsureMusicDownloadAsync(media, musicId);
         else if (_musicPublicId == musicId)
             MusicDownloadProgress = 100;
+        return true;
     }
 
     private TrackAudioSource ResolveTrackSource(MediaResponse media) =>
