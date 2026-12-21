@@ -548,11 +548,13 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 TrackDuration = _sources.Duration;
                 if (!preservePlayback || wasPlaying)
                     SetPlayState(AudioPlayerState.Playing);
-                if (!wasPlaying && !preservePlayback)
-                    _ = FadeOutputAsync(1);
                 UpdateTaskbarProgress(position, force: true);
                 UpdateSmtcTimeline(position, force: true);
                 PositionUpdated?.Invoke(this, new(position));
+                // Start the ramp after publishing the initial position. A slow
+                // synchronous observer must not consume the fade while the graph is locked.
+                if (!wasPlaying && !preservePlayback)
+                    _ = FadeOutputAsync(1);
             }
         }
         finally

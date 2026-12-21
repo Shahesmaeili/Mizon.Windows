@@ -75,7 +75,7 @@ public partial class MusicPageViewModel
         {
             token.ThrowIfCancellationRequested();
             var playbackStart = _playbackSelection.GetStartPosition(startPosition);
-            var mixed = IsStemMixerEnabled && IsStemMixAvailable
+            var mixed = SelectedVoiceVariant is null && IsStemMixerEnabled && IsStemMixAvailable
                 && await TryStartStemMixAsync(musicPublicId, token, playbackStart);
             if (!mixed)
             {
@@ -111,16 +111,9 @@ public partial class MusicPageViewModel
 
     private async Task PlayMainTrackAsync(MediaResponse media, Guid musicId, TimeSpan position, CancellationToken token)
     {
-        if (SelectedVoiceVariant is { } variant)
+        if (SelectedVoiceVariant is not null)
         {
-            var cachedPath = _selectedVoiceMixPath;
-            if (cachedPath is null || !File.Exists(cachedPath))
-                cachedPath = await DownloadStemAsync(variant.MixMediaPublicId, token);
-            if (!IsCurrentMusicLoad(musicId, token)) return;
-            _selectedVoiceMixPath = cachedPath;
-            if (_selectedVoiceMixPath is { } variantPath)
-                await _audioPlayerService.PlayAsync(variantPath, position);
-            else
+            if (!await TryStartStemMixAsync(musicId, token, position))
                 VoiceLoadFailed(musicId, token);
             return;
         }

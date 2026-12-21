@@ -1528,7 +1528,8 @@ public partial class MusicPageViewModel : MainViewModel
             }
 
             var startPosition = _playbackSelection.GetStartPosition();
-            if (!IsStemMixerEnabled || !await TryStartStemMixAsync(musicPublicId, cancellationToken, startPosition))
+            if (SelectedVoiceVariant is not null || !IsStemMixerEnabled ||
+                !await TryStartStemMixAsync(musicPublicId, cancellationToken, startPosition))
             {
                 var media = await GetMusicMediaAsync(cancellationToken);
                 if (media is null || !IsCurrentMusicLoad(musicPublicId, cancellationToken))
@@ -1833,7 +1834,9 @@ public partial class MusicPageViewModel : MainViewModel
         if (IsStemMixerActive)
         {
             StemMixBalance = _audioPlayerService.StemMixBalance * 100d;
-            SetStemMixerEnabled(true);
+            SetStemMixerEnabled(_playingVoiceVariant is { } playing && playing.MusicId == musicPublicId
+                ? playing.ManualMixer
+                : SelectedVoiceVariant is null || IsStemMixerEnabled);
         }
     }
 
@@ -1843,7 +1846,12 @@ public partial class MusicPageViewModel : MainViewModel
         IsStemMixerLoading = true;
         try
         {
-            if (enable)
+            if (SelectedVoiceVariant is not null && IsStemMixerActive)
+            {
+                _audioPlayerService.StemMixBalance = enable ? StemMixBalance / 100d : 0d;
+                RememberPlayingVoiceVariant(musicPublicId);
+            }
+            else if (enable)
             {
                 var paths = await GetStemCachedPathsAsync(musicPublicId, token);
                 if (paths is not null && IsCurrentMusicLoad(musicPublicId, token) && HasCurrentTrackSource)
@@ -1858,7 +1866,7 @@ public partial class MusicPageViewModel : MainViewModel
             {
                 var media = await GetMusicMediaAsync(token);
                 if (media is not null && IsCurrentMusicLoad(musicPublicId, token) && IsStemMixerActive)
-                    await _audioPlayerService.SwitchToMainAsync(_selectedVoiceMixPath ?? ResolveTrackSource(media).PlaybackPath, token);
+                    await _audioPlayerService.SwitchToMainAsync(ResolveTrackSource(media).PlaybackPath, token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -1869,7 +1877,7 @@ public partial class MusicPageViewModel : MainViewModel
         finally
         {
             if (IsCurrentMusicLoad(musicPublicId, token))
-                SetStemMixerEnabled(IsStemMixerActive);
+                SetStemMixerEnabled(SelectedVoiceVariant is not null && IsStemMixerActive ? enable : IsStemMixerActive);
             _isStemMixerSwitching = false;
             IsStemMixerLoading = false;
         }
@@ -1885,11 +1893,11 @@ public partial class MusicPageViewModel : MainViewModel
             if (paths is not null && IsCurrentMusicLoad(musicPublicId, token))
             {
                 await _audioPlayerService.PlayStemMixAsync(paths.Value.VocalsPath, paths.Value.InstrumentalPath,
-                    StemMixBalance / 100d, token, startPosition);
+                    IsStemMixerEnabled ? StemMixBalance / 100d : 0d, token, startPosition);
                 FinishStreamingCache(musicPublicId);
                 if (IsCurrentMusicLoad(musicPublicId, token) && _audioPlayerService.IsStemMixing)
-                    _audioPlayerService.StemMixBalance = StemMixBalance / 100d;
-                return true;
+                    _audioPlayerService.StemMixBalance = IsStemMixerEnabled ? StemMixBalance / 100d : 0d;
+                return _audioPlayerService.IsStemMixing;
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
