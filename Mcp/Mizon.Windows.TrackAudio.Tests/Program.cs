@@ -10,30 +10,6 @@ using Windows.Media.Devices;
 
 [assembly: WinRT.GeneratedWinRTExposedExternalType(typeof(List<string>))]
 
-if (args is ["--vocal-pitch-dsp"])
-{
-    const int rate = 48000;
-    foreach (double semitones in new double[] { -6, 6 })
-    {
-        var input = new float[2 * rate];
-        for (int i = 0; i < rate; i++)
-            input[2 * i] = input[2 * i + 1] = MathF.Sin(2 * MathF.PI * 500 * i / rate);
-        var ratio = Math.Pow(2, semitones / 12);
-        new VocalPitchShift(rate).Process(input, ratio);
-        var upCrossings = 0;
-        for (int frame = rate / 2; frame < rate; frame++)
-        {
-            if (input[2 * frame - 2] <= 0 && input[2 * frame] > 0) upCrossings++;
-            if (input[2 * frame] != input[2 * frame + 1])
-                throw new InvalidOperationException("Pitch shifted stereo channels differently.");
-        }
-        if (Math.Abs(2 * upCrossings - 500 * ratio) >= 5)
-            throw new InvalidOperationException($"Unexpected pitched frequency: {2 * upCrossings} Hz.");
-        Console.WriteLine($"PASS {semitones:+0;-0} semitones: {2 * upCrossings} Hz from 500 Hz in one second");
-    }
-    return;
-}
-
 if (args.Contains("--airpods-protocol"))
 {
     await AirPodsChecks.RunAsync();
@@ -341,7 +317,7 @@ try
         await player.PlayAsync(master, TimeSpan.FromSeconds(60));
         var beforeSwitch = player.Position;
         var switchStarted = Stopwatch.GetTimestamp();
-        await player.SwitchStemMixAsync(vocals, instrumental, 0, default, vocalPitch: 0);
+        await player.SwitchStemMixAsync(vocals, instrumental, 0, default);
         Check(player.IsStemMixing && player.AudioPlayerState == AudioPlayerState.Playing, "fixture entered live stem playback");
         var expectedPosition = beforeSwitch + Stopwatch.GetElapsedTime(switchStarted);
         Check((player.Position - expectedPosition).Duration() < TimeSpan.FromSeconds(1),
@@ -350,21 +326,17 @@ try
         Check(sources.Instrumental is not null &&
             (sources.Primary.Duration - sources.Instrumental.Duration).Duration() < TimeSpan.FromMilliseconds(20),
             "fixture stems share a duration");
-        Check(player.SetVocalPitch(5), "fixture accepted a live vocal pitch adjustment");
         player.SeekTo(TimeSpan.FromSeconds(120));
         var capture = Path.Combine(root.FullName, "stem-mix.wav");
         using (File.Create(capture)) { }
         await TestCapture.RecordAsync(player, capture, TimeSpan.FromSeconds(2));
         Check(player.Position > TimeSpan.FromSeconds(121) && new FileInfo(capture).Length > 100_000,
             "fixture rendered PCM and advanced after seeking");
-        Check(sources.Pitch?.IsShifted == true && Signal.Read(capture).Left.Any(sample => Math.Abs((int)sample) > 80),
-            "fixture rendered audible PCM with the pitch path active");
         await player.PauseAsync();
         await player.SwitchToMainAsync(master, default);
         Check(!player.IsStemMixing && player.AudioPlayerState == AudioPlayerState.Paused,
             "fixture restored the master while paused");
-        Check(!player.SetVocalPitch(5), "pitch adjustment is unavailable on the master");
-        Console.WriteLine("PASS real-file live vocal pitch, seek, PCM render and paused master restoration");
+        Console.WriteLine("PASS real-file live vocal/instrumental switch, seek, PCM render and paused master restoration");
         return;
     }
 

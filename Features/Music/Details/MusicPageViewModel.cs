@@ -1894,8 +1894,7 @@ public partial class MusicPageViewModel : MainViewModel
             if (paths is not null && IsCurrentMusicLoad(musicPublicId, token))
             {
                 await _audioPlayerService.PlayStemMixAsync(paths.Value.VocalsPath, paths.Value.InstrumentalPath,
-                    IsStemMixerEnabled ? StemMixBalance / 100d : 0d, token, startPosition,
-                    SelectedVoiceVariant is null ? null : VocalPitch);
+                    IsStemMixerEnabled ? StemMixBalance / 100d : 0d, token, startPosition);
                 FinishStreamingCache(musicPublicId);
                 if (IsCurrentMusicLoad(musicPublicId, token) && _audioPlayerService.IsStemMixing)
                     _audioPlayerService.StemMixBalance = IsStemMixerEnabled ? StemMixBalance / 100d : 0d;

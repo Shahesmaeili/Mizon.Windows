@@ -18,20 +18,18 @@ internal sealed class AudioTrackSources : IDisposable
     internal AudioTrackInput Primary { get; }
     internal AudioTrackInput? Instrumental { get; }
     internal AudioSubmixNode? Mixer { get; }
-    internal VocalPitchNode? Pitch { get; }
     internal SeekableStemFiles? Files { get; }
     internal TimeSpan Duration { get; }
     internal TimeSpan Position => Primary.Position;
     internal int Epoch => Volatile.Read(ref _epoch);
 
     private AudioTrackSources(AudioGraph graph, AudioTrackInput primary, AudioTrackInput? instrumental,
-        AudioSubmixNode? mixer, SeekableStemFiles? files, VocalPitchNode? pitch, Action<AudioTrackSources, int> completed)
+        AudioSubmixNode? mixer, SeekableStemFiles? files, Action<AudioTrackSources, int> completed)
     {
         _graph = graph;
         Primary = primary;
         Instrumental = instrumental;
         Mixer = mixer;
-        Pitch = pitch;
         Files = files;
         _completed = completed;
         _completionInput = instrumental is not null && instrumental.Duration > TimeSpan.Zero &&
@@ -41,9 +39,8 @@ internal sealed class AudioTrackSources : IDisposable
     }
 
     internal static async Task<AudioTrackSources> OpenAsync(AudioGraph graph, AudioSubmixNode output,
-        string path, string? instrumentalPath, SeekableStemFiles? cached, Action<AudioTrackSources, int> completed, CancellationToken token, double? semitones = null)
+        string path, string? instrumentalPath, SeekableStemFiles? cached, Action<AudioTrackSources, int> completed, CancellationToken token)
     {
-        VocalPitchNode? pitch = null;
         SeekableStemFiles? files = null;
         AudioTrackInput? primary = null;
         AudioTrackInput? instrumental = null;
@@ -64,18 +61,12 @@ internal sealed class AudioTrackSources : IDisposable
                 primary.Node.AddOutgoingConnection(mixer);
                 instrumental.Node.AddOutgoingConnection(mixer);
                 mixer.AddOutgoingConnection(output);
-                if (semitones is double amount)
-                {
-                    pitch = new(graph, primary.Node, mixer, primary.Node.OutgoingConnections[0]);
-                    pitch.SetPitch(amount);
-                }
             }
 
-            return new(graph, primary, instrumental, mixer, files, pitch, completed);
+            return new(graph, primary, instrumental, mixer, files, completed);
         }
         catch
         {
-            pitch?.Dispose();
             primary?.Dispose();
             instrumental?.Dispose();
             mixer?.Dispose();
@@ -114,7 +105,6 @@ internal sealed class AudioTrackSources : IDisposable
         }
         Primary.Node.Reset();
         instrumental.Node.Reset();
-        Pitch?.Reset();
         Mixer?.Reset();
         Primary.Seek(position);
         instrumental.Seek(position);
@@ -143,9 +133,7 @@ internal sealed class AudioTrackSources : IDisposable
             return;
 
         using var update = _graph.CreateBatchUpdater();
-        double vocalGain = Math.Min(1d, 1d + balance);
-        if (Pitch is { } pitch) pitch.SetGain(vocalGain);
-        else Primary.Node.OutgoingGain = vocalGain;
+        Primary.Node.OutgoingGain = Math.Min(1d, 1d + balance);
         instrumental.Node.OutgoingGain = Math.Min(1d, 1d - balance);
     }
 
@@ -154,12 +142,6 @@ internal sealed class AudioTrackSources : IDisposable
     public void Dispose()
     {
         _completionInput.Completed -= OnCompleted;
-        try { Pitch?.Dispose(); }
-        finally { DisposeInputs(); }
-    }
-
-    private void DisposeInputs()
-    {
         try { Primary.Dispose(); }
         finally
         {

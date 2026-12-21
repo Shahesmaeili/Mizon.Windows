@@ -64,9 +64,8 @@ public interface IAudioPlayerService
     Task PlayAsync(string path, TimeSpan? startPosition = null);
     Task PlayAsync(Uri uri, TimeSpan? startPosition = null);
     Task PlayStemMixAsync(string vocalsPath, string instrumentalPath, double balance, CancellationToken token = default,
-        TimeSpan? startPosition = null, double? vocalPitch = null);
-    Task SwitchStemMixAsync(string vocalsPath, string instrumentalPath, double balance, CancellationToken token, double? vocalPitch = null);
-    bool SetVocalPitch(double semitones);
+        TimeSpan? startPosition = null);
+    Task SwitchStemMixAsync(string vocalsPath, string instrumentalPath, double balance, CancellationToken token);
     Task SwitchToMainAsync(string path, CancellationToken token);
     Task PauseAsync();
     Task StopAsync();
@@ -117,7 +116,6 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private bool _renderDeviceIsBluetooth;
     private string? _currentTrackPath;
     private string? _instrumentalSourcePath;
-    private double? _vocalPitch;
     private volatile AudioPlayerState _playState = AudioPlayerState.Idle;
     private TimeSpan _heldPosition;
     private long _lastTaskbarProgressUpdate;
@@ -459,29 +457,17 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         PlayAsync(uri.AbsoluteUri, startPosition);
 
     public Task PlayStemMixAsync(string vocalsPath, string instrumentalPath, double balance, CancellationToken token = default,
-        TimeSpan? startPosition = null, double? vocalPitch = null) =>
-        ReplaceSourcesAsync(vocalsPath, instrumentalPath, startPosition ?? TimeSpan.Zero, balance, false, token, vocalPitch);
+        TimeSpan? startPosition = null) =>
+        ReplaceSourcesAsync(vocalsPath, instrumentalPath, startPosition ?? TimeSpan.Zero, balance, false, token);
 
-    public Task SwitchStemMixAsync(string vocalsPath, string instrumentalPath, double balance, CancellationToken token, double? vocalPitch = null) =>
-        ReplaceSourcesAsync(vocalsPath, instrumentalPath, null, balance, true, token, vocalPitch);
-
-    public bool SetVocalPitch(double semitones)
-    {
-        if (!double.IsFinite(semitones) || Math.Abs(semitones) > 6) return false;
-        lock (_graphLock)
-        {
-            if (_sources?.Pitch is not { } pitch) return false;
-            pitch.SetPitch(semitones);
-            _vocalPitch = semitones;
-            return true;
-        }
-    }
+    public Task SwitchStemMixAsync(string vocalsPath, string instrumentalPath, double balance, CancellationToken token) =>
+        ReplaceSourcesAsync(vocalsPath, instrumentalPath, null, balance, true, token);
 
     public Task SwitchToMainAsync(string path, CancellationToken token) =>
         ReplaceSourcesAsync(path, null, null, 0, true, token);
 
     private async Task ReplaceSourcesAsync(string path, string? instrumentalPath, TimeSpan? startPosition,
-        double balance, bool preservePlayback, CancellationToken token, double? vocalPitch = null)
+        double balance, bool preservePlayback, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (instrumentalPath is not null)
@@ -512,7 +498,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             // All potentially slow I/O runs while the existing source is still audible.
             // New inputs are stopped until we hand both of them the exact same start time.
             await _releaseRetired.WaitAsync(token);
-            prepared = await AudioTrackSources.OpenAsync(graph, _playbackBus!, path, instrumentalPath, _cachedStemFiles, OnSourceCompleted, token, vocalPitch);
+            prepared = await AudioTrackSources.OpenAsync(graph, _playbackBus!, path, instrumentalPath, _cachedStemFiles, OnSourceCompleted, token);
             lock (_graphLock)
             {
                 token.ThrowIfCancellationRequested();
@@ -557,7 +543,6 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 }
                 _currentTrackPath = path;
                 _instrumentalSourcePath = instrumentalPath;
-                _vocalPitch = vocalPitch;
                 _stemMixBalance = balance;
                 _heldPosition = position;
                 TrackDuration = _sources.Duration;
@@ -876,7 +861,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             if (reopenTrack && _currentTrackPath is { } path)
                 candidateSources = await AudioTrackSources.OpenAsync(candidateGraph, candidateBus,
-                    path, _instrumentalSourcePath, _cachedStemFiles, OnSourceCompleted, _lifetime.Token, _vocalPitch);
+                    path, _instrumentalSourcePath, _cachedStemFiles, OnSourceCompleted, _lifetime.Token);
 
             lock (_graphLock)
             {

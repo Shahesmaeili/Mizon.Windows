@@ -274,7 +274,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         }
     }
 
-    internal static void CloseProgram(FramePool? pool, AudioFrameInputNode? node)
+    private static void CloseProgram(FramePool? pool, AudioFrameInputNode? node)
     {
         try { pool?.Disconnect(); }
         finally
@@ -284,7 +284,7 @@ internal sealed class HeadTrackedAudioRenderer : IDisposable
         }
     }
 
-    internal sealed class FramePool : IDisposable
+    private sealed class FramePool : IDisposable
     {
         private readonly AudioFrameInputNode _node;
         private readonly AudioFrame[] _owned;

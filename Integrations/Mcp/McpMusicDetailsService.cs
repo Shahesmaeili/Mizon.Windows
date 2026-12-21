@@ -11,7 +11,6 @@ internal interface IMcpMusicDetailsPage
     bool SetCoverOpen(bool open);
     bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds);
     Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token) => Task.FromResult(false);
-    bool SetVocalPitch(Guid musicId, double semitones) => false;
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
@@ -83,13 +82,10 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
             token.ThrowIfCancellationRequested();
             if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
                 selection.MusicPublicId == Guid.Empty || selection.VariantPublicId == Guid.Empty ||
-                (selection.PitchSemitones is double amount && (!double.IsFinite(amount) || Math.Abs(amount) > 6 || selection.VariantPublicId is null)) ||
                 voice != new McpMusicDetailsRequest { SelectVoiceVariant = selection })
                 return Invalid();
             if (getPage() is not { } target || target.ReadState().MusicPublicId != selection.MusicPublicId ||
-                !(selection.PitchSemitones is double pitch
-                    ? target.ReadState().SelectedVoiceVariantPublicId == selection.VariantPublicId && target.SetVocalPitch(selection.MusicPublicId, pitch)
-                    : await target.SelectVoiceVariantAsync(selection.MusicPublicId, selection.VariantPublicId, token)))
+                !await target.SelectVoiceVariantAsync(selection.MusicPublicId, selection.VariantPublicId, token))
                 return new() { Code = "voice_unavailable", Message = "This voice is unavailable on the active track." };
             token.ThrowIfCancellationRequested();
             var state = ReferenceEquals(target, getPage()) ? target.ReadState() : null;

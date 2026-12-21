@@ -25,7 +25,6 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         RgbPauseColorActive = ViewModel.RgbPauseColorActive,
         VoiceVariants = ViewModel.VoiceVariants.Select(item => new McpTrackVoiceVariant(item.PublicId, item.Name)).ToArray(),
         SelectedVoiceVariantPublicId = ViewModel.SelectedVoiceVariant?.PublicId,
-        VocalPitchSemitones = ViewModel.SelectedVoiceVariant is null ? null : ViewModel.VocalPitch,
         VoiceVariantLoading = ViewModel.IsVoiceVariantLoading,
         Duration = ViewModel.Duration,
         LyricArchiveExpanded = TrackLyricsExpander.IsExpanded,
@@ -140,9 +139,6 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
             ViewModel.IsCommentsDetailsSelected ? ViewModel.DiscussionLoadFailed : ViewModel.RelatedFailed,
             ViewModel.RelatedTracks?.Take(30).Select(music => music.PublicId).ToArray() ?? [])
     };
-
-    bool IMcpMusicDetailsPage.SetVocalPitch(Guid musicId, double semitones) =>
-        ViewModel.TrySetVocalPitch(musicId, semitones);
 
     Task<bool> IMcpMusicDetailsPage.SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token) =>
         IsMusicDetailsActive && MusicPublicId == musicId
