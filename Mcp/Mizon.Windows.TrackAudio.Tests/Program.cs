@@ -344,6 +344,34 @@ try
         return;
     }
 
+    if (args is ["--voice-stems", var master, var vocals, var instrumental])
+    {
+        await player.PlayAsync(master, TimeSpan.FromSeconds(60));
+        var beforeSwitch = player.Position;
+        var switchStarted = Stopwatch.GetTimestamp();
+        await player.SwitchStemMixAsync(vocals, instrumental, 0, default);
+        Check(player.IsStemMixing && player.AudioPlayerState == AudioPlayerState.Playing, "fixture entered live stem playback");
+        var expectedPosition = beforeSwitch + Stopwatch.GetElapsedTime(switchStarted);
+        Check((player.Position - expectedPosition).Duration() < TimeSpan.FromSeconds(1),
+            $"fixture kept the master timeline (expected {expectedPosition}, actual {player.Position})");
+        var sources = TestCapture.Sources(player);
+        Check(sources.Instrumental is not null &&
+            (sources.Primary.Duration - sources.Instrumental.Duration).Duration() < TimeSpan.FromMilliseconds(20),
+            "fixture stems share a duration");
+        player.SeekTo(TimeSpan.FromSeconds(120));
+        var capture = Path.Combine(root.FullName, "stem-mix.wav");
+        using (File.Create(capture)) { }
+        await TestCapture.RecordAsync(player, capture, TimeSpan.FromSeconds(2));
+        Check(player.Position > TimeSpan.FromSeconds(121) && new FileInfo(capture).Length > 100_000,
+            "fixture rendered PCM and advanced after seeking");
+        await player.PauseAsync();
+        await player.SwitchToMainAsync(master, default);
+        Check(!player.IsStemMixing && player.AudioPlayerState == AudioPlayerState.Paused,
+            "fixture restored the master while paused");
+        Console.WriteLine("PASS real-file live vocal/instrumental switch, seek, PCM render and paused master restoration");
+        return;
+    }
+
     await VerifyPlaybackFades();
     await player.PlayAsync(main);
     await Verify("original", true, true, 2500);

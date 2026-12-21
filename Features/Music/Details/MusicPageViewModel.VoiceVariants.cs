@@ -11,8 +11,7 @@ public partial class MusicPageViewModel
 {
     internal MusicVoiceVariantItem[] VoiceVariants { get; private set; } = [];
     internal MusicVoiceVariantItem? SelectedVoiceVariant { get; private set; }
-    private string? _selectedVoiceMixPath;
-    private (Guid MusicId, MusicVoiceVariantItem Variant, string MixPath)? _playingVoiceVariant;
+    private (Guid MusicId, MusicVoiceVariantItem Variant, bool ManualMixer)? _playingVoiceVariant;
 
     public bool HasVoiceVariants { get => field; private set => SetField(ref field, value); }
     public bool IsVoiceVariantLoading { get => field; private set => SetField(ref field, value); }
@@ -34,7 +33,7 @@ public partial class MusicPageViewModel
                     _playingVoiceVariant is { } playing && playing.MusicId == musicId)
                 {
                     SelectedVoiceVariant = playing.Variant;
-                    _selectedVoiceMixPath = playing.MixPath;
+                    SetStemMixerEnabled(playing.ManualMixer);
                     SelectedVoiceName = playing.Variant.Name;
                     if (!VoiceVariants.Any(item => item.PublicId == playing.Variant.PublicId))
                         VoiceVariants = [playing.Variant, .. content.Items.Take(31)];
@@ -50,7 +49,6 @@ public partial class MusicPageViewModel
     {
         VoiceVariants = [];
         SelectedVoiceVariant = null;
-        _selectedVoiceMixPath = null;
         HasVoiceVariants = false;
         IsVoiceVariantLoading = false;
         HasVoiceVariantError = false;
@@ -74,52 +72,47 @@ public partial class MusicPageViewModel
         HasVoiceVariantError = false;
         try
         {
-            var mix = variant is null
-                ? null
-                : await DownloadStemAsync(variant.MixMediaPublicId, request.Token);
-            if (variant is not null && mix is null)
-                return VoiceLoadFailed(musicId, request.Token);
-
-            if (!IsCurrentMusicLoad(musicId, request.Token)) return false;
-            if (HasCurrentTrackSource && _audioPlayerService.AudioPlayerState != AudioPlayerState.Idle)
+            if (variant is not null || IsStemMixerEnabled)
             {
-                if (IsStemMixerActive)
-                {
-                    var vocalsId = variant?.VocalsMediaPublicId ?? _vocalsMediaPublicId;
-                    var instrumentalId = variant?.InstrumentalMediaPublicId ?? _instrumentalMediaPublicId;
-                    if (vocalsId is null || instrumentalId is null)
-                        return VoiceLoadFailed(musicId, request.Token);
+                var vocalsId = variant?.VocalsMediaPublicId ?? _vocalsMediaPublicId;
+                var instrumentalId = variant?.InstrumentalMediaPublicId ?? _instrumentalMediaPublicId;
+                if (vocalsId is null || instrumentalId is null)
+                    return VoiceLoadFailed(musicId, request.Token);
 
-                    var vocals = DownloadStemAsync(vocalsId.Value, request.Token);
-                    var instrumental = DownloadStemAsync(instrumentalId.Value, request.Token);
-                    await Task.WhenAll(vocals, instrumental);
-                    if (await vocals is not { } vocalsPath || await instrumental is not { } instrumentalPath)
-                        return VoiceLoadFailed(musicId, request.Token);
+                var vocals = DownloadStemAsync(vocalsId.Value, request.Token);
+                var instrumental = DownloadStemAsync(instrumentalId.Value, request.Token);
+                await Task.WhenAll(vocals, instrumental);
+                if (await vocals is not { } vocalsPath || await instrumental is not { } instrumentalPath ||
+                    string.Equals(vocalsPath, instrumentalPath, StringComparison.OrdinalIgnoreCase))
+                    return VoiceLoadFailed(musicId, request.Token);
 
-                    if (!IsCurrentMusicLoad(musicId, request.Token)) return false;
-                    await _audioPlayerService.SwitchStemMixAsync(vocalsPath, instrumentalPath, StemMixBalance / 100d, request.Token);
-                }
-                else
+                if (!IsCurrentMusicLoad(musicId, request.Token)) return false;
+                if (HasCurrentTrackSource && _audioPlayerService.AudioPlayerState != AudioPlayerState.Idle)
+                    await _audioPlayerService.SwitchStemMixAsync(vocalsPath, instrumentalPath,
+                        IsStemMixerEnabled ? StemMixBalance / 100d : 0d, request.Token);
+                if (!IsCurrentMusicLoad(musicId, request.Token)) return false;
+                _vocalsCachedPath = vocalsPath;
+                _instrumentalCachedPath = instrumentalPath;
+            }
+            else
+            {
+                if (HasCurrentTrackSource && _audioPlayerService.AudioPlayerState != AudioPlayerState.Idle)
                 {
-                    if (mix is null)
-                    {
-                        var media = await GetMusicMediaAsync(request.Token);
-                        if (media is null) return VoiceLoadFailed(musicId, request.Token);
-                        mix = ResolveTrackSource(media).PlaybackPath;
-                    }
+                    var media = await GetMusicMediaAsync(request.Token);
+                    if (media is null) return VoiceLoadFailed(musicId, request.Token);
                     if (!IsCurrentMusicLoad(musicId, request.Token)) return false;
-                    await _audioPlayerService.SwitchToMainAsync(mix, request.Token);
+                    await _audioPlayerService.SwitchToMainAsync(ResolveTrackSource(media).PlaybackPath, request.Token);
                 }
+                if (!IsCurrentMusicLoad(musicId, request.Token)) return false;
+                _vocalsCachedPath = null;
+                _instrumentalCachedPath = null;
             }
 
             if (!IsCurrentMusicLoad(musicId, request.Token)) return false;
             SelectedVoiceVariant = variant;
-            _selectedVoiceMixPath = variant is null ? null : mix;
             SelectedVoiceName = variant?.Name;
             if (HasCurrentTrackSource && _audioPlayerService.AudioPlayerState != AudioPlayerState.Idle)
                 RememberPlayingVoiceVariant(musicId);
-            _vocalsCachedPath = null;
-            _instrumentalCachedPath = null;
             return true;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return false; }
@@ -137,8 +130,8 @@ public partial class MusicPageViewModel
     }
 
     private void RememberPlayingVoiceVariant(Guid musicId) =>
-        _playingVoiceVariant = SelectedVoiceVariant is { } variant && _selectedVoiceMixPath is { } path
-            ? (musicId, variant, path)
+        _playingVoiceVariant = SelectedVoiceVariant is { } variant
+            ? (musicId, variant, IsStemMixerEnabled)
             : null;
 
     private bool VoiceLoadFailed(Guid musicId, CancellationToken token)
