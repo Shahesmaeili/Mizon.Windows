@@ -95,6 +95,7 @@ public sealed record McpMusicDetailsState
     public bool CanSeekPlayback { get; init; }
     public McpTrackVoiceVariant[] VoiceVariants { get; init; } = [];
     public Guid? SelectedVoiceVariantPublicId { get; init; }
+    public double? VocalPitchSemitones { get; init; }
     public bool VoiceVariantLoading { get; init; }
     public int PlaybackPositionInMilliseconds { get; init; }
     public bool RepeatEnabled { get; init; }
@@ -127,7 +128,7 @@ public sealed class McpFloatingPlayerCornerConverter()
     : JsonStringEnumConverter<McpFloatingPlayerCorner>(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
 
 public sealed record McpTrackPlaybackSeek(Guid MusicPublicId, int? PositionInMilliseconds);
-public sealed record McpTrackVoiceSelection(Guid MusicPublicId, Guid? VariantPublicId);
+public sealed record McpTrackVoiceSelection(Guid MusicPublicId, Guid? VariantPublicId, double? PitchSemitones = null);
 public sealed record McpTrackVoiceVariant(Guid PublicId, string Name);
 public sealed record McpMusicContributor(Guid PersonPublicId, McpMusicContributorRole[] Roles);
 public sealed record McpMusicContributorRole(Guid PublicId, string DisplayName);

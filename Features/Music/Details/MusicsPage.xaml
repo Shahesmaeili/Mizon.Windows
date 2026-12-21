@@ -760,7 +760,7 @@
                                         </Grid>
                                     </StackPanel>
                                     <DropDownButton.Flyout>
-                                        <MenuFlyout Opening="VoiceVariantMenu_Opening"/>
+                                        <Flyout Opening="VoiceVariantMenu_Opening" Closed="VoiceVariantMenu_Closed"/>
                                     </DropDownButton.Flyout>
                                 </DropDownButton>
                                     </WrapPanel>

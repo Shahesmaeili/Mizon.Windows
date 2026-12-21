@@ -351,6 +351,15 @@ internal static partial class Program
                 (await peer.Call(voiceSelection with { MusicDetails = voiceSelection.MusicDetails! with { CoverOpen = true } }))
                     .Code == "invalid_arguments",
                 "Voice selection rejects stale tracks, unknown voices and mixed actions");
+            McpRequest Pitch(double amount, Guid? voice = null) => voiceSelection with
+            {
+                MusicDetails = new() { SelectVoiceVariant = new(voiceTrack, voice ?? SyntheticMusicDetails.VoiceId, amount) }
+            };
+            Assert((await peer.Call(Pitch(4))).Success && host.MusicDetailsPage.VoicePitch == 4 &&
+                (await peer.Call(Pitch(7))).Code == "invalid_arguments" &&
+                (await peer.Call(Pitch(-3, Guid.NewGuid()))).Code == "voice_unavailable" &&
+                host.MusicDetailsPage.VoicePitch == 4,
+                "Pitch control adjusts only the current replacement voice and rejects invalid requests");
             Assert((await peer.Call(voiceSelection with { MusicDetails = new() { SelectVoiceVariant = new(voiceTrack, null) } }))
                     .Success && host.MusicDetailsPage.SelectedVoiceId is null,
                 "A null selection restores the original voice");
@@ -918,6 +927,7 @@ internal static partial class Program
         {
             MusicPublicId = _id,
             VoiceVariants = [new(VoiceId, "Demo voice")],
+            VocalPitchSemitones = SelectedVoiceId.HasValue ? VoicePitch : null,
             SelectedVoiceVariantPublicId = SelectedVoiceId, Title = "Synthetic track", Duration = "3:00",
             LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
             LyricHeader = Loading ? null : new(1, 0, [new(0, "مَ", 2010)])
@@ -1118,12 +1128,21 @@ internal static partial class Program
 
         internal static readonly Guid VoiceId = Guid.NewGuid();
         internal Guid? SelectedVoiceId { get; private set; }
+        internal double VoicePitch { get; private set; }
+
+        public bool SetVocalPitch(Guid musicId, double semitones)
+        {
+            if (!Active || _id != musicId || SelectedVoiceId is null) return false;
+            VoicePitch = semitones;
+            return true;
+        }
 
         public Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             if (!Active || _id != musicId || (variantId.HasValue && variantId != VoiceId)) return Task.FromResult(false);
             SelectedVoiceId = variantId;
+            VoicePitch = 0;
             return Task.FromResult(true);
         }
 
