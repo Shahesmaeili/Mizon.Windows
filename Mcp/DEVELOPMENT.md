@@ -290,3 +290,8 @@ of those rows on the active page and uses the same navigation as its card.
 The track-details grant can read bounded lyric row orders and timestamps.
 Its control counterpart uses `playLyricLine` with the current public
 track ID and an existing lyric row order.
+
+Track details exposes the selected replacement vocal's pitch in semitones.
+With track details control consent, selectVoiceVariant accepts an optional
+pitchSemitones from -6 through 6 for the already-selected variant. It calls
+the same scoped operation as the singer flyout slider.
