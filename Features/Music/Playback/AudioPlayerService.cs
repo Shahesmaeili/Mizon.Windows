@@ -56,6 +56,8 @@ public enum AudioPlayeRepeatMode
 public interface IAudioPlayerService
 {
     event EventHandler<TrackEndedEventArgs>? TrackEnded;
+    event EventHandler<bool>? QueueStepRequested;
+    void SetQueueNavigation(bool previous, bool next);
     event EventHandler? TrackRestarted;
     event EventHandler<PositionUpdatedEventArgs>? PositionUpdated;
     event EventHandler<StateUpdatedEventArgs>? StateUpdated;
@@ -193,6 +195,22 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     }
 
     public event EventHandler<TrackEndedEventArgs>? TrackEnded;
+    public event EventHandler<bool>? QueueStepRequested;
+    private bool _canStepPrevious, _canStepNext;
+
+    public void SetQueueNavigation(bool previous, bool next)
+    {
+        if (Volatile.Read(ref _disposed) != 0) return;
+        _canStepPrevious = previous;
+        _canStepNext = next;
+        if (_smtc is not { } controls) return;
+        try
+        {
+            controls.IsPreviousEnabled = previous;
+            controls.IsNextEnabled = next;
+        }
+        catch (Exception error) { AppLog.Error("Unable to publish Windows media queue availability.", error); }
+    }
     public event EventHandler? TrackRestarted;
     public event EventHandler<PositionUpdatedEventArgs>? PositionUpdated;
     public event EventHandler<StateUpdatedEventArgs>? StateUpdated;
@@ -234,8 +252,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 _smtc.IsPlayEnabled = true;
                 _smtc.IsPauseEnabled = true;
                 _smtc.IsStopEnabled = true;
-                _smtc.IsNextEnabled = false;
-                _smtc.IsPreviousEnabled = false;
+                _smtc.IsNextEnabled = _canStepNext;
+                _smtc.IsPreviousEnabled = _canStepPrevious;
                 _smtc.PlaybackStatus = MediaPlaybackStatus.Stopped;
                 _smtc.ButtonPressed += Smtc_ButtonPressed;
                 completionSource.SetResult();
@@ -260,6 +278,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     {
         _dispatcher.TryEnqueue(async () =>
         {
+            if (Volatile.Read(ref _disposed) != 0 || TryHandleQueueMediaButton(args.Button)) return;
             switch (args.Button)
             {
                 case SystemMediaTransportControlsButton.Play:
@@ -281,6 +300,21 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         });
     }
 
+
+    internal bool TryHandleQueueMediaButton(SystemMediaTransportControlsButton button)
+    {
+        switch (button)
+        {
+            case SystemMediaTransportControlsButton.Next:
+                if (_canStepNext && Volatile.Read(ref _disposed) == 0) QueueStepRequested?.Invoke(this, true);
+                return true;
+            case SystemMediaTransportControlsButton.Previous:
+                if (_canStepPrevious && Volatile.Read(ref _disposed) == 0) QueueStepRequested?.Invoke(this, false);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     public async Task ResumeAsync()
     {

@@ -9,6 +9,7 @@ public partial class MusicPageViewModel
 {
     private Guid _playingMusicPublicId;
     private (Guid MusicId, MediaResponse Media)? _cacheAfterStreaming;
+    internal Guid ActivePlaybackMusicId => _playingMusicPublicId;
     internal Guid CurrentMusicPublicId => _musicPublicId;
 
     // An explicit "play" activation is idempotent. The on-page button remains a toggle.

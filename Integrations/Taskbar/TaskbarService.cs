@@ -77,7 +77,12 @@ public sealed class TaskbarService(DispatcherQueue dispatcherQueue) : ITaskbarSe
     { TaskbarProgressState.Indeterminate => 1, TaskbarProgressState.Normal => 2, TaskbarProgressState.Error => 4, TaskbarProgressState.Paused => 8, _ => 0 };
 
     public void SetPlaybackButtonState(AudioPlayerState state) => Dispatch(() => { _playbackState = state; UpdateToolbar(); });
-    public void SetNavigationAvailability(bool previous, bool next) => Dispatch(() => { _canPrevious = previous; _canNext = next; UpdateToolbar(); });
+    public void SetNavigationAvailability(bool previous, bool next) => Dispatch(() =>
+    {
+        _canPrevious = previous;
+        _canNext = next;
+        UpdateToolbar();
+    }, requiresWindow: false);
     public void NotifyWindowActivated() => Dispatch(EnsureToolbar);
 
     private void EnsureToolbar()
@@ -101,11 +106,11 @@ public sealed class TaskbarService(DispatcherQueue dispatcherQueue) : ITaskbarSe
             new(FullScreenId, _icons.FullScreen, "تغییر حالت تمام‌صفحه", true)
         ]);
     }
-    private void Dispatch(Action action)
+    private void Dispatch(Action action, bool requiresWindow = true)
     {
         void Run()
         {
-            if (_disposed || _window == 0) return;
+            if (_disposed || requiresWindow && _window == 0) return;
             try { action(); } catch (Exception error) { AppLog.Error("Taskbar operation failed.", error); }
         }
         if (_dispatcher.HasThreadAccess) Run(); else _dispatcher.TryEnqueue(Run);

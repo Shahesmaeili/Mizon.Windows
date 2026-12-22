@@ -158,11 +158,14 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
     {
         if (args.ClickedItem is MusicLibraryPlaylistItemViewModel item) _navigation.OpenMusicPlaylist(item.PublicId);
     }
-    private void Music_Click(object sender, ItemClickEventArgs args)
+    private async void Music_Click(object sender, ItemClickEventArgs args)
     {
         if (_disposed || args.ClickedItem is not DiscoveryMusicItemViewModel item) return;
+        var playlistId = _playlistId;
         _navigation.InternalNavigate(typeof(MusicsPage), new() { [PageConstants.MUSIC_ID] = item.PublicId },
             FindTrackCover(MusicList.ContainerFromItem(item)), WarmCover(item));
+        if (playlistId is Guid id && _navigation.CurrentInternalPage is MusicsPage page && page.MusicPublicId == item.PublicId)
+            await _playback.PrepareSelectionAsync(id, item.PublicId);
     }
 
     private void MusicRow_PointerEntered(object sender, PointerRoutedEventArgs args)

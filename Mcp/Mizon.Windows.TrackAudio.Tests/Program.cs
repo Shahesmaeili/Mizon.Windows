@@ -102,6 +102,33 @@ try
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (args is ["--queue-media-buttons"])
+    {
+        var requests = new List<bool>();
+        player.QueueStepRequested += (_, forward) => requests.Add(forward);
+        Check(player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Previous) &&
+            player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Next) &&
+            requests.Count == 0, "disabled Windows media queue buttons do not move playback");
+
+        player.SetQueueNavigation(previous: false, next: true);
+        player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Previous);
+        player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Next);
+        Check(requests.SequenceEqual([true]), "first track enables only Windows media Next");
+
+        player.SetQueueNavigation(previous: true, next: false);
+        player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Next);
+        player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Previous);
+        Check(requests.SequenceEqual([true, false]), "last track enables only Windows media Previous");
+
+        player.SetQueueNavigation(previous: false, next: false);
+        player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Next);
+        Check(requests.Count == 2 &&
+            !player.TryHandleQueueMediaButton(Windows.Media.SystemMediaTransportControlsButton.Play),
+            "clearing the queue disables stepping and leaves Play on the existing path");
+        Console.WriteLine("PASS Windows media queue dispatch and directional boundaries");
+        return;
+    }
+
     if (args.Contains("--timestamp-playback"))
     {
         var start = TimeSpan.FromSeconds(5.2);

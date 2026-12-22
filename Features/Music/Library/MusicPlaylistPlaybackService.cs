@@ -62,6 +62,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         _window = App.MainMizonWindow;
         if (_window is not null) _window.Closed += WindowClosed;
         _audio.TrackEnded += TrackEnded;
+        _audio.QueueStepRequested += SystemMediaStepRequested;
         _navigation.InternalNavigationChanged += NavigationChanged;
         _navigation.MainNavigationChanged += MainNavigationChanged;
     }
@@ -92,6 +93,38 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         return await start;
     }
 
+    internal Task PrepareSelectionAsync(Guid playlistId, Guid musicId)
+    {
+        if (_disposed || playlistId == Guid.Empty || musicId == Guid.Empty) return Task.CompletedTask;
+        if (_session is { } current && current.PlaylistId == playlistId && current.CurrentMusic == musicId &&
+            IsCurrent(current, current.Cancellation))
+            return _transition;
+
+        Cancel();
+        var session = new Session(playlistId, _api.GetToken()) { CurrentMusic = musicId };
+        _session = session;
+        return _transition = PrepareSelectionCoreAsync(session, musicId, _transition);
+    }
+
+    private async Task PrepareSelectionCoreAsync(Session session, Guid musicId, Task previous)
+    {
+        var token = session.Cancellation;
+        try
+        {
+            await previous.WaitAsync(token);
+            await PopulateSelectedQueueAsync(session, musicId, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally
+        {
+            if (IsCurrent(session, token))
+            {
+                session.IsStarting = false;
+                UpdateNavigation();
+            }
+        }
+    }
+
     private async Task<bool> StartCoreAsync(Session session, CancellationToken token, Task previous, Guid? startMusic, Image? coverSource)
     {
         try
@@ -99,10 +132,18 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
             await previous.WaitAsync(token);
             if (startMusic is Guid selectedMusic)
             {
-                var started = await PlayAsync(session, selectedMusic, navigate: false, token);
+                var started = await PlayAsync(session, selectedMusic, navigate: false, token, preparingQueue: true);
                 if (!started) return false;
                 // Populate previous/next independently of opening and starting this song.
-                if (IsCurrent(session, token)) await PopulateSelectedQueueAsync(session, selectedMusic, session.Cancellation);
+                if (IsCurrent(session, token))
+                {
+                    await PopulateSelectedQueueAsync(session, selectedMusic, token);
+                    if (IsCurrent(session, token))
+                    {
+                        session.IsStarting = false;
+                        UpdateNavigation();
+                    }
+                }
                 return true;
             }
             while (IsCurrent(session, token))
@@ -142,7 +183,6 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
                         session.History.Add(selectedMusic);
                         session.HistoryIndex = session.History.Count - 1;
                     }
-                    UpdateNavigation();
                     return;
                 }
                 preceding.Add(next.Value);
@@ -157,7 +197,6 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
             if (IsCurrent(session, token))
             {
                 session.Pending.Clear(); session.Cursor = null; session.HasLoaded = true;
-                UpdateNavigation();
             }
         }
     }
@@ -187,7 +226,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         return null;
     }
 
-    private async Task<bool> PlayAsync(Session session, Guid musicId, bool navigate, CancellationToken token, bool addHistory = true, Image? coverSource = null)
+    private async Task<bool> PlayAsync(Session session, Guid musicId, bool navigate, CancellationToken token, bool addHistory = true, Image? coverSource = null, bool preparingQueue = false)
     {
         if (!IsCurrent(session, token)) return false;
         Interlocked.Increment(ref session.TrackRevision);
@@ -209,7 +248,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
                 if (session.History.Count > 128) session.History.RemoveAt(0);
                 session.HistoryIndex = session.History.Count - 1;
             }
-            session.IsStarting = false;
+            session.IsStarting = preparingQueue;
             UpdateNavigation();
         }
         return started;
@@ -226,7 +265,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         _dispatcher.TryEnqueue(() =>
         {
             if (!ReferenceEquals(_session, session) || session.IsStarting || session.TrackRevision != revision
-                || _disposed || !_transition.IsCompleted || _audio.AudioPlayeRepeatMode == AudioPlayeRepeatMode.RepeatOne) return;
+                || _disposed || _music.ActivePlaybackMusicId != session.CurrentMusic || !_transition.IsCompleted || _audio.AudioPlayeRepeatMode == AudioPlayeRepeatMode.RepeatOne) return;
             var token = session.Cancellation;
             session.IsStarting = true;
             _transition = ContinueAsync(session, token);
@@ -279,7 +318,10 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
     public event EventHandler? PlaybackNavigationChanged;
     private void UpdateNavigation()
     {
-        _taskbar.SetNavigationAvailability(CanPrevious, CanNext);
+        var previous = CanPrevious;
+        var next = CanNext;
+        _taskbar.SetNavigationAvailability(previous, next);
+        _audio.SetQueueNavigation(previous, next);
         PlaybackNavigationChanged?.Invoke(this, EventArgs.Empty);
     }
     public Task NextAsync()
@@ -308,6 +350,9 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { AppLog.Error("Unable to play the previous playlist track.", error); Complete(session); }
     }
+    private async void SystemMediaStepRequested(object? sender, bool forward) =>
+        await (forward ? NextAsync() : PreviousAsync());
+
     private async void NextRequested(object? sender, EventArgs args) => await NextAsync();
     private async void PreviousRequested(object? sender, EventArgs args) => await PreviousAsync();
     private bool IsCurrent(Session session, CancellationToken token) => !_disposed && !token.IsCancellationRequested
@@ -349,6 +394,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         if (_disposed) return;
         _disposed = true;
         _audio.TrackEnded -= TrackEnded;
+        _audio.QueueStepRequested -= SystemMediaStepRequested;
         _taskbar.NextRequested -= NextRequested;
         _taskbar.PreviousRequested -= PreviousRequested;
         _navigation.InternalNavigationChanged -= NavigationChanged;
