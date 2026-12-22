@@ -1,5 +1,6 @@
 using System.Linq;
 using Mizon.API;
+using Mizon.API.Client.Operations.Media;
 using Mizon.API.Client.Operations.Musics;
 using Mizon.API.Client.Responses.Musics;
 using Mizon.Windows.Features.Music.Details;
