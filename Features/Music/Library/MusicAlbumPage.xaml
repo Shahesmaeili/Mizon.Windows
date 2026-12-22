@@ -3,7 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:library="using:Mizon.Windows.Features.Music.Library"
       xmlns:input="using:Mizon.Windows.Shared.Input"
-      Background="Transparent" Loaded="Album_Loaded" Unloaded="Album_Unloaded">
+      Background="Transparent" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Loaded="Album_Loaded" Unloaded="Album_Unloaded">
     <Page.Resources>
         <DataTemplate x:Key="AlbumRow" x:DataType="library:AlbumRow">
             <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -25,7 +25,7 @@
         </DataTemplate>
     </Page.Resources>
     <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Padding="16" MaxWidth="1000" Spacing="14" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}">
+        <StackPanel Padding="16" MaxWidth="1000" Spacing="14">
             <Border CornerRadius="18" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Padding="12">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
