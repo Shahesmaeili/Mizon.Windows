@@ -1,4 +1,5 @@
 using Mizon.Windows.Integrations.Audio;
+using Mizon.Windows.Features.Music.Playback;
 using Mizon.Windows.Features.Music.Playback.PictureInPicture;
 using Mizon.Windows.Integrations.Audio.AirPods;
 using Mizon.Windows.Integrations.Audio.Xbox;
@@ -111,7 +112,13 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         IsPlaying = ViewModel.IsPlaying,
         CanSeekPlayback = !_isCoverPreviewOpen && ViewModel.CanSeekPlayback,
         PlaybackPositionInMilliseconds = ViewModel.PlaybackPositionInMilliseconds,
-        RepeatEnabled = ViewModel.IsRepeatEnabled,
+        RepeatEnabled = ViewModel.RepeatMode == AudioPlayeRepeatMode.RepeatOne,
+        RepeatMode = ViewModel.RepeatMode switch
+        {
+            AudioPlayeRepeatMode.RepeatOne => "one",
+            AudioPlayeRepeatMode.RepeatAll => "all",
+            _ => "off"
+        },
         MixerAvailable = ViewModel.IsStemMixAvailable,
         MixerEnabled = ViewModel.IsStemMixerEnabled,
         MixerLoading = ViewModel.IsStemMixerLoading,
@@ -222,7 +229,15 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
     private static McpEarbudStatus? DescribeMcpEarbud(EarbudStatus? side) =>
         side is { } value ? new(value.Charge, value.Placement?.ToString(), value.Voltage, value.Temperature) : null;
 
-    void IMcpMusicDetailsPage.SetRepeatEnabled(bool enabled) => ViewModel.IsRepeatEnabled = enabled;
+    void IMcpMusicDetailsPage.SetRepeatEnabled(bool enabled) =>
+        ViewModel.RepeatMode = enabled ? AudioPlayeRepeatMode.RepeatOne : AudioPlayeRepeatMode.Off;
+
+    void IMcpMusicDetailsPage.SetRepeatMode(string mode) => ViewModel.RepeatMode = mode switch
+    {
+        "one" => AudioPlayeRepeatMode.RepeatOne,
+        "all" => AudioPlayeRepeatMode.RepeatAll,
+        _ => AudioPlayeRepeatMode.Off
+    };
 
     Task<bool> IMcpMusicDetailsPage.SetHeadsetNoiseCancellationAsync(bool enabled, CancellationToken token) =>
         ViewModel.SetSelectedEarbudNoiseCancellationAsync(enabled, token);

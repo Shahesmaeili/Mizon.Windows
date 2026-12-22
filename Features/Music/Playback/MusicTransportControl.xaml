@@ -39,12 +39,13 @@
                 ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}">
             <icon:SymbolIcon IconVariant="Regular" FontSize="8" Opacity="0.7" Symbol="Next"/>
         </Button>
-        <ToggleButton IsChecked="{x:Bind Model.IsRepeatEnabled, Mode=TwoWay}" Width="30" Height="30"
-                      HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,0" CornerRadius="15" Padding="0"
-                      common:CursorExtensions.Cursor="Hand"
-                      AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/Repeat', Localization.Revision), Mode=OneWay}"
-                      ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/Repeat', Localization.Revision), Mode=OneWay}">
-            <icon:SymbolIcon IconVariant="Regular" FontSize="12" Symbol="ArrowRepeatAll"/>
-        </ToggleButton>
+        <Button Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,8,0" CornerRadius="15" Padding="0" Click="Repeat_Click"
+                common:CursorExtensions.Cursor="Hand"
+                AutomationProperties.Name="{x:Bind RepeatLabel(Model.RepeatMode, Localization.Revision), Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind RepeatLabel(Model.RepeatMode, Localization.Revision), Mode=OneWay}">
+            <icon:SymbolIcon IconVariant="Regular" FontSize="12"
+                             Symbol="{x:Bind RepeatSymbol(Model.RepeatMode), Mode=OneWay}"/>
+        </Button>
     </Grid>
 </UserControl>

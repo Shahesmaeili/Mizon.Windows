@@ -319,18 +319,22 @@ public partial class MusicPageViewModel : MainViewModel
         }
     } = false;
 
-    public bool IsRepeatEnabled
+    public AudioPlayeRepeatMode RepeatMode
     {
         get => field;
         set
         {
-            if (SetField(ref field, value))
-            {
-                _audioPlayerService.AudioPlayeRepeatMode =
-                    value ? AudioPlayeRepeatMode.RepeatOne : AudioPlayeRepeatMode.Off;
-            }
+            if (!SetField(ref field, value)) return;
+            _audioPlayerService.AudioPlayeRepeatMode = value;
         }
     }
+
+    internal void CycleRepeatMode() => RepeatMode = RepeatMode switch
+    {
+        AudioPlayeRepeatMode.Off => AudioPlayeRepeatMode.RepeatOne,
+        AudioPlayeRepeatMode.RepeatOne => AudioPlayeRepeatMode.RepeatAll,
+        _ => AudioPlayeRepeatMode.Off
+    };
 
     private readonly MusicPlaybackActivityService _playbackActivity;
 

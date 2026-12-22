@@ -27,6 +27,9 @@
   <data name="Pause" xml:space="preserve"><value>Pause track</value></data>
   <data name="PreviousQueueTrack" xml:space="preserve"><value>Previous track</value></data>
   <data name="NextQueueTrack" xml:space="preserve"><value>Next track</value></data>
+  <data name="RepeatOff" xml:space="preserve"><value>Repeat off</value></data>
+  <data name="RepeatOne" xml:space="preserve"><value>Repeat one track</value></data>
+  <data name="RepeatAll" xml:space="preserve"><value>Repeat playlist</value></data>
   <data name="Repeat" xml:space="preserve"><value>Repeat this track</value></data>
   <data name="Cover" xml:space="preserve"><value>Open cover preview</value></data>
   <data name="CloseCover" xml:space="preserve"><value>Close cover preview</value></data>

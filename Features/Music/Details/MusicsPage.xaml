@@ -170,13 +170,8 @@
                                         AutomationProperties.Name="{x:Bind Text('Cover', Localization.Revision), Mode=OneWay}"
                                         ToolTipService.ToolTip="{x:Bind Text('Cover', Localization.Revision), Mode=OneWay}"/>
                                 <Grid x:Name="CoverArtwork" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                    <Grid x:Name="CoverShadowHost"/>
+                                    <Grid x:Name="CoverShadowHost" Opacity="{x:Bind TrackCoverImage.Opacity, Mode=OneWay}"/>
                                     <Grid CornerRadius="8">
-                                        <Rectangle x:Name="CoverShadowMask" RadiusX="8" RadiusY="8"
-                                                   Fill="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"/>
-                                        <Border x:Name="TrackCoverSkeleton" CornerRadius="8"
-                                                Style="{StaticResource DiscoverySkeletonBlockStyle}"
-                                                IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
                                         <Image Stretch="Fill" Opacity="0" x:Name="TrackCoverImage" imaging:ImageReveal.IsEnabled="False"
                                                Source="{Binding CoverImagePath, Mode=OneWay}" ImageOpened="TrackCoverImage_ImageOpened"/>
                                         <Image x:Name="NavigationCoverImage" imaging:ImageReveal.IsEnabled="False" Stretch="Fill" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False"

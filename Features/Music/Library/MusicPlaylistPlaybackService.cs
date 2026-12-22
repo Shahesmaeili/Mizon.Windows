@@ -63,6 +63,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         if (_window is not null) _window.Closed += WindowClosed;
         _audio.TrackEnded += TrackEnded;
         _audio.QueueStepRequested += SystemMediaStepRequested;
+        _audio.RepeatModeChanged += RepeatModeChanged;
         _navigation.InternalNavigationChanged += NavigationChanged;
         _navigation.MainNavigationChanged += MainNavigationChanged;
     }
@@ -277,6 +278,19 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
                 return;
             }
             var next = await TakeNextAsync(session, token);
+            if (next is null && _audio.AudioPlayeRepeatMode == AudioPlayeRepeatMode.RepeatAll)
+            {
+                // Restart the paged queue without retaining every track in a large playlist.
+                session.Cursor = null;
+                session.HasLoaded = false;
+                next = await TakeNextAsync(session, token);
+                if (next is not null)
+                {
+                    session.History.Clear();
+                    session.HistoryIndex = -1;
+                }
+            }
+            if (!IsCurrent(session, token)) return;
             if (next is null) { session.IsStarting = false; UpdateNavigation(); return; }
             // Browsing another part of the shell must not force the detail page to the front.
             await PlayAsync(session, next.Value, _navigation.CurrentInternalPage is MusicsPage, token);
@@ -294,7 +308,8 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
     public bool IsTransitioning => !_disposed && _session is { IsStarting: true };
     public bool CanPrevious => !_disposed && _session is { IsStarting: false, HistoryIndex: > 0 };
     public bool CanNext => !_disposed && _session is { IsStarting: false } session &&
-        (session.HistoryIndex + 1 < session.History.Count || session.Pending.Count > 0 || !session.HasLoaded || session.Cursor is not null);
+        (session.HistoryIndex + 1 < session.History.Count || session.Pending.Count > 0 || !session.HasLoaded || session.Cursor is not null ||
+         _audio.AudioPlayeRepeatMode == AudioPlayeRepeatMode.RepeatAll && session.History.Count > 0);
     internal bool CanStepFrom(Guid musicId, bool forward) =>
         _session is { } session && session.CurrentMusic == musicId &&
         IsCurrent(session, session.Cancellation) && (forward ? CanNext : CanPrevious);
@@ -316,6 +331,8 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         _audio.SetQueueNavigation(previous, next);
         PlaybackNavigationChanged?.Invoke(this, EventArgs.Empty);
     }
+    private void RepeatModeChanged(object? sender, EventArgs args) => UpdateNavigation();
+
     public Task NextAsync()
     {
         if (!_dispatcher.HasThreadAccess) throw new InvalidOperationException("Playback navigation requires the UI dispatcher.");
@@ -387,6 +404,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         _disposed = true;
         _audio.TrackEnded -= TrackEnded;
         _audio.QueueStepRequested -= SystemMediaStepRequested;
+        _audio.RepeatModeChanged -= RepeatModeChanged;
         _taskbar.NextRequested -= NextRequested;
         _taskbar.PreviousRequested -= PreviousRequested;
         _navigation.InternalNavigationChanged -= NavigationChanged;

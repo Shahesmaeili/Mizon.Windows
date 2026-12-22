@@ -52,6 +52,22 @@ public sealed partial class MusicTransportControl : UserControl
     private string PlaybackLabel(bool playing, int revision) =>
         Localization.GetString(playing ? "MusicDetails/Pause" : "MusicDetails/Play", revision);
 
+    private string RepeatLabel(AudioPlayeRepeatMode mode, int revision) => Localization.GetString(mode switch
+    {
+        AudioPlayeRepeatMode.RepeatOne => "MusicDetails/RepeatOne",
+        AudioPlayeRepeatMode.RepeatAll => "MusicDetails/RepeatAll",
+        _ => "MusicDetails/RepeatOff"
+    }, revision);
+
+    private static FluentIcons.Common.Symbol RepeatSymbol(AudioPlayeRepeatMode mode) => mode switch
+    {
+        AudioPlayeRepeatMode.RepeatOne => FluentIcons.Common.Symbol.ArrowRepeat1,
+        AudioPlayeRepeatMode.RepeatAll => FluentIcons.Common.Symbol.ArrowRepeatAll,
+        _ => FluentIcons.Common.Symbol.ArrowRepeatAllOff
+    };
+
+    private void Repeat_Click(object sender, RoutedEventArgs args) => Model?.CycleRepeatMode();
+
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         PlaybackGlyph.ProgressChanged += OnMorphProgress;

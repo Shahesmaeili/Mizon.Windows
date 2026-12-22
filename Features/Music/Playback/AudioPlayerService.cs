@@ -50,13 +50,14 @@ public enum AudioPlayeRepeatMode
 {
     Off,
     RepeatOne,
-    // RepeatAll (آینده)
+    RepeatAll,
 }
 
 public interface IAudioPlayerService
 {
     event EventHandler<TrackEndedEventArgs>? TrackEnded;
     event EventHandler<bool>? QueueStepRequested;
+    event EventHandler? RepeatModeChanged;
     void SetQueueNavigation(bool previous, bool next);
     event EventHandler? TrackRestarted;
     event EventHandler<PositionUpdatedEventArgs>? PositionUpdated;
@@ -215,11 +216,17 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     public event EventHandler<PositionUpdatedEventArgs>? PositionUpdated;
     public event EventHandler<StateUpdatedEventArgs>? StateUpdated;
    
+    public event EventHandler? RepeatModeChanged;
     private AudioPlayeRepeatMode _audioPlayeRepeatMode = AudioPlayeRepeatMode.Off;
     public AudioPlayeRepeatMode AudioPlayeRepeatMode
     {
         get => _audioPlayeRepeatMode;
-        set => _audioPlayeRepeatMode = value;
+        set
+        {
+            if (_audioPlayeRepeatMode == value) return;
+            _audioPlayeRepeatMode = value;
+            RepeatModeChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private async Task InitializeSmtcAsync()

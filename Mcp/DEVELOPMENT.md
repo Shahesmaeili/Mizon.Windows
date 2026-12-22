@@ -290,3 +290,7 @@ The track transport exposes previous and next availability for its active
 playlist. Track details control can send queueStep previous or next. It
 calls the same queue operation as the visible transport; no queue is
 created by reading the state or moving from a standalone track.
+
+Track details repeatMode accepts off, one and all. Readback reports the
+mode separately. The legacy repeatEnabled action still controls single-track
+repeat for existing clients.

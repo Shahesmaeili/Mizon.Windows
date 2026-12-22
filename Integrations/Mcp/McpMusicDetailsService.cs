@@ -12,6 +12,7 @@ internal interface IMcpMusicDetailsPage
     bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds);
     Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token) => Task.FromResult(false);
     Task<bool> StepQueueAsync(bool forward) => Task.FromResult(false);
+    void SetRepeatMode(string mode) => SetRepeatEnabled(mode == "one");
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
@@ -67,6 +68,18 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.MusicDetails is { RepeatMode: { } mode } repeat)
+        {
+            token.ThrowIfCancellationRequested();
+            if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
+                mode is not ("off" or "one" or "all") || repeat != new McpMusicDetailsRequest { RepeatMode = mode })
+                return Invalid();
+            if (getPage() is not { } target)
+                return new() { Code = "page_unavailable", Message = "Open track details in Mizon first." };
+            target.SetRepeatMode(mode);
+            return new() { Success = true, Code = "ok", Message = "Updated track repeat mode.",
+                MusicDetails = ReferenceEquals(target, getPage()) ? target.ReadState() : null };
+        }
         if (request.MusicDetails is { QueueStep: { } step } queue)
         {
             token.ThrowIfCancellationRequested();

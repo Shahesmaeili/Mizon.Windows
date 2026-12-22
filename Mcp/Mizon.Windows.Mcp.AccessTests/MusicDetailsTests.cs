@@ -485,6 +485,13 @@ internal static partial class Program
             Assert((await peer.Call(open with { MusicDetails = new() { CoverOpen = false } })).Success
                 && !host.MusicDetailsPage.CoverOpen, "The desired false closes the preview");
             Assert((await peer.Call(repeat)).Success && host.MusicDetailsPage.RepeatEnabled, "Repeat uses the page's playback state");
+            var repeatPlaylist = repeat with { MusicDetails = new() { RepeatMode = "all" } };
+            Assert((await peer.Call(repeatPlaylist)).Success && host.MusicDetailsPage.RepeatMode == "all" &&
+                (await peer.Call(repeatPlaylist with { MusicDetails = new() { RepeatMode = "loop" } })).Code == "invalid_arguments" &&
+                (await peer.Call(repeatPlaylist with { MusicDetails = new() { RepeatMode = "all", RepeatEnabled = true } })).Code == "invalid_arguments",
+                "Repeat mode supports playlist looping and rejects invalid or mixed changes");
+            Assert((await peer.Call(repeat)).Success && host.MusicDetailsPage.RepeatMode == "one",
+                "Legacy repeat control still selects single-track repeat");
             Assert((await peer.Call(live)) is { Success: true, MusicDetails: null } && host.MusicDetailsPage.Audience == "live",
                 "Track control can open live listeners without revealing a read snapshot");
             Assert((await peer.Call(live with { MusicDetails = new() { Audience = "arbitrary" } })).Code == "invalid_arguments",
@@ -867,7 +874,8 @@ internal static partial class Program
         public bool HasCover { get; set; }
         public string Language { get; set; } = "fa-IR";
         public bool CoverOpen { get; private set; }
-        public bool RepeatEnabled { get; private set; }
+        public string RepeatMode { get; private set; } = "off";
+        public bool RepeatEnabled => RepeatMode == "one";
         public bool Loading { get; set; }
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
@@ -965,7 +973,7 @@ internal static partial class Program
             PlaybackDeviceVolumeChangePending = AudioCommandPending,
             PlaybackDeviceSignalDbm = HeadphonesAttached ? -68 : null,
             TrackDownloaded = Downloaded,
-            CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled,
+            CoverAvailable = HasCover, CoverOpen = CoverOpen, RepeatEnabled = RepeatEnabled, RepeatMode = RepeatMode,
             FloatingPlayerCorner = FloatingPlayerCorner,
             ContributorCount = 1, ContributorsWithPortrait = 1, ContributorPublicIds = [ContributorId],
             Contributors = [new(ContributorId, [new(Guid.Empty, "Lead vocals"), new(Guid.Empty, "Composer")])],
@@ -1029,7 +1037,8 @@ internal static partial class Program
             return true;
         }
 
-        public void SetRepeatEnabled(bool enabled) => RepeatEnabled = enabled;
+        public void SetRepeatEnabled(bool enabled) => SetRepeatMode(enabled ? "one" : "off");
+        public void SetRepeatMode(string mode) => RepeatMode = mode;
         internal static readonly Guid SecondPlaylistId = Guid.NewGuid();
 
         public bool OpenRecentPlaylist(Guid id)

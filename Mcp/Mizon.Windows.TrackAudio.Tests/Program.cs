@@ -102,6 +102,22 @@ try
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
     using var player = new AudioPlayerService(dispatcher, new Taskbar()) { Volume = 0 };
+    if (args is ["--repeat-all"])
+    {
+        var playlistItemEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int singleTrackRestarts = 0;
+        player.TrackEnded += (_, _) => playlistItemEnded.TrySetResult();
+        player.TrackRestarted += (_, _) => singleTrackRestarts++;
+        player.AudioPlayeRepeatMode = AudioPlayeRepeatMode.RepeatAll;
+        await player.PlayAsync(main);
+        player.SeekTo(player.TrackDuration - TimeSpan.FromMilliseconds(300));
+        await playlistItemEnded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(player.AudioPlayerState == AudioPlayerState.Idle && singleTrackRestarts == 0,
+            "repeat all releases the finished recording to the playlist queue");
+        Console.WriteLine("PASS repeat all advances through track completion");
+        return;
+    }
+
     if (args is ["--queue-media-buttons"])
     {
         var requests = new List<bool>();

@@ -123,6 +123,12 @@ namespace Mizon.Windows.Features.Music.Details
         private Visual? _musicVisual;
         private SpriteVisual? _coverShadowVisual;
         private DropShadow? _coverShadow;
+        private ShapeVisual? _coverMaskVisual;
+        private CompositionRoundedRectangleGeometry? _coverMaskGeometry;
+        private CompositionSpriteShape? _coverMaskShape;
+        private CompositionColorBrush? _coverMaskFill;
+        private CompositionVisualSurface? _coverMaskSurface;
+        private CompositionSurfaceBrush? _coverMaskBrush;
         private bool _pageActive;
         private Dictionary<string, object>? _trackNavigationParameters;
         public Guid MusicPublicId { get; private set; }
@@ -162,7 +168,6 @@ namespace Mizon.Windows.Features.Music.Details
                 && Guid.TryParse(comment?.ToString(), out var commentId) ? commentId : Guid.Empty;
             CommentNavigationNotice.IsOpen = false;
             TrackCoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
-            TrackCoverSkeleton.Visibility = TrackCoverImage.Opacity > 0 ? Visibility.Collapsed : Visibility.Visible;
             RefreshTrackLoadingPresentation();
             if (!parameters.Remove(MusicCoverTransition.ParameterKey, out var payload)
                 || payload is not MusicCoverTransition transition) return;
@@ -284,7 +289,6 @@ namespace Mizon.Windows.Features.Music.Details
             _coverTransitionCompleted = true;
             _coverNavigationSettled?.TrySetResult();
             StopCoverTransitionTimeout();
-            TrackCoverSkeleton.Visibility = Visibility.Collapsed;
             TryHandoffCover();
         }
 
@@ -299,7 +303,6 @@ namespace Mizon.Windows.Features.Music.Details
 
             var reveal = TrackCoverImage.Opacity == 0;
             TrackCoverImage.Opacity = 1;
-            TrackCoverSkeleton.Visibility = Visibility.Collapsed;
             if (reveal) ImageReveal.Play(TrackCoverImage);
         }
 
@@ -385,7 +388,6 @@ namespace Mizon.Windows.Features.Music.Details
                 transition.Dispose();
             }
             TrackCoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
-            TrackCoverSkeleton.Visibility = TrackCoverImage.Opacity > 0 ? Visibility.Collapsed : Visibility.Visible;
             NavigationCoverImage.Opacity = 0;
             NavigationCoverImage.Visibility = Visibility.Collapsed;
             if (_coverHandoff is { } handoff)
@@ -823,7 +825,18 @@ namespace Mizon.Windows.Features.Music.Details
 
             // Depth belongs to the shadow only. Keep the artwork and native input in one 2D layout slot.
             _coverShadow = _compositor.CreateDropShadow();
-            _coverShadow.Mask = CoverShadowMask.GetAlphaMask();
+            // Keep the mask off the visual tree so its solid fill never shows under the cover.
+            _coverMaskGeometry = _compositor.CreateRoundedRectangleGeometry();
+            _coverMaskGeometry.CornerRadius = new Vector2(8);
+            _coverMaskShape = _compositor.CreateSpriteShape(_coverMaskGeometry);
+            _coverMaskFill = _compositor.CreateColorBrush(Microsoft.UI.Colors.White);
+            _coverMaskShape.FillBrush = _coverMaskFill;
+            _coverMaskVisual = _compositor.CreateShapeVisual();
+            _coverMaskVisual.Shapes.Add(_coverMaskShape);
+            _coverMaskSurface = _compositor.CreateVisualSurface();
+            _coverMaskSurface.SourceVisual = _coverMaskVisual;
+            _coverMaskBrush = _compositor.CreateSurfaceBrush(_coverMaskSurface);
+            _coverShadow.Mask = _coverMaskBrush;
             _coverShadow.BlurRadius = 28;
             _coverShadow.Opacity = .62f;
             _coverShadow.Offset = new Vector3(0, 9, 0);
@@ -844,6 +857,9 @@ namespace Mizon.Windows.Features.Music.Details
             var size = new Vector2((float)CoverArtwork.ActualWidth, (float)CoverArtwork.ActualHeight);
             _musicVisual.CenterPoint = new Vector3(size / 2, 0);
             if (_coverShadowVisual is { } visual) visual.Size = size;
+            if (_coverMaskVisual is { } mask) mask.Size = size;
+            if (_coverMaskGeometry is { } geometry) geometry.Size = size;
+            if (_coverMaskSurface is { } surface) surface.SourceSize = size;
         }
 
         private void ReleaseCoverShadow()
@@ -854,6 +870,18 @@ namespace Mizon.Windows.Features.Music.Details
             shadow.Mask = null;
             visual.Dispose();
             shadow.Dispose();
+            _coverMaskBrush?.Dispose();
+            _coverMaskSurface?.Dispose();
+            _coverMaskVisual?.Dispose();
+            _coverMaskShape?.Dispose();
+            _coverMaskFill?.Dispose();
+            _coverMaskGeometry?.Dispose();
+            _coverMaskBrush = null;
+            _coverMaskSurface = null;
+            _coverMaskVisual = null;
+            _coverMaskShape = null;
+            _coverMaskFill = null;
+            _coverMaskGeometry = null;
             _coverShadowVisual = null;
             _coverShadow = null;
         }
