@@ -1,5 +1,6 @@
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Shared.Imaging;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -30,7 +31,13 @@ internal sealed class MusicCoverTransition : IDisposable
     internal static MusicCoverTransition? Prepare(Image? source, Task<ImageSource?>? preparedPreview = null,
         string? previewFilePath = null)
     {
-        if (source is not { IsLoaded: true, Source: { } preview } || source.ActualWidth <= 0 || source.ActualHeight <= 0
+        return source is null ? null : Prepare(source, source.Source, preparedPreview, previewFilePath);
+    }
+
+    internal static MusicCoverTransition? Prepare(FrameworkElement source, ImageSource? preview,
+        Task<ImageSource?>? preparedPreview = null, string? previewFilePath = null)
+    {
+        if (!source.IsLoaded || preview is null || source.ActualWidth <= 0 || source.ActualHeight <= 0
             || !new UISettings().AnimationsEnabled) return null;
         if (preview is BitmapSource bitmap && bitmap.PixelWidth <= 0) return null;
         try

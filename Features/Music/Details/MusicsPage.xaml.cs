@@ -123,6 +123,7 @@ namespace Mizon.Windows.Features.Music.Details
         private Visual? _musicVisual;
         private SpriteVisual? _coverShadowVisual;
         private DropShadow? _coverShadow;
+        private bool _coverShadowVisible;
         private ShapeVisual? _coverMaskVisual;
         private CompositionRoundedRectangleGeometry? _coverMaskGeometry;
         private CompositionSpriteShape? _coverMaskShape;
@@ -168,6 +169,7 @@ namespace Mizon.Windows.Features.Music.Details
                 && Guid.TryParse(comment?.ToString(), out var commentId) ? commentId : Guid.Empty;
             CommentNavigationNotice.IsOpen = false;
             TrackCoverImage.Opacity = HasCurrentDestinationCover() ? 1 : 0;
+            PresentCoverShadow(TrackCoverImage.Opacity > 0, animate: false);
             RefreshTrackLoadingPresentation();
             if (!parameters.Remove(MusicCoverTransition.ParameterKey, out var payload)
                 || payload is not MusicCoverTransition transition) return;
@@ -183,6 +185,7 @@ namespace Mizon.Windows.Features.Music.Details
             // Hide both cached and newly-arriving destination content before the first
             // frame. Only the connected animation may reveal the incoming artwork.
             TrackCoverImage.Opacity = 0;
+            PresentCoverShadow(false, animate: false);
             NavigationCoverImage.Opacity = 0;
             _musicVisual?.StopAnimation("Scale");
             if (_musicVisual is not null) _musicVisual.Scale = Vector3.One;
@@ -207,7 +210,7 @@ namespace Mizon.Windows.Features.Music.Details
                 var preview = await transition.TakePreviewAsync(pixels, token);
                 if (token.IsCancellationRequested || !ReferenceEquals(_coverTransition, transition)) return;
                 if (preview is null) { ClearCoverTransition(); return; }
-                NavigationCoverImage.Source = preview;
+                NavigationCoverBrush.ImageSource = preview;
                 _navigationPreviewReady = true;
                 System.Diagnostics.Debug.WriteLine($"[MusicNavigation] Cover ready: {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F1} ms");
                 TryStartCoverAnimation();
@@ -243,9 +246,9 @@ namespace Mizon.Windows.Features.Music.Details
 
         internal MusicCoverTransition? PrepareReturnCover()
         {
-            var source = PrepareReturnSource();
-            if (source.Opacity <= 0) return null;
-            return MusicCoverTransition.Prepare(source);
+            if (VisibleCoverElement.Opacity <= 0) return null;
+            FrameworkElement target = IsNavigationCoverVisible ? NavigationCoverImage : CoverImageSurface;
+            return MusicCoverTransition.Prepare(target, VisibleCoverSource);
         }
 
         private void NavigationCoverImage_Ready(object sender, RoutedEventArgs args) => TryStartCoverAnimation();
@@ -289,6 +292,7 @@ namespace Mizon.Windows.Features.Music.Details
             _coverTransitionCompleted = true;
             _coverNavigationSettled?.TrySetResult();
             StopCoverTransitionTimeout();
+            PresentCoverShadow(true, animate: true);
             TryHandoffCover();
         }
 
@@ -304,6 +308,7 @@ namespace Mizon.Windows.Features.Music.Details
             var reveal = TrackCoverImage.Opacity == 0;
             TrackCoverImage.Opacity = 1;
             if (reveal) ImageReveal.Play(TrackCoverImage);
+            PresentCoverShadow(true, animate: reveal);
         }
 
         private void TryHandoffCover()
@@ -327,7 +332,7 @@ namespace Mizon.Windows.Features.Music.Details
                 TrackCoverImage.Opacity = 0;
                 return;
             }
-            if (!CanAnimateTrackLoad || ReferenceEquals(TrackCoverImage.Source, NavigationCoverImage.Source))
+            if (!CanAnimateTrackLoad || ReferenceEquals(TrackCoverImage.Source, NavigationCoverBrush.ImageSource))
             {
                 ClearCoverTransition();
                 return;
@@ -396,7 +401,8 @@ namespace Mizon.Windows.Features.Music.Details
                 handoff.Completed -= CoverHandoff_Completed;
                 handoff.Stop();
             }
-            NavigationCoverImage.Source = null;
+            NavigationCoverBrush.ImageSource = null;
+            PresentCoverShadow(TrackCoverImage.Opacity > 0, animate: true);
             _navigationPreviewReady = false;
             _coverTransitionStarted = _coverTransitionCompleted = _coverHandoffQueued = false;
         }
@@ -842,11 +848,33 @@ namespace Mizon.Windows.Features.Music.Details
             _coverShadow.Offset = new Vector3(0, 9, 0);
             _coverShadowVisual = _compositor.CreateSpriteVisual();
             _coverShadowVisual.Shadow = _coverShadow;
+            _coverShadowVisual.Opacity = _coverShadowVisible ? 1 : 0;
             _coverShadowVisual.IsHitTestVisible = false;
             ElementCompositionPreview.SetElementChildVisual(CoverShadowHost, _coverShadowVisual);
 
             UpdateCoverVisualBounds();
             _musicVisual.Scale = Vector3.One;
+        }
+
+        private void PresentCoverShadow(bool visible, bool animate)
+        {
+            if (_coverShadowVisible == visible) return;
+            _coverShadowVisible = visible;
+            if (_coverShadowVisual is not { } visual) return;
+            var target = visible ? 1f : 0f;
+            if (!animate || !CanAnimateTrackLoad)
+            {
+                visual.StopAnimation("Opacity");
+                visual.Opacity = target;
+                return;
+            }
+
+            // Start at the current value when a new track interrupts the reveal.
+            using var easing = _compositor.CreateCubicBezierEasingFunction(new(.215f, .61f), new(.355f, 1));
+            using var fade = _compositor.CreateScalarKeyFrameAnimation();
+            fade.Duration = ImageReveal.Duration;
+            fade.InsertKeyFrame(1, target, easing);
+            visual.StartAnimation("Opacity", fade);
         }
 
         private void CoverArtwork_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateCoverVisualBounds();

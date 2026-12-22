@@ -170,12 +170,17 @@
                                         AutomationProperties.Name="{x:Bind Text('Cover', Localization.Revision), Mode=OneWay}"
                                         ToolTipService.ToolTip="{x:Bind Text('Cover', Localization.Revision), Mode=OneWay}"/>
                                 <Grid x:Name="CoverArtwork" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                    <Grid x:Name="CoverShadowHost" Opacity="{x:Bind TrackCoverImage.Opacity, Mode=OneWay}"/>
-                                    <Grid CornerRadius="8">
+                                    <Grid x:Name="CoverShadowHost"/>
+                                    <Grid x:Name="CoverImageSurface" CornerRadius="8">
                                         <Image Stretch="Fill" Opacity="0" x:Name="TrackCoverImage" imaging:ImageReveal.IsEnabled="False"
                                                Source="{Binding CoverImagePath, Mode=OneWay}" ImageOpened="TrackCoverImage_ImageOpened"/>
-                                        <Image x:Name="NavigationCoverImage" imaging:ImageReveal.IsEnabled="False" Stretch="Fill" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False"
-                                               Loaded="NavigationCoverImage_Ready" SizeChanged="NavigationCoverImage_SizeChanged"/>
+                                        <Rectangle x:Name="NavigationCoverImage" RadiusX="8" RadiusY="8" Opacity="0"
+                                                   Visibility="Collapsed" IsHitTestVisible="False"
+                                                   Loaded="NavigationCoverImage_Ready" SizeChanged="NavigationCoverImage_SizeChanged">
+                                            <Rectangle.Fill>
+                                                <ImageBrush x:Name="NavigationCoverBrush" Stretch="Fill"/>
+                                            </Rectangle.Fill>
+                                        </Rectangle>
                                     </Grid>
                                 </Grid>
                             </Grid>

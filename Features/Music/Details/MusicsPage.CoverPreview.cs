@@ -50,8 +50,7 @@ public sealed partial class MusicsPage
         var wasHidden = CoverPreviewOverlay.Visibility == Visibility.Collapsed;
         if (wasHidden)
         {
-            var thumbnail = PrepareReturnSource();
-            ExpandedCoverImage.Source = HasCurrentDestinationCover() ? TrackCoverImage.Source : thumbnail.Source;
+            ExpandedCoverImage.Source = HasCurrentDestinationCover() ? TrackCoverImage.Source : VisibleCoverSource;
             UpdateCoverPreviewRatio();
             // The thumbnail is the return anchor, so keep its playback pulse still
             // until the preview has settled back into the page.
@@ -85,14 +84,16 @@ public sealed partial class MusicsPage
             FinishCoverPreviewMotion();
     }
 
-    private Image PrepareReturnSource() =>
-        _navigationPreviewReady && NavigationCoverImage.Opacity > 0 ? NavigationCoverImage : TrackCoverImage;
+    private bool IsNavigationCoverVisible => _navigationPreviewReady && NavigationCoverImage.Opacity > 0;
+    private FrameworkElement VisibleCoverElement => IsNavigationCoverVisible ? NavigationCoverImage : TrackCoverImage;
+    private Microsoft.UI.Xaml.Media.ImageSource? VisibleCoverSource =>
+        IsNavigationCoverVisible ? NavigationCoverBrush.ImageSource : TrackCoverImage.Source;
 
     private bool TryGetThumbnailPose(out CoverPreviewPose pose)
     {
         pose = CoverPreviewPose.AtRest;
-        var thumbnail = PrepareReturnSource();
-        return thumbnail is { IsLoaded: true, Opacity: > 0, Source: BitmapSource { PixelWidth: > 0 } }
+        return VisibleCoverElement is { IsLoaded: true, Opacity: > 0 } &&
+            VisibleCoverSource is BitmapSource { PixelWidth: > 0 }
             && CoverPreviewAnchor.IsLoaded
             && CoverPreviewPose.TryMatch(BoundsInPage(CoverPreviewAnchor), BoundsInPage(CoverButton), DetailViewport(), out pose);
     }
