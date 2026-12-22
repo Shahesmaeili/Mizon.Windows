@@ -32,7 +32,7 @@
                 ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}">
             <icon:SymbolIcon IconVariant="Regular" FontSize="8" Opacity="0.7" Symbol="Previous"/>
         </Button>
-        <Button x:Name="NextTrackButton" Width="20" Height="20" CornerRadius="10" Padding="0" Margin="0,7,2,0"
+        <Button x:Name="NextTrackButton" Width="24" Height="24" CornerRadius="12" Padding="0" Margin="0,5,0,0"
                 HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="False"
                 common:CursorExtensions.Cursor="Hand" Click="NextTrack_Click"
                 AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}"
