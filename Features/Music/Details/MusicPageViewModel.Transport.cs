@@ -7,14 +7,31 @@ namespace Mizon.Windows.Features.Music.Details;
 public partial class MusicPageViewModel
 {
     private MusicTransportMotion? _transportIntent;
+    private MusicTransportMotion? _playlistTransportIntent;
     public bool IsTransportVisuallyPlaying { get; private set; }
 
     private void RefreshTransportPresentation()
     {
-        var playing = MusicTransportMotion.ResolvePlaying(_musicPublicId, IsPlaying, _transportIntent);
+        var confirmedOrPending = MusicTransportMotion.ResolvePlaying(_musicPublicId, IsPlaying, _transportIntent);
+        var playing = MusicTransportMotion.ResolvePlaying(_musicPublicId, confirmedOrPending, _playlistTransportIntent);
         if (playing == IsTransportVisuallyPlaying) return;
         IsTransportVisuallyPlaying = playing;
         OnPropertyChanged(nameof(IsTransportVisuallyPlaying));
+    }
+
+    private async Task<bool> PresentPlaylistPlaybackAsync(Guid track, Func<Task<bool>> play)
+    {
+        _playlistTransportIntent = new(track, Playing: true);
+        try
+        {
+            RefreshTransportPresentation();
+            return await play();
+        }
+        finally
+        {
+            _playlistTransportIntent = null;
+            UpdateTrackPlaybackPresentation();
+        }
     }
 
     private async Task SetCurrentTrackPlayStateAsync(Guid track, bool playing)

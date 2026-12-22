@@ -1507,7 +1507,8 @@ public partial class MusicPageViewModel : MainViewModel
 
     private async Task PlayAsync(object? parameter, CancellationToken cancellationToken)
     {
-        if (_isPlaybackTransitioning || _isStemMixerSwitching || _musicPublicId == Guid.Empty)
+        if (_isPlaybackTransitioning || _isStemMixerSwitching || _musicPublicId == Guid.Empty ||
+            _playlistTransportIntent?.TrackId == _musicPublicId)
             return;
 
         var musicPublicId = _musicPublicId;

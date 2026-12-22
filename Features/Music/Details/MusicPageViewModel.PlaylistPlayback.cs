@@ -123,35 +123,20 @@ public partial class MusicPageViewModel
         return loaded && ReferenceEquals(currentDetails, _musicDetailsTask) && IsCurrentMusicLoad(musicPublicId, token);
     }
 
-    internal async Task<bool> PlayFromPlaylistAsync(Guid musicPublicId, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (_musicPublicId != musicPublicId || _musicLoadCancellationTokenSource?.IsCancellationRequested != false)
-            BeginMusicLoad(musicPublicId);
-
-        await _musicLoadTask.WaitAsync(cancellationToken);
-        if (!IsCurrentMusicLoad(musicPublicId, cancellationToken) || _musicMediaResponse is null || _isPlaybackTransitioning)
-            return false;
-
-        // Stop first so PlayAsync cannot accidentally pause the old song or resume its position.
-        await _audioPlayerService.StopAsync();
-        if (!IsCurrentMusicLoad(musicPublicId, cancellationToken)) return false;
-        await PlayAsync(null, cancellationToken);
-        if (!IsCurrentMusicLoad(musicPublicId, cancellationToken))
+    internal Task<bool> PlayFromPlaylistAsync(Guid musicId, CancellationToken token, Action? presentTrack) =>
+        PresentPlaylistPlaybackAsync(musicId, async () =>
         {
-            // AudioGraph's create-node API is not cancellable. If cancellation arrived
-            // during it, release this source before the next queued start acquires playback.
-            if (_musicPublicId == musicPublicId) await _audioPlayerService.StopAsync();
-            return false;
-        }
+            token.ThrowIfCancellationRequested();
+            presentTrack?.Invoke();
+            if (!await ActivateMusicAsync(musicId, MusicActivationAction.Play, token)) return false;
 
-        // Background queue advances share the player, but do not leave page-only presence timers running.
-        if (NavigationService.CurrentInternalPage is not MusicsPage)
-        {
-            StopAudioRenderWatching();
-            _musicListenerPositionTimer.Stop();
-            _ = MizonSocket.LeaveEntityAsync();
-        }
-        return _audioPlayerService.AudioPlayerState == AudioPlayerState.Playing;
-    }
+            // A background advance should not attach detail-page listeners.
+            if (NavigationService.CurrentInternalPage is not MusicsPage)
+            {
+                StopAudioRenderWatching();
+                _musicListenerPositionTimer.Stop();
+                _ = MizonSocket.LeaveEntityAsync();
+            }
+            return true;
+        });
 }

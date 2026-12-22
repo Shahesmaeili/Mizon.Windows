@@ -79,15 +79,6 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         using var startCancellation = CancellationTokenSource.CreateLinkedTokenSource(session.Cancellation, cancellationToken);
         var token = startCancellation.Token;
         var previous = _transition;
-        if (startMusicPublicId is Guid selectedMusic)
-        {
-            // The row already supplied the identity. Open it before any queue/API await.
-            session.CurrentMusic = selectedMusic;
-            _queueNavigation = true;
-            try { _navigation.InternalNavigate(typeof(MusicsPage), new() { [PageConstants.MUSIC_ID] = selectedMusic }, coverSource); }
-            finally { _queueNavigation = false; }
-            coverSource = null;
-        }
         var start = StartCoreAsync(session, token, previous, startMusicPublicId, coverSource);
         _transition = start;
         return await start;
@@ -132,7 +123,7 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
             await previous.WaitAsync(token);
             if (startMusic is Guid selectedMusic)
             {
-                var started = await PlayAsync(session, selectedMusic, navigate: false, token, preparingQueue: true);
+                var started = await PlayAsync(session, selectedMusic, navigate: true, token, coverSource: coverSource, preparingQueue: true);
                 if (!started) return false;
                 // Populate previous/next independently of opening and starting this song.
                 if (IsCurrent(session, token))
@@ -231,14 +222,8 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
         if (!IsCurrent(session, token)) return false;
         Interlocked.Increment(ref session.TrackRevision);
         session.CurrentMusic = musicId;
-        if (navigate)
-        {
-            _queueNavigation = true;
-            try { _navigation.InternalNavigate(typeof(MusicsPage), new() { [PageConstants.MUSIC_ID] = musicId }, coverSource); }
-            finally { _queueNavigation = false; }
-        }
+        var started = await _music.PlayFromPlaylistAsync(musicId, token, navigate ? ShowTrack : null);
         if (!IsCurrent(session, token)) return false;
-        var started = await _music.PlayFromPlaylistAsync(musicId, token);
         if (!started) Complete(session);
         else
         {
@@ -252,6 +237,13 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
             UpdateNavigation();
         }
         return started;
+
+        void ShowTrack()
+        {
+            _queueNavigation = true;
+            try { _navigation.InternalNavigate(typeof(MusicsPage), new() { [PageConstants.MUSIC_ID] = musicId }, coverSource); }
+            finally { _queueNavigation = false; }
+        }
     }
 
     private void TrackEnded(object? sender, TrackEndedEventArgs args)

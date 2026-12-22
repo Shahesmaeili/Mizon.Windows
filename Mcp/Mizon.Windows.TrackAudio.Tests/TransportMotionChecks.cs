@@ -43,6 +43,32 @@ public partial class MusicPageViewModel
         vm._audioPlayerService.Finish.SetResult(false);
         await switched;
 
+        var destination = Guid.NewGuid();
+        var intermediateState = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handoff = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        vm._audioPlayerService.Finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var playing = vm.SetCurrentTrackPlayStateAsync(vm._musicPublicId, true);
+        vm._audioPlayerService.Finish.SetResult(true);
+        await playing;
+        vm._visualChanges.Clear();
+        vm._audioPlayerService.Finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var advance = vm.PresentPlaylistPlaybackAsync(destination, async () =>
+        {
+            vm._musicPublicId = destination;
+            vm.RefreshTransportPresentation();
+            await vm._audioPlayerService.PauseAsync();
+            vm.RefreshTransportPresentation();
+            intermediateState.SetResult();
+            return await handoff.Task;
+        });
+        Require(vm.IsTransportVisuallyPlaying && vm._visualChanges.Count == 0);
+        vm._audioPlayerService.Finish.SetResult(false);
+        await intermediateState.Task;
+        Require(!vm.IsPlaying && vm.IsTransportVisuallyPlaying && vm._visualChanges.Count == 0);
+        handoff.SetResult(false);
+        Require(!await advance);
+        Require(!vm.IsTransportVisuallyPlaying && vm._visualChanges.SequenceEqual([false]));
+
         var animation = new MorphingGeometryTransition();
         var duration = MusicTransportMotion.TransitionDuration;
         animation.Retarget(true, 0);
@@ -54,7 +80,7 @@ public partial class MusicPageViewModel
         animation.Retarget(true, Stopwatch.Frequency);
         animation.Complete();
         Require(animation.Progress == 1f);
-        Console.WriteLine("Passed transport intent during fade, rollback, track change, reversible morph and reduced motion.");
+        Console.WriteLine("Passed transport intent during fades and playlist handoff, failure rollback, reversible morph and reduced motion.");
     }
 
     private static void Require(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? message = null)
