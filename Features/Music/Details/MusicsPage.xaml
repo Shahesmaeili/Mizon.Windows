@@ -525,8 +525,14 @@
                                                                     PointerCanceled="WaveformComment_PointerExited" PointerCaptureLost="WaveformComment_PointerExited"
                                                                     GotFocus="WaveformComment_GotFocus" LostFocus="WaveformComment_LostFocus" Unloaded="WaveformComment_Unloaded">
                                                                 <Grid Width="28" Height="28">
-                                                                    <PersonPicture Width="24" Height="24" ProfilePicture="{x:Bind ImageSource, Mode=OneWay}"
+                                                                    <PersonPicture Width="24" Height="24" IsHitTestVisible="False"
                                                                                    AutomationProperties.AccessibilityView="Raw"/>
+                                                                    <Ellipse Width="24" Height="24" IsHitTestVisible="False"
+                                                                             imaging:ImageReveal.IsEnabled="True">
+                                                                        <Ellipse.Fill>
+                                                                            <ImageBrush ImageSource="{x:Bind ImageSource, Mode=OneWay}" Stretch="UniformToFill"/>
+                                                                        </Ellipse.Fill>
+                                                                    </Ellipse>
                                                                     <Ellipse Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1" Opacity="0.34"
                                                                              Visibility="{x:Bind IsOtherComment, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                                              IsHitTestVisible="False"/>
