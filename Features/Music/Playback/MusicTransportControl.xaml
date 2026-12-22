@@ -25,14 +25,14 @@
                     IsSecondary="{x:Bind Model.IsTransportVisuallyPlaying, Mode=OneWay}"/>
             </Grid>
         </Button>
-        <Button x:Name="PreviousTrackButton" Width="24" Height="24" CornerRadius="12" Padding="0"
+        <Button x:Name="PreviousTrackButton" Width="20" Height="20" CornerRadius="10" Padding="0" Margin="2,2,0,0"
                 HorizontalAlignment="Left" VerticalAlignment="Top" IsEnabled="False"
                 common:CursorExtensions.Cursor="Hand" Click="PreviousTrack_Click"
                 AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}">
             <icon:SymbolIcon IconVariant="Regular" FontSize="12" Symbol="Previous"/>
         </Button>
-        <Button x:Name="NextTrackButton" Width="24" Height="24" CornerRadius="12" Padding="0"
+        <Button x:Name="NextTrackButton" Width="20" Height="20" CornerRadius="10" Padding="0" Margin="0,2,2,0"
                 HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="False"
                 common:CursorExtensions.Cursor="Hand" Click="NextTrack_Click"
                 AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}"
