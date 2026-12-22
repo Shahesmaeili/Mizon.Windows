@@ -59,7 +59,7 @@ public sealed partial class MusicTransportControl : UserControl
         _ => "MusicDetails/RepeatOff"
     }, revision);
 
-    private static FluentIcons.Common.Symbol RepeatSymbol(AudioPlayeRepeatMode mode) => mode switch
+    private FluentIcons.Common.Symbol RepeatSymbol(AudioPlayeRepeatMode mode) => mode switch
     {
         AudioPlayeRepeatMode.RepeatOne => FluentIcons.Common.Symbol.ArrowRepeat1,
         AudioPlayeRepeatMode.RepeatAll => FluentIcons.Common.Symbol.ArrowRepeatAll,
