@@ -32,13 +32,25 @@
                 ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}">
             <icon:SymbolIcon IconVariant="Regular" FontSize="8" Opacity="0.7" Symbol="Previous"/>
         </Button>
-        <Button x:Name="NextTrackButton" Width="24" Height="24" CornerRadius="12" Padding="0" Margin="0,5,0,0" BorderThickness="1" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
-                HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="False"
-                common:CursorExtensions.Cursor="Hand" Click="NextTrack_Click"
-                AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}"
-                ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}">
-            <icon:SymbolIcon IconVariant="Regular" FontSize="8" Opacity="0.7" Symbol="Next"/>
-        </Button>
+        <Grid Width="26" Height="26" Margin="0,4,0,0" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Button x:Name="NextTrackButton" Width="26" Height="26" CornerRadius="13" Padding="0"
+                    BorderThickness="0" IsEnabled="False"
+                    common:CursorExtensions.Cursor="Hand" Click="NextTrack_Click"
+                    PointerEntered="NextTrack_PointerEntered" PointerExited="NextTrack_PointerExited"
+                    PointerCanceled="NextTrack_PointerExited" IsEnabledChanged="NextTrack_IsEnabledChanged"
+                    AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}">
+                <icon:SymbolIcon IconVariant="Regular" FontSize="8" Opacity="0.7" Symbol="Next"/>
+            </Button>
+            <Border CornerRadius="13" BorderThickness="1" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                    IsHitTestVisible="False"/>
+            <Border x:Name="NextTrackHoverTint" CornerRadius="13" BorderThickness="1" BorderBrush="#30000000"
+                    Opacity="0" IsHitTestVisible="False">
+                <Border.OpacityTransition>
+                    <ScalarTransition Duration="0:0:0.14"/>
+                </Border.OpacityTransition>
+            </Border>
+        </Grid>
         <Button Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Margin="0,0,8,0" CornerRadius="15" Padding="0" Click="Repeat_Click"
                 common:CursorExtensions.Cursor="Hand"

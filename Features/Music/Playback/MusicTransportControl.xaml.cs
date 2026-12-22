@@ -9,6 +9,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using System.Numerics;
 
 namespace Mizon.Windows.Features.Music.Playback;
@@ -84,7 +85,7 @@ public sealed partial class MusicTransportControl : UserControl
             using var face = CanvasGeometry.CreateRectangle(device, 0, 0, 60, 60);
             using var notch = CanvasGeometry.CreateCircle(device, 51, 57, 22);
             using var previousNotch = CanvasGeometry.CreateCircle(device, 4, 5, 16);
-            using var nextNotch = CanvasGeometry.CreateCircle(device, 62, 5, 18);
+            using var nextNotch = CanvasGeometry.CreateCircle(device, 61, 5, 19);
             using var repeatCut = face.CombineWith(notch, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
             using var previousCut = repeatCut.CombineWith(previousNotch, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
             _notchedSurface = previousCut.CombineWith(nextNotch, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
@@ -133,6 +134,18 @@ public sealed partial class MusicTransportControl : UserControl
     private async void PreviousTrack_Click(object sender, RoutedEventArgs args)
     {
         if (Model is { } model) await StepAsync(model.CurrentMusicPublicId, false);
+    }
+
+    private void NextTrack_PointerEntered(object sender, PointerRoutedEventArgs args) =>
+        NextTrackHoverTint.Opacity = NextTrackButton.IsEnabled ? 1 : 0;
+
+    private void NextTrack_PointerExited(object sender, PointerRoutedEventArgs args) =>
+        NextTrackHoverTint.Opacity = 0;
+
+    private void NextTrack_IsEnabledChanged(object sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (args.NewValue is false && NextTrackHoverTint is { } tint)
+            tint.Opacity = 0;
     }
 
     private async void NextTrack_Click(object sender, RoutedEventArgs args)
