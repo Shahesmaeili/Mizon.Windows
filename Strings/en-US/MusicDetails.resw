@@ -25,6 +25,8 @@
   <data name="AudienceHistoryDetails" xml:space="preserve"><value>{0} views · {1} listens</value></data>
   <data name="AudienceOwnCounts" xml:space="preserve"><value>{0} plays · {1} listens</value></data>
   <data name="Pause" xml:space="preserve"><value>Pause track</value></data>
+  <data name="PreviousQueueTrack" xml:space="preserve"><value>Previous track</value></data>
+  <data name="NextQueueTrack" xml:space="preserve"><value>Next track</value></data>
   <data name="Repeat" xml:space="preserve"><value>Repeat this track</value></data>
   <data name="Cover" xml:space="preserve"><value>Open cover preview</value></data>
   <data name="CloseCover" xml:space="preserve"><value>Close cover preview</value></data>

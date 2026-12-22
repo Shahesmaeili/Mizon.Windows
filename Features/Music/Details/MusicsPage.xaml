@@ -197,7 +197,7 @@
                                             <ColumnDefinition Width="66"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <playback:MusicTransportControl Model="{x:Bind ViewModel, Mode=OneWay}" VerticalAlignment="Top"/>
+                                        <playback:MusicTransportControl x:Name="TrackTransport" Model="{x:Bind ViewModel, Mode=OneWay}" VerticalAlignment="Top"/>
                                         <Grid Margin="16,0,0,0" VerticalAlignment="Center" Grid.Column="1" MinHeight="66">
                                             <StackPanel x:Name="TrackMetadataContent" Visibility="Collapsed" VerticalAlignment="Center">
                                                 <WrapPanel LineSpacing="6">

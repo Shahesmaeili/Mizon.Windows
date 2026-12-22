@@ -17,9 +17,16 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 {
     internal bool IsMusicDetailsActive => _pageActive && MusicPublicId != Guid.Empty && ViewModel.CurrentMusicPublicId == MusicPublicId;
 
+    Task<bool> IMcpMusicDetailsPage.StepQueueAsync(bool forward) =>
+        IsMusicDetailsActive && !_isCoverPreviewOpen
+            ? TrackTransport.StepAsync(MusicPublicId, forward)
+            : Task.FromResult(false);
+
     McpMusicDetailsState IMcpMusicDetailsPage.ReadState() => new()
     {
         MusicPublicId = MusicPublicId,
+        CanPlayPrevious = TrackTransport.CanStep(false),
+        CanPlayNext = TrackTransport.CanStep(true),
         Title = ViewModel.Title,
         RgbBrightnessPercent = ViewModel.RgbBrightnessPercent,
         RgbPauseColorActive = ViewModel.RgbPauseColorActive,

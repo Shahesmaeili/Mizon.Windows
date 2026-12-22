@@ -264,6 +264,18 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
     public bool CanPrevious => !_disposed && _session is { IsStarting: false, HistoryIndex: > 0 };
     public bool CanNext => !_disposed && _session is { IsStarting: false } session &&
         (session.HistoryIndex + 1 < session.History.Count || session.Pending.Count > 0 || !session.HasLoaded || session.Cursor is not null);
+    internal bool CanStepFrom(Guid musicId, bool forward) =>
+        _session is { } session && session.CurrentMusic == musicId &&
+        IsCurrent(session, session.Cancellation) && (forward ? CanNext : CanPrevious);
+
+    internal async Task<bool> TryStepFromAsync(Guid musicId, bool forward)
+    {
+        if (!_transition.IsCompleted || !CanStepFrom(musicId, forward)) return false;
+        await (forward ? NextAsync() : PreviousAsync());
+        return _session is { IsStarting: false } session && session.CurrentMusic != musicId &&
+            IsCurrent(session, session.Cancellation);
+    }
+
     public event EventHandler? PlaybackNavigationChanged;
     private void UpdateNavigation()
     {

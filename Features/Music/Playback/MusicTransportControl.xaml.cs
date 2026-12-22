@@ -1,4 +1,6 @@
 using Mizon.Windows.Features.Music.Details;
+using Mizon.Windows.Features.Music.Library;
+using Microsoft.Extensions.DependencyInjection;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
 using Microsoft.Graphics.Canvas;
@@ -27,6 +29,7 @@ public sealed partial class MusicTransportControl : UserControl
         var control = (MusicTransportControl)sender;
         if (control.IsLoaded && args.NewValue is MusicPageViewModel model)
             model.SetWaveformTransportProgress(control.PlaybackGlyph.Progress);
+        control.RefreshQueueButtons();
     }
 
     private void OnMorphProgress(float value) => Model?.SetWaveformTransportProgress(value);
@@ -34,6 +37,7 @@ public sealed partial class MusicTransportControl : UserControl
     private TimeSpan PlaybackMorphDuration => MusicTransportMotion.TransitionDuration;
 
     public LocalizationService Localization => LocalizationService.Current;
+    private MusicPlaylistPlaybackService? _queue;
     private CompositionGeometricClip? _clip;
     private CompositionPathGeometry? _path;
     private CanvasGeometry? _notchedSurface;
@@ -52,6 +56,9 @@ public sealed partial class MusicTransportControl : UserControl
     {
         PlaybackGlyph.ProgressChanged += OnMorphProgress;
         OnMorphProgress(PlaybackGlyph.Progress);
+        _queue = ((App)App.Current).Services.GetRequiredService<MusicPlaylistPlaybackService>();
+        _queue.PlaybackNavigationChanged += QueueNavigationChanged;
+        RefreshQueueButtons();
         if (_clip is not null) return;
         try
         {
@@ -60,7 +67,11 @@ public sealed partial class MusicTransportControl : UserControl
             // Match the fixed control template so resize never recreates the clip.
             using var face = CanvasGeometry.CreateRectangle(device, 0, 0, 60, 60);
             using var notch = CanvasGeometry.CreateCircle(device, 51, 57, 22);
-            _notchedSurface = face.CombineWith(notch, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+            using var previousNotch = CanvasGeometry.CreateCircle(device, 12, 0, 18);
+            using var nextNotch = CanvasGeometry.CreateCircle(device, 54, 0, 18);
+            using var repeatCut = face.CombineWith(notch, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+            using var previousCut = repeatCut.CombineWith(previousNotch, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+            _notchedSurface = previousCut.CombineWith(nextNotch, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
             _path = visual.Compositor.CreatePathGeometry();
             _path.Path = new CompositionPath(_notchedSurface);
             var clip = visual.Compositor.CreateGeometricClip(_path);
@@ -82,7 +93,35 @@ public sealed partial class MusicTransportControl : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs args)
     {
         PlaybackGlyph.ProgressChanged -= OnMorphProgress;
+        if (_queue is not null) _queue.PlaybackNavigationChanged -= QueueNavigationChanged;
+        _queue = null;
         ReleaseNotch();
+    }
+
+    internal bool CanStep(bool forward) =>
+        Model is { } model && _queue?.CanStepFrom(model.CurrentMusicPublicId, forward) == true;
+
+    internal Task<bool> StepAsync(Guid musicId, bool forward) =>
+        Model?.CurrentMusicPublicId == musicId && _queue is { } queue
+            ? queue.TryStepFromAsync(musicId, forward)
+            : Task.FromResult(false);
+
+    private void QueueNavigationChanged(object? sender, EventArgs args) => RefreshQueueButtons();
+
+    private void RefreshQueueButtons()
+    {
+        if (PreviousTrackButton is not null) PreviousTrackButton.IsEnabled = CanStep(false);
+        if (NextTrackButton is not null) NextTrackButton.IsEnabled = CanStep(true);
+    }
+
+    private async void PreviousTrack_Click(object sender, RoutedEventArgs args)
+    {
+        if (Model is { } model) await StepAsync(model.CurrentMusicPublicId, false);
+    }
+
+    private async void NextTrack_Click(object sender, RoutedEventArgs args)
+    {
+        if (Model is { } model) await StepAsync(model.CurrentMusicPublicId, true);
     }
 
     private void ReleaseNotch()

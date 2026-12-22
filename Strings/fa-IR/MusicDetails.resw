@@ -25,6 +25,8 @@
   <data name="AudienceHistoryDetails" xml:space="preserve"><value>{0} بازدید · {1} بار شنیدن</value></data>
   <data name="AudienceOwnCounts" xml:space="preserve"><value>{0} پخش · {1} بار شنیدن</value></data>
   <data name="Pause" xml:space="preserve"><value>مکث آهنگ</value></data>
+  <data name="PreviousQueueTrack" xml:space="preserve"><value>آهنگ قبلی</value></data>
+  <data name="NextQueueTrack" xml:space="preserve"><value>آهنگ بعدی</value></data>
   <data name="Repeat" xml:space="preserve"><value>تکرار این آهنگ</value></data>
   <data name="Cover" xml:space="preserve"><value>باز کردن پیش‌نمایش کاور</value></data>
   <data name="CloseCover" xml:space="preserve"><value>بستن پیش‌نمایش کاور</value></data>

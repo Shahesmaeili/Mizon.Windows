@@ -295,6 +295,10 @@ internal static partial class Program
                 { Section: "album", AlbumAvailable: true, TrackPublicIds: [var related] } &&
                 related == SyntheticMusicDetails.RelatedId && !(await peer.Call(showArtists)).Success,
                 "Track read discovers the selected rail without driver consent");
+            var nextTrack = new McpRequest { Operation = "set_music_details", MusicDetails = new() { QueueStep = "next" } };
+            Assert((await peer.Call("get_music_details")).MusicDetails is { CanPlayNext: true, CanPlayPrevious: false } &&
+                !(await peer.Call(nextTrack)).Success && host.MusicDetailsPage.QueuePosition == 0,
+                "Track read exposes queue availability without granting playback control");
             var voiceTrack = host.MusicDetailsPage.ReadState().MusicPublicId;
             var voiceSelection = new McpRequest
             {
@@ -341,6 +345,12 @@ internal static partial class Program
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, detailsControl: true);
+            Assert((await peer.Call(nextTrack)).Success && host.MusicDetailsPage.QueuePosition == 1 &&
+                (await peer.Call(nextTrack)).Code == "queue_step_unavailable" &&
+                (await peer.Call(nextTrack with { MusicDetails = new() { QueueStep = "previous" } })).Success &&
+                host.MusicDetailsPage.QueuePosition == 0 &&
+                (await peer.Call(nextTrack with { MusicDetails = new() { QueueStep = "next", CoverOpen = true } })).Code == "invalid_arguments",
+                "Queue control shares directional boundaries and rejects combined actions");
             Assert((await peer.Call(voiceSelection)) is { Success: true, MusicDetails: null } &&
                 host.MusicDetailsPage.SelectedVoiceId == SyntheticMusicDetails.VoiceId,
                 "Track control selects a loaded voice and does not disclose state without read consent");
@@ -917,6 +927,7 @@ internal static partial class Program
         public McpMusicDetailsState ReadState() => new()
         {
             MusicPublicId = _id,
+            CanPlayPrevious = QueuePosition > 0, CanPlayNext = QueuePosition == 0,
             VoiceVariants = [new(VoiceId, "Demo voice")],
             SelectedVoiceVariantPublicId = SelectedVoiceId, Title = "Synthetic track", Duration = "3:00",
             LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
@@ -1118,6 +1129,16 @@ internal static partial class Program
 
         internal static readonly Guid VoiceId = Guid.NewGuid();
         internal Guid? SelectedVoiceId { get; private set; }
+
+        internal int QueuePosition { get; private set; }
+
+        public Task<bool> StepQueueAsync(bool forward)
+        {
+            if (!Active || (forward ? QueuePosition != 0 : QueuePosition != 1))
+                return Task.FromResult(false);
+            QueuePosition += forward ? 1 : -1;
+            return Task.FromResult(true);
+        }
 
         public Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token)
         {

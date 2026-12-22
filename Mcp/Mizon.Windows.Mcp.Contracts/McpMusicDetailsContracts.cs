@@ -5,6 +5,7 @@ namespace Mizon.Windows.Mcp.Contracts;
 
 public sealed record McpMusicDetailsRequest
 {
+    public string? QueueStep { get; init; }
     public bool? RepeatEnabled { get; init; }
     public bool? CoverOpen { get; init; }
     public string? Audience { get; init; }
@@ -37,6 +38,8 @@ public sealed record McpMusicDetailsRequest
 
 public sealed record McpMusicDetailsState
 {
+    public bool CanPlayPrevious { get; init; }
+    public bool CanPlayNext { get; init; }
     public Guid MusicPublicId { get; init; }
     public string? Title { get; init; }
     public int? RgbBrightnessPercent { get; init; }

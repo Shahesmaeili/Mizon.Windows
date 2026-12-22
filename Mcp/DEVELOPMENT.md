@@ -285,3 +285,8 @@ of those rows on the active page and uses the same navigation as its card.
 The track-details grant can read bounded lyric row orders and timestamps.
 Its control counterpart uses `playLyricLine` with the current public
 track ID and an existing lyric row order.
+
+The track transport exposes previous and next availability for its active
+playlist. Track details control can send queueStep previous or next. It
+calls the same queue operation as the visible transport; no queue is
+created by reading the state or moving from a standalone track.

@@ -11,6 +11,7 @@ internal interface IMcpMusicDetailsPage
     bool SetCoverOpen(bool open);
     bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds);
     Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token) => Task.FromResult(false);
+    Task<bool> StepQueueAsync(bool forward) => Task.FromResult(false);
     void SetRepeatEnabled(bool enabled);
     bool SetAudience(string view);
     bool SetWaveformCommentPreview(Guid? commentPublicId);
@@ -66,6 +67,17 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.MusicDetails is { QueueStep: { } step } queue)
+        {
+            token.ThrowIfCancellationRequested();
+            if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
+                step is not ("previous" or "next") || queue != new McpMusicDetailsRequest { QueueStep = step })
+                return Invalid();
+            if (getPage() is not { } target || !await target.StepQueueAsync(step == "next"))
+                return new() { Code = "queue_step_unavailable", Message = "No playlist track is available in that direction." };
+            token.ThrowIfCancellationRequested();
+            return new() { Success = true, Code = "ok", Message = "Changed the active playlist track." };
+        }
         if (request.MusicDetails is { PlayLyricLine: { } line } action)
         {
             token.ThrowIfCancellationRequested();

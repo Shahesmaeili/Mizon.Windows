@@ -9,9 +9,9 @@
     <UserControl.Resources>
         <ResourceDictionary Source="ms-appx:///Features/Music/Details/Controls/WaveProgressBar.xaml"/>
     </UserControl.Resources>
-    <Grid Width="66" Height="72" FlowDirection="LeftToRight">
+    <Grid Width="66" Height="84" FlowDirection="LeftToRight">
         <Button x:Name="PlaybackButton" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top"
-                Padding="0" CornerRadius="30" Command="{x:Bind Model.PlayCommand, Mode=OneWay}"
+                Margin="0,12,0,0" Padding="0" CornerRadius="30" Command="{x:Bind Model.PlayCommand, Mode=OneWay}"
                 common:CursorExtensions.Cursor="Hand"
                 AutomationProperties.Name="{x:Bind PlaybackLabel(Model.IsPlaying, Localization.Revision), Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind PlaybackLabel(Model.IsPlaying, Localization.Revision), Mode=OneWay}">
@@ -24,6 +24,20 @@
                     PrimarySymbol="Play" SecondarySymbol="Pause" IconVariant="Regular"
                     IsSecondary="{x:Bind Model.IsTransportVisuallyPlaying, Mode=OneWay}"/>
             </Grid>
+        </Button>
+        <Button x:Name="PreviousTrackButton" Width="24" Height="24" CornerRadius="12" Padding="0"
+                HorizontalAlignment="Left" VerticalAlignment="Top" IsEnabled="False"
+                common:CursorExtensions.Cursor="Hand" Click="PreviousTrack_Click"
+                AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}">
+            <icon:SymbolIcon IconVariant="Regular" FontSize="12" Symbol="Previous"/>
+        </Button>
+        <Button x:Name="NextTrackButton" Width="24" Height="24" CornerRadius="12" Padding="0"
+                HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="False"
+                common:CursorExtensions.Cursor="Hand" Click="NextTrack_Click"
+                AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}">
+            <icon:SymbolIcon IconVariant="Regular" FontSize="12" Symbol="Next"/>
         </Button>
         <ToggleButton IsChecked="{x:Bind Model.IsRepeatEnabled, Mode=TwoWay}" Width="30" Height="30"
                       HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="15" Padding="0"
