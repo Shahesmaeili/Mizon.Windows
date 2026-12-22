@@ -30,14 +30,14 @@
                 common:CursorExtensions.Cursor="Hand" Click="PreviousTrack_Click"
                 AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/PreviousQueueTrack', Localization.Revision), Mode=OneWay}">
-            <icon:SymbolIcon IconVariant="Regular" FontSize="12" Symbol="Previous"/>
+            <icon:SymbolIcon IconVariant="Regular" FontSize="10" Symbol="Previous"/>
         </Button>
         <Button x:Name="NextTrackButton" Width="20" Height="20" CornerRadius="10" Padding="0" Margin="0,2,2,0"
                 HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="False"
                 common:CursorExtensions.Cursor="Hand" Click="NextTrack_Click"
                 AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}">
-            <icon:SymbolIcon IconVariant="Regular" FontSize="12" Symbol="Next"/>
+            <icon:SymbolIcon IconVariant="Regular" FontSize="10" Symbol="Next"/>
         </Button>
         <ToggleButton IsChecked="{x:Bind Model.IsRepeatEnabled, Mode=TwoWay}" Width="30" Height="30"
                       HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="15" Padding="0"
