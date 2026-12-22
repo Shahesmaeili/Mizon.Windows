@@ -126,6 +126,8 @@ public sealed partial class MusicAlbumPage : Page, IMcpAlbumDetailsPage
                 LoadingRing.Visibility = Visibility.Collapsed;
                 PreviousPage.IsEnabled = _page > 0;
                 NextPage.IsEnabled = _page < 10000 && _album?.HasNextPage == true;
+                PageNavigation.Visibility = PreviousPage.IsEnabled || NextPage.IsEnabled
+                    ? Visibility.Visible : Visibility.Collapsed;
             }
         }
     }

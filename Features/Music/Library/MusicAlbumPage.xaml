@@ -5,9 +5,15 @@
       xmlns:input="using:Mizon.Windows.Shared.Input"
       Background="Transparent" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Loaded="Album_Loaded" Unloaded="Album_Unloaded">
     <Page.Resources>
+        <SolidColorBrush x:Key="AlbumAccent" Color="#C7A0F6"/>
+        <Style x:Key="AlbumNavigationButton" TargetType="Button">
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Padding" Value="12,7"/>
+        </Style>
         <DataTemplate x:Key="AlbumRow" x:DataType="library:AlbumRow">
             <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Padding="8,5" CornerRadius="12" Click="Media_Click"
+                    Padding="9,5" CornerRadius="13" MinHeight="52" Click="Media_Click"
+                    Margin="0,0,0,4" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                     input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Title}">
                 <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="10">
                     <Grid Width="40" Height="40" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
@@ -19,30 +25,37 @@
                         <TextBlock Text="{x:Bind Subtitle}" TextTrimming="CharacterEllipsis" FontSize="11"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>
-                    <FontIcon Grid.Column="2" FontSize="11" Glyph="&#xE76C;"/>
+                    <FontIcon Grid.Column="2" FontSize="11" Glyph="&#xE76C;" Foreground="{StaticResource AlbumAccent}"/>
                 </Grid>
             </Button>
         </DataTemplate>
     </Page.Resources>
-    <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Padding="16" MaxWidth="1000" Spacing="14">
-            <Border CornerRadius="18" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Padding="12">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                    <Grid Width="84" Height="84" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+    <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+        <StackPanel Padding="16" MaxWidth="1600" Spacing="14" HorizontalAlignment="Stretch">
+            <Border CornerRadius="20" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Padding="14" CornerRadius="19">
+                    <Grid.Background>
+                        <LinearGradientBrush StartPoint="1,0" EndPoint="0,1">
+                            <GradientStop Color="#1FC7A0F6"/>
+                            <GradientStop Color="#06C7A0F6" Offset="0.55"/>
+                            <GradientStop Color="Transparent" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Grid.Background>
+                    <Grid Width="104" Height="104" CornerRadius="15" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
                         <SymbolIcon Symbol="Audio"/>
                         <Image x:Name="AlbumCover" Stretch="UniformToFill"/>
                     </Grid>
                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                         <TextBlock Text="{x:Bind Text('AlbumPage', Localization.Revision), Mode=OneWay}"
-                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="12"/>
+                                   Foreground="{StaticResource AlbumAccent}" FontSize="12"/>
                         <TextBlock x:Name="AlbumTitleText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock x:Name="AlbumCountText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>
                 </Grid>
             </Border>
             <ProgressRing x:Name="LoadingRing" Width="24" Height="24" IsActive="False" Visibility="Collapsed"/>
-            <Button x:Name="RetryButton" Visibility="Collapsed" Click="Retry_Click"
+            <Button x:Name="RetryButton" Style="{StaticResource AlbumNavigationButton}" Visibility="Collapsed" Click="Retry_Click"
                     Content="{x:Bind Text('AlbumRetry', Localization.Revision), Mode=OneWay}"/>
             <StackPanel x:Name="TrackSection" Spacing="6" Visibility="Collapsed">
                 <TextBlock FontWeight="SemiBold" Text="{x:Bind Text('AlbumTracks', Localization.Revision), Mode=OneWay}"/>
@@ -52,10 +65,10 @@
                 <TextBlock FontWeight="SemiBold" Text="{x:Bind Text('AlbumVideos', Localization.Revision), Mode=OneWay}"/>
                 <ItemsControl x:Name="VideosList" ItemTemplate="{StaticResource AlbumRow}"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="PreviousPage" IsEnabled="False" Click="PreviousPage_Click"
+            <StackPanel x:Name="PageNavigation" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Visibility="Collapsed">
+                <Button x:Name="PreviousPage" Style="{StaticResource AlbumNavigationButton}" IsEnabled="False" Click="PreviousPage_Click"
                         Content="{x:Bind Text('AlbumPreviousPage', Localization.Revision), Mode=OneWay}"/>
-                <Button x:Name="NextPage" IsEnabled="False" Click="NextPage_Click"
+                <Button x:Name="NextPage" Style="{StaticResource AlbumNavigationButton}" IsEnabled="False" Click="NextPage_Click"
                         Content="{x:Bind Text('AlbumNextPage', Localization.Revision), Mode=OneWay}"/>
             </StackPanel>
         </StackPanel>
