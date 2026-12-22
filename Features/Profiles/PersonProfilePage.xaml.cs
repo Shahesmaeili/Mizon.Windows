@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Controls;
 using Mizon.Windows.Features.Music.Details;
 using Mizon.Windows.Features.Music.Discovery;
 using Mizon.Windows.Infrastructure.Diagnostics;
@@ -249,7 +250,7 @@ public sealed partial class PersonProfilePage : Page, IMcpPersonProfilePage
         _loadingTracks = true;
         var hadError = _tracksFailed;
         _tracksFailed = false;
-        TracksLoading.Visibility = Visibility.Visible;
+        SkeletonFade.SetVisible(TracksLoading, true);
         RefreshText();
         try
         {
@@ -272,7 +273,7 @@ public sealed partial class PersonProfilePage : Page, IMcpPersonProfilePage
             if (ReferenceEquals(_lifetime, lifetime))
             {
                 _loadingTracks = false;
-                TracksLoading.Visibility = Visibility.Collapsed;
+                SkeletonFade.SetVisible(TracksLoading, false);
                 RefreshText();
             }
         }

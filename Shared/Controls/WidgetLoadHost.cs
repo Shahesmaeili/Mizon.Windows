@@ -240,7 +240,7 @@ public sealed partial class WidgetLoadHost : Grid
         if (_skeleton.MinHeight != skeletonHeight) _skeleton.MinHeight = skeletonHeight;
         var initial = IsLoading && !_hasPresented;
         if (initial) EnsureSkeleton();
-        SetVisible(_skeleton, initial);
+        SkeletonFade.SetVisible(_skeleton, initial);
         SetVisible(_body, !initial);
         if (!_loaded) return;
 

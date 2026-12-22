@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Controls;
 using Mizon.Windows.Shared.Threading;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
@@ -211,8 +212,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private void RenderViews()
     {
         var series = Views.Result;
-        ViewsChartSkeleton.Visibility = Views.IsLoading && _displayedViewSeries?.Buckets.Length is not > 0
-            ? Visibility.Visible : Visibility.Collapsed;
+        SkeletonFade.SetVisible(ViewsChartSkeleton, Views.IsLoading && _displayedViewSeries?.Buckets.Length is not > 0);
         ViewsStatus.Text = Views.HasFailed ? Text("InsightsUnavailable") : string.Empty;
         PresentViewSeries(series);
         if (PeriodButton(Period) is { } button)
@@ -251,7 +251,7 @@ public sealed partial class MusicDetailsShowcase : UserControl
     private static void PresentInsightSummary(TextBlock text, FrameworkElement skeleton, Button? details, bool loading)
     {
         text.Visibility = loading ? Visibility.Collapsed : Visibility.Visible;
-        skeleton.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+        SkeletonFade.SetVisible(skeleton, loading);
         if (details is not null) AutomationProperties.SetItemStatus(details, text.Text);
     }
 

@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Controls;
 using Mizon.Windows.Features.Music.Discovery;
 using Mizon.Windows.Features.Authentication;
 using Mizon.Windows.Features.Music.Catalog;
@@ -413,7 +414,9 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
         HeroNote.Opacity = loading ? 0 : .6;
         HeroCover.Opacity = loading ? 0 : 1;
         var visibility = loading ? Visibility.Visible : Visibility.Collapsed;
-        HeadingSkeleton.Visibility = SubtitleSkeleton.Visibility = ArtworkSkeleton.Visibility = visibility;
+        SkeletonFade.SetVisible(HeadingSkeleton, visibility == Visibility.Visible);
+        SkeletonFade.SetVisible(SubtitleSkeleton, visibility == Visibility.Visible);
+        SkeletonFade.SetVisible(ArtworkSkeleton, visibility == Visibility.Visible);
     }
 
     private void Browser_SizeChanged(object sender, SizeChangedEventArgs args) => ApplyResponsiveLayout();

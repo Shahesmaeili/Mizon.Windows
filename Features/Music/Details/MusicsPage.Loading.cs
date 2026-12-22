@@ -1,3 +1,4 @@
+using Mizon.Windows.Shared.Controls;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
@@ -17,6 +18,7 @@ public sealed partial class MusicsPage
     private (Visual Visual, InsetClip Clip)? _trackStructureReveal;
     private long _trackWaveformRevealStart;
     private bool _trackMetadataPending = true;
+    private bool _contributorSkeletonPending = true;
     private bool _trackWaveformPending = true;
     private bool _trackCommentsPending = true;
 
@@ -34,7 +36,7 @@ public sealed partial class MusicsPage
         if (metadataPending || metadataFailed)
         {
             StopTrackMetadataTransition();
-            TrackMetadataSkeleton.Visibility = metadataPending ? Visibility.Visible : Visibility.Collapsed;
+            SkeletonFade.SetVisible(TrackMetadataSkeleton, metadataPending);
             TrackMetadataContent.Visibility = Visibility.Collapsed;
             TrackMetadataError.Visibility = metadataFailed ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -44,18 +46,16 @@ public sealed partial class MusicsPage
             TrackMetadataContent.Visibility = Visibility.Visible;
             if (_trackMetadataPending)
             {
-                if (CanAnimateTrackLoad && TrackMetadataContent.IsLoaded)
-                    StartTrackMetadataTransition();
-                else
-                    TrackMetadataSkeleton.Visibility = Visibility.Collapsed;
+                SkeletonFade.SetVisible(TrackMetadataSkeleton, false);
+                if (CanAnimateTrackLoad && TrackMetadataContent.IsLoaded) StartTrackMetadataTransition();
             }
         }
         _trackMetadataPending = metadataPending;
 
         var waveformPending = !trackIsCurrent || ViewModel.IsTrackWaveformLoading;
         var commentsPending = !trackIsCurrent || ViewModel.IsTrackCommentsLoading;
-        TrackWaveformSkeleton.Visibility = waveformPending ? Visibility.Visible : Visibility.Collapsed;
-        TrackCommentSkeleton.Visibility = commentsPending ? Visibility.Visible : Visibility.Collapsed;
+        SkeletonFade.SetVisible(TrackWaveformSkeleton, waveformPending);
+        SkeletonFade.SetVisible(TrackCommentSkeleton, commentsPending);
         WaveformScroller.IsTabStop = !waveformPending && ViewModel.Bars.Count > 0;
         if (waveformPending && !_trackWaveformPending)
             StopTrackTimelineTransitions();
@@ -73,13 +73,17 @@ public sealed partial class MusicsPage
         if (ViewModel.IsTrackContributorsLoading)
         {
             StopContributorTransition();
-            ContributorSkeleton.Visibility = Visibility.Visible;
+            _contributorSkeletonPending = true;
+            SkeletonFade.SetVisible(ContributorSkeleton, true);
             ContributorRail.Visibility = Visibility.Collapsed;
             return;
         }
 
         ContributorRail.Visibility = Visibility.Visible;
-        if (_contributorTransition is not null || ContributorSkeleton.Visibility != Visibility.Visible) return;
+        var wasLoading = _contributorSkeletonPending;
+        _contributorSkeletonPending = false;
+        SkeletonFade.SetVisible(ContributorSkeleton, false);
+        if (_contributorTransition is not null || !wasLoading || ViewModel.Contributors.Count == 0) return;
         if (!CanAnimateTrackLoad)
         {
             StopContributorTransition();
@@ -87,8 +91,7 @@ public sealed partial class MusicsPage
         }
 
         var transition = new Storyboard();
-        Fade(ContributorSkeleton, 1, 0);
-        if (ViewModel.Contributors.Count > 0) Fade(ContributorRail, 0, 1);
+        Fade(ContributorRail, 0, 1);
         _contributorTransition = transition;
         transition.Completed += ContributorTransition_Completed;
         transition.Begin();
@@ -115,7 +118,6 @@ public sealed partial class MusicsPage
             transition.Completed -= ContributorTransition_Completed;
             transition.Stop();
         }
-        ContributorSkeleton.Visibility = Visibility.Collapsed;
     }
 
     private void StartTrackMetadataTransition()
@@ -123,7 +125,6 @@ public sealed partial class MusicsPage
         StopTrackMetadataTransition();
         _trackMetadataTransition = new Storyboard();
         AddOpacityAnimation(TrackMetadataContent, 0, 1);
-        AddOpacityAnimation(TrackMetadataSkeleton, 1, 0);
         _trackMetadataTransition.Completed += TrackMetadataTransition_Completed;
         _trackMetadataTransition.Begin();
 
@@ -142,7 +143,7 @@ public sealed partial class MusicsPage
     private void TrackMetadataTransition_Completed(object? sender, object args)
     {
         if (!ReferenceEquals(sender, _trackMetadataTransition)) return;
-        TrackMetadataSkeleton.Visibility = Visibility.Collapsed;
+        SkeletonFade.SetVisible(TrackMetadataSkeleton, false);
         StopTrackMetadataTransition();
     }
 
@@ -256,6 +257,6 @@ public sealed partial class MusicsPage
         StopTrackMetadataTransition();
         StopTrackTimelineTransitions();
         if (!_trackMetadataPending)
-            TrackMetadataSkeleton.Visibility = Visibility.Collapsed;
+            SkeletonFade.SetVisible(TrackMetadataSkeleton, false);
     }
 }
