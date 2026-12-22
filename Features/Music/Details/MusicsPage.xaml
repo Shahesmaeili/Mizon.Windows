@@ -194,7 +194,7 @@
                                 <discovery:MusicHeadingPanel>
                                     <Grid x:Name="TrackHeading">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="66"/>
+                                            <ColumnDefinition Width="74"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <playback:MusicTransportControl x:Name="TrackTransport" Model="{x:Bind ViewModel, Mode=OneWay}" VerticalAlignment="Top"/>

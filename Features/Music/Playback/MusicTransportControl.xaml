@@ -9,9 +9,9 @@
     <UserControl.Resources>
         <ResourceDictionary Source="ms-appx:///Features/Music/Details/Controls/WaveProgressBar.xaml"/>
     </UserControl.Resources>
-    <Grid Width="66" Height="84" FlowDirection="LeftToRight">
+    <Grid Width="74" Height="84" FlowDirection="LeftToRight">
         <Button x:Name="PlaybackButton" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top"
-                Margin="0,12,0,0" Padding="0" CornerRadius="30" Command="{x:Bind Model.PlayCommand, Mode=OneWay}"
+                Margin="4,12,0,0" Padding="0" CornerRadius="30" Command="{x:Bind Model.PlayCommand, Mode=OneWay}"
                 common:CursorExtensions.Cursor="Hand"
                 AutomationProperties.Name="{x:Bind PlaybackLabel(Model.IsPlaying, Localization.Revision), Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind PlaybackLabel(Model.IsPlaying, Localization.Revision), Mode=OneWay}">
@@ -40,7 +40,7 @@
             <icon:SymbolIcon IconVariant="Regular" FontSize="10" Symbol="Next"/>
         </Button>
         <ToggleButton IsChecked="{x:Bind Model.IsRepeatEnabled, Mode=TwoWay}" Width="30" Height="30"
-                      HorizontalAlignment="Right" VerticalAlignment="Bottom" CornerRadius="15" Padding="0"
+                      HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,0" CornerRadius="15" Padding="0"
                       common:CursorExtensions.Cursor="Hand"
                       AutomationProperties.Name="{x:Bind Localization.GetString('MusicDetails/Repeat', Localization.Revision), Mode=OneWay}"
                       ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/Repeat', Localization.Revision), Mode=OneWay}">
