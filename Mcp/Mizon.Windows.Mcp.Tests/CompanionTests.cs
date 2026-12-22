@@ -72,8 +72,10 @@ internal static class CompanionTests
         var detailsTool = tools.Single(tool => tool.Name == "mizon_set_music_details").ProtocolTool;
         var detailsActions = detailsTool.InputSchema.GetProperty("oneOf").EnumerateArray()
             .Select(rule => rule.GetProperty("required")[0].GetString()).ToHashSet();
-        Check.That(detailsActions.SetEquals(["repeatEnabled", "coverOpen", "audience", "waveformComment", "downloadAction",
-            "contributorPublicId", "insightPanel", "insightPeriod", "trackStory", "trackRelated", "playWaveformStructure", "playLyricLetter", "playLyricWord", "seekPlaybackPosition", "selectVoiceVariant", "queueStep"]),
+        Check.That(detailsActions.SetEquals(["repeatEnabled", "coverOpen", "audience", "waveformComment",
+            "playWaveformStructure", "playLyricLetter", "playLyricLine", "playLyricWord", "seekPlaybackPosition",
+            "selectVoiceVariant", "queueStep", "openPlaylistPublicId", "reactionTypePublicId", "shareAction",
+            "downloadAction", "contributorPublicId", "insightPanel", "insightPeriod", "trackStory", "trackRelated"]),
             "Track details advertises only the supported mutually exclusive actions.");
         var periods = detailsTool.InputSchema.GetProperty("properties").GetProperty("insightPeriod").GetProperty("enum")
             .EnumerateArray().Select(value => value.GetString());
