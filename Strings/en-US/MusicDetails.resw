@@ -260,4 +260,11 @@
   <data name="TrackVoice" xml:space="preserve"><value>Track voice</value></data>
   <data name="OriginalVoice" xml:space="preserve"><value>Original voice</value></data>
   <data name="TrackVoiceError" xml:space="preserve"><value>This voice could not be loaded. Try again.</value></data>
+  <data name="AlbumPage" xml:space="preserve"><value>Album</value></data>
+  <data name="AlbumTracks" xml:space="preserve"><value>Tracks</value></data>
+  <data name="AlbumVideos" xml:space="preserve"><value>Music videos</value></data>
+  <data name="AlbumRetry" xml:space="preserve"><value>Try again</value></data>
+  <data name="AlbumPreviousPage" xml:space="preserve"><value>Previous page</value></data>
+  <data name="AlbumNextPage" xml:space="preserve"><value>Next page</value></data>
+  <data name="AlbumCounts" xml:space="preserve"><value>{0:N0} tracks · {1:N0} music videos</value></data>
 </root>

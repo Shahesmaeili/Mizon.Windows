@@ -5,6 +5,7 @@ namespace Mizon.Windows.Mcp.Contracts;
 
 public sealed record McpMusicDetailsRequest
 {
+    public string? AlbumAction { get; init; }
     public string? QueueStep { get; init; }
     public string? RepeatMode { get; init; }
     public bool? RepeatEnabled { get; init; }
@@ -39,6 +40,7 @@ public sealed record McpMusicDetailsRequest
 
 public sealed record McpMusicDetailsState
 {
+    public McpAlbumState? Album { get; init; }
     public bool CanPlayPrevious { get; init; }
     public bool CanPlayNext { get; init; }
     public Guid MusicPublicId { get; init; }
@@ -130,6 +132,9 @@ public enum McpFloatingPlayerCorner { TopLeft, TopRight, BottomLeft, BottomRight
 
 public sealed class McpFloatingPlayerCornerConverter()
     : JsonStringEnumConverter<McpFloatingPlayerCorner>(JsonNamingPolicy.CamelCase, allowIntegerValues: false);
+
+public sealed record McpAlbumState(Guid PublicId, string? Title, int Page, bool Loading, bool Failed,
+    int MusicCount, int VideoCount, bool CanNext, Guid[] TrackPublicIds, Guid[] VideoPublicIds);
 
 public sealed record McpTrackPlaybackSeek(Guid MusicPublicId, int? PositionInMilliseconds);
 public sealed record McpTrackVoiceSelection(Guid MusicPublicId, Guid? VariantPublicId);

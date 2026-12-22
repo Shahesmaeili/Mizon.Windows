@@ -294,3 +294,8 @@ created by reading the state or moving from a standalone track.
 Track details repeatMode accepts off, one and all. Readback reports the
 mode separately. The legacy repeatEnabled action still controls single-track
 repeat for existing clients.
+
+Track Details permissions also cover the opened music album. The active
+album snapshot includes the current page and public media IDs. Control
+accepts open_album from the track's insight action, then albumAction for
+next, previous, retry or a media ID listed on the current album page.

@@ -37,8 +37,14 @@ internal interface IMcpMusicDetailsPage
         Task.FromResult(new McpResponse { Code = "discussion_unavailable", Message = "The active track discussion is unavailable." });
 }
 
-// Called only by the authorized UI dispatcher for the currently displayed track.
-internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage)
+internal interface IMcpAlbumDetailsPage
+{
+    McpAlbumState ReadAlbum();
+    Task<bool> ApplyAlbumActionAsync(string action, CancellationToken token);
+}
+
+// Called only by the authorized UI dispatcher for the displayed music details surface.
+internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage, Func<IMcpAlbumDetailsPage?>? getAlbum = null)
 {
     internal async Task<McpResponse> ExecuteDiscussionAsync(McpRequest request, CancellationToken token)
     {
@@ -68,6 +74,25 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
 
     internal async Task<McpResponse> ExecuteAsync(McpRequest request, CancellationToken token)
     {
+        if (request.Operation == "get_music_details" && request.MusicDetails is null &&
+            !HasUnrelatedArguments(request) && getAlbum?.Invoke() is { } album)
+        {
+            token.ThrowIfCancellationRequested();
+            return new() { Success = true, Code = "ok", Message = "Active music album.",
+                MusicDetails = new() { Album = album.ReadAlbum() } };
+        }
+        if (request.MusicDetails is { AlbumAction: { } albumSelection } albumAction)
+        {
+            token.ThrowIfCancellationRequested();
+            if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
+                albumAction != new McpMusicDetailsRequest { AlbumAction = albumSelection } ||
+                (albumSelection is not ("next" or "previous" or "retry") && !Guid.TryParseExact(albumSelection, "D", out _)))
+                return Invalid();
+            if (getAlbum?.Invoke() is not { } target || !await target.ApplyAlbumActionAsync(albumSelection, token))
+                return new() { Code = "album_action_unavailable", Message = "This action is unavailable on the active album." };
+            token.ThrowIfCancellationRequested();
+            return new() { Success = true, Code = "ok", Message = "Applied the album action." };
+        }
         if (request.MusicDetails is { RepeatMode: { } mode } repeat)
         {
             token.ThrowIfCancellationRequested();
@@ -358,7 +383,7 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
                 return Invalid();
             var applied = insight switch
             {
-                { InsightPanel: "pulse" or "comments" or "views" or "playlists" or "open_latest_playlist" or "open_music_video" or "listening" or "closed", InsightPeriod: null } => page.SetInsightPanel(insight.InsightPanel),
+                { InsightPanel: "pulse" or "comments" or "views" or "playlists" or "open_latest_playlist" or "open_music_video" or "open_album" or "listening" or "closed", InsightPeriod: null } => page.SetInsightPanel(insight.InsightPanel),
                 { InsightPeriod: "daily" or "monthly" or "yearly", InsightPanel: null } => page.SetInsightPeriod(insight.InsightPeriod),
                 _ => (bool?)null
             };

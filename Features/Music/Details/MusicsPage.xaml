@@ -203,7 +203,12 @@
                                                 <WrapPanel LineSpacing="6">
                                                     <TextBlock TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" FontWeight="Bold" FontSize="24" TextReadingOrder="DetectFromContent" x:Name="TrackTitleText"/>
                                                     <TextBlock TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" FontSize="22" Margin="8,0,0,0" TextReadingOrder="DetectFromContent" Visibility="Collapsed" x:Name="TrackPersianTitleText"/>
-                                                    <TextBlock TextTrimming="CharacterEllipsis" Margin="8,0,0,0" Foreground="{ThemeResource SystemAccentColor}" VerticalAlignment="Center" input:CursorExtensions.Cursor="Hand" FontSize="20" Text="{Binding AlbumTitle, Mode=OneWay}" Visibility="{Binding AlbumPublicId, Mode=OneWay, Converter={StaticResource NullToCollapsedConverter}}" x:Name="TrackAlbumText"/>
+                                                    <HyperlinkButton x:Name="TrackAlbumText" Margin="8,0,0,0" Padding="0" FontSize="20"
+                                                                     VerticalAlignment="Center" Click="TrackAlbum_Click"
+                                                                     input:CursorExtensions.Cursor="Hand"
+                                                                     Visibility="{Binding AlbumPublicId, Mode=OneWay, Converter={StaticResource NullToCollapsedConverter}}">
+                                                        <TextBlock Text="{Binding AlbumTitle, Mode=OneWay}" TextTrimming="CharacterEllipsis" MaxWidth="260"/>
+                                                    </HyperlinkButton>
                                                     <Border x:Name="ViewsStatusButton" CornerRadius="9" Margin="16,0,0,0" BorderThickness="1"
                                                             BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" VerticalAlignment="Center">
                                                         <FlyoutBase.AttachedFlyout>

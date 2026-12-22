@@ -1,0 +1,63 @@
+<Page x:Class="Mizon.Windows.Features.Music.Library.MusicAlbumPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:library="using:Mizon.Windows.Features.Music.Library"
+      xmlns:input="using:Mizon.Windows.Shared.Input"
+      Background="Transparent" Loaded="Album_Loaded" Unloaded="Album_Unloaded">
+    <Page.Resources>
+        <DataTemplate x:Key="AlbumRow" x:DataType="library:AlbumRow">
+            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Padding="8,5" CornerRadius="12" Click="Media_Click"
+                    input:CursorExtensions.Cursor="Hand" AutomationProperties.Name="{x:Bind Title}">
+                <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="10">
+                    <Grid Width="40" Height="40" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                        <SymbolIcon Symbol="Audio" Width="16" Height="16"/>
+                        <Image Stretch="UniformToFill" Tag="{x:Bind CoverMediaPublicId}" Loaded="RowCover_Loaded"/>
+                    </Grid>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                        <TextBlock Text="{x:Bind Subtitle}" TextTrimming="CharacterEllipsis" FontSize="11"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                    <FontIcon Grid.Column="2" FontSize="11" Glyph="&#xE76C;"/>
+                </Grid>
+            </Button>
+        </DataTemplate>
+    </Page.Resources>
+    <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Padding="16" MaxWidth="1000" Spacing="14" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}">
+            <Border CornerRadius="18" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Padding="12">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                    <Grid Width="84" Height="84" CornerRadius="12" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                        <SymbolIcon Symbol="Audio"/>
+                        <Image x:Name="AlbumCover" Stretch="UniformToFill"/>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind Text('AlbumPage', Localization.Revision), Mode=OneWay}"
+                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="12"/>
+                        <TextBlock x:Name="AlbumTitleText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="AlbumCountText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <ProgressRing x:Name="LoadingRing" Width="24" Height="24" IsActive="False" Visibility="Collapsed"/>
+            <Button x:Name="RetryButton" Visibility="Collapsed" Click="Retry_Click"
+                    Content="{x:Bind Text('AlbumRetry', Localization.Revision), Mode=OneWay}"/>
+            <StackPanel x:Name="TrackSection" Spacing="6" Visibility="Collapsed">
+                <TextBlock FontWeight="SemiBold" Text="{x:Bind Text('AlbumTracks', Localization.Revision), Mode=OneWay}"/>
+                <ItemsControl x:Name="TracksList" ItemTemplate="{StaticResource AlbumRow}"/>
+            </StackPanel>
+            <StackPanel x:Name="VideoSection" Spacing="6" Visibility="Collapsed">
+                <TextBlock FontWeight="SemiBold" Text="{x:Bind Text('AlbumVideos', Localization.Revision), Mode=OneWay}"/>
+                <ItemsControl x:Name="VideosList" ItemTemplate="{StaticResource AlbumRow}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="PreviousPage" IsEnabled="False" Click="PreviousPage_Click"
+                        Content="{x:Bind Text('AlbumPreviousPage', Localization.Revision), Mode=OneWay}"/>
+                <Button x:Name="NextPage" IsEnabled="False" Click="NextPage_Click"
+                        Content="{x:Bind Text('AlbumNextPage', Localization.Revision), Mode=OneWay}"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

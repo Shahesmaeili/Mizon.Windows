@@ -74,7 +74,7 @@ internal static class CompanionTests
             .Select(rule => rule.GetProperty("required")[0].GetString()).ToHashSet();
         Check.That(detailsActions.SetEquals(["repeatEnabled", "coverOpen", "audience", "waveformComment",
             "playWaveformStructure", "playLyricLetter", "playLyricLine", "playLyricWord", "seekPlaybackPosition",
-            "selectVoiceVariant", "queueStep", "repeatMode", "openPlaylistPublicId", "reactionTypePublicId", "shareAction",
+            "selectVoiceVariant", "queueStep", "repeatMode", "albumAction", "openPlaylistPublicId", "reactionTypePublicId", "shareAction",
             "downloadAction", "contributorPublicId", "insightPanel", "insightPeriod", "trackStory", "trackRelated"]),
             "Track details advertises only the supported mutually exclusive actions.");
         var periods = detailsTool.InputSchema.GetProperty("properties").GetProperty("insightPeriod").GetProperty("enum")

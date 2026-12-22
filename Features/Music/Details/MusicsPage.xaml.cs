@@ -69,6 +69,16 @@ namespace Mizon.Windows.Features.Music.Details
         }
         private string AudienceButtonLabel(string key, int count, int revision) =>
             Localization.Format("MusicDetails/AudienceButtonLabel", Text(key, revision), count);
+        private void TrackAlbum_Click(object sender, RoutedEventArgs args) => OpenAlbum();
+
+        private bool OpenAlbum()
+        {
+            if (!IsMusicDetailsActive || ViewModel.AlbumPublicId is not Guid albumId || albumId == Guid.Empty)
+                return false;
+            ViewModel.NavigationService.InternalNavigate(typeof(MusicAlbumPage), new() { [PageConstants.MUSIC_ALBUM_ID] = albumId });
+            return ViewModel.NavigationService.CurrentInternalPage is MusicAlbumPage;
+        }
+
         private void OpenMusicVideo_Click(object sender, RoutedEventArgs args) => OpenMusicVideo();
 
         private bool OpenMusicVideo()

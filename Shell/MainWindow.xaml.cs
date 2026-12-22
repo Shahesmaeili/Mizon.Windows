@@ -113,6 +113,7 @@ public sealed partial class MainWindow : Window
                 MusicVideoPage => LocalizationService.Current.GetString("MusicDetails/MusicVideo"),
                 MusicPlaylistsPage => "پلی‌لیست‌های تو",
                 FollowingActivitiesPage => "فعالیت دنبال‌شده‌ها",
+                MusicAlbumPage => LocalizationService.Current.GetString("MusicDetails/AlbumPage"),
                 MusicPlaylistPage => "جزئیات پلی‌لیست",
                 ClientProfilePage => "پروفایل کاربر",
                 VPNPage => "VPN",

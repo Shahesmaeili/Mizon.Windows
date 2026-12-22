@@ -296,7 +296,9 @@ public partial class App : Application
             musicDetails: new McpMusicDetailsService(
                 () => navigationService.CurrentMainPage is global::Mizon.Windows.Shell.HomePage { ViewModel.IsSigningOut: false }
                     && navigationService.CurrentInternalPage is global::Mizon.Windows.Features.Music.Details.MusicsPage { IsMusicDetailsActive: true } details
-                        ? details : null),
+                        ? details : null,
+                () => navigationService.CurrentMainPage is global::Mizon.Windows.Shell.HomePage { ViewModel.IsSigningOut: false }
+                    ? navigationService.CurrentInternalPage as IMcpAlbumDetailsPage : null),
             nearbyDevices: new McpNearbyDevicesService(Services.GetRequiredService<NearbyDeviceDiscoveryService>().ReadState,
                 () =>
                 {

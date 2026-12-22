@@ -174,7 +174,12 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
 
     bool IMcpMusicDetailsPage.ApplyShareAction(string action) => action == "copy_link" ? TryCopyActiveTrack() : TryShareTrack();
     bool IMcpMusicDetailsPage.SetInsightPanel(string panel) =>
-        IsMusicDetailsActive && (panel == "open_music_video" ? OpenMusicVideo() : TrackInsights.ShowPanel(panel));
+        IsMusicDetailsActive && (panel switch
+        {
+            "open_music_video" => OpenMusicVideo(),
+            "open_album" => OpenAlbum(),
+            _ => TrackInsights.ShowPanel(panel)
+        });
     bool IMcpMusicDetailsPage.SetInsightPeriod(string period) => IsMusicDetailsActive && TrackInsights.SetPeriod(period);
 
     Task<bool> IMcpMusicDetailsPage.ApplyTrackStoryAsync(string action, CancellationToken token)

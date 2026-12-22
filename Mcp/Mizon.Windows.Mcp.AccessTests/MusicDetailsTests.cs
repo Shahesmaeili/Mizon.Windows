@@ -6,6 +6,46 @@ using Windows.Foundation;
 
 internal static partial class Program
 {
+    private static async Task AlbumDetailsAreScopedToActivePage()
+    {
+        var album = new SyntheticAlbumDetails();
+        bool active = true;
+        var service = new McpMusicDetailsService(() => null, () => active ? album : null);
+        var read = new McpRequest { Operation = "get_music_details" };
+        var step = new McpRequest { Operation = "set_music_details", MusicDetails = new() { AlbumAction = "next" } };
+        Assert((await service.ExecuteAsync(read, default)).MusicDetails?.Album is { Page: 0, CanNext: true },
+            "Album read reports the active collection");
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        try { await service.ExecuteAsync(step, cancelled.Token); throw new InvalidOperationException("Cancelled album action ran."); }
+        catch (OperationCanceledException) { }
+        Assert(album.Page == 0 &&
+            (await service.ExecuteAsync(step with { MusicDetails = new() { AlbumAction = "next", CoverOpen = true } }, default)).Code == "invalid_arguments",
+            "Album actions reject cancellation and mixed requests");
+        Assert((await service.ExecuteAsync(step, default)).Success && album.Page == 1 &&
+            (await service.ExecuteAsync(step, default)).Code == "album_action_unavailable",
+            "The album action respects page boundaries");
+        active = false;
+        Assert((await service.ExecuteAsync(step, default)).Code == "album_action_unavailable",
+            "Leaving the album retires its controls");
+    }
+
+    private sealed class SyntheticAlbumDetails : IMcpAlbumDetailsPage
+    {
+        private readonly Guid _id = Guid.NewGuid();
+        internal int Page { get; private set; }
+
+        public McpAlbumState ReadAlbum() => new(_id, "Demo album", Page, false, false, 25, 0, Page == 0, [], []);
+
+        public Task<bool> ApplyAlbumActionAsync(string action, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (action != "next" || Page != 0) return Task.FromResult(false);
+            Page++;
+            return Task.FromResult(true);
+        }
+    }
+
     private static void ViewChartBucketSelection()
     {
         foreach (var width in new[] { 34d, 92d, 231d })
@@ -134,6 +174,7 @@ internal static partial class Program
         WaveformTimestampRoundTrip();
         LyricHeaderTimingUsesTimedWords();
         CoverPreviewEndpoints();
+        await AlbumDetailsAreScopedToActivePage();
         ViewChartBucketSelection();
         TrackTabsKeepLayoutUntilAlbumIsKnown();
         await IndependentInsightReadsAsync();
