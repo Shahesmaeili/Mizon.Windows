@@ -6,6 +6,12 @@ namespace Mizon.Windows.Features.Music.Details.Controls;
 
 public sealed partial class TrackShareButton : UserControl
 {
+    internal void SetLoadingAccent(Microsoft.UI.Xaml.Media.Brush brush)
+    {
+        ShareProgress.Foreground = brush;
+        CopyProgress.Foreground = brush;
+    }
+
     public TrackShareButton() => InitializeComponent();
 
     public event RoutedEventHandler? ShareRequested;

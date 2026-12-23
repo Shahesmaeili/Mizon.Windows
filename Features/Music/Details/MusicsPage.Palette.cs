@@ -17,7 +17,7 @@ public sealed partial class MusicsPage
     [
         "TrackAlbumAccent", "TrackLabelAccent", "TrackStrongAccent", "TrackFillAccent",
         "TrackDownloadAccent", "TrackHoverAccent", "TrackPressedAccent", "TrackReactionAccent",
-        "TrackReactionHoverAccent", "TrackReactionPressedAccent", "TrackDownloadInk"
+        "TrackReactionHoverAccent", "TrackReactionPressedAccent", "TrackDownloadInk", "TrackLyricWordAccent", "TrackLyricLetterAccent"
     ];
 
     private const int NextAccentIndex = 2;
@@ -35,6 +35,8 @@ public sealed partial class MusicsPage
     {
         _trackPaletteBrushes ??= TrackPaletteKeys.Select(PaletteBrush).ToArray();
         TrackTransport.SetNextAccent(_trackPaletteBrushes[NextAccentIndex]);
+        TrackShareActions.SetLoadingAccent(PaletteBrush("TrackStrongAccent"));
+        CurrentLyricText.SetPlaybackAccent(PaletteBrush("TrackLyricWordAccent"), PaletteBrush("TrackLyricLetterAccent"));
         ActualThemeChanged += TrackPaletteThemeChanged;
         if (App.MainMizonWindow is { } window)
         {
@@ -90,7 +92,7 @@ public sealed partial class MusicsPage
             var fill = PaletteBrush("TrackSystemHighlight").Color;
             var reaction = WithAccentAlpha(fill, 110);
             SetTrackPalette([link, link, fill, fill, fill, fill, fill, reaction, reaction, reaction,
-                PaletteBrush("TrackSystemHighlightText").Color], animate: false);
+                PaletteBrush("TrackSystemHighlightText").Color, WithAccentAlpha(fill, 56), WithAccentAlpha(fill, 141)], animate: false);
             return;
         }
 
@@ -116,7 +118,7 @@ public sealed partial class MusicsPage
             BlendAccent(source, textPole, .32),
             fillColor, download, hover, pressed,
             WithAccentAlpha(fillColor, 100), WithAccentAlpha(hover, 125), WithAccentAlpha(pressed, 142),
-            ink
+            ink, WithAccentAlpha(fillColor, dark ? (byte)64 : (byte)48), WithAccentAlpha(hover, dark ? (byte)166 : (byte)112)
         ], CanAnimateTrackLoad);
     }
 

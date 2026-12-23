@@ -35,6 +35,12 @@ public sealed partial class TimedLyricHeader : UserControl
     private bool _layoutPending;
     private string _playHint = string.Empty;
 
+    internal void SetPlaybackAccent(Microsoft.UI.Xaml.Media.Brush word, Microsoft.UI.Xaml.Media.Brush letter)
+    {
+        WordHighlight.Background = word;
+        LetterHighlight.Background = letter;
+    }
+
     public TimedLyricHeader()
     {
         InitializeComponent();

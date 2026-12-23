@@ -606,6 +606,7 @@ namespace Mizon.Windows.Features.Music.Details
             RefreshLyricHeader();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             AttachTrackPalette();
+            SetTrackLyricBodyOpen(TrackLyricsExpander.IsExpanded, animate: false);
             ViewModel.MusicDetailsComments.CollectionChanged += DiscussionRows_Changed;
             UpdateDetailsTabSelection();
             QueueDetailsTabPresentation();
@@ -661,7 +662,7 @@ namespace Mizon.Windows.Features.Music.Details
             ClearWaveformCommentEmphasis();
             _waveformStructurePlayback?.Cancel();
             _lyricHeaderPlayback?.Cancel();
-            ResetLyricArchive();
+            SetTrackLyricBodyOpen(false, animate: false);
             CurrentLyricText.WordInvoked -= LyricHeader_WordInvoked;
             ClearCoverTransition();
             CoverArtwork.SizeChanged -= CoverArtwork_SizeChanged;

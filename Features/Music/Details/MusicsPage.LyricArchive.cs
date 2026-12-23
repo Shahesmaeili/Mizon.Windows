@@ -1,4 +1,7 @@
 using System.Linq;
+using System.Diagnostics;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Mizon.Windows.Infrastructure.Diagnostics;
@@ -7,10 +10,100 @@ namespace Mizon.Windows.Features.Music.Details;
 
 public sealed partial class MusicsPage
 {
-    private void TrackLyrics_Expanding(Expander sender, ExpanderExpandingEventArgs args) =>
-        DispatcherQueue.TryEnqueue(RefreshLyricArchive);
+    private static readonly TimeSpan LyricExpansionDuration = TimeSpan.FromMilliseconds(240);
+    private long _lyricExpansionStarted;
+    private double _lyricExpansionFrom, _lyricExpansionTarget;
+    private bool _lyricExpansionTicking;
+    private bool _lyricBodyOpen;
 
-    private void TrackLyrics_Collapsed(Expander sender, ExpanderCollapsedEventArgs args) => ResetLyricArchive();
+    private void TrackLyrics_Expanding(Expander sender, ExpanderExpandingEventArgs args) =>
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_pageActive || !TrackLyricsExpander.IsExpanded) return;
+            SetTrackLyricBodyOpen(true, animate: true);
+            RefreshLyricArchive();
+        });
+
+    private void TrackLyrics_Collapsed(Expander sender, ExpanderCollapsedEventArgs args) =>
+        SetTrackLyricBodyOpen(false, animate: true);
+
+    private void SetTrackLyricBodyOpen(bool open, bool animate)
+    {
+        _lyricBodyOpen = open;
+        TrackLyricTranslation.IsEnabled = TrackLyricArchive.IsEnabled = open;
+        if (!open)
+        {
+            MoveTrackLyricViewport(0, animate);
+            return;
+        }
+
+        TrackLyricViewport.Visibility = Visibility.Visible;
+        var width = TrackLyricExpander.ActualWidth;
+        if (width <= 0) return;
+        TrackLyricBody.Width = width;
+        TrackLyricBody.Measure(new Size(width, double.PositiveInfinity));
+        MoveTrackLyricViewport(TrackLyricBody.DesiredSize.Height, animate);
+    }
+
+    private void TrackLyricViewport_SizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        TrackLyricViewportClip.Rect = new Rect(0, 0, args.NewSize.Width, args.NewSize.Height);
+        if (_lyricBodyOpen && args.NewSize.Width > 0 && args.NewSize.Width != args.PreviousSize.Width)
+            TrackLyricBody.Width = args.NewSize.Width;
+    }
+
+    private void TrackLyricBody_SizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        if (_pageActive && _lyricBodyOpen)
+            MoveTrackLyricViewport(args.NewSize.Height, animate: true);
+    }
+
+    private void MoveTrackLyricViewport(double height, bool animate)
+    {
+        if (!double.IsFinite(height) || height < 0) return;
+        if (!animate || !CanAnimateTrackLoad || Math.Abs(TrackLyricViewport.Height - height) < .5)
+        {
+            FinishLyricExpansion(height);
+            return;
+        }
+        if (_lyricExpansionTicking && Math.Abs(_lyricExpansionTarget - height) < .5) return;
+        _lyricExpansionFrom = TrackLyricViewport.Height;
+        _lyricExpansionTarget = height;
+        _lyricExpansionStarted = Stopwatch.GetTimestamp();
+        if (_lyricExpansionTicking) return;
+        _lyricExpansionTicking = true;
+        CompositionTarget.Rendering += RenderLyricExpansion;
+    }
+
+    private void RenderLyricExpansion(object? sender, object args)
+    {
+        var progress = CanAnimateTrackLoad
+            ? Math.Clamp(Stopwatch.GetElapsedTime(_lyricExpansionStarted).TotalMilliseconds /
+                LyricExpansionDuration.TotalMilliseconds, 0, 1)
+            : 1;
+        if (progress >= 1)
+        {
+            FinishLyricExpansion(_lyricExpansionTarget);
+            return;
+        }
+
+        var eased = progress * progress * (3 - 2 * progress);
+        TrackLyricViewport.Height = _lyricExpansionFrom + (_lyricExpansionTarget - _lyricExpansionFrom) * eased;
+    }
+
+    private void FinishLyricExpansion(double height)
+    {
+        if (_lyricExpansionTicking)
+        {
+            CompositionTarget.Rendering -= RenderLyricExpansion;
+            _lyricExpansionTicking = false;
+        }
+        TrackLyricViewport.Height = height;
+        if (_lyricBodyOpen) return;
+
+        TrackLyricViewport.Visibility = Visibility.Collapsed;
+        ResetLyricArchive();
+    }
 
     private void TrackLyricArchive_Loaded(object sender, RoutedEventArgs args) => RefreshLyricArchive();
 

@@ -26,10 +26,37 @@
             <SolidColorBrush x:Key="TrackReactionPressedAccent" Color="{ThemeResource SystemAccentColorDark1}"/>
             <SolidColorBrush x:Key="TrackDownloadAccent" Color="{ThemeResource SystemAccentColor}"/>
             <SolidColorBrush x:Key="TrackDownloadInk" Color="{ThemeResource SystemColorHighlightTextColor}"/>
+            <SolidColorBrush x:Key="TrackLyricWordAccent" Color="#4035AFFF"/>
+            <SolidColorBrush x:Key="TrackLyricLetterAccent" Color="#A63C9AFF"/>
             <SolidColorBrush x:Key="TrackSystemHighlight" Color="{ThemeResource SystemColorHighlightColor}"/>
             <SolidColorBrush x:Key="TrackSystemHighlightText" Color="{ThemeResource SystemColorHighlightTextColor}"/>
             <SolidColorBrush x:Key="TrackSystemLink" Color="{ThemeResource SystemColorHotlightColor}"/>
             <SolidColorBrush x:Key="TrackDefaultAccent" Color="{ThemeResource SystemAccentColor}"/>
+            <StaticResource x:Key="CheckBoxCheckBackgroundFillChecked" ResourceKey="TrackFillAccent"/>
+            <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" ResourceKey="TrackHoverAccent"/>
+            <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPressed" ResourceKey="TrackPressedAccent"/>
+            <StaticResource x:Key="CheckBoxCheckBackgroundStrokeChecked" ResourceKey="TrackStrongAccent"/>
+            <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" ResourceKey="TrackHoverAccent"/>
+            <StaticResource x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" ResourceKey="TrackPressedAccent"/>
+            <StaticResource x:Key="CheckBoxCheckGlyphForegroundChecked" ResourceKey="TrackDownloadInk"/>
+            <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" ResourceKey="TrackDownloadInk"/>
+            <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" ResourceKey="TrackDownloadInk"/>
+            <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="TrackReactionAccent"/>
+            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="TrackReactionHoverAccent"/>
+            <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="TrackReactionPressedAccent"/>
+            <StaticResource x:Key="ComboBoxItemBackgroundSelectedUnfocused" ResourceKey="TrackReactionAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFill" ResourceKey="TrackFillAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFillPointerOver" ResourceKey="TrackHoverAccent"/>
+            <StaticResource x:Key="RadioButtonCheckGlyphFillPressed" ResourceKey="TrackPressedAccent"/>
+            <StaticResource x:Key="RadioButtonOuterEllipseCheckedStroke" ResourceKey="TrackStrongAccent"/>
+            <StaticResource x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" ResourceKey="TrackHoverAccent"/>
+            <StaticResource x:Key="RadioButtonOuterEllipseCheckedStrokePressed" ResourceKey="TrackPressedAccent"/>
+            <StaticResource x:Key="SliderThumbBackground" ResourceKey="TrackStrongAccent"/>
+            <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="TrackHoverAccent"/>
+            <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="TrackPressedAccent"/>
+            <StaticResource x:Key="SliderTrackValueFill" ResourceKey="TrackFillAccent"/>
+            <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="TrackHoverAccent"/>
+            <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="TrackPressedAccent"/>
             <ControlTemplate x:Key="TrackReactionTemplate" TargetType="ToggleButton">
                 <Grid CornerRadius="{TemplateBinding CornerRadius}" Background="Transparent">
                     <VisualStateManager.VisualStateGroups>
@@ -995,7 +1022,7 @@
                             <Expander.Header>
                                 <Grid x:Name="LyricsHeader" MinHeight="34">
                                     <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto" MinHeight="34"/>
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <Grid.ColumnDefinitions>
@@ -1005,7 +1032,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal">
-                                        <icon:SymbolIcon Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="20" Symbol="TextAlignCenter"
+                                        <icon:SymbolIcon Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="20" Symbol="TextAlignCenter" VerticalAlignment="Center"
                                                          AutomationProperties.AccessibilityView="Raw"/>
                                         <TextBlock FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Opacity="0.8" VerticalAlignment="Center" Margin="8,0,0,0" Text="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"/>
                                     </StackPanel>
@@ -1039,8 +1066,11 @@
                                     </ToggleButton>
                                 </Grid>
                             </Expander.Header>
-                            <Expander.Content>
-                                <Grid>
+                        </Expander>
+                        <Canvas x:Name="TrackLyricViewport" Height="0" Visibility="Collapsed"
+                                SizeChanged="TrackLyricViewport_SizeChanged">
+                            <Canvas.Clip><RectangleGeometry x:Name="TrackLyricViewportClip"/></Canvas.Clip>
+                            <Grid x:Name="TrackLyricBody" SizeChanged="TrackLyricBody_SizeChanged">
                                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                     <ComboBox x:Name="TrackLyricTranslation" Margin="16,8" HorizontalAlignment="Left"
                                               ItemsSource="{x:Bind ViewModel.LyricTranslations}"
@@ -1077,9 +1107,8 @@
                                                      Loaded="TrackLyricArchive_Loaded"
                                                      AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"
                                                      Visibility="{x:Bind LyricsContentVisibility(ViewModel.Lyrics.Count), Mode=OneWay}"/>
-                                </Grid>
-                            </Expander.Content>
-                        </Expander>
+                            </Grid>
+                        </Canvas>
                         </StackPanel>
                     </Grid>
                 </Grid>

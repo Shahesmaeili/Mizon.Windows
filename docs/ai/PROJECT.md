@@ -204,3 +204,7 @@ Do not quote memory or latency improvements without measurements from the same s
 ## Handoff expectations
 
 Record changed behavior, owned paths, affected repositories/contracts, checks actually executed, unverified UI/consent-dependent cases and known limits. Link source documents rather than copying stale inventories. Finished task changes need an accurate commit and push under the standing user instruction; leave another agent's unfinished changes untouched.
+
+## Motion throughout the app
+
+Animate visible color, loading, reveal, and layout transitions across the Windows app. Keep adjacent elements in sync with expanding and collapsing surfaces. Retarget from the current visual state on rapid changes, release motion callbacks when a surface unloads, and apply the final state immediately when Windows animations are disabled.
