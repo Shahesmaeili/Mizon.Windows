@@ -15,11 +15,6 @@
                 <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <converters:BoolToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
-            <LinearGradientBrush x:Key="WaveformDemoBottomBrush" StartPoint="0,1" EndPoint="0,0">
-                <GradientStop Offset="0" Color="#F052C8BC"/>
-                <GradientStop Offset="0.55" Color="#B152C8BC"/>
-                <GradientStop Offset="1" Color="#0052C8BC"/>
-            </LinearGradientBrush>
             <Style x:Key="WaveformStructureButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Padding" Value="0"/>
@@ -429,7 +424,7 @@
                                                                 <Grid Width="2" Height="{x:Bind TopHeight, Mode=OneWay}" VerticalAlignment="Bottom">
                                                                     <Border x:Name="TopBar" CornerRadius="1" Background="{x:Bind TopColor, Mode=OneWay}"/>
                                                                     <Border CornerRadius="1" Height="{x:Bind DemoIntensityHeight}" VerticalAlignment="Bottom"
-                                                                            IsHitTestVisible="False" Background="{StaticResource WaveformDemoBottomBrush}"/>
+                                                                            IsHitTestVisible="False" Background="{x:Bind DemoIntensityBrush}"/>
                                                                 </Grid>
                                                             </Grid>
                                                             <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" Margin="{x:Bind BottomHitMargin}" Tapped="BottomEqualizerGrid_Tapped">

@@ -15,6 +15,7 @@ public class EqualizerBarItemViewModel : ViewModelBase
         set => SetField(ref field, value);
     }
 
+    public LinearGradientBrush? DemoIntensityBrush { get; init; }
     public double DemoIntensityHeight { get; init; }
 
     public SolidColorBrush TopColor

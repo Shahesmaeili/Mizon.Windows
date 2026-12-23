@@ -125,11 +125,37 @@ public partial class MusicPageViewModel : MainViewModel
         set => SetField(ref _coverImagePath, value);
     }
 
+    private const uint DefaultWaveformDemoAccent = 0x52C8BC;
+
+    public LinearGradientBrush WaveformDemoBrush { get; } = new()
+    {
+        StartPoint = new(0, 1),
+        EndPoint = new(0, 0),
+        GradientStops =
+        {
+            new() { Offset = 0, Color = WaveformDemoColor(DefaultWaveformDemoAccent, 240) },
+            new() { Offset = .55, Color = WaveformDemoColor(DefaultWaveformDemoAccent, 177) },
+            new() { Offset = 1, Color = WaveformDemoColor(DefaultWaveformDemoAccent, 0) }
+        }
+    };
+
     public string? PrimaryAccentColor
     {
         get => field;
-        private set => SetField(ref field, value);
+        private set
+        {
+            if (!SetField(ref field, value)) return;
+            var rgb = value is { Length: 7 } && value[0] == '#' &&
+                uint.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier,
+                    System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                ? parsed : DefaultWaveformDemoAccent;
+            foreach (var stop in WaveformDemoBrush.GradientStops)
+                stop.Color = WaveformDemoColor(rgb, stop.Color.A);
+        }
     }
+
+    private static Color WaveformDemoColor(uint rgb, byte alpha) =>
+        Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 
     private double _coverDownloadProgress;
     public double CoverDownloadProgress
@@ -627,6 +653,7 @@ public partial class MusicPageViewModel : MainViewModel
                 TopHeight = topHeight,
                 BottomHeight = (int)(topHeight * 0.5),
                 TopColor = NormalBrush,
+                DemoIntensityBrush = WaveformDemoBrush,
                 DemoIntensityHeight = WaveformDemoHeight(demoSamples, i, topHeight),
                 BottomColor = BottomNormalBrush
             });
@@ -2132,6 +2159,7 @@ public partial class MusicPageViewModel : MainViewModel
                     TopHeight = topHeight,
                     BottomHeight = (int)(topHeight * 0.5),
                     TopColor = NormalBrush,
+                    DemoIntensityBrush = WaveformDemoBrush,
                     DemoIntensityHeight = WaveformDemoHeight(demoSamples, i, topHeight),
                     BottomColor = BottomNormalBrush
                 });

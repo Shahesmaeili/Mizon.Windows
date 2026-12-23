@@ -240,8 +240,8 @@ public sealed partial class LyricColorArchive : UserControl
         _rowLeft = _rightToLeft ? 24 : gutter;
         _rowWidth = Math.Max(0, width - gutter - 24);
         var compact = _rowWidth < 480;
-        _fontSize = Math.Clamp(_rowWidth * .05, 16, 26) * (compact ? .88 : 1);
-        _translationFontSize = Math.Max(11, _fontSize * .53);
+        _fontSize = Math.Clamp(_rowWidth * .04, 14, 21) * (compact ? .94 : 1);
+        _translationFontSize = Math.Clamp(_fontSize * .62, 10, 13);
         _originalMaxLines = compact ? 2 : 1;
         _rowHeight = OriginalLineHeight * _originalMaxLines + VerseGap +
             TranslationLineHeight * 2 + RowVerticalPadding * 2;
