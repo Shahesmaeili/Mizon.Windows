@@ -5,6 +5,8 @@ using Mizon.Windows.Features.Music.Details.Controls;
 
 namespace Mizon.Windows.Features.Music.Details;
 
+public sealed record LyricTranslationOption(Guid PublicId, string Title);
+
 public sealed class MusicLyricLineItemViewModel : ViewModelBase
 {
     private static readonly Brush ActiveLineBrush = new SolidColorBrush(global::Windows.UI.Color.FromArgb(54, 0, 120, 212));

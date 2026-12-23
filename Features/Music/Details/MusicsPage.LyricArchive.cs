@@ -39,9 +39,13 @@ public sealed partial class MusicsPage
     private async void TrackLyricTranslation_Changed(object sender, SelectionChangedEventArgs args)
     {
         if (TrackLyricTranslation is null) return;
-        var id = (TrackLyricTranslation.SelectedItem as MusicPageViewModel.LyricTranslationOption)?.PublicId;
-        if (!_syncingLyricTranslation)
-            await SelectLyricTranslationAsync(MusicPublicId, id == Guid.Empty ? null : id, CancellationToken.None);
+        var id = (TrackLyricTranslation.SelectedItem as LyricTranslationOption)?.PublicId;
+        if (_syncingLyricTranslation) return;
+        var track = MusicPublicId;
+        if (!await SelectLyricTranslationAsync(track, id == Guid.Empty ? null : id, CancellationToken.None) &&
+            IsMusicDetailsActive && MusicPublicId == track && _lyricTranslationLoad is null &&
+            (TrackLyricTranslation.SelectedItem as LyricTranslationOption)?.PublicId == id)
+            SyncLyricTranslationSelection(_selectedLyricTranslation);
     }
 
     public async Task<bool> SelectLyricTranslationAsync(Guid musicId, Guid? lyricId, CancellationToken token)
@@ -84,6 +88,11 @@ public sealed partial class MusicsPage
         _lyricTranslationTrack = track;
         _selectedLyricTranslation = id;
         TrackLyricArchive.SetTranslation(lines);
+        SyncLyricTranslationSelection(id);
+    }
+
+    private void SyncLyricTranslationSelection(Guid? id)
+    {
         _syncingLyricTranslation = true;
         try
         {

@@ -980,11 +980,17 @@
                                 <Grid>
                                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                     <ComboBox x:Name="TrackLyricTranslation" Margin="16,8" HorizontalAlignment="Left"
-                                              DisplayMemberPath="Title" ItemsSource="{x:Bind ViewModel.LyricTranslations}"
+                                              ItemsSource="{x:Bind ViewModel.LyricTranslations}"
                                               PlaceholderText="{x:Bind Text('LyricsTranslation', Localization.Revision), Mode=OneWay}"
                                               AutomationProperties.Name="{x:Bind Text('LyricsTranslation', Localization.Revision), Mode=OneWay}"
                                               SelectionChanged="TrackLyricTranslation_Changed"
-                                              Visibility="{x:Bind LyricsContentVisibility(ViewModel.LyricTranslations.Count), Mode=OneWay}"/>
+                                              Visibility="{x:Bind LyricsContentVisibility(ViewModel.LyricTranslations.Count), Mode=OneWay}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="viewmodels:LyricTranslationOption">
+                                                <TextBlock Text="{x:Bind Title}" TextReadingOrder="DetectFromContent"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
                                     <Grid Grid.Row="1" MinHeight="144" Padding="16,16"
                                           Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}">
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"

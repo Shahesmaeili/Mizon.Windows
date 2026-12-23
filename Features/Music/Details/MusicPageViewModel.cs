@@ -2283,7 +2283,7 @@ public partial class MusicPageViewModel : MainViewModel
 
     public ObservableCollection<LyricTranslationOption> LyricTranslations { get; } = [];
 
-    public sealed record LyricTranslationOption(Guid PublicId, string Title);
+
 
     internal async Task<IReadOnlyDictionary<int, string>?> ReadLyricTranslationAsync(Guid musicId, Guid lyricId, CancellationToken token)
     {
