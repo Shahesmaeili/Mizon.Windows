@@ -137,10 +137,10 @@ public sealed partial class MusicsPage
             if (!IsMusicDetailsActive || MusicPublicId != track || !button.IsLoaded ||
                 !ReferenceEquals(button.DataContext, reaction) || !root.IsHostVisible || !_waveformAnimations.AnimationsEnabled) return;
 
-            var center = button.TransformToVisual(null).TransformPoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+            var center = button.TransformToVisual(root.Content as UIElement).TransformPoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
             popup = new Popup
             {
-                XamlRoot = root, ShouldConstrainToRootBounds = false, IsHitTestVisible = false,
+                XamlRoot = root, FlowDirection = FlowDirection.LeftToRight, ShouldConstrainToRootBounds = false, IsHitTestVisible = false,
                 HorizontalOffset = center.X - player.Width / 2, VerticalOffset = center.Y - player.Height / 2,
                 Child = player
             };

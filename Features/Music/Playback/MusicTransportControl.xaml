@@ -42,7 +42,7 @@
                     ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicDetails/NextQueueTrack', Localization.Revision), Mode=OneWay}">
                 <icon:SymbolIcon IconVariant="Regular" FontSize="8" Opacity="0.7" Symbol="Next"/>
             </Button>
-            <Border CornerRadius="13" BorderThickness="1" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+            <Border x:Name="NextTrackAccentBorder" Visibility="Collapsed" CornerRadius="13" BorderThickness="1" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     IsHitTestVisible="False"/>
             <Border x:Name="NextTrackHoverTint" CornerRadius="13" BorderThickness="1" BorderBrush="#30000000"
                     Opacity="0" IsHitTestVisible="False">

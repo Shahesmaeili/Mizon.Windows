@@ -144,6 +144,8 @@ public sealed partial class MusicTransportControl : UserControl
 
     private void NextTrack_IsEnabledChanged(object sender, DependencyPropertyChangedEventArgs args)
     {
+        if (NextTrackAccentBorder is { } border)
+            border.Visibility = args.NewValue is true ? Visibility.Visible : Visibility.Collapsed;
         if (args.NewValue is false && NextTrackHoverTint is { } tint)
             tint.Opacity = 0;
     }

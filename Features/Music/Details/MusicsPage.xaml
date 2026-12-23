@@ -868,7 +868,7 @@
                                     AutomationProperties.Name="{x:Bind Text('Volume', Localization.Revision), Mode=OneWay}" IsFocusEngagementEnabled="True" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" Margin="16,0,0,0" Orientation="Vertical" TickFrequency="1" TickPlacement="Outside" Maximum="100" Minimum="0" Height="280" VerticalAlignment="Top"/>
                         </Grid>
                         <Grid Margin="32,16,32,16" Visibility="Collapsed" Grid.Row="1">
-                            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+                            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal">
                                 <ToggleButton IsChecked="{Binding IsReverbEffectDefinitionEnabled, Mode=TwoWay}" Margin="4" CornerRadius="18">
                                     <StackPanel Orientation="Horizontal">
                                         <icon:SymbolIcon Opacity="0.6" Foreground="White" FontSize="20" Symbol="BreakoutRoom"/>
@@ -933,7 +933,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+                                    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Orientation="Horizontal">
                                         <icon:SymbolIcon Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="20" Symbol="TextAlignCenter"
                                                          AutomationProperties.AccessibilityView="Raw"/>
                                         <TextBlock FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}" Opacity="0.8" VerticalAlignment="Center" Margin="8,0,0,0" Text="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"/>
