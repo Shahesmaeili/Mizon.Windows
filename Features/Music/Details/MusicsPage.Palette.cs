@@ -42,6 +42,7 @@ public sealed partial class MusicsPage
             var link = PaletteBrush("TrackSystemLink").Color;
             var fill = PaletteBrush("TrackSystemHighlight").Color;
             PaletteBrush("TrackAlbumAccent").Color = PaletteBrush("TrackLabelAccent").Color = link;
+            PaletteBrush("TrackDownloadAccent").Color = fill;
             PaletteBrush("TrackStrongAccent").Color = PaletteBrush("TrackFillAccent").Color =
                 PaletteBrush("TrackHoverAccent").Color = PaletteBrush("TrackPressedAccent").Color = fill;
             PaletteBrush("TrackDownloadInk").Color = PaletteBrush("TrackSystemHighlightText").Color;
@@ -57,18 +58,20 @@ public sealed partial class MusicsPage
         var textPole = dark ? white : black;
 
         var fillColor = BlendAccent(source, dark ? white : black, dark ? .26 : .13);
+        var download = BlendAccent(source, dark ? white : black, dark ? .40 : .24);
         var hover = BlendAccent(fillColor, white, .14);
         var pressed = BlendAccent(fillColor, black, .15);
         PaletteBrush("TrackAlbumAccent").Color = BlendAccent(source, textPole, dark ? .49 : .42);
         PaletteBrush("TrackLabelAccent").Color = BlendAccent(source, textPole, dark ? .65 : .55);
         PaletteBrush("TrackStrongAccent").Color = BlendAccent(source, textPole, .32);
         PaletteBrush("TrackFillAccent").Color = fillColor;
+        PaletteBrush("TrackDownloadAccent").Color = download;
         PaletteBrush("TrackHoverAccent").Color = hover;
         PaletteBrush("TrackPressedAccent").Color = pressed;
         PaletteBrush("TrackReactionAccent").Color = WithAccentAlpha(fillColor, 100);
         PaletteBrush("TrackReactionHoverAccent").Color = WithAccentAlpha(hover, 125);
         PaletteBrush("TrackReactionPressedAccent").Color = WithAccentAlpha(pressed, 142);
-        PaletteBrush("TrackDownloadInk").Color = (Luminance(fillColor) + Luminance(hover) + Luminance(pressed)) / 3 >= .18
+        PaletteBrush("TrackDownloadInk").Color = (Luminance(download) + Luminance(hover) + Luminance(pressed)) / 3 >= .18
             ? black : white;
     }
 

@@ -24,6 +24,7 @@
             <SolidColorBrush x:Key="TrackReactionAccent" Color="{ThemeResource SystemAccentColor}"/>
             <SolidColorBrush x:Key="TrackReactionHoverAccent" Color="{ThemeResource SystemAccentColorLight1}"/>
             <SolidColorBrush x:Key="TrackReactionPressedAccent" Color="{ThemeResource SystemAccentColorDark1}"/>
+            <SolidColorBrush x:Key="TrackDownloadAccent" Color="{ThemeResource SystemAccentColor}"/>
             <SolidColorBrush x:Key="TrackDownloadInk" Color="{ThemeResource SystemColorHighlightTextColor}"/>
             <SolidColorBrush x:Key="TrackSystemHighlight" Color="{ThemeResource SystemColorHighlightColor}"/>
             <SolidColorBrush x:Key="TrackSystemHighlightText" Color="{ThemeResource SystemColorHighlightTextColor}"/>
@@ -301,7 +302,12 @@
                                                 </Button>-->
                                                 </WrapPanel>
                                                 <WrapPanel LineSpacing="4">
-                                                    <HyperlinkButton Foreground="{StaticResource TrackLabelAccent}" Content="{Binding LableTitle, Mode=OneWay}" Visibility="{Binding LablePublicId, Mode=OneWay, Converter={StaticResource NullToCollapsedConverter}}" x:Name="LabelLink"/>
+                                                    <HyperlinkButton Foreground="{StaticResource TrackLabelAccent}" Content="{Binding LableTitle, Mode=OneWay}" Visibility="{Binding LablePublicId, Mode=OneWay, Converter={StaticResource NullToCollapsedConverter}}" x:Name="LabelLink">
+                                                        <HyperlinkButton.Resources>
+                                                            <StaticResource x:Key="HyperlinkButtonForegroundPointerOver" ResourceKey="TrackAlbumAccent"/>
+                                                            <StaticResource x:Key="HyperlinkButtonForegroundPressed" ResourceKey="TrackLabelAccent"/>
+                                                        </HyperlinkButton.Resources>
+                                                    </HyperlinkButton>
                                                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" x:Name="GenreRail">
                                                         <ItemsRepeater ItemsSource="{Binding Genres, Mode=OneWay}">
                                                             <ItemsRepeater.Layout>
@@ -345,7 +351,7 @@
                                     </Grid>
                                     <WrapPanel LineSpacing="8" HorizontalAlignment="Right" ItemSpacing="4">
                                         <TextBlock Text="{Binding CurrentPosition, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="8,0" VerticalAlignment="Center"/>
-                                        <Button x:Name="TrackDownloadButton" Background="{StaticResource TrackFillAccent}" Foreground="{StaticResource TrackDownloadInk}" Padding="10"
+                                        <Button x:Name="TrackDownloadButton" Background="{StaticResource TrackDownloadAccent}" Foreground="{StaticResource TrackDownloadInk}" Padding="10"
                                                 Click="TrackDownloadButton_Click" UseSystemFocusVisuals="True" input:CursorExtensions.Cursor="Hand">
                                             <Button.Resources>
                                                 <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="TrackHoverAccent"/>
