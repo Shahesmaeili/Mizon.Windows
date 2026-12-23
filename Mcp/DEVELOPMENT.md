@@ -299,3 +299,9 @@ Track Details permissions also cover the opened music album. The active
 album snapshot includes the current page and public media IDs. Control
 accepts open_album from the track's insight action, then albumAction for
 next, previous, retry or a media ID listed on the current album page.
+
+Track lyric translation uses the existing Track Details read/control grants.
+Read returns only the available translation IDs and titles and the current
+selection. Control accepts `selectLyricTranslation` for the named active
+track. A null lyric ID restores the original text alone. The handler shares
+the ComboBox selection operation and rejects unavailable or stale IDs.
