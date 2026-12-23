@@ -15,6 +15,11 @@
                 <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <converters:BoolToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+            <LinearGradientBrush x:Key="WaveformDemoBottomBrush" StartPoint="0,1" EndPoint="0,0">
+                <GradientStop Offset="0" Color="#F052C8BC"/>
+                <GradientStop Offset="0.55" Color="#B152C8BC"/>
+                <GradientStop Offset="1" Color="#0052C8BC"/>
+            </LinearGradientBrush>
             <Style x:Key="WaveformStructureButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Padding" Value="0"/>
@@ -421,9 +426,11 @@
                                                                 <RowDefinition Height="3*"/>
                                                             </Grid.RowDefinitions>
                                                             <Grid Background="Transparent" input:CursorExtensions.Cursor="Hand" Margin="{x:Bind TopHitMargin}" Tapped="TopEqualizerGrid_Tapped">
-                                                                <Border Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind DemoIntensityColor}" VerticalAlignment="Bottom">
-                                                                    <Border x:Name="TopBar" CornerRadius="1" Background="{x:Bind TopColor, Mode=OneWay}" Opacity="0.62"/>
-                                                                </Border>
+                                                                <Grid Width="2" Height="{x:Bind TopHeight, Mode=OneWay}" VerticalAlignment="Bottom">
+                                                                    <Border x:Name="TopBar" CornerRadius="1" Background="{x:Bind TopColor, Mode=OneWay}"/>
+                                                                    <Border CornerRadius="1" Height="{x:Bind DemoIntensityHeight}" VerticalAlignment="Bottom"
+                                                                            IsHitTestVisible="False" Background="{StaticResource WaveformDemoBottomBrush}"/>
+                                                                </Grid>
                                                             </Grid>
                                                             <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" Margin="{x:Bind BottomHitMargin}" Tapped="BottomEqualizerGrid_Tapped">
                                                                 <Border x:Name="BottomBar" Width="2" CornerRadius="1" Height="{x:Bind BottomHeight, Mode=OneWay}" Background="{x:Bind BottomColor, Mode=OneWay}" VerticalAlignment="Top"/>
@@ -454,7 +461,7 @@
                                                                              GotFocus="WaveformStructure_FocusChanged" LostFocus="WaveformStructure_FocusChanged"
                                                                              PreviewKeyDown="WaveformStructure_PreviewKeyDown"
                                                                              Unloaded="WaveformStructure_Unloaded"
-                                                                             ToolTipService.ToolTip="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}"
+                                                                             ToolTipService.ToolTip="{x:Bind DisplayTitle(Localization.Revision), Mode=OneWay}"
                                                                              AutomationProperties.Name="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}"
                                                                              AutomationProperties.HelpText="{x:Bind PlayHelpText(Localization.Revision), Mode=OneWay}">
                                                         <controls2:FeatureButton.RenderTransform>

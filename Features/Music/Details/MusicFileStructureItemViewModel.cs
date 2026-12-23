@@ -28,11 +28,14 @@ public sealed class MusicFileStructureItemViewModel
 
     public string PlayHelpText(int revision) => Localization.GetString("MusicDetails/PlayWaveformStructure", revision);
 
-    public string AccessibleName(int revision)
-    {
-        var title = Localization.IsPersian && !string.IsNullOrWhiteSpace(Segment.PersianTitle)
+    public string DisplayTitle(int revision) =>
+        Localization.IsPersian && !string.IsNullOrWhiteSpace(Segment.PersianTitle)
             ? Segment.PersianTitle
             : Segment.Title;
+
+    public string AccessibleName(int revision)
+    {
+        var title = DisplayTitle(revision);
         var start = TimeSpan.FromMilliseconds(Segment.StartTimeInMilliseconds);
         var end = TimeSpan.FromMilliseconds(Segment.EndTimeInMilliseconds);
         return $@"{title}, {start:h\:mm\:ss\.ff} – {end:h\:mm\:ss\.ff}";
