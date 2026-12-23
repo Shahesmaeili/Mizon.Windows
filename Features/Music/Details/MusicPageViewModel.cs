@@ -967,6 +967,8 @@ public partial class MusicPageViewModel : MainViewModel
 
     private void ResetMusicPresentation(bool retainRelatedTab)
     {
+        _nowPlayingDetailsTrack = Guid.Empty;
+        _nowPlayingArtworkReady = _nowPlayingCreditsReady = _nowPlayingPublished = false;
         ResetVoiceVariants();
         IsMusicDownloading = false;
         HasDownloadedMusic = false;
@@ -1505,18 +1507,24 @@ public partial class MusicPageViewModel : MainViewModel
             }
 
             IsTrackContributorsLoading = false;
+            _nowPlayingCreditsReady = true;
+            _ = PublishNowPlayingWhenReadyAsync(musicPublicId, cancellationToken);
 
             // Share the download and decode if several cards use the same portrait.
             await Task.WhenAll(Contributors.Where(credit => credit.ProfileMediaPublicId.GetValueOrDefault() != Guid.Empty)
                 .GroupBy(credit => credit.ProfileMediaPublicId!.Value)
-                .Select(group => LoadContributorProfileImageAsync(group, musicPublicId, cancellationToken))
-                .Append(UpdateNowPlayingMetadataAsync()));
+                .Select(group => LoadContributorProfileImageAsync(group, musicPublicId, cancellationToken)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception error) { AppLog.Error("Music credits could not be loaded.", error); }
         finally
         {
-            if (IsCurrentMusicLoad(musicPublicId, cancellationToken)) IsTrackContributorsLoading = false;
+            if (IsCurrentMusicLoad(musicPublicId, cancellationToken))
+            {
+                IsTrackContributorsLoading = false;
+                _nowPlayingCreditsReady = true;
+                await PublishNowPlayingWhenReadyAsync(musicPublicId, cancellationToken);
+            }
         }
     }
 
@@ -1543,19 +1551,51 @@ public partial class MusicPageViewModel : MainViewModel
         catch (Exception error) { AppLog.Error("A music contributor portrait could not be loaded.", error); }
     }
 
-    private Task UpdateNowPlayingMetadataAsync()
+    private Guid _nowPlayingDetailsTrack;
+    private bool _nowPlayingArtworkReady;
+    private bool _nowPlayingCreditsReady;
+    private bool _nowPlayingPublished;
+
+    private async Task PublishNowPlayingWhenReadyAsync(Guid track, CancellationToken token)
     {
+        if (!IsCurrentMusicLoad(track, token) || track != _playingMusicPublicId ||
+            track != _nowPlayingDetailsTrack || !_nowPlayingArtworkReady || !_nowPlayingCreditsReady ||
+            _nowPlayingPublished || string.IsNullOrWhiteSpace(Title)) return;
+
+        _nowPlayingPublished = true;
         var artist = Contributors.Count > 0
             ? string.Join(", ", Contributors.Select(contributor => $"{contributor.FirstName} {contributor.LastName}".Trim()))
             : null;
-
-        return _audioPlayerService.UpdateNowPlayingAsync(new()
+        try
         {
-            Title = Title ?? string.Empty,
-            Artist = artist,
-            AlbumTitle = AlbumTitle,
-            ThumbnailPath = CoverImagePath,
-        });
+            await _audioPlayerService.UpdateNowPlayingAsync(new()
+            {
+                Title = Title,
+                Artist = artist,
+                AlbumTitle = AlbumTitle,
+                ThumbnailPath = CoverImagePath,
+            }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) { AppLog.Error("Unable to publish playback metadata.", error); }
+    }
+
+    private async Task PrepareNowPlayingArtworkAsync(Guid track, Guid? media, CancellationToken token)
+    {
+        try
+        {
+            if (media.HasValue) await GetMusicCoverFileAsync(track, media.Value, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) { AppLog.Error("Unable to load playback artwork.", error); }
+        finally
+        {
+            if (IsCurrentMusicLoad(track, token))
+            {
+                _nowPlayingArtworkReady = true;
+                await PublishNowPlayingWhenReadyAsync(track, token);
+            }
+        }
     }
 
     private async Task PlayAsync(object? parameter, CancellationToken cancellationToken)
@@ -1823,10 +1863,9 @@ public partial class MusicPageViewModel : MainViewModel
             if (NavigationService.CurrentInternalPage is MusicsPage)
                 _ = MizonSocket.JoinEntityAsync("Music", musicPublicId, cancellationToken);
 
-            if (musicResponse.MusicCover is { } cover)
-                _ = GetMusicCoverFileAsync(musicPublicId, cover.MediaPublicId, cancellationToken);
+            _nowPlayingDetailsTrack = musicPublicId;
+            _ = PrepareNowPlayingArtworkAsync(musicPublicId, musicResponse.MusicCover?.MediaPublicId, cancellationToken);
             if (RelatedLoad is { HasFailed: false }) _ = LoadSelectedRelatedTracksAsync(default);
-            await UpdateNowPlayingMetadataAsync();
             return IsCurrentMusicLoad(musicPublicId, cancellationToken);
         }
 
@@ -2060,7 +2099,6 @@ public partial class MusicPageViewModel : MainViewModel
             if (!IsCurrentMusicLoad(musicPublicId, cancellationToken)) return;
             CoverDownloadProgress = 1;
             CoverImagePath = coverImagePath;
-            await UpdateNowPlayingMetadataAsync();
         }
     }
 

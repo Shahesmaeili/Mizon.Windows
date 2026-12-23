@@ -73,7 +73,7 @@ public interface IAudioPlayerService
     Task PauseAsync();
     Task StopAsync();
     Task TogglePlayPauseAsync();
-    Task UpdateNowPlayingAsync(NowPlayingMetadata metadata);
+    Task UpdateNowPlayingAsync(NowPlayingMetadata metadata, CancellationToken token = default);
     AudioPlayerState AudioPlayerState { get; }
     Task ResumeAsync();
 
@@ -446,13 +446,13 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 break;
         }
     }
-    public Task UpdateNowPlayingAsync(NowPlayingMetadata metadata)
+    public Task UpdateNowPlayingAsync(NowPlayingMetadata metadata, CancellationToken token = default)
     {
         _nowPlayingMetadata = metadata;
-        return _smtc is null ? Task.CompletedTask : ApplyMetadataAsync(metadata);
+        return _smtc is null ? Task.CompletedTask : ApplyMetadataAsync(metadata, token);
     }
 
-    private async Task ApplyMetadataAsync(NowPlayingMetadata metadata)
+    private async Task ApplyMetadataAsync(NowPlayingMetadata metadata, CancellationToken token = default)
     {
         StorageFile? thumbnail = null;
 
@@ -464,7 +464,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             {
                 try
                 {
-                    if (_smtc is not null && ReferenceEquals(metadata, _nowPlayingMetadata) && Volatile.Read(ref _disposed) == 0)
+                    if (_smtc is not null && ReferenceEquals(metadata, _nowPlayingMetadata) && !token.IsCancellationRequested && Volatile.Read(ref _disposed) == 0)
                     {
                         var updater = _smtc.DisplayUpdater;
                         updater.Type = MediaPlaybackType.Music;
