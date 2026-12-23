@@ -5,7 +5,7 @@
     xmlns:input="using:Mizon.Windows.Shared.Input"
     Width="120" Height="56" FlowDirection="LeftToRight">
     <Grid ColumnDefinitions="56,64" XYFocusKeyboardNavigation="Enabled">
-        <Path Grid.ColumnSpan="2" IsHitTestVisible="False"
+        <Path x:Name="ShareOutline" Grid.ColumnSpan="2" IsHitTestVisible="False"
               Stroke="{ThemeResource ControlStrokeColorDefaultBrush}"
               Fill="{ThemeResource ControlFillColorDefaultBrush}"
               Data="M 28,1 C 41,1 47,10 57,12 C 62,13 68,12 75,12 L 112,12 Q 119,12 119,19 L 119,37 Q 119,44 112,44 L 75,44 C 68,44 62,43 57,44 C 47,46 41,55 28,55 A 27,27 0 0 1 28,1 Z"/>

@@ -35,7 +35,7 @@ public sealed partial class MusicsPage
     {
         _trackPaletteBrushes ??= TrackPaletteKeys.Select(PaletteBrush).ToArray();
         TrackTransport.SetNextAccent(_trackPaletteBrushes[NextAccentIndex]);
-        TrackShareActions.SetLoadingAccent(PaletteBrush("TrackStrongAccent"));
+        TrackShareActions.SetAccent(_trackPaletteBrushes[NextAccentIndex]);
         CurrentLyricText.SetPlaybackAccent(PaletteBrush("TrackLyricWordAccent"), PaletteBrush("TrackLyricLetterAccent"));
         ActualThemeChanged += TrackPaletteThemeChanged;
         if (App.MainMizonWindow is { } window)
