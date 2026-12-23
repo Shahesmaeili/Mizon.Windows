@@ -1580,12 +1580,13 @@ public partial class MusicPageViewModel : MainViewModel
         if (_musicPublicId == Guid.Empty)
             return;
 
+        var musicId = _musicPublicId;
         var response = await MizonApi.SendRequestAsync(new MusicPlaylistsOperation(new()
         {
-            MusicPublicId = _musicPublicId
+            MusicPublicId = musicId
         }), cancellationToken);
 
-        if (!response.IsSuccess)
+        if (!response.IsSuccess || !IsCurrentMusicLoad(musicId, cancellationToken))
             return;
 
         var existingPlaylists = preserveExistingItems

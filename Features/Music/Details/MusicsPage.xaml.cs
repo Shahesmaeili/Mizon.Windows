@@ -434,8 +434,15 @@ namespace Mizon.Windows.Features.Music.Details
             }
         }
 
+        private CancellationTokenSource? _playlistFlyoutLoad;
+
+        private void MusicPlaylistsFlyout_Closed(object sender, object args) => _playlistFlyoutLoad?.Cancel();
+
         private async void MusicPlaylistsFlyout_Opened(object sender, object e)
         {
+            _playlistFlyoutLoad?.Cancel();
+            using var load = new CancellationTokenSource();
+            _playlistFlyoutLoad = load;
             try
             {
                 var musicId = MusicPublicId;
@@ -621,6 +628,7 @@ namespace Mizon.Windows.Features.Music.Details
             if (IsLoaded || !_pageActive) return;
             _pageActive = false;
             _lyricTranslationLoad?.Cancel();
+            _playlistFlyoutLoad?.Cancel();
             TrackDownloadProgressRing.IsActive = false;
             CloseTrackAudience();
             CloseWaveformCommentPreview();

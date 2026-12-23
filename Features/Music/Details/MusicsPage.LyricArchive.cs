@@ -23,6 +23,8 @@ public sealed partial class MusicsPage
     private void RefreshLyricArchive()
     {
         if (!_pageActive || !TrackLyricsExpander.IsExpanded || !TrackLyricArchive.IsLoaded) return;
+        if (_lyricTranslationTrack != MusicPublicId)
+            PresentLyricTranslation(MusicPublicId, null, null);
         TrackLyricArchive.LineInvoked -= TrackLyricLineInvoked;
         TrackLyricArchive.LineInvoked += TrackLyricLineInvoked;
         TrackLyricArchive.SelectPlaybackLine(ViewModel.ActiveLyricLineOrder);
