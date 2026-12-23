@@ -86,7 +86,7 @@
   <data name="InsightMore" xml:space="preserve"><value>More about {0}</value></data>
   <data name="AiSummary" xml:space="preserve"><value>AI summary</value></data>
   <data name="Waveform" xml:space="preserve"><value>Playback waveform</value></data>
-  <data name="WaveformControls" xml:space="preserve"><value>Use Page Up or the left trigger to go back five seconds, or Page Down or the right trigger to go forward five seconds. Press A or Enter to comment at the center of the visible waveform.</value></data>
+  <data name="WaveformControls" xml:space="preserve"><value>The upper colors show sample popularity for parts of the song. Use Page Up or the left trigger to go back five seconds, or Page Down or the right trigger to go forward five seconds. Press A or Enter to comment at the center of the visible waveform.</value></data>
   <data name="InsightViewLabel" xml:space="preserve"><value>Listener feedback:</value></data>
   <data name="InsightSatisfactionLabel" xml:space="preserve"><value>Satisfaction:</value></data>
   <data name="InsightCommentCountLabel" xml:space="preserve"><value>Comment count:</value></data>

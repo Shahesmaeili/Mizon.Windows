@@ -86,7 +86,7 @@
   <data name="InsightMore" xml:space="preserve"><value>جزئیات {0}</value></data>
   <data name="AiSummary" xml:space="preserve"><value>خلاصهٔ هوش مصنوعی</value></data>
   <data name="Waveform" xml:space="preserve"><value>موج صدای آهنگ</value></data>
-  <data name="WaveformControls" xml:space="preserve"><value>با پیج‌آپ یا تریگر چپ، پنج ثانیه عقب بروید. با پیج‌داون یا تریگر راست، پنج ثانیه جلو بروید. با دکمهٔ A یا اینتر، در مرکز بخش قابل مشاهدهٔ موج صدا نظر بدهید.</value></data>
+  <data name="WaveformControls" xml:space="preserve"><value>رنگ میله‌های بالایی نمونهٔ آزمایشی محبوبیت بخش‌هاست و از آمار واقعی نمی‌آید. با پیج‌آپ یا تریگر چپ، پنج ثانیه عقب بروید. با پیج‌داون یا تریگر راست، پنج ثانیه جلو بروید. با دکمهٔ A یا اینتر، در مرکز بخش قابل مشاهدهٔ موج صدا نظر بدهید.</value></data>
   <data name="InsightViewLabel" xml:space="preserve"><value>دیدگاه کاربران:</value></data>
   <data name="InsightSatisfactionLabel" xml:space="preserve"><value>میزان رضایت:</value></data>
   <data name="InsightCommentCountLabel" xml:space="preserve"><value>تعداد دیدگاه ها:</value></data>

@@ -593,10 +593,48 @@ public partial class MusicPageViewModel : MainViewModel
 
 
 
+    private static readonly SolidColorBrush[] WaveformDemoPalette = BuildWaveformDemoPalette();
+
+    private static SolidColorBrush[] BuildWaveformDemoPalette()
+    {
+        Color low = Color.FromArgb(255, 75, 120, 166);
+        Color medium = Color.FromArgb(255, 82, 176, 166);
+        Color high = Color.FromArgb(255, 225, 148, 105);
+        var brushes = new SolidColorBrush[96];
+        for (var index = 0; index < brushes.Length; index++)
+        {
+            var value = (double)index / (brushes.Length - 1);
+            brushes[index] = new(value < .5
+                ? MixWaveformColor(low, medium, value * 2)
+                : MixWaveformColor(medium, high, value * 2 - 1));
+        }
+        return brushes;
+    }
+
+    private double[] CreateWaveformDemoSamples()
+    {
+        // Keep the mock pattern stable for a track across waveform reloads.
+        var random = new Random(_musicPublicId.GetHashCode());
+        var samples = new double[10];
+        for (var index = 0; index < samples.Length; index++) samples[index] = random.NextDouble();
+        return samples;
+    }
+
+    private static SolidColorBrush WaveformDemoBrush(double[] samples, int barIndex)
+    {
+        var position = (double)barIndex * (samples.Length - 1) / (BarCount - 1);
+        var segment = Math.Min((int)position, samples.Length - 2);
+        var fraction = position - segment;
+        var eased = fraction * fraction * (3 - 2 * fraction);
+        var value = samples[segment] + (samples[segment + 1] - samples[segment]) * eased;
+        return WaveformDemoPalette[(int)Math.Round(value * (WaveformDemoPalette.Length - 1))];
+    }
+
     private void GenerateFallbackBars()
     {
         ClearWaveformBars();
         var random = new Random();
+        var demoSamples = CreateWaveformDemoSamples();
 
         for (int i = 0; i < BarCount; i++)
         {
@@ -607,6 +645,7 @@ public partial class MusicPageViewModel : MainViewModel
                 TopHeight = topHeight,
                 BottomHeight = (int)(topHeight * 0.5),
                 TopColor = NormalBrush,
+                DemoIntensityColor = WaveformDemoBrush(demoSamples, i),
                 BottomColor = BottomNormalBrush
             });
         }
@@ -2093,6 +2132,7 @@ public partial class MusicPageViewModel : MainViewModel
             if (maxRms <= 0) maxRms = waveforms.Max(w => Math.Abs(w.Peak));
             if (maxRms <= 0) maxRms = 1f;
 
+            var demoSamples = CreateWaveformDemoSamples();
             for (int i = 0; i < BarCount; i++)
             {
                 // map i to waveform index (resample)
@@ -2110,6 +2150,7 @@ public partial class MusicPageViewModel : MainViewModel
                     TopHeight = topHeight,
                     BottomHeight = (int)(topHeight * 0.5),
                     TopColor = NormalBrush,
+                    DemoIntensityColor = WaveformDemoBrush(demoSamples, i),
                     BottomColor = BottomNormalBrush
                 });
             }

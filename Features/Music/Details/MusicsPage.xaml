@@ -421,7 +421,9 @@
                                                                 <RowDefinition Height="3*"/>
                                                             </Grid.RowDefinitions>
                                                             <Grid Background="Transparent" input:CursorExtensions.Cursor="Hand" Margin="{x:Bind TopHitMargin}" Tapped="TopEqualizerGrid_Tapped">
-                                                                <Border x:Name="TopBar" Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind TopColor, Mode=OneWay}" VerticalAlignment="Bottom"/>
+                                                                <Border Width="2" CornerRadius="1" Height="{x:Bind TopHeight, Mode=OneWay}" Background="{x:Bind DemoIntensityColor}" VerticalAlignment="Bottom">
+                                                                    <Border x:Name="TopBar" CornerRadius="1" Background="{x:Bind TopColor, Mode=OneWay}" Opacity="0.62"/>
+                                                                </Border>
                                                             </Grid>
                                                             <Grid Grid.Row="1" Background="Transparent" input:CursorExtensions.Cursor="Hand" Margin="{x:Bind BottomHitMargin}" Tapped="BottomEqualizerGrid_Tapped">
                                                                 <Border x:Name="BottomBar" Width="2" CornerRadius="1" Height="{x:Bind BottomHeight, Mode=OneWay}" Background="{x:Bind BottomColor, Mode=OneWay}" VerticalAlignment="Top"/>
@@ -452,6 +454,7 @@
                                                                              GotFocus="WaveformStructure_FocusChanged" LostFocus="WaveformStructure_FocusChanged"
                                                                              PreviewKeyDown="WaveformStructure_PreviewKeyDown"
                                                                              Unloaded="WaveformStructure_Unloaded"
+                                                                             ToolTipService.ToolTip="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}"
                                                                              AutomationProperties.Name="{x:Bind AccessibleName(Localization.Revision), Mode=OneWay}"
                                                                              AutomationProperties.HelpText="{x:Bind PlayHelpText(Localization.Revision), Mode=OneWay}">
                                                         <controls2:FeatureButton.RenderTransform>
