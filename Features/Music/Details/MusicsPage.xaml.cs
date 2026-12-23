@@ -251,6 +251,8 @@ namespace Mizon.Windows.Features.Music.Details
             ResetCoverPreview();
             ClearCoverTransition();
             _trackNavigationParameters = null;
+            RestoreTrackWindowBorder();
+            _trackAccent = null;
             base.OnNavigatedFrom(args);
         }
 
@@ -611,6 +613,7 @@ namespace Mizon.Windows.Features.Music.Details
             ObserveSelectedAudioOutput();
             CoverArtwork.SizeChanged += CoverArtwork_SizeChanged;
             InitializeCoverVisual();
+            RefreshTrackAccent();
             DispatcherQueue.TryEnqueue(async () =>
             {
                 if (!_pageActive) return;
@@ -627,6 +630,8 @@ namespace Mizon.Windows.Features.Music.Details
             _trackShareRequest?.Cancel();
             if (IsLoaded || !_pageActive) return;
             _pageActive = false;
+            RestoreTrackWindowBorder();
+            _trackAccent = null;
             _lyricTranslationLoad?.Cancel();
             _playlistFlyoutLoad?.Cancel();
             TrackDownloadProgressRing.IsActive = false;
@@ -669,6 +674,9 @@ namespace Mizon.Windows.Features.Music.Details
 
         private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
+            if (e.PropertyName is nameof(ViewModel.PrimaryAccentColor) or nameof(ViewModel.IsTrackMetadataLoading))
+                RefreshTrackAccent();
+
             if (e.PropertyName == nameof(ViewModel.SelectedDetailsSection))
             {
                 UpdateDetailsTabSelection();
