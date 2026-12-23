@@ -605,6 +605,7 @@ namespace Mizon.Windows.Features.Music.Details
             CurrentLyricText.WordInvoked += LyricHeader_WordInvoked;
             RefreshLyricHeader();
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+            AttachTrackPalette();
             ViewModel.MusicDetailsComments.CollectionChanged += DiscussionRows_Changed;
             UpdateDetailsTabSelection();
             QueueDetailsTabPresentation();
@@ -650,6 +651,7 @@ namespace Mizon.Windows.Features.Music.Details
             CancelCommentNavigation();
             ViewModel.CancelDiscussionLoad();
             ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            DetachTrackPalette();
             ViewModel.MusicDetailsComments.CollectionChanged -= DiscussionRows_Changed;
             ResetDetailsTabPresentation();
             StopDiscussionPortraitLoads();
@@ -676,7 +678,10 @@ namespace Mizon.Windows.Features.Music.Details
         private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             if (e.PropertyName is nameof(ViewModel.PrimaryAccentColor) or nameof(ViewModel.IsTrackMetadataLoading))
+            {
                 RefreshTrackAccent();
+                RefreshTrackPalette();
+            }
 
             if (e.PropertyName == nameof(ViewModel.CoverImagePath))
                 _ = RefreshCoverShadowColorAsync();

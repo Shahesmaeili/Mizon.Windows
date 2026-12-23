@@ -15,6 +15,20 @@
                 <ResourceDictionary Source="ms-appx:///Themes/TrackDetailSkeletons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <converters:BoolToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+            <SolidColorBrush x:Key="TrackAlbumAccent" Color="{ThemeResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="TrackLabelAccent" Color="{ThemeResource SystemAccentColorLight2}"/>
+            <SolidColorBrush x:Key="TrackStrongAccent" Color="{ThemeResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="TrackFillAccent" Color="{ThemeResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="TrackHoverAccent" Color="{ThemeResource SystemAccentColorLight1}"/>
+            <SolidColorBrush x:Key="TrackPressedAccent" Color="{ThemeResource SystemAccentColorDark1}"/>
+            <SolidColorBrush x:Key="TrackReactionAccent" Color="{ThemeResource SystemAccentColor}"/>
+            <SolidColorBrush x:Key="TrackReactionHoverAccent" Color="{ThemeResource SystemAccentColorLight1}"/>
+            <SolidColorBrush x:Key="TrackReactionPressedAccent" Color="{ThemeResource SystemAccentColorDark1}"/>
+            <SolidColorBrush x:Key="TrackDownloadInk" Color="{ThemeResource SystemColorHighlightTextColor}"/>
+            <SolidColorBrush x:Key="TrackSystemHighlight" Color="{ThemeResource SystemColorHighlightColor}"/>
+            <SolidColorBrush x:Key="TrackSystemHighlightText" Color="{ThemeResource SystemColorHighlightTextColor}"/>
+            <SolidColorBrush x:Key="TrackSystemLink" Color="{ThemeResource SystemColorHotlightColor}"/>
+            <SolidColorBrush x:Key="TrackDefaultAccent" Color="{ThemeResource SystemAccentColor}"/>
             <Style x:Key="WaveformStructureButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Padding" Value="0"/>
@@ -215,7 +229,7 @@
                                                             </ControlTemplate>
                                                         </Button.Template>
                                                         <TextBlock x:Name="TrackAlbumText" LineHeight="34" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" Margin="8,0,0,0"
-                                                                   Foreground="{ThemeResource SystemAccentColor}" VerticalAlignment="Center"
+                                                                   Foreground="{StaticResource TrackAlbumAccent}" VerticalAlignment="Center"
                                                                    FontSize="20" Text="{Binding AlbumTitle, Mode=OneWay}"/>
                                                     </Button>
                                                     <Border x:Name="ViewsStatusButton" CornerRadius="9" Margin="16,0,0,0" BorderThickness="1"
@@ -234,7 +248,7 @@
                                                                                AutomationProperties.LiveSetting="Polite"/>
                                                                     <StackPanel x:Name="MyAudienceHistoryPanel" Spacing="5" Visibility="Collapsed">
                                                                         <TextBlock Text="{x:Bind Text('AudienceYou', Localization.Revision), Mode=OneWay}"
-                                                                                   FontSize="11" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                                                   FontSize="11" Foreground="{StaticResource TrackLabelAccent}"
                                                                                    FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"/>
                                                                         <ContentControl HorizontalContentAlignment="Stretch" IsTabStop="False"
                                                                                         Content="{x:Bind MyAudienceHistory}"
@@ -287,7 +301,7 @@
                                                 </Button>-->
                                                 </WrapPanel>
                                                 <WrapPanel LineSpacing="4">
-                                                    <HyperlinkButton Content="{Binding LableTitle, Mode=OneWay}" Visibility="{Binding LablePublicId, Mode=OneWay, Converter={StaticResource NullToCollapsedConverter}}" x:Name="LabelLink"/>
+                                                    <HyperlinkButton Foreground="{StaticResource TrackLabelAccent}" Content="{Binding LableTitle, Mode=OneWay}" Visibility="{Binding LablePublicId, Mode=OneWay, Converter={StaticResource NullToCollapsedConverter}}" x:Name="LabelLink"/>
                                                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" x:Name="GenreRail">
                                                         <ItemsRepeater ItemsSource="{Binding Genres, Mode=OneWay}">
                                                             <ItemsRepeater.Layout>
@@ -331,8 +345,14 @@
                                     </Grid>
                                     <WrapPanel LineSpacing="8" HorizontalAlignment="Right" ItemSpacing="4">
                                         <TextBlock Text="{Binding CurrentPosition, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="8,0" VerticalAlignment="Center"/>
-                                        <Button x:Name="TrackDownloadButton" Background="{ThemeResource SystemAccentColor}" Padding="10"
+                                        <Button x:Name="TrackDownloadButton" Background="{StaticResource TrackFillAccent}" Foreground="{StaticResource TrackDownloadInk}" Padding="10"
                                                 Click="TrackDownloadButton_Click" UseSystemFocusVisuals="True" input:CursorExtensions.Cursor="Hand">
+                                            <Button.Resources>
+                                                <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="TrackHoverAccent"/>
+                                                <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="TrackPressedAccent"/>
+                                                <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="TrackDownloadInk"/>
+                                                <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="TrackDownloadInk"/>
+                                            </Button.Resources>
                                             <Grid Width="16" Height="16">
                                                 <icon:SymbolIcon x:Name="TrackDownloadIcon" Opacity="0.8" FontSize="16" Symbol="ArrowDownload"
                                                                  AutomationProperties.AccessibilityView="Raw"/>
@@ -555,7 +575,7 @@
                                                                     <Ellipse Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1" Opacity="0.34"
                                                                              Visibility="{x:Bind IsOtherComment, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                                              IsHitTestVisible="False"/>
-                                                                    <Ellipse Stroke="{ThemeResource AccentTextFillColorPrimaryBrush}" StrokeThickness="1" Opacity="0.45"
+                                                                    <Ellipse Stroke="{StaticResource TrackLabelAccent}" StrokeThickness="1" Opacity="0.45"
                                                                              IsHitTestVisible="False"
                                                                              Visibility="{x:Bind IsOwnComment, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                                                 </Grid>
@@ -646,7 +666,7 @@
                                                                         <StackPanel Orientation="Horizontal" Spacing="4" AutomationProperties.AccessibilityView="Raw">
                                                                             <Grid Width="14" Height="14" VerticalAlignment="Center">
                                                                                 <icon:SymbolIcon x:Name="AudioOutputVolumeIcon" Symbol="Speaker2" FontSize="14"
-                                                                                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                                                                 Foreground="{StaticResource TrackLabelAccent}"/>
                                                                                 <ProgressRing x:Name="AudioOutputVolumeWriteProgress" Width="14" Height="14"
                                                                                               IsActive="False" Visibility="Collapsed" IsHitTestVisible="False"
                                                                                               AutomationProperties.AccessibilityView="Raw"/>
@@ -729,7 +749,7 @@
                                                                                 <Grid Width="24" Height="24" CornerRadius="6" VerticalAlignment="Center"
                                                                                       Background="{ThemeResource ControlFillColorSecondaryBrush}">
                                                                                     <icon:SymbolIcon x:Name="EarbudNoiseIcon" Symbol="ShieldCheckmark" FontSize="15"
-                                                                                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                                                                     Foreground="{StaticResource TrackLabelAccent}"/>
                                                                                     <ProgressRing x:Name="EarbudCommandProgress" Width="16" Height="16"
                                                                                                   IsActive="False" Visibility="Collapsed" IsHitTestVisible="False"/>
                                                                                 </Grid>
@@ -753,7 +773,7 @@
                                                                                 <Grid Width="24" Height="24" CornerRadius="6" VerticalAlignment="Center"
                                                                                       Background="{ThemeResource ControlFillColorSecondaryBrush}">
                                                                                     <icon:SymbolIcon x:Name="EarbudSpatialIcon" Symbol="SoundWaveCircle" FontSize="15"
-                                                                                                     Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                                                                     Foreground="{StaticResource TrackLabelAccent}"/>
                                                                                     <ProgressRing x:Name="EarbudSpatialProgress" Width="16" Height="16" IsActive="False"
                                                                                                   Visibility="Collapsed" IsHitTestVisible="False"/>
                                                                                 </Grid>
@@ -805,6 +825,11 @@
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate>
                                                     <ToggleButton input:CursorExtensions.Cursor="Hand" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" Padding="6,4,6,4" CornerRadius="8" IsChecked="{Binding ReactedByMe, Mode=OneWay}" AutomationProperties.Name="{Binding Emoji}" AutomationProperties.ItemStatus="{Binding Count}" Click="TrackReaction_Click" Loaded="TrackReaction_Loaded" PointerEntered="TrackReaction_PointerEntered" GotFocus="TrackReaction_GotFocus" BorderThickness="0">
+                                                        <ToggleButton.Resources>
+                                                            <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="TrackReactionAccent"/>
+                                                            <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="TrackReactionHoverAccent"/>
+                                                            <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="TrackReactionPressedAccent"/>
+                                                        </ToggleButton.Resources>
                                                         <StackPanel Orientation="Horizontal">
                                                             <StackPanel.ChildrenTransitions>
                                                                 <TransitionCollection>
@@ -878,7 +903,16 @@
                                 </Grid>
                             </Grid>
                             <Slider x:Name="VolumeSlider" Grid.Column="2"
-                                    AutomationProperties.Name="{x:Bind Text('Volume', Localization.Revision), Mode=OneWay}" IsFocusEngagementEnabled="True" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" Margin="16,0,0,0" Orientation="Vertical" TickFrequency="1" TickPlacement="Outside" Maximum="100" Minimum="0" Height="280" VerticalAlignment="Top"/>
+                                    AutomationProperties.Name="{x:Bind Text('Volume', Localization.Revision), Mode=OneWay}" IsFocusEngagementEnabled="True" Value="{Binding Volume, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" Margin="16,0,0,0" Orientation="Vertical" TickFrequency="1" TickPlacement="Outside" Maximum="100" Minimum="0" Height="280" VerticalAlignment="Top">
+                                <Slider.Resources>
+                                    <StaticResource x:Key="SliderTrackValueFill" ResourceKey="TrackFillAccent"/>
+                                    <StaticResource x:Key="SliderTrackValueFillPointerOver" ResourceKey="TrackHoverAccent"/>
+                                    <StaticResource x:Key="SliderTrackValueFillPressed" ResourceKey="TrackPressedAccent"/>
+                                    <StaticResource x:Key="SliderThumbBackground" ResourceKey="TrackStrongAccent"/>
+                                    <StaticResource x:Key="SliderThumbBackgroundPointerOver" ResourceKey="TrackHoverAccent"/>
+                                    <StaticResource x:Key="SliderThumbBackgroundPressed" ResourceKey="TrackPressedAccent"/>
+                                </Slider.Resources>
+                            </Slider>
                         </Grid>
                         <Grid Margin="32,16,32,16" Visibility="Collapsed" Grid.Row="1">
                             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
@@ -1005,7 +1039,7 @@
                                                     BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
                                                     AutomationProperties.AccessibilityView="Raw">
                                                 <icon:SymbolIcon Symbol="TextAlignCenter" FontSize="20"
-                                                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                                 Foreground="{StaticResource TrackLabelAccent}"
                                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <TextBlock HorizontalAlignment="Center" TextAlignment="Center"
@@ -1043,7 +1077,7 @@
                         <Grid Style="{StaticResource TrackSegmentGroupStyle}" SizeChanged="DetailsTabLayout_Changed"
                               HorizontalAlignment="Center" FlowDirection="LeftToRight" XYFocusKeyboardNavigation="Enabled">
                             <Canvas IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
-                                <viewmodels:TrackSegmentIndicator x:Name="DetailsTabSelection" Background="{ThemeResource AccentFillColorDefaultBrush}"/>
+                                <viewmodels:TrackSegmentIndicator x:Name="DetailsTabSelection" Background="{StaticResource TrackFillAccent}"/>
                             </Canvas>
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <controls2:FeatureRadioButton x:Name="AlbumDetailsTab" Tag="album" Checked="DetailsTab_Checked" SizeChanged="DetailsTabLayout_Changed"
@@ -1102,7 +1136,7 @@
                                     </Border>
                                     <StackPanel Padding="14" Spacing="12">
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
-                                            <Border Width="36" Height="36" CornerRadius="9" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                            <Border Width="36" Height="36" CornerRadius="9" Background="{StaticResource TrackFillAccent}"
                                                     AutomationProperties.AccessibilityView="Raw">
                                                 <SymbolIcon Symbol="Comment" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
                                             </Border>
@@ -1140,11 +1174,11 @@
                                         ToolTipService.ToolTip="{x:Bind Text('CommentParentThread', Localization.Revision), Mode=OneWay}">
                                         <SymbolIcon Symbol="Back" AutomationProperties.AccessibilityView="Raw"/>
                                     </controls2:FeatureButton>
-                                    <Border Grid.Column="1" Width="2" CornerRadius="1" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                    <Border Grid.Column="1" Width="2" CornerRadius="1" Background="{StaticResource TrackFillAccent}"
                                             AutomationProperties.AccessibilityView="Raw"/>
                                     <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
                                         <TextBlock Text="{x:Bind Text('CommentThread', Localization.Revision), Mode=OneWay}"
-                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TrackLabelAccent}" FontSize="11" FontWeight="SemiBold"
                                                    AutomationProperties.HeadingLevel="Level3"/>
                                         <TextBlock Text="{x:Bind ViewModel.DiscussionParentComment.FullName, Mode=OneWay}" FontWeight="SemiBold"
                                                    TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis"/>
@@ -1161,7 +1195,7 @@
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                                 <StackPanel Spacing="9">
                                     <TextBlock x:Name="DiscussionComposerTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
-                                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                               Foreground="{StaticResource TrackLabelAccent}"/>
                                     <TextBox x:Name="DiscussionInput" AcceptsReturn="True" MaxLength="2000" MinHeight="82" CornerRadius="10" TextWrapping="Wrap"
                                              TextChanged="DiscussionInput_Changed" PreviewKeyDown="DiscussionInput_PreviewKeyDown"
                                              PlaceholderText="{x:Bind Text('CommentPlaceholder', Localization.Revision), Mode=OneWay}"
@@ -1170,7 +1204,7 @@
                                     <WrapPanel LineSpacing="6">
                                         <CheckBox x:Name="DiscussionTimestamp" Margin="0,0,8,0"
                                                   Content="{x:Bind Text('CommentAttachPosition', Localization.Revision), Mode=OneWay}"/>
-                                        <TextBlock x:Name="DiscussionTimestampText" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                        <TextBlock x:Name="DiscussionTimestampText" VerticalAlignment="Center" Foreground="{StaticResource TrackLabelAccent}"/>
                                     </WrapPanel>
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                                         <ComboBox x:Name="DiscussionTagType" MinWidth="0" MaxWidth="130" MinHeight="34" CornerRadius="{ThemeResource ControlCornerRadius}" SelectedIndex="0"
@@ -1296,7 +1330,7 @@
                                                                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
                                                                 <WrapPanel LineSpacing="5" ItemSpacing="5">
                                                                     <controls2:FeatureButton Style="{StaticResource DiscussionActionButtonStyle}" Padding="8,4" Click="PlayDiscussionTimestamp_Click"
-                                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                                        Foreground="{StaticResource TrackLabelAccent}"
                                                                         Visibility="{x:Bind HasTimestamp, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                                         ToolTipService.ToolTip="{x:Bind Label('CommentPlayPosition', Localization.Revision), Mode=OneWay}"
                                                                         AutomationProperties.Name="{x:Bind TimestampAutomationName(Localization.Revision), Mode=OneWay}">
@@ -1322,7 +1356,7 @@
                                                                         <icon:SymbolIcon Symbol="ArrowReply" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
                                                                     </controls2:FeatureButton>
                                                                     <controls2:FeatureButton Click="OpenDiscussionReplies_Click" Style="{StaticResource DiscussionActionButtonStyle}" Padding="8,4"
-                                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                                        Foreground="{StaticResource TrackLabelAccent}"
                                                                         Visibility="{x:Bind HasReplies, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                                         AutomationProperties.Name="{x:Bind OpenRepliesLabel(Localization.Revision), Mode=OneWay}"
                                                                         ToolTipService.ToolTip="{x:Bind OpenRepliesLabel(Localization.Revision), Mode=OneWay}">
@@ -1349,7 +1383,7 @@
                                                                 </WrapPanel>
                                                         </Border>
                                                     </Grid>
-                                                    <Border BorderBrush="{ThemeResource SystemAccentColor}" BorderThickness="1" CornerRadius="14"
+                                                    <Border BorderBrush="{StaticResource TrackStrongAccent}" BorderThickness="1" CornerRadius="14"
                                                             IsHitTestVisible="False" Opacity="{x:Bind ActivityHighlightOpacity, Mode=OneWay}">
                                                         <Border.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Border.OpacityTransition>
                                                     </Border>

@@ -33,6 +33,8 @@ public sealed partial class MusicTransportControl : UserControl
         control.RefreshQueueButtons();
     }
 
+    internal void SetNextAccent(Microsoft.UI.Xaml.Media.Brush brush) => NextTrackAccentBorder.BorderBrush = brush;
+
     private void OnMorphProgress(float value) => Model?.SetWaveformTransportProgress(value);
 
     private TimeSpan PlaybackMorphDuration => MusicTransportMotion.TransitionDuration;
