@@ -37,6 +37,9 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         Duration = ViewModel.Duration,
         LyricArchiveExpanded = TrackLyricsExpander.IsExpanded,
         LyricRows = ViewModel.Lyrics.Take(256).Select(row => new McpLyricArchiveRow(row.LineOrder, row.StartTimeInMilliseconds)).ToArray(),
+        LyricTranslations = ViewModel.LyricTranslations.Where(item => item.PublicId != Guid.Empty)
+            .Take(64).Select(item => new McpLyricTranslation(item.PublicId, item.Title)).ToArray(),
+        SelectedLyricTranslationPublicId = _lyricTranslationTrack == MusicPublicId ? _selectedLyricTranslation : null,
         LyricLineCount = ViewModel.Lyrics.Count,
         ActiveLyricLineOrder = ViewModel.ActiveLyricLineOrder,
         LyricHeader = ViewModel.LyricHeader is { Graphemes.Length: > 0 } lyric ? new(lyric.LineOrder,

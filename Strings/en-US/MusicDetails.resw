@@ -267,4 +267,6 @@
   <data name="AlbumPreviousPage" xml:space="preserve"><value>Previous page</value></data>
   <data name="AlbumNextPage" xml:space="preserve"><value>Next page</value></data>
   <data name="AlbumCounts" xml:space="preserve"><value>{0:N0} tracks · {1:N0} music videos</value></data>
+  <data name="OriginalLyrics" xml:space="preserve"><value>Original lyrics only</value></data>
+  <data name="LyricsTranslation" xml:space="preserve"><value>Lyrics translation</value></data>
 </root>

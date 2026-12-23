@@ -44,6 +44,16 @@ public sealed partial class LyricColorArchive : UserControl
     private readonly List<Rectangle> _marks = [];
     private readonly RectangleGeometry _clip = new();
     private ObservableCollection<MusicLyricLineItemViewModel>? _lines;
+    private IReadOnlyDictionary<int, string>? _translations;
+
+    internal void SetTranslation(IReadOnlyDictionary<int, string>? translations)
+    {
+        _translations = translations;
+        foreach (var row in _realized.Values)
+        {
+            if (row.Button.DataContext is MusicLyricLineItemViewModel line) BindRow(row, line);
+        }
+    }
     private int? _latestPlaybackOrder;
     private int _active = -1;
     private double _position, _targetPosition;
@@ -291,7 +301,8 @@ public sealed partial class LyricColorArchive : UserControl
         // Keep two lines within the archive's fixed leading on narrow windows.
         var compact = _rowWidth < 480;
         row.Text.FontSize = compact ? _fontSize * .88 : _fontSize;
-        row.Text.MaxLines = compact ? 2 : 1;
+        row.Text.MaxLines = compact && _translations is null ? 2 : 1;
+        row.Translation.FontSize = Math.Max(11, _fontSize * .53);
         row.Time.FontSize = Math.Max(11, _fontSize * .26);
     }
 
@@ -308,7 +319,16 @@ public sealed partial class LyricColorArchive : UserControl
             VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         var content = new Grid { ColumnSpacing = 16, ColumnDefinitions = { new() { Width = new GridLength(1, GridUnitType.Star) }, new() { Width = GridLength.Auto } } };
         Grid.SetColumn(time, 1);
-        content.Children.Add(text);
+        var translation = new TextBlock
+        {
+            Opacity = .72, TextReadingOrder = TextReadingOrder.DetectFromContent,
+            TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1,
+            IsHitTestVisible = false
+        };
+        var verses = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        verses.Children.Add(text);
+        verses.Children.Add(translation);
+        content.Children.Add(verses);
         content.Children.Add(time);
         AutomationProperties.SetAccessibilityView(content, AccessibilityView.Raw);
 
@@ -319,19 +339,28 @@ public sealed partial class LyricColorArchive : UserControl
             if (button.DataContext is MusicLyricLineItemViewModel line) InvokeLine(line, button.FocusState == FocusState.Keyboard);
         };
         Rows.Children.Add(button);
-        return new(button, content, text, time, transform);
+        return new(button, content, text, translation, time, transform);
     }
 
-    private static void BindRow(Row row, MusicLyricLineItemViewModel line)
+    private void BindRow(Row row, MusicLyricLineItemViewModel line)
     {
         row.Button.DataContext = line;
         row.Button.Visibility = Visibility.Visible;
         row.Content.FlowDirection = ReadsRightToLeft(line.Text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         row.Text.FontFamily = line.LineFont;
         row.Text.Text = line.Text;
+        row.Text.MaxLines = _rowWidth < 480 && _translations is null ? 2 : 1;
+        var translated = _translations?.GetValueOrDefault(line.LineOrder);
+        row.Translation.Text = translated ?? string.Empty;
+        row.Translation.Visibility = string.IsNullOrWhiteSpace(translated) ? Visibility.Collapsed : Visibility.Visible;
+        if (!string.IsNullOrWhiteSpace(translated))
+        {
+            row.Translation.FontFamily = TimedLyricHeader.ResolveLyricFont(translated);
+            row.Translation.FlowDirection = ReadsRightToLeft(translated) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        }
         var offset = TimeSpan.FromMilliseconds(Math.Max(0, line.StartTimeInMilliseconds));
         row.Time.Text = string.Create(CultureInfo.InvariantCulture, $"{(int)offset.TotalMinutes}:{offset.Seconds:00}");
-        AutomationProperties.SetName(row.Button, line.Text);
+        AutomationProperties.SetName(row.Button, string.IsNullOrWhiteSpace(translated) ? line.Text : $"{line.Text} / {translated}");
         AutomationProperties.SetItemStatus(row.Button, row.Time.Text);
     }
 
@@ -521,5 +550,5 @@ public sealed partial class LyricColorArchive : UserControl
             row.Button.Focus(FocusState.Keyboard);
     }
 
-    private sealed record Row(Button Button, Grid Content, TextBlock Text, TextBlock Time, CompositeTransform Transform);
+    private sealed record Row(Button Button, Grid Content, TextBlock Text, TextBlock Translation, TextBlock Time, CompositeTransform Transform);
 }

@@ -974,6 +974,7 @@ public partial class MusicPageViewModel : MainViewModel
         Contributors.Clear();
         Reactions.Clear();
         MusicPlaylists.Clear();
+        LyricTranslations.Clear();
         Lyrics.Clear();
         ActiveLyricHeaderGrapheme = -1;
         LyricHeader = null;
@@ -2218,9 +2219,8 @@ public partial class MusicPageViewModel : MainViewModel
                 !IsCurrentMusicLoad(musicPublicId, cancellationToken))
                 return;
 
-            var preferredLanguage = LocalizationService.Current.IsPersian ? "Persian" : "English";
             var lyric = available.MusicLyricLanguages.FirstOrDefault(item =>
-                string.Equals(item.LanguageTitle, preferredLanguage, StringComparison.OrdinalIgnoreCase))
+                item.MusicLyricPublicId == available.OriginalMusicLyricPublicId)
                 ?? available.MusicLyricLanguages.FirstOrDefault();
             if (lyric is null)
                 return;
@@ -2255,6 +2255,19 @@ public partial class MusicPageViewModel : MainViewModel
                 Lyrics.Add(item);
             }
 
+            var seenLanguages = new HashSet<Guid> { lyric.LanguagePublicId };
+            var localization = LocalizationService.Current;
+            foreach (var translation in available.MusicLyricLanguages)
+            {
+                if (!seenLanguages.Add(translation.LanguagePublicId)) continue;
+                if (LyricTranslations.Count == 0)
+                    LyricTranslations.Add(new(Guid.Empty, localization.GetString("MusicDetails/OriginalLyrics", localization.Revision)));
+                var title = localization.IsPersian
+                    ? translation.LanguagePersianTitle ?? translation.LanguageTitle
+                    : translation.LanguageTitle;
+                LyricTranslations.Add(new(translation.MusicLyricPublicId, title));
+            }
+
             UpdateLyricPlaybackState(PlaybackPositionInMilliseconds);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -2265,6 +2278,27 @@ public partial class MusicPageViewModel : MainViewModel
         {
             AppLog.Error($"Unable to load lyrics for track '{musicPublicId}'.", exception);
         }
+    }
+
+    public ObservableCollection<LyricTranslationOption> LyricTranslations { get; } = [];
+
+    public sealed record LyricTranslationOption(Guid PublicId, string Title);
+
+    internal async Task<IReadOnlyDictionary<int, string>?> ReadLyricTranslationAsync(Guid musicId, Guid lyricId, CancellationToken token)
+    {
+        if (!IsCurrentMusicLoad(musicId, token) || !LyricTranslations.Any(item => item.PublicId == lyricId))
+            return null;
+
+        var response = await MizonApi.SendRequestAsync(new MusicLyricLineOperation(new()
+        {
+            MusicLyricPublicId = lyricId,
+        }), token);
+        if (!response.IsSuccess || response.Content is not { } lines || !IsCurrentMusicLoad(musicId, token))
+            return null;
+
+        var translation = new Dictionary<int, string>();
+        foreach (var line in lines.MusicLyricLines) translation.TryAdd(line.LineOrder, line.Text);
+        return translation;
     }
 
     internal int? ActiveLyricLineOrder => _activeLyricLine?.LineOrder;

@@ -13,6 +13,7 @@ public sealed record McpMusicDetailsRequest
     public string? Audience { get; init; }
     public string? WaveformComment { get; init; }
     public McpTrackPlaybackSeek? SeekPlaybackPosition { get; init; }
+    public McpLyricTranslationSelection? SelectLyricTranslation { get; init; }
     public McpTrackVoiceSelection? SelectVoiceVariant { get; init; }
     public McpWaveformStructurePlayback? PlayWaveformStructure { get; init; }
     public McpLyricLetterPlayback? PlayLyricLetter { get; init; }
@@ -100,6 +101,8 @@ public sealed record McpMusicDetailsState
     public bool IsPlaying { get; init; }
     public bool CanSeekPlayback { get; init; }
     public McpTrackVoiceVariant[] VoiceVariants { get; init; } = [];
+    public McpLyricTranslation[] LyricTranslations { get; init; } = [];
+    public Guid? SelectedLyricTranslationPublicId { get; init; }
     public Guid? SelectedVoiceVariantPublicId { get; init; }
     public bool VoiceVariantLoading { get; init; }
     public int PlaybackPositionInMilliseconds { get; init; }
@@ -188,3 +191,6 @@ public sealed record McpTrackReaction(Guid TypePublicId, string Emoji, int Count
 
 public sealed record McpLyricArchivePlayback(Guid MusicPublicId, int LineOrder);
 public sealed record McpLyricArchiveRow(int LineOrder, int StartTimeInMilliseconds);
+
+public sealed record McpLyricTranslationSelection(Guid MusicPublicId, Guid? LyricPublicId);
+public sealed record McpLyricTranslation(Guid PublicId, string Title);

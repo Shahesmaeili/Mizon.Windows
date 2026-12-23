@@ -267,4 +267,6 @@
   <data name="AlbumPreviousPage" xml:space="preserve"><value>صفحهٔ قبل</value></data>
   <data name="AlbumNextPage" xml:space="preserve"><value>صفحهٔ بعد</value></data>
   <data name="AlbumCounts" xml:space="preserve"><value>{0:N0} آهنگ · {1:N0} موزیک‌ویدیو</value></data>
+  <data name="OriginalLyrics" xml:space="preserve"><value>فقط متن اصلی</value></data>
+  <data name="LyricsTranslation" xml:space="preserve"><value>ترجمهٔ متن آهنگ</value></data>
 </root>

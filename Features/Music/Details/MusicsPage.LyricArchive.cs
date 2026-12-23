@@ -29,6 +29,68 @@ public sealed partial class MusicsPage
         TrackLyricArchive.SetLines(ViewModel.Lyrics);
     }
 
+    private CancellationTokenSource? _lyricTranslationLoad;
+    private Guid? _selectedLyricTranslation;
+    private bool _syncingLyricTranslation;
+    private Guid _lyricTranslationTrack;
+
+    private async void TrackLyricTranslation_Changed(object sender, SelectionChangedEventArgs args)
+    {
+        if (TrackLyricTranslation is null) return;
+        var id = (TrackLyricTranslation.SelectedItem as MusicPageViewModel.LyricTranslationOption)?.PublicId;
+        if (!_syncingLyricTranslation)
+            await SelectLyricTranslationAsync(MusicPublicId, id == Guid.Empty ? null : id, CancellationToken.None);
+    }
+
+    public async Task<bool> SelectLyricTranslationAsync(Guid musicId, Guid? lyricId, CancellationToken token)
+    {
+        if (!IsMusicDetailsActive || MusicPublicId != musicId || token.IsCancellationRequested ||
+            (lyricId.HasValue && !ViewModel.LyricTranslations.Any(option => option.PublicId == lyricId))) return false;
+
+        _lyricTranslationLoad?.Cancel();
+        if (lyricId is null)
+        {
+            PresentLyricTranslation(musicId, null, null);
+            return true;
+        }
+
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
+        _lyricTranslationLoad = request;
+        try
+        {
+            var translation = await ViewModel.ReadLyricTranslationAsync(musicId, lyricId.Value, request.Token);
+            if (request.IsCancellationRequested || !IsMusicDetailsActive || MusicPublicId != musicId || translation is null)
+                return false;
+
+            PresentLyricTranslation(musicId, lyricId, translation);
+            return true;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { return false; }
+        catch (Exception error)
+        {
+            AppLog.Error("Could not load the selected lyric translation.", error);
+            return false;
+        }
+        finally
+        {
+            if (ReferenceEquals(_lyricTranslationLoad, request)) _lyricTranslationLoad = null;
+        }
+    }
+
+    private void PresentLyricTranslation(Guid track, Guid? id, IReadOnlyDictionary<int, string>? lines)
+    {
+        _lyricTranslationTrack = track;
+        _selectedLyricTranslation = id;
+        TrackLyricArchive.SetTranslation(lines);
+        _syncingLyricTranslation = true;
+        try
+        {
+            TrackLyricTranslation.SelectedItem = ViewModel.LyricTranslations
+                .FirstOrDefault(option => option.PublicId == (id ?? Guid.Empty));
+        }
+        finally { _syncingLyricTranslation = false; }
+    }
+
     internal Task<bool> PlayArchiveLineAsync(Guid track, int order, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

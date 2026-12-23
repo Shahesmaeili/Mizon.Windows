@@ -340,6 +340,17 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails is { CanPlayNext: true, CanPlayPrevious: false } &&
                 !(await peer.Call(nextTrack)).Success && host.MusicDetailsPage.QueuePosition == 0,
                 "Track read exposes queue availability without granting playback control");
+            var translationTrack = host.MusicDetailsPage.ReadState().MusicPublicId;
+            var translationId = SyntheticMusicDetails.VoiceId;
+            var selectTranslation = new McpRequest
+            {
+                Operation = "set_music_details",
+                MusicDetails = new() { SelectLyricTranslation = new(translationTrack, translationId) }
+            };
+            Assert((await peer.Call("get_music_details")).MusicDetails?.LyricTranslations is [{ Title: "English" }] &&
+                !(await peer.Call(selectTranslation)).Success,
+                "Track read exposes available translations without allowing selection.");
+
             var voiceTrack = host.MusicDetailsPage.ReadState().MusicPublicId;
             var voiceSelection = new McpRequest
             {
@@ -402,6 +413,17 @@ internal static partial class Program
                 (await peer.Call(voiceSelection with { MusicDetails = voiceSelection.MusicDetails! with { CoverOpen = true } }))
                     .Code == "invalid_arguments",
                 "Voice selection rejects stale tracks, unknown voices and mixed actions");
+            Assert((await peer.Call(selectTranslation)).Success &&
+                host.MusicDetailsPage.ReadState().SelectedLyricTranslationPublicId == translationId,
+                "The permitted translation should be selected.");
+            Assert(!(await peer.Call(selectTranslation with { MusicDetails = new()
+                { SelectLyricTranslation = new(translationTrack, Guid.NewGuid()) } })).Success,
+                "An unavailable translation should be rejected.");
+            Assert((await peer.Call(selectTranslation with { MusicDetails = new()
+                { SelectLyricTranslation = new(translationTrack, null) } })).Success &&
+                host.MusicDetailsPage.ReadState().SelectedLyricTranslationPublicId is null,
+                "Clearing the translation should restore the original lyrics.");
+
             Assert((await peer.Call(voiceSelection with { MusicDetails = new() { SelectVoiceVariant = new(voiceTrack, null) } }))
                     .Success && host.MusicDetailsPage.SelectedVoiceId is null,
                 "A null selection restores the original voice");
@@ -978,6 +1000,8 @@ internal static partial class Program
             MusicPublicId = _id,
             CanPlayPrevious = QueuePosition > 0, CanPlayNext = QueuePosition == 0,
             VoiceVariants = [new(VoiceId, "Demo voice")],
+            LyricTranslations = [new(VoiceId, "English")],
+            SelectedLyricTranslationPublicId = SelectedLyricId,
             SelectedVoiceVariantPublicId = SelectedVoiceId, Title = "Synthetic track", Duration = "3:00",
             LyricLineCount = Loading ? 0 : 4, ActiveLyricLineOrder = Loading ? null : 1,
             LyricHeader = Loading ? null : new(1, 0, [new(0, "مَ", 2010)])
@@ -1187,6 +1211,17 @@ internal static partial class Program
             if (!Active || (forward ? QueuePosition != 0 : QueuePosition != 1))
                 return Task.FromResult(false);
             QueuePosition += forward ? 1 : -1;
+            return Task.FromResult(true);
+        }
+
+        private Guid? SelectedLyricId { get; set; }
+
+        public Task<bool> SelectLyricTranslationAsync(Guid musicId, Guid? lyricId, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (musicId != ReadState().MusicPublicId || lyricId.HasValue && lyricId != VoiceId)
+                return Task.FromResult(false);
+            SelectedLyricId = lyricId;
             return Task.FromResult(true);
         }
 

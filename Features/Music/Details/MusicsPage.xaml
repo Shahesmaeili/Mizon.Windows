@@ -971,7 +971,14 @@
                             </Expander.Header>
                             <Expander.Content>
                                 <Grid>
-                                    <Grid MinHeight="144" Padding="16,16"
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <ComboBox x:Name="TrackLyricTranslation" Margin="16,8" HorizontalAlignment="Left"
+                                              DisplayMemberPath="Title" ItemsSource="{x:Bind ViewModel.LyricTranslations}"
+                                              PlaceholderText="{x:Bind Text('LyricsTranslation', Localization.Revision), Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind Text('LyricsTranslation', Localization.Revision), Mode=OneWay}"
+                                              SelectionChanged="TrackLyricTranslation_Changed"
+                                              Visibility="{x:Bind LyricsContentVisibility(ViewModel.LyricTranslations.Count), Mode=OneWay}"/>
+                                    <Grid Grid.Row="1" MinHeight="144" Padding="16,16"
                                           Visibility="{x:Bind LyricsEmptyVisibility(ViewModel.Lyrics.Count), Mode=OneWay}">
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                                                     MaxWidth="320" Spacing="12">
@@ -990,7 +997,7 @@
                                                        Text="{x:Bind Text('LyricsUnavailable', Localization.Revision), Mode=OneWay}"/>
                                         </StackPanel>
                                     </Grid>
-                                    <trackControls:LyricColorArchive x:Name="TrackLyricArchive" HorizontalAlignment="Stretch"
+                                    <trackControls:LyricColorArchive Grid.Row="1" x:Name="TrackLyricArchive" HorizontalAlignment="Stretch"
                                                      Loaded="TrackLyricArchive_Loaded"
                                                      AutomationProperties.Name="{x:Bind Text('Lyrics', Localization.Revision), Mode=OneWay}"
                                                      Visibility="{x:Bind LyricsContentVisibility(ViewModel.Lyrics.Count), Mode=OneWay}"/>

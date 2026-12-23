@@ -615,6 +615,7 @@ namespace Mizon.Windows.Features.Music.Details
             _trackShareRequest?.Cancel();
             if (IsLoaded || !_pageActive) return;
             _pageActive = false;
+            _lyricTranslationLoad?.Cancel();
             TrackDownloadProgressRing.IsActive = false;
             CloseTrackAudience();
             CloseWaveformCommentPreview();

@@ -10,6 +10,7 @@ internal interface IMcpMusicDetailsPage
     McpMusicDetailsState ReadState();
     bool SetCoverOpen(bool open);
     bool SeekPlaybackPosition(Guid musicPublicId, int positionInMilliseconds);
+    Task<bool> SelectLyricTranslationAsync(Guid musicId, Guid? lyricId, CancellationToken token) => Task.FromResult(false);
     Task<bool> SelectVoiceVariantAsync(Guid musicId, Guid? variantId, CancellationToken token) => Task.FromResult(false);
     Task<bool> StepQueueAsync(bool forward) => Task.FromResult(false);
     void SetRepeatMode(string mode) => SetRepeatEnabled(mode == "one");
@@ -127,6 +128,22 @@ internal sealed class McpMusicDetailsService(Func<IMcpMusicDetailsPage?> getPage
             token.ThrowIfCancellationRequested();
             return new() { Success = true, Code = "ok", Message = "Selected the lyric line for playback." };
         }
+        if (request.MusicDetails is { SelectLyricTranslation: { } choice } translation)
+        {
+            token.ThrowIfCancellationRequested();
+            if (request.Operation != "set_music_details" || HasUnrelatedArguments(request) ||
+                choice.MusicPublicId == Guid.Empty || choice.LyricPublicId == Guid.Empty ||
+                translation != new McpMusicDetailsRequest { SelectLyricTranslation = choice })
+                return Invalid();
+            if (getPage() is not { } target || target.ReadState().MusicPublicId != choice.MusicPublicId ||
+                !await target.SelectLyricTranslationAsync(choice.MusicPublicId, choice.LyricPublicId, token))
+                return new() { Code = "lyric_translation_unavailable", Message = "This translation is unavailable on the active track." };
+            token.ThrowIfCancellationRequested();
+            var state = ReferenceEquals(target, getPage()) ? target.ReadState() : null;
+            return new() { Success = true, Code = "ok", Message = "Updated the lyric translation.",
+                MusicDetails = state?.MusicPublicId == choice.MusicPublicId ? state : null };
+        }
+
         if (request.MusicDetails is { SelectVoiceVariant: { } selection } voice)
         {
             token.ThrowIfCancellationRequested();
