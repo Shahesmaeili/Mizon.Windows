@@ -439,7 +439,17 @@ namespace Mizon.Windows.Features.Music.Details
             try
             {
                 var musicId = MusicPublicId;
-                await ViewModel.LoadMusicPlaylistsAsync();
+                while (MusicPlaylistsMenuFlyout.Items.Count > 1)
+                    MusicPlaylistsMenuFlyout.Items.RemoveAt(1);
+                var indicator = new MenuFlyoutItem
+                {
+                    IsEnabled = false,
+                    Template = (ControlTemplate)Resources["MusicPlaylistProgressTemplate"]
+                };
+                AutomationProperties.SetName(indicator, Text("AddToPlaylist"));
+                MusicPlaylistsMenuFlyout.Items.Add(indicator);
+                try { await ViewModel.LoadMusicPlaylistsAsync(); }
+                finally { MusicPlaylistsMenuFlyout.Items.Remove(indicator); }
                 if (!IsMusicDetailsActive || MusicPublicId != musicId) return;
 
                 while (MusicPlaylistsMenuFlyout.Items.Count > 1)
@@ -455,6 +465,21 @@ namespace Mizon.Windows.Features.Music.Details
             {
                 AppLog.Error("Music playlist flyout could not be opened.", exception);
             }
+        }
+
+        private void MusicPlaylistCheckBox_Loaded(object sender, RoutedEventArgs args)
+        {
+            if (sender is not CheckBox checkbox || !_waveformAnimations.AnimationsEnabled) return;
+            var fade = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+            {
+                From = 0, To = 1, Duration = new Duration(TimeSpan.FromMilliseconds(180))
+            };
+            var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(fade, checkbox);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(fade, nameof(Opacity));
+            storyboard.Children.Add(fade);
+            storyboard.Completed += (_, _) => storyboard.Stop();
+            storyboard.Begin();
         }
 
         private void ContributorProfile_Click(object sender, RoutedEventArgs e)
