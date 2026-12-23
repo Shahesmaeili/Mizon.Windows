@@ -30,6 +30,29 @@
             <SolidColorBrush x:Key="TrackSystemHighlightText" Color="{ThemeResource SystemColorHighlightTextColor}"/>
             <SolidColorBrush x:Key="TrackSystemLink" Color="{ThemeResource SystemColorHotlightColor}"/>
             <SolidColorBrush x:Key="TrackDefaultAccent" Color="{ThemeResource SystemAccentColor}"/>
+            <ControlTemplate x:Key="TrackReactionTemplate" TargetType="ToggleButton">
+                <Grid CornerRadius="{TemplateBinding CornerRadius}" Background="Transparent">
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal"/>
+                            <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="HoverLayer.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                            <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="PressedLayer.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                            <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="ReactionContent.Opacity" Value="0.5"/></VisualState.Setters></VisualState>
+                            <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="SelectionLayer.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                            <VisualState x:Name="CheckedPointerOver"><VisualState.Setters><Setter Target="SelectionHoverLayer.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                            <VisualState x:Name="CheckedPressed"><VisualState.Setters><Setter Target="SelectionPressedLayer.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                            <VisualState x:Name="CheckedDisabled"><VisualState.Setters><Setter Target="ReactionContent.Opacity" Value="0.5"/></VisualState.Setters></VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                    <Border x:Name="HoverLayer" Background="{ThemeResource ControlFillColorSecondaryBrush}" Opacity="0" CornerRadius="{TemplateBinding CornerRadius}"/>
+                    <Border x:Name="PressedLayer" Background="{ThemeResource ControlFillColorTertiaryBrush}" Opacity="0" CornerRadius="{TemplateBinding CornerRadius}"/>
+                    <Border x:Name="SelectionLayer" Background="{StaticResource TrackReactionAccent}" Opacity="0" CornerRadius="{TemplateBinding CornerRadius}"/>
+                    <Border x:Name="SelectionHoverLayer" Background="{StaticResource TrackReactionHoverAccent}" Opacity="0" CornerRadius="{TemplateBinding CornerRadius}"/>
+                    <Border x:Name="SelectionPressedLayer" Background="{StaticResource TrackReactionPressedAccent}" Opacity="0" CornerRadius="{TemplateBinding CornerRadius}"/>
+                    <ContentPresenter x:Name="ReactionContent" Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                </Grid>
+            </ControlTemplate>
             <Style x:Key="WaveformStructureButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Padding" Value="0"/>
@@ -830,12 +853,7 @@
                                             </ItemsRepeater.Layout>
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate>
-                                                    <ToggleButton input:CursorExtensions.Cursor="Hand" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" Padding="6,4,6,4" CornerRadius="8" IsChecked="{Binding ReactedByMe, Mode=OneWay}" AutomationProperties.Name="{Binding Emoji}" AutomationProperties.ItemStatus="{Binding Count}" Click="TrackReaction_Click" Loaded="TrackReaction_Loaded" PointerEntered="TrackReaction_PointerEntered" GotFocus="TrackReaction_GotFocus" BorderThickness="0">
-                                                        <ToggleButton.Resources>
-                                                            <StaticResource x:Key="ToggleButtonBackgroundChecked" ResourceKey="TrackReactionAccent"/>
-                                                            <StaticResource x:Key="ToggleButtonBackgroundCheckedPointerOver" ResourceKey="TrackReactionHoverAccent"/>
-                                                            <StaticResource x:Key="ToggleButtonBackgroundCheckedPressed" ResourceKey="TrackReactionPressedAccent"/>
-                                                        </ToggleButton.Resources>
+                                                    <ToggleButton input:CursorExtensions.Cursor="Hand" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" Padding="6,4,6,4" CornerRadius="8" IsChecked="{Binding ReactedByMe, Mode=OneWay}" AutomationProperties.Name="{Binding Emoji}" AutomationProperties.ItemStatus="{Binding Count}" Template="{StaticResource TrackReactionTemplate}" UseSystemFocusVisuals="True" Click="TrackReaction_Click" Loaded="TrackReaction_Loaded" PointerEntered="TrackReaction_PointerEntered" GotFocus="TrackReaction_GotFocus" BorderThickness="0">
                                                         <StackPanel Orientation="Horizontal">
                                                             <StackPanel.ChildrenTransitions>
                                                                 <TransitionCollection>
@@ -1424,6 +1442,7 @@
             </ScrollViewer>-->
             </Grid>
         </ScrollViewer>
+        <Canvas x:Name="TrackReactionEffectLayer" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
         <!-- نمایش بزرگ کاور: از همان فایل کش‌شدهٔ موسیقی استفاده می‌کند و به هیچ asset نمونه‌ای وابسته نیست. -->
         <Grid x:Name="CoverPreviewOverlay" Visibility="Collapsed" XYFocusKeyboardNavigation="Enabled" TabFocusNavigation="Cycle"
               SizeChanged="CoverPreviewOverlay_SizeChanged">

@@ -2,6 +2,7 @@ using System.Linq;
 using Mizon.Windows.Features.Music.Details.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Mizon.Windows.Features.Profiles.Mood;
@@ -118,7 +119,6 @@ public sealed partial class MusicsPage
         using var request = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         _reactionEffectRequest = request;
         var token = request.Token;
-        Popup? popup = null;
         var key = ReactionEmoji.Key(reaction.Emoji);
         var warm = _warmReaction;
         if (warm is not null && warm.Track == track && warm.Key == key &&
@@ -137,19 +137,17 @@ public sealed partial class MusicsPage
             if (!IsMusicDetailsActive || MusicPublicId != track || !button.IsLoaded ||
                 !ReferenceEquals(button.DataContext, reaction) || !root.IsHostVisible || !_waveformAnimations.AnimationsEnabled) return;
 
-            var center = button.TransformToVisual(root.Content as UIElement).TransformPoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
-            popup = new Popup
-            {
-                XamlRoot = root, FlowDirection = FlowDirection.LeftToRight, ShouldConstrainToRootBounds = false, IsHitTestVisible = false,
-                HorizontalOffset = center.X - player.Width / 2, VerticalOffset = center.Y - player.Height / 2,
-                Child = player
-            };
+            if (!ReferenceEquals(button.XamlRoot, TrackReactionEffectLayer.XamlRoot)) return;
+            var center = button.TransformToVisual(TrackReactionEffectLayer)
+                .TransformPoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+            Canvas.SetLeft(player, center.X - player.Width / 2);
+            Canvas.SetTop(player, center.Y - player.Height / 2);
             var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             RoutedEventHandler onLoaded = (_, _) => loaded.TrySetResult();
             player.Loaded += onLoaded;
             try
             {
-                popup.IsOpen = true;
+                TrackReactionEffectLayer.Children.Add(player);
                 if (!player.IsLoaded) await loaded.Task.WaitAsync(token);
             }
             finally { player.Loaded -= onLoaded; }
@@ -159,7 +157,8 @@ public sealed partial class MusicsPage
         catch (Exception error) { AppLog.Error("Track reaction effect could not play.", error); }
         finally
         {
-            if (popup is not null) { popup.IsOpen = false; popup.Child = null; }
+            try { TrackReactionEffectLayer.Children.Remove(player); }
+            catch (Exception error) { AppLog.Error("Track reaction effect could not detach.", error); }
             if (ReferenceEquals(_reactionEffectRequest, request)) _reactionEffectRequest = null;
         }
     }
