@@ -613,6 +613,7 @@ namespace Mizon.Windows.Features.Music.Details
             ObserveSelectedAudioOutput();
             CoverArtwork.SizeChanged += CoverArtwork_SizeChanged;
             InitializeCoverVisual();
+            _ = RefreshCoverShadowColorAsync();
             RefreshTrackAccent();
             DispatcherQueue.TryEnqueue(async () =>
             {
@@ -676,6 +677,9 @@ namespace Mizon.Windows.Features.Music.Details
         {
             if (e.PropertyName is nameof(ViewModel.PrimaryAccentColor) or nameof(ViewModel.IsTrackMetadataLoading))
                 RefreshTrackAccent();
+
+            if (e.PropertyName == nameof(ViewModel.CoverImagePath))
+                _ = RefreshCoverShadowColorAsync();
 
             if (e.PropertyName == nameof(ViewModel.SelectedDetailsSection))
             {
@@ -900,9 +904,9 @@ namespace Mizon.Windows.Features.Music.Details
             _coverMaskSurface.SourceVisual = _coverMaskVisual;
             _coverMaskBrush = _compositor.CreateSurfaceBrush(_coverMaskSurface);
             _coverShadow.Mask = _coverMaskBrush;
-            _coverShadow.BlurRadius = 28;
-            _coverShadow.Opacity = .62f;
-            _coverShadow.Offset = new Vector3(0, 9, 0);
+            _coverShadow.BlurRadius = global::Mizon.Windows.Shared.Controls.FeatureArtwork.DefaultShadowBlurRadius;
+            _coverShadow.Opacity = 1;
+            _coverShadow.Offset = Vector3.Zero;
             _coverShadowVisual = _compositor.CreateSpriteVisual();
             _coverShadowVisual.Shadow = _coverShadow;
             _coverShadowVisual.Opacity = _coverShadowVisible ? 1 : 0;
@@ -949,6 +953,7 @@ namespace Mizon.Windows.Features.Music.Details
 
         private void ReleaseCoverShadow()
         {
+            _coverShadowSample?.Cancel();
             if (_coverShadowVisual is not { } visual || _coverShadow is not { } shadow) return;
             ElementCompositionPreview.SetElementChildVisual(CoverShadowHost, null);
             visual.Shadow = null;

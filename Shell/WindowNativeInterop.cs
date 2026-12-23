@@ -1,4 +1,4 @@
-﻿using Microsoft.UI;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -132,6 +132,31 @@ public partial class WindowNativeInterop
     public static ValueTask AnimateWindowBorderColor(Window window, int to, int durationMs = 240) =>
         BorderAnimations.GetValue(window, static _ => new BorderAnimation()).AnimateAsync(window, to, durationMs);
 
+    internal static Color? ParseMediaAccent(string? hex) =>
+        hex is { Length: 7 } && hex[0] == '#' &&
+        uint.TryParse(hex.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier,
+            System.Globalization.CultureInfo.InvariantCulture, out var rgb)
+            ? Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)
+            : null;
+
+    internal static void ApplyMediaBorder(Window window, object owner, Color color)
+    {
+        var animation = BorderAnimations.GetValue(window, static _ => new BorderAnimation());
+        var target = ToColorRef(color);
+        if (ReferenceEquals(animation.MediaOwner, owner) && animation.MediaTarget == target) return;
+        animation.MediaOwner = owner;
+        animation.MediaTarget = target;
+        _ = animation.AnimateAsync(window, target, 240);
+    }
+
+    internal static void ReleaseMediaBorder(Window window, object owner)
+    {
+        if (!BorderAnimations.TryGetValue(window, out var animation) ||
+            !ReferenceEquals(animation.MediaOwner, owner)) return;
+        animation.MediaOwner = null;
+        _ = animation.AnimateAsync(window, -1, 240);
+    }
+
     private static readonly ConditionalWeakTable<Window, BorderAnimation> BorderAnimations = new();
 
     private static int ToColorRef(Color color) => (color.B << 16) | (color.G << 8) | color.R;
@@ -147,6 +172,8 @@ public partial class WindowNativeInterop
         private readonly UISettings _settings = new();
         private CancellationTokenSource? _pending;
         internal int CurrentColor = -1;
+        internal object? MediaOwner;
+        internal int MediaTarget;
 
         internal void Cancel() => _pending?.Cancel();
 

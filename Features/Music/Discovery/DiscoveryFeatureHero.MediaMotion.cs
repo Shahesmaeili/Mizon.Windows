@@ -41,6 +41,26 @@ public sealed partial class DiscoveryFeatureHero
     {
         if (_artworkSource is not { } source || !HeroArtwork.IsDisplaying(source)) return;
         if (_videoPalette is null) _spectrum?.SetPalette(HeroArtwork.Palette);
+        RefreshSelectedWindowBorder();
+    }
+
+    private void RefreshSelectedWindowBorder()
+    {
+        if (!_loaded || App.MainMizonWindow is not { } window) return;
+        if (_selected is not { } item)
+        {
+            global::Mizon.Windows.Shell.WindowNativeInterop.ReleaseMediaBorder(window, this);
+            return;
+        }
+
+        var color = global::Mizon.Windows.Shell.WindowNativeInterop.ParseMediaAccent(item.PrimaryAccentColor)
+            ?? _videoPalette?.Base;
+        if (color is null && Uri.TryCreate(item.ImagePath, UriKind.Absolute, out var selectedArtwork) &&
+            HeroArtwork.IsDisplaying(selectedArtwork))
+            color = HeroArtwork.EffectiveShadowColor;
+
+        if (color is { } accent)
+            global::Mizon.Windows.Shell.WindowNativeInterop.ApplyMediaBorder(window, this, accent);
     }
 
     private void UpdateVideoStage(bool ready)
@@ -107,6 +127,7 @@ public sealed partial class DiscoveryFeatureHero
             if (!IsCurrentVideo(version, token)) return;
             _videoTransitionFrame = frame;
             _videoPalette = palette;
+            RefreshSelectedWindowBorder();
             if (palette is { } colors) _spectrum?.SetPalette(colors);
             else UseVideoPoster();
         }

@@ -23,12 +23,14 @@ namespace Mizon.Windows.Shared.Controls;
 /// <summary>A cached-file artwork surface with a rounded, colored native Composition shadow.</summary>
 public sealed partial class FeatureArtwork : UserControl
 {
+    internal const float DefaultShadowBlurRadius = 80f;
+
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
         nameof(Source), typeof(Uri), typeof(FeatureArtwork), new PropertyMetadata(null, SourceChanged));
     public static readonly DependencyProperty ShadowColorProperty = DependencyProperty.Register(
         nameof(ShadowColor), typeof(Color), typeof(FeatureArtwork), new PropertyMetadata(Colors.Black, AppearanceChanged));
     public static readonly DependencyProperty ShadowBlurRadiusProperty = DependencyProperty.Register(
-        nameof(ShadowBlurRadius), typeof(double), typeof(FeatureArtwork), new PropertyMetadata(80d, AppearanceChanged));
+        nameof(ShadowBlurRadius), typeof(double), typeof(FeatureArtwork), new PropertyMetadata((double)DefaultShadowBlurRadius, AppearanceChanged));
     public static readonly DependencyProperty UseAutoShadowColorProperty = DependencyProperty.Register(
         nameof(UseAutoShadowColor), typeof(bool), typeof(FeatureArtwork), new PropertyMetadata(true, AppearanceChanged));
     public static readonly DependencyProperty TransitionDurationProperty = DependencyProperty.Register(
@@ -259,23 +261,8 @@ public sealed partial class FeatureArtwork : UserControl
                 var device = CanvasDevice.GetSharedDevice();
                 using var bitmap = await CanvasBitmap.LoadAsync(device, path).AsTask(token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                var width = checked((int)bitmap.SizeInPixels.Width);
-                var height = checked((int)bitmap.SizeInPixels.Height);
-                if (width == 0 || height == 0) return default;
-                long red = 0, green = 0, blue = 0;
-                void AddEdge(Color pixel)
-                {
-                    red += pixel.R;
-                    green += pixel.G;
-                    blue += pixel.B;
-                }
-                foreach (var pixel in bitmap.GetPixelColors(0, 0, width, 1)) AddEdge(pixel);
-                foreach (var pixel in bitmap.GetPixelColors(0, height - 1, width, 1)) AddEdge(pixel);
-                foreach (var pixel in bitmap.GetPixelColors(0, 0, 1, height)) AddEdge(pixel);
-                foreach (var pixel in bitmap.GetPixelColors(width - 1, 0, 1, height)) AddEdge(pixel);
+                var edge = SampleShadowColor(bitmap);
                 token.ThrowIfCancellationRequested();
-                var count = 2L * (width + height);
-                var edge = Color.FromArgb(255, (byte)(red / count), (byte)(green / count), (byte)(blue / count));
                 return new ArtworkColors(edge, HeroMediaPalette.Sample(device, bitmap));
             }, token);
         }
@@ -286,6 +273,26 @@ public sealed partial class FeatureArtwork : UserControl
             AppLog.Error("Featured artwork perimeter color could not be read.", error);
             return default;
         }
+    }
+
+    internal static Color? SampleShadowColor(CanvasBitmap bitmap)
+    {
+        var width = checked((int)bitmap.SizeInPixels.Width);
+        var height = checked((int)bitmap.SizeInPixels.Height);
+        if (width == 0 || height == 0) return default;
+        long red = 0, green = 0, blue = 0;
+        void AddEdge(Color pixel)
+        {
+            red += pixel.R;
+            green += pixel.G;
+            blue += pixel.B;
+        }
+        foreach (var pixel in bitmap.GetPixelColors(0, 0, width, 1)) AddEdge(pixel);
+        foreach (var pixel in bitmap.GetPixelColors(0, height - 1, width, 1)) AddEdge(pixel);
+        foreach (var pixel in bitmap.GetPixelColors(0, 0, 1, height)) AddEdge(pixel);
+        foreach (var pixel in bitmap.GetPixelColors(width - 1, 0, 1, height)) AddEdge(pixel);
+        var count = 2L * (width + height);
+        return Color.FromArgb(255, (byte)(red / count), (byte)(green / count), (byte)(blue / count));
     }
 
     private void CancelDecode()

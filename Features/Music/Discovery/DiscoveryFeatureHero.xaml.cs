@@ -1,4 +1,4 @@
-﻿using Mizon.Windows.Features.Authentication;
+using Mizon.Windows.Features.Authentication;
 using Mizon.Windows.Features.Music.Playback;
 using Mizon.Windows.Features.Music.Video;
 using Mizon.Windows.Infrastructure.Diagnostics;
@@ -129,6 +129,8 @@ public sealed partial class DiscoveryFeatureHero : UserControl
     {
         if (IsLoaded || !_loaded) return;
         _loaded = false;
+        if (App.MainMizonWindow is { } window)
+            global::Mizon.Windows.Shell.WindowNativeInterop.ReleaseMediaBorder(window, this);
         UpdateVideoLoadingIndicator();
         Localization.PropertyChanged -= HeroLocalizationChanged;
         Bindings.StopTracking();
@@ -139,6 +141,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         DetachViewModel();
         if (_selected is not null) _selected.PropertyChanged -= Item_Changed;
         _selected = null;
+        RefreshSelectedWindowBorder();
         _settings.AnimationsEnabledChanged -= AnimationsChanged;
         if (_root is not null) _root.Changed -= Root_Changed;
         _root = null;
@@ -222,6 +225,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
             _media?.Stop();
             if (_selected is not null) _selected.PropertyChanged -= Item_Changed;
             _selected = null;
+            RefreshSelectedWindowBorder();
             HeroArtwork.ClearArtwork();
             _spectrum?.SetPalette(null);
             HeroSurface.Visibility = Visibility.Collapsed;
@@ -274,6 +278,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         UpdatePresentation();
         if (_selected.IsVideo) _ = LoadVideoAsync(_selected, _selectionVersion, _selectionCancellation.Token);
         if (announce) AccessibilityAnnouncements.Announce(MainTitle, _selected.AutomationName, "hero-selection");
+        RefreshSelectedWindowBorder();
         SelectedItemChanged?.Invoke(this, _selected);
         UpdateActive();
     }
