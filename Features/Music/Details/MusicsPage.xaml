@@ -569,7 +569,14 @@
                                         <DropDownButton Style="{StaticResource TrackMenuButtonStyle}" FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                                         Content="{x:Bind Text('AddToPlaylist', Localization.Revision), Mode=OneWay}">
                                             <DropDownButton.Flyout>
-                                                <MenuFlyout x:Name="MusicPlaylistsMenuFlyout" Placement="Bottom" Opened="MusicPlaylistsFlyout_Opened">
+                                                <MenuFlyout x:Name="MusicPlaylistsMenuFlyout" Placement="Bottom"
+                                                            Opened="MusicPlaylistsFlyout_Opened" Closed="MusicPlaylistsFlyout_Closed">
+                                                    <MenuFlyout.MenuFlyoutPresenterStyle>
+                                                        <Style TargetType="MenuFlyoutPresenter">
+                                                            <Setter Property="Width" Value="272"/>
+                                                            <Setter Property="Height" Value="224"/>
+                                                        </Style>
+                                                    </MenuFlyout.MenuFlyoutPresenterStyle>
                                                     <MenuFlyoutItem Text="{x:Bind Text('NewPlaylist', Localization.Revision), Mode=OneWay}"
                                                                     FontFamily="{x:Bind Localization.TextFontFamily, Mode=OneWay}"
                                                                     FlowDirection="{x:Bind Localization.FlowDirection, Mode=OneWay}"

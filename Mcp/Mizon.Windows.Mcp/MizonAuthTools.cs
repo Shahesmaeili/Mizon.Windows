@@ -161,12 +161,12 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
                         throw new ArgumentException("Specify one playlist direction.");
                     return new() { Operation = "set_music_details", MusicDetails = new() { QueueStep = step.GetString() } };
                 }
-                if (args.TryGetValue("selectLyricTranslation", out var voice))
+                if (args.TryGetValue("selectLyricTranslation", out var translation))
                 {
-                    if (voice.ValueKind != JsonValueKind.Object || voice.EnumerateObject().Count() != 2 ||
-                        !voice.TryGetProperty("musicPublicId", out var trackId) || trackId.ValueKind != JsonValueKind.String ||
+                    if (translation.ValueKind != JsonValueKind.Object || translation.EnumerateObject().Count() != 2 ||
+                        !translation.TryGetProperty("musicPublicId", out var trackId) || trackId.ValueKind != JsonValueKind.String ||
                         !trackId.TryGetGuid(out var track) || track == Guid.Empty ||
-                        !voice.TryGetProperty("lyricPublicId", out var variantId))
+                        !translation.TryGetProperty("lyricPublicId", out var variantId))
                         throw new ArgumentException("Specify the active track and its lyric translation.");
                     Guid? variant = null;
                     if (variantId.ValueKind != JsonValueKind.Null)

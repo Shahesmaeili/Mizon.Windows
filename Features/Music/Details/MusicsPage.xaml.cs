@@ -448,9 +448,9 @@ namespace Mizon.Windows.Features.Music.Details
                 };
                 AutomationProperties.SetName(indicator, Text("AddToPlaylist"));
                 MusicPlaylistsMenuFlyout.Items.Add(indicator);
-                try { await ViewModel.LoadMusicPlaylistsAsync(); }
+                try { await ViewModel.LoadMusicPlaylistsAsync(cancellationToken: load.Token); }
                 finally { MusicPlaylistsMenuFlyout.Items.Remove(indicator); }
-                if (!IsMusicDetailsActive || MusicPublicId != musicId) return;
+                if (load.IsCancellationRequested || !IsMusicDetailsActive || MusicPublicId != musicId) return;
 
                 while (MusicPlaylistsMenuFlyout.Items.Count > 1)
                     MusicPlaylistsMenuFlyout.Items.RemoveAt(1);
@@ -461,9 +461,14 @@ namespace Mizon.Windows.Features.Music.Details
                 foreach (var playlist in ViewModel.MusicPlaylists)
                     MusicPlaylistsMenuFlyout.Items.Add(CreateMusicPlaylistMenuItem(playlist));
             }
+            catch (OperationCanceledException) when (load.IsCancellationRequested) { }
             catch (Exception exception)
             {
                 AppLog.Error("Music playlist flyout could not be opened.", exception);
+            }
+            finally
+            {
+                if (ReferenceEquals(_playlistFlyoutLoad, load)) _playlistFlyoutLoad = null;
             }
         }
 
