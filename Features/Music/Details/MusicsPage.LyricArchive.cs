@@ -38,7 +38,7 @@ public sealed partial class MusicsPage
         }
 
         TrackLyricViewport.Visibility = Visibility.Visible;
-        var width = TrackLyricExpander.ActualWidth;
+        var width = TrackLyricsExpander.ActualWidth;
         if (width <= 0) return;
         TrackLyricBody.Width = width;
         TrackLyricBody.Measure(new Size(width, double.PositiveInfinity));
