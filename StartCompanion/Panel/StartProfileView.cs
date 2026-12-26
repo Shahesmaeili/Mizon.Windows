@@ -14,6 +14,7 @@ internal sealed class StartProfileView
     private readonly StackPanel root = new() { Padding = new Thickness(18), Spacing = 8 };
     private readonly TextBlock displayName = new() { FontSize = 17, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Image avatar = new() { Width = 48, Height = 48, Stretch = Stretch.UniformToFill };
+    private readonly HyperlinkButton signIn = Link("login");
     private readonly HyperlinkButton[] destinations;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Border profile;
@@ -35,8 +36,10 @@ internal sealed class StartProfileView
         profile = new Border { Child = heading, Visibility = Visibility.Collapsed };
         root.Children.Add(profile);
         destinations = [Link("music"), Link("movies"), Link("apps"), Link("vpn")];
-        SetLabels(false);
+        SetLabels(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa");
+        root.Children.Add(signIn);
         foreach (var destination in destinations) root.Children.Add(destination);
+        ClearProfile();
         root.Loaded += (_, _) =>
         {
             timer.Start();
@@ -67,6 +70,7 @@ internal sealed class StartProfileView
     private void SetLabels(bool persian)
     {
         root.FlowDirection = persian ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        signIn.Content = persian ? "ورود به میزون" : "Sign in to Mizon";
         destinations[0].Content = persian ? "موسیقی" : "Music";
         destinations[1].Content = persian ? "فیلم و سریال" : "Movies & series";
         destinations[2].Content = persian ? "اپ‌ها" : "Apps";
@@ -92,6 +96,8 @@ internal sealed class StartProfileView
             SetLabels(account.Persian);
             displayName.Text = account.Name;
             profile.Visibility = Visibility.Visible;
+            signIn.Visibility = Visibility.Collapsed;
+            foreach (var destination in destinations) destination.Visibility = Visibility.Visible;
             avatar.Source = null;
             if (account.Photo is not { } path || !Path.IsPathFullyQualified(path) ||
                 path.StartsWith(@"\", StringComparison.Ordinal)) return;
@@ -115,6 +121,8 @@ internal sealed class StartProfileView
     {
         revision = -1;
         profile.Visibility = Visibility.Collapsed;
+        signIn.Visibility = Visibility.Visible;
+        foreach (var destination in destinations) destination.Visibility = Visibility.Collapsed;
         displayName.Text = string.Empty;
         avatar.Source = null;
     }
