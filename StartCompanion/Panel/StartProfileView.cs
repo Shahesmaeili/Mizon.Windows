@@ -1,4 +1,6 @@
+using Windows.Foundation;
 using Windows.Storage;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
@@ -15,7 +17,6 @@ internal sealed class StartProfileView
     private readonly Border profile;
     private int generation;
     private long revision = -1;
-    private bool refreshing;
 
     private StartProfileView()
     {
@@ -72,44 +73,51 @@ internal sealed class StartProfileView
         destinations[3].Content = "VPN";
     }
 
-    private async void Refresh()
+    private void Refresh()
     {
-        if (refreshing) return;
-        refreshing = true;
-        var current = generation;
+        if (!root.IsLoaded) return;
+        // A dispatcher timer already runs on Start's UI thread. The channel read
+        // is bounded and nonblocking. Native Start supplies no managed UI context.
+        if (!StartProfileChannel.TryRead(out var snapshot)) return;
+        if (snapshot is not { } account)
+        {
+            ClearProfile();
+            return;
+        }
+        if (revision == account.Revision) return;
+        revision = account.Revision;
+        SetLabels(account.Persian);
+        displayName.Text = account.Name;
+        profile.Visibility = Visibility.Visible;
+        signIn.Visibility = Visibility.Collapsed;
+        foreach (var destination in destinations) destination.Visibility = Visibility.Visible;
+        avatar.Source = null;
+        if (account.Photo is { } path && Path.IsPathFullyQualified(path) &&
+            !path.StartsWith(@"\", StringComparison.Ordinal))
+            _ = LoadAvatarAsync(root.Dispatcher, path, generation, account.Revision);
+    }
+
+    private async Task LoadAvatarAsync(CoreDispatcher dispatcher, string path, int current, long accountRevision)
+    {
         try
         {
-            var snapshot = await Task.Run(StartProfileChannel.Read);
-            if (current != generation || !root.IsLoaded) return;
-            if (snapshot is not { } account)
-            {
-                ClearProfile();
-                return;
-            }
-            if (revision == account.Revision) return;
-            revision = account.Revision;
-            SetLabels(account.Persian);
-            displayName.Text = account.Name;
-            profile.Visibility = Visibility.Visible;
-            signIn.Visibility = Visibility.Collapsed;
-            foreach (var destination in destinations) destination.Visibility = Visibility.Visible;
-            avatar.Source = null;
-            if (account.Photo is not { } path || !Path.IsPathFullyQualified(path) ||
-                path.StartsWith(@"\", StringComparison.Ordinal)) return;
-
             var file = await StorageFile.GetFileFromPathAsync(path);
             using var stream = await file.OpenReadAsync();
-            var image = new BitmapImage { DecodePixelWidth = 96 };
-            await image.SetSourceAsync(stream);
-            if (current == generation && root.IsLoaded && revision == account.Revision)
+            IAsyncAction? decode = null;
+            await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (current != generation || !root.IsLoaded || revision != accountRevision) return;
+                var image = new BitmapImage { DecodePixelWidth = 96 };
+                decode = image.SetSourceAsync(stream);
                 avatar.Source = image;
+            });
+            if (decode is not null) await decode;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or
             System.Runtime.InteropServices.COMException or ArgumentException or InvalidOperationException)
         {
             // Profile artwork is optional during cache replacement or sign-out.
         }
-        finally { refreshing = false; }
     }
 
     private void ClearProfile()

@@ -15,36 +15,38 @@ internal static class StartProfileChannel
         return @"Local\Mizon.StartProfile.v2." + identity.User!.Value;
     }
 
-    internal static Account? Read()
+    internal static bool TryRead(out Account? account)
     {
+        account = null;
         try
         {
             using var mutex = Mutex.OpenExisting(LockName);
-            if (!TryLock(mutex)) return null;
+            if (!TryLock(mutex, 0)) return false;
             try
             {
                 using var map = MemoryMappedFile.OpenExisting(DataName, MemoryMappedFileRights.Read);
                 using var reader = new BinaryReader(map.CreateViewStream(0, Capacity, MemoryMappedFileAccess.Read));
                 var expires = reader.ReadInt64();
-                if (expires <= Environment.TickCount64 || !reader.ReadBoolean()) return null;
+                if (expires <= Environment.TickCount64 || !reader.ReadBoolean()) return true;
 
                 var revision = reader.ReadInt64();
                 var persian = reader.ReadBoolean();
                 var name = reader.ReadString();
                 var path = reader.ReadString();
-                return new(revision, name, path.Length > 0 ? path : null, persian);
+                account = new(revision, name, path.Length > 0 ? path : null, persian);
+                return true;
             }
             finally { mutex.ReleaseMutex(); }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
         {
-            return null;
+            return true;
         }
     }
 
-    internal static bool TryLock(Mutex mutex)
+    internal static bool TryLock(Mutex mutex, int timeoutMilliseconds = 75)
     {
-        try { return mutex.WaitOne(75); }
+        try { return mutex.WaitOne(timeoutMilliseconds); }
         catch (AbandonedMutexException) { return true; }
     }
 
