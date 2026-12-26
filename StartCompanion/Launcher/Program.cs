@@ -1,0 +1,110 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+return Launcher.Run(args);
+
+internal static class Launcher
+{
+    internal static int Run(string[] args)
+    {
+        bool test = args is ["--test"];
+        if (args.Length != 0 && !test)
+        {
+            Console.Error.WriteLine("Usage: Mizon.Launcher [--test]");
+            return 2;
+        }
+
+        try
+        {
+            const string windhawkMod = @"HKEY_LOCAL_MACHINE\SOFTWARE\Windhawk\Engine\Mods\mizon-start-companion";
+            if (Registry.GetValue(windhawkMod, "Disabled", null) is 0)
+                throw new InvalidOperationException("Disable the existing Windhawk mod before running this version.");
+
+            var (window, thread) = FindStart();
+            var module = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Mizon.Panel.dll"));
+            var callback = NativeLibrary.GetExport(module, "MizonStartHook");
+            var message = RegisterWindowMessage("Mizon.StartCompanion.Control.v1");
+            if (message == 0) throw new Win32Exception();
+            var hook = SetWindowsHookEx(4, callback, module, thread);
+            if (hook == 0) throw new Win32Exception();
+
+            using var stop = new ManualResetEventSlim();
+            Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Set(); };
+            try
+            {
+                Send(window, message, 1);
+                const string attached = "Mizon.StartCompanion.Attached.v1";
+                for (int i = 0; i < 30 && GetProp(window, attached) == 0; i++)
+                    Thread.Sleep(100);
+                if (GetProp(window, attached) == 0)
+                    throw new InvalidOperationException($"Start did not confirm attachment. Status: 0x{(uint)GetProp(window, "Mizon.StartCompanion.Status.v1"):X8}, HRESULT: 0x{(uint)GetProp(window, "Mizon.StartCompanion.Error.v1"):X8}.");
+                Console.WriteLine("Start confirmed attachment of the XAML panel.");
+                if (test)
+                {
+                    Console.WriteLine(GetProp(window, "Mizon.StartCompanion.Acrylic.v1") == 1
+                        ? "Phone Link background matched."
+                        : "Phone Link background not observed.");
+                    Send(window, message, 0);
+                    if (GetProp(window, attached) != 0)
+                        throw new InvalidOperationException("The panel did not confirm detach.");
+                    Console.WriteLine("Panel detached.");
+                    return 0;
+                }
+                Console.WriteLine("Press Ctrl+C to detach.");
+                while (!stop.Wait(500) && IsWindow(window)) { }
+            }
+            finally
+            {
+                try { if (IsWindow(window)) Send(window, message, 0); }
+                finally { UnhookWindowsHookEx(hook); }
+            }
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error.Message);
+            return 1;
+        }
+    }
+
+    private static void Send(nint window, uint message, nuint command)
+    {
+        if (SendMessageTimeout(window, message, command, 0, 2, 3000, out _) == 0)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
+    private static (nint Window, uint Thread) FindStart()
+    {
+        var session = Process.GetCurrentProcess().SessionId;
+        var ids = Process.GetProcessesByName("StartMenuExperienceHost")
+            .Where(p => p.SessionId == session)
+            .Select(p => (uint)p.Id).ToHashSet();
+        nint window = 0;
+        while ((window = FindWindowEx(0, window, "Windows.UI.Core.CoreWindow", null)) != 0)
+        {
+            uint thread = GetWindowThreadProcessId(window, out uint id);
+            if (thread != 0 && ids.Contains(id)) return (window, thread);
+        }
+        throw new InvalidOperationException("Open Start once before launching Mizon.");
+    }
+
+    [DllImport("user32.dll", EntryPoint = "FindWindowExW", CharSet = CharSet.Unicode)]
+    private static extern nint FindWindowEx(nint parent, nint after, string cls, string? title);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+    [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint RegisterWindowMessage(string value);
+    [DllImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    private static extern nint SetWindowsHookEx(int type, nint callback, nint module, uint thread);
+    [DllImport("user32.dll")]
+    private static extern bool UnhookWindowsHookEx(nint hook);
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(nint window);
+    [DllImport("user32.dll", EntryPoint = "GetPropW", CharSet = CharSet.Unicode)]
+    private static extern nint GetProp(nint window, string name);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
+    private static extern nint SendMessageTimeout(nint window, uint message, nuint wParam,
+        nint lParam, uint flags, uint milliseconds, out nuint result);
+}

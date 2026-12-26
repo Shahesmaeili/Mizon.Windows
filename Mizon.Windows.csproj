@@ -4,7 +4,7 @@
 		<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
 		<ApplicationIcon>Assets\AppIcon\Mizon.ico</ApplicationIcon>
 		<DefaultLanguage>fa-IR</DefaultLanguage>
-		<DefaultItemExcludes>$(DefaultItemExcludes);Mcp\**\*.resw</DefaultItemExcludes>
+		<DefaultItemExcludes>$(DefaultItemExcludes);Mcp\**\*.resw;StartCompanion\**</DefaultItemExcludes>
 	</PropertyGroup>
 	<ItemGroup>
 		<Content Include="Assets\Mizon.ico" CopyToOutputDirectory="PreserveNewest" />

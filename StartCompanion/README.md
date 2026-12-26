@@ -1,0 +1,27 @@
+# Mizon Start Companion
+
+This optional Windows companion is based on the C# source from the STARTPANEL prototype.
+The two projects publish as .NET 11 Native AOT. The launcher loads its adjacent
+`Mizon.Panel.dll` and targets only the current Windows session's Start menu.
+Mizon's normal launch does not start the companion.
+
+The panel reads the existing per-user Mizon profile snapshot and checks that its publisher
+is still the running Mizon instance. The snapshot supplies the display name and local
+avatar. Music, Movies & series, Apps, and VPN use Mizon's existing authenticated deep links.
+The panel does not contain account credentials.
+
+## Build
+
+Use the .NET 11 SDK, Windows SDK 10.0.26100.0, and the matching Visual Studio Native AOT linker tools.
+Publish both projects for the same architecture as the Windows shell. Use a separate output
+directory per architecture and keep the two published files together.
+
+```powershell
+dotnet publish Panel/Mizon.Panel.csproj -c Release -r win-x64 -o out/win-x64
+dotnet publish Launcher/Mizon.Launcher.csproj -c Release -r win-x64 -o out/win-x64
+```
+
+Open Start at least once before starting the launcher manually. Keep the launcher open
+while the panel is in use. Ctrl+C requests detachment. Use only one Start companion at
+a time. The panel depends on the Start visual structure from the prototype; shell changes
+can make it unavailable. The launcher reports when Start does not confirm attachment.
