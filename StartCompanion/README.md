@@ -5,10 +5,7 @@ The two projects publish as .NET 11 Native AOT. The launcher loads its adjacent
 `Mizon.Panel.dll` and targets only the current Windows session's Start menu.
 Mizon's normal launch does not start the companion.
 
-The panel reads the existing per-user Mizon profile snapshot and checks that its publisher
-is still the running Mizon instance. The snapshot supplies the display name and local
-avatar. Music, Movies & series, Apps, and VPN use Mizon's existing authenticated deep links.
-The panel does not contain account credentials.
+The launcher reads the existing per-user Mizon profile snapshot and checks that its publisher is still the running Mizon instance. The panel reads a short-lived display-only profile from a user/session-scoped channel. Music, Movies & series, Apps, and VPN use the existing authenticated deep links. Neither endpoint stores account credentials.
 
 ## Build
 

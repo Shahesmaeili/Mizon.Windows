@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text.Json;
 using Windows.Storage;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -8,9 +6,6 @@ using Windows.UI.Xaml.Media.Imaging;
 
 internal sealed class StartProfileView
 {
-    private static readonly string SnapshotPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".mizon", "TaskbarProfile", "profile.json");
-
     private readonly StackPanel root = new() { Padding = new Thickness(18), Spacing = 8 };
     private readonly TextBlock displayName = new() { FontSize = 17, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Image avatar = new() { Width = 48, Height = 48, Stretch = Stretch.UniformToFill };
@@ -84,7 +79,7 @@ internal sealed class StartProfileView
         var current = generation;
         try
         {
-            var snapshot = await Task.Run(ReadProfile);
+            var snapshot = await Task.Run(StartProfileChannel.Read);
             if (current != generation || !root.IsLoaded) return;
             if (snapshot is not { } account)
             {
@@ -127,34 +122,4 @@ internal sealed class StartProfileView
         avatar.Source = null;
     }
 
-    private static Account? ReadProfile()
-    {
-        try
-        {
-            using var stream = new FileStream(SnapshotPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (stream.Length is <= 0 or > 16384) return null;
-            using var doc = JsonDocument.Parse(stream);
-            var data = doc.RootElement;
-            if (data.GetProperty("version").GetInt32() != 1 || !data.GetProperty("isAuthenticated").GetBoolean())
-                return null;
-            using var owner = Process.GetProcessById(data.GetProperty("mainProcessId").GetInt32());
-            if (!string.Equals(owner.ProcessName, "Mizon.Windows", StringComparison.OrdinalIgnoreCase) ||
-                owner.StartTime.ToUniversalTime().Ticks != data.GetProperty("mainProcessStartTimeUtcTicks").GetInt64())
-                return null;
-            var name = data.GetProperty("displayName").GetString();
-            if (string.IsNullOrWhiteSpace(name)) return null;
-            return new Account(data.GetProperty("revision").GetInt64(), name,
-                data.TryGetProperty("imagePath", out var path) ? path.GetString() : null,
-                data.TryGetProperty("languageTag", out var tag) &&
-                tag.GetString()?.StartsWith("fa", StringComparison.OrdinalIgnoreCase) == true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or
-            ArgumentException or InvalidOperationException or KeyNotFoundException or
-            System.ComponentModel.Win32Exception or FormatException)
-        {
-            return null;
-        }
-    }
-
-    private readonly record struct Account(long Revision, string Name, string? Photo, bool Persian);
 }

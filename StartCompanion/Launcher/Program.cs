@@ -22,6 +22,11 @@ internal static class Launcher
             if (Registry.GetValue(windhawkMod, "Disabled", null) is 0)
                 throw new InvalidOperationException("Disable the existing Windhawk mod before running this version.");
 
+            using var instance = new Mutex(false, StartProfileChannel.PublisherName, out var created);
+            if (!created) throw new InvalidOperationException("The Start companion launcher is already running.");
+            using var profile = new StartProfilePublisher();
+            profile.Refresh();
+
             var (window, thread) = FindStart();
             var module = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Mizon.Panel.dll"));
             var callback = NativeLibrary.GetExport(module, "MizonStartHook");
@@ -53,7 +58,7 @@ internal static class Launcher
                     return 0;
                 }
                 Console.WriteLine("Press Ctrl+C to detach.");
-                while (!stop.Wait(500) && IsWindow(window)) { }
+                while (!stop.Wait(500) && IsWindow(window)) profile.Refresh();
             }
             finally
             {

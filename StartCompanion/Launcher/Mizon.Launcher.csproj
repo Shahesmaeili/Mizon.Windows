@@ -7,4 +7,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup><Compile Include="../Shared/StartProfileChannel.cs" Link="StartProfileChannel.cs" /></ItemGroup>
 </Project>
