@@ -903,3 +903,10 @@ start of the Phone Link action band when available and exposes its menu through 
 Start preview 1.0.95 reuses the four news covers and regular glyphs from the FluentIcons
 font. Its local rotation pauses when the host surface is hidden. Recoverable Start
 visual-tree errors release the stale panel and retry attachment with a short backoff.
+
+The Start companion uses the live Phone Link backdrop from
+`RightCompanion / CompanionRoot / AcrylicBorder`. The search header's acrylic is
+a distinct surface. Mizon applies a 3% neutral lift over the borrowed dark
+material, behind its content, and leaves light themes, high contrast and solid
+fallbacks untinted. Never replace the live backdrop with a screenshot-derived
+solid fill. Verify material parity visually on the target Windows build.

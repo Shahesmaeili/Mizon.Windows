@@ -3,6 +3,7 @@ using Windows.Foundation;
 using WinRT;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.ViewManagement;
 
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Shapes;
@@ -16,6 +17,9 @@ internal static class Companion
     private static DependencyObject? animation;
     private static Canvas? overlay;
     private static Border? panel;
+    private static Border? panelTint;
+    private static SolidColorBrush? darkAcrylicLift;
+    private static AccessibilitySettings? accessibility;
     private static StartProfileView? profileView;
     private static Thickness originalPadding;
     private static bool reserved;
@@ -115,10 +119,15 @@ internal static class Companion
 
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 3);
             profileView = StartProfileView.Create();
+            var tint = new Border
+            {
+                Child = profileView.Element,
+                CornerRadius = new CornerRadius(12),
+            };
             var border = new Border
             {
                 Width = Width,
-                Child = profileView.Element,
+                Child = tint,
                 CornerRadius = new CornerRadius(12),
             };
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x31);
@@ -133,6 +142,7 @@ internal static class Companion
             animation = animationNode;
             menu = main;
             panel = border;
+            panelTint = tint;
             overlay = canvas;
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x34);
             frameRoot.Children.Add(canvas);
@@ -173,19 +183,43 @@ internal static class Companion
                 profileView?.SetFooterHeight(origin.Y + menu.ActualHeight - footerTop);
             }
 
-            // MainMenu's AcrylicBorder can be the darker search surface.
-            // Phone Link's full-height material matches the central Start body.
-            if (phone is not null && TryMatchAcrylic(Find(phone, "AcrylicBorder"), panel))
-            {
+            // Use the full-height Phone Link surface, outside its MainContent.
+            // MainMenu's AcrylicBorder can refer to the search chrome.
+            var phoneRoot = phone is null ? null : Find(phone, "CompanionRoot");
+            if (phoneRoot is not null && TryMatchAcrylic(FindDirectChild(phoneRoot, "AcrylicBorder"), panel))
                 SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
-            }
-
+            UpdatePanelTint(panel, panelTint!);
         }
         failedUpdates = 0;
         overlay.Visibility = Visibility.Visible;
         profileView?.SetPanelVisible(true);
         RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
         if (GetProp(startWindow, Attached) == 0) SetProp(startWindow, Attached, 1);
+    }
+
+    private static void UpdatePanelTint(Border backdrop, Border tint)
+    {
+        tint.CornerRadius = backdrop.CornerRadius;
+        // The captured dark Start body was seven levels brighter than the old
+        // panel. A 3% wash lifts the live material without replacing its backdrop.
+        // Respect OS solid fallbacks, light themes and high contrast.
+        var lift = backdrop.Background is not (null or SolidColorBrush)
+            && backdrop.ActualTheme == ElementTheme.Dark
+            && !(accessibility ??= new AccessibilitySettings()).HighContrast
+            ? darkAcrylicLift ??= new SolidColorBrush(Windows.UI.Color.FromArgb(8, 255, 255, 255))
+            : null;
+        if (!ReferenceEquals(tint.Background, lift)) tint.Background = lift;
+    }
+
+    private static FrameworkElement? FindDirectChild(DependencyObject node, string name)
+    {
+        int count = VisualTreeHelper.GetChildrenCount(node);
+        for (int i = 0; i < count; i++)
+        {
+            if (AsFrameworkElement(VisualTreeHelper.GetChild(node, i)) is { } child && child.Name == name)
+                return child;
+        }
+        return null;
     }
 
     private static FrameworkElement? Find(DependencyObject node, string name)
@@ -270,6 +304,7 @@ internal static class Companion
         reserved = false;
         overlay = null;
         panel = null;
+        panelTint = null;
         profileView = null;
         frame = null;
         menu = null;
