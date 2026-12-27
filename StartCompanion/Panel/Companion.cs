@@ -164,12 +164,20 @@ internal static class Companion
                 profileView?.SetFooterHeight(origin.Y + menu.ActualHeight - footerTop);
             }
 
-            // Prefer the surface next to Mizon. Phone Link has its own tint.
-            // Reuse the live brush so changes to the system material flow through.
-            if (TryMatchAcrylic(Find(menu, "AcrylicBorder"), panel))
-                SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 2);
-            else if (phone is not null && TryMatchAcrylic(Find(phone, "AcrylicBorder"), panel))
+            // MainMenu's AcrylicBorder can be the darker search surface.
+            // Phone Link's full-height material matches the central Start body.
+            if (phone is not null && TryMatchAcrylic(Find(phone, "AcrylicBorder"), panel))
+            {
                 SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
+            }
+            else
+            {
+                var shade = panel.ActualTheme == ElementTheme.Light ? (byte)241 : (byte)41;
+                if (panel.Background is not SolidColorBrush fallback ||
+                    fallback.Color.R != shade || fallback.Color.A != 255)
+                    panel.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, shade, shade, shade));
+                RemoveProp(startWindow, "Mizon.StartCompanion.Acrylic.v1");
+            }
         }
         overlay.Visibility = Visibility.Visible;
         profileView?.SetPanelVisible(true);
