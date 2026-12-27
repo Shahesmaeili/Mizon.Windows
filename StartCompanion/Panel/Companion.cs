@@ -157,24 +157,19 @@ internal static class Companion
         if (Environment.TickCount64 >= nextBrushCheck)
         {
             nextBrushCheck = Environment.TickCount64 + 500;
-            if (Find(animation!, "RightCompanion") is { } phone)
+            var phone = Find(animation!, "RightCompanion");
+            if (phone is not null && Find(phone, "ActionsBar") is { ActualHeight: > 0 } actions)
             {
-                if (Find(phone, "ActionsBar") is { ActualHeight: > 0 } actions)
-                {
-                    var footerTop = actions.TransformToVisual(overlay).TransformPoint(new Point()).Y;
-                    profileView?.SetFooterHeight(origin.Y + menu.ActualHeight - footerTop);
-                }
-                var acrylic = Find(phone, "AcrylicBorder");
-                if (acrylic is not null && MatchBorder(acrylic, panel))
-                {
-                    SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
-                }
-                else if (acrylic is not null && AsShape(acrylic) is { Fill: not null } shape)
-                {
-                    panel.Background = shape.Fill;
-                    SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
-                }
+                var footerTop = actions.TransformToVisual(overlay).TransformPoint(new Point()).Y;
+                profileView?.SetFooterHeight(origin.Y + menu.ActualHeight - footerTop);
             }
+
+            // Prefer the surface next to Mizon. Phone Link has its own tint.
+            // Reuse the live brush so changes to the system material flow through.
+            if (TryMatchAcrylic(Find(menu, "AcrylicBorder"), panel))
+                SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 2);
+            else if (phone is not null && TryMatchAcrylic(Find(phone, "AcrylicBorder"), panel))
+                SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
         }
         overlay.Visibility = Visibility.Visible;
         profileView?.SetPanelVisible(true);
@@ -207,6 +202,15 @@ internal static class Companion
         if (node is null) return null;
         try { return new GridProjection(((IWinRTObject)node).NativeObject); }
         catch (Exception error) when (error.HResult == unchecked((int)0x80004002)) { return null; }
+    }
+
+    private static bool TryMatchAcrylic(DependencyObject? node, Border target)
+    {
+        if (node is null) return false;
+        if (MatchBorder(node, target)) return true;
+        if (AsShape(node) is not { Fill: { } fill }) return false;
+        target.Background = fill;
+        return true;
     }
 
     private static bool MatchBorder(DependencyObject node, Border target)
