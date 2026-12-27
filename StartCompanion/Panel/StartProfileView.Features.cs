@@ -1,3 +1,4 @@
+using Windows.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -14,26 +15,66 @@ internal sealed partial class StartProfileView
     private static SolidColorBrush White => Ink(255, 255, 255, 255);
     private static SolidColorBrush PortraitPlaceholder => Ink(255, 59, 72, 101);
     private readonly Windows.UI.Xaml.Shapes.Path portrait = new() { Fill = PortraitPlaceholder };
+    private readonly TextBlock categoryBadge = new() { Foreground = White, FontSize = 10 };
+    private readonly TextBlock previewBadge = new() { Foreground = Ink(255, 153, 207, 250), FontSize = 10 };
     private readonly TextBlock featureHeading = new() { FontSize = 13, Foreground = White };
     private readonly TextBlock featureTitle = new() { FontSize = 18, Foreground = White, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock featureCaption = new() { FontSize = 12, Foreground = Ink(215, 255, 255, 255) };
     private readonly TextBlock featureCount = new() { FontSize = 11, Foreground = White, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Border featureCard = new() { CornerRadius = new CornerRadius(10), MinHeight = 112, Padding = new Thickness(12) };
-    private readonly Button previous = new() { Content = new SymbolIcon(Symbol.Back), MinWidth = 34 };
-    private readonly Button next = new() { Content = new SymbolIcon(Symbol.Forward), MinWidth = 34 };
-    private readonly Button overflow = new() { Content = new SymbolIcon(Symbol.More), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button previous = new() { Content = Icon("chevron_left"), MinWidth = 34 };
+    private readonly Button next = new() { Content = Icon("chevron_right"), MinWidth = 34 };
+    private readonly Button overflow = new() { Content = Icon("more_horizontal"), VerticalAlignment = VerticalAlignment.Center };
     private readonly MenuFlyout menu = new() { Placement = Windows.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedRight };
     private readonly MenuFlyoutItem openApp = new() { Icon = new SymbolIcon(Symbol.OpenPane) };
     private readonly MenuFlyoutItem nextFeature = new() { Icon = new SymbolIcon(Symbol.Video) };
     private Storyboard? featureTransition;
     private int featureIndex;
+    private readonly Image featureCover = new() { Height = 145, Stretch = Stretch.UniformToFill };
+    private readonly TextBlock featureDescription = new() { FontSize = 12, Foreground = White, TextWrapping = TextWrapping.Wrap, MinHeight = 34 };
+    private readonly TextBlock featureReadingTime = new() { FontSize = 10, Foreground = Ink(255, 153, 207, 250) };
+    private readonly StackPanel markers = new() { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Button readFeature = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Button pause = new();
+    private readonly DispatcherTimer rotation = new() { Interval = TimeSpan.FromSeconds(8) };
+    private bool paused;
+    private bool panelVisible;
 
-    private static SymbolIcon Icon(Symbol symbol, double size) => new()
+    internal void SetPanelVisible(bool visible)
     {
-        Symbol = symbol, Foreground = White, Width = size, Height = size,
-        RenderTransformOrigin = new Point(.5, .5),
-        RenderTransform = new ScaleTransform { ScaleX = .8, ScaleY = .8 },
-    };
+        if (panelVisible == visible) return;
+        panelVisible = visible;
+        if (!visible)
+        {
+            rotation.Stop();
+            featureTransition?.Stop();
+        }
+        else UpdateRotation();
+    }
+    private static readonly string[] Covers = ["slow-motion.jpg", "artist-stage-02.jpg", "city-lights.jpg", "quiet-room.jpg"];
+
+    private static Image Icon(string glyph, double size = 16)
+    {
+        var bitmap = new BitmapImage();
+        var image = new Image { Width = size, Height = size, Source = bitmap };
+        _ = LoadGlyphAsync(bitmap, glyph);
+        return image;
+    }
+
+    private static async Task LoadGlyphAsync(BitmapImage bitmap, string glyph)
+    {
+        try
+        {
+            using var stream = typeof(StartProfileView).Assembly.GetManifestResourceStream("StartIcons." + glyph + ".png");
+            if (stream is null) return;
+            using var input = stream.AsRandomAccessStream();
+            await bitmap.SetSourceAsync(input);
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            System.Diagnostics.Debug.WriteLine(error.Message);
+        }
+    }
 
     private StackPanel CreateHeading()
     {
@@ -72,24 +113,80 @@ internal sealed partial class StartProfileView
 
         var features = new StackPanel
         {
-            Spacing = 8, Margin = new Thickness(18, 8, 18, 16), VerticalAlignment = VerticalAlignment.Bottom,
+            Spacing = 8, Margin = new Thickness(12, 8, 12, 16), VerticalAlignment = VerticalAlignment.Bottom,
         };
-        features.Children.Add(featureHeading);
+        var header = new Grid();
+        featureHeading.HorizontalAlignment = HorizontalAlignment.Left;
+        header.Children.Add(featureHeading);
+        header.Children.Add(new Border
+        {
+            Child = previewBadge, HorizontalAlignment = HorizontalAlignment.Right,
+            CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 3, 6, 3),
+            Background = Ink(30, 153, 207, 250),
+        });
+        features.Children.Add(header);
         var copy = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
-        copy.Children.Add(featureCaption);
+
         copy.Children.Add(featureTitle);
-        featureCard.Child = copy;
+        copy.Children.Add(featureDescription);
+        copy.Children.Add(featureReadingTime);
+        copy.Padding = new Thickness(10);
+        var article = new StackPanel();
+        var artwork = new Grid();
+        artwork.Children.Add(featureCover);
+        artwork.Children.Add(new Border
+        {
+            Child = categoryBadge, Background = Ink(210, 23, 31, 48),
+            CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 4, 7, 4),
+            Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Top,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        });
+        featureCaption.FontSize = 10;
+        featureCaption.Margin = new Thickness(9, 0, 9, 9);
+        featureCaption.VerticalAlignment = VerticalAlignment.Bottom;
+        artwork.Children.Add(featureCaption);
+        article.Children.Add(artwork);
+        article.Children.Add(copy);
+        featureCard.Padding = new Thickness(0);
+        featureCard.Child = article;
         features.Children.Add(featureCard);
+        features.Children.Add(markers);
+        for (var index = 0; index < Covers.Length; index++)
+        {
+            var target = index;
+            var indicator = new Button
+            {
+                Padding = new Thickness(2, 6, 2, 6),
+                Content = new Border { Width = 42, Height = 3, CornerRadius = new CornerRadius(2), Background = Ink(255, 153, 207, 250) },
+            };
+            indicator.Click += (_, _) => MoveFeature(target - featureIndex);
+            markers.Children.Add(indicator);
+        }
+
         var controls = new Grid { FlowDirection = FlowDirection.LeftToRight };
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         controls.Children.Add(previous);
         Grid.SetColumn(featureCount, 1);
-        controls.Children.Add(featureCount);
+        var playback = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center };
+        playback.Children.Add(featureCount);
+        playback.Children.Add(pause);
+        Grid.SetColumn(playback, 1);
+        controls.Children.Add(playback);
+        pause.Click += (_, _) =>
+        {
+            paused = !paused;
+            UpdateRotation();
+        };
+        rotation.Tick += (_, _) => MoveFeature(1);
+        root.Loaded += (_, _) => UpdateRotation();
+        root.Unloaded += (_, _) => rotation.Stop();
         Grid.SetColumn(next, 2);
         controls.Children.Add(next);
         features.Children.Add(controls);
+        features.Children.Add(readFeature);
+        readFeature.Click += (_, args) => OpenDestination(destinations[1], args);
         previous.Click += (_, _) => MoveFeature(-1);
         next.Click += (_, _) => MoveFeature(1);
         AutomationProperties.SetLiveSetting(featureTitle, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
@@ -118,13 +215,13 @@ internal sealed partial class StartProfileView
         overflow.Flyout = menu;
         openApp.Click += (_, args) => OpenDestination(profile.Visibility == Visibility.Visible ? destinations[1] : signIn, args);
         nextFeature.Click += (_, _) => MoveFeature(1);
-        root.Unloaded += (_, _) => { featureTransition?.Stop(); menu.Hide(); };
+        root.Unloaded += (_, _) => featureTransition?.Stop();
         return shelf;
     }
 
     private void StyleDestinations()
     {
-        Symbol[] symbols = [Symbol.Audio, Symbol.Video, Symbol.AllApps, Symbol.World];
+        string[] symbols = ["music_note_2", "movies_and_tv", "apps", "shield"];
         for (var index = 0; index < destinations.Length; index++)
         {
             var button = destinations[index];
@@ -139,31 +236,59 @@ internal sealed partial class StartProfileView
 
     private void LocalizeFeatures()
     {
+        previewBadge.Text = isPersian ? "نمونه" : "Preview";
         featureHeading.Text = isPersian ? "پیشنهاد فیلم و سریال" : "Film & series picks";
         AutomationProperties.SetName(previous, isPersian ? "پیشنهاد قبلی" : "Previous pick");
         AutomationProperties.SetName(next, isPersian ? "پیشنهاد بعدی" : "Next pick");
         AutomationProperties.SetName(overflow, isPersian ? "گزینه‌های بیشتر" : "More options");
         openApp.Text = isPersian ? "باز کردن میزون" : "Open Mizon";
         nextFeature.Text = isPersian ? "پیشنهاد بعدی" : "Next pick";
+        readFeature.Content = isPersian ? "معرفی فیلم و سریال" : "Explore film & series";
+        UpdateRotationLabel();
         ShowFeature();
+    }
+
+    private void UpdateRotationLabel()
+    {
+        pause.Content = Icon(paused ? "play" : "pause");
+        AutomationProperties.SetName(pause, paused
+            ? (isPersian ? "ادامهٔ اسلایدر" : "Resume slideshow")
+            : (isPersian ? "توقف اسلایدر" : "Pause slideshow"));
+    }
+
+    private void UpdateRotation()
+    {
+        UpdateRotationLabel();
+        rotation.Stop();
+        if (panelVisible && !paused && root.IsLoaded && new UISettings().AnimationsEnabled) rotation.Start();
     }
 
     private void MoveFeature(int direction)
     {
-        featureIndex = (featureIndex + direction + 3) % 3;
-        var opacity = featureCard.Opacity;
+        if (direction == 0) return;
+        featureIndex = (featureIndex + direction + Covers.Length) % Covers.Length;
         featureTransition?.Stop();
         ShowFeature();
         if (!new UISettings().AnimationsEnabled) return;
         var fade = new DoubleAnimation
         {
-            From = Math.Min(.5, opacity), To = 1, Duration = new Duration(TimeSpan.FromMilliseconds(200)),
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            From = 0, To = 1, Duration = new Duration(TimeSpan.FromMilliseconds(360)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         };
         Storyboard.SetTarget(fade, featureCard);
         Storyboard.SetTargetProperty(fade, "Opacity");
         featureTransition = new Storyboard();
         featureTransition.Children.Add(fade);
+        var transform = new TranslateTransform();
+        featureCard.RenderTransform = transform;
+        var slide = new DoubleAnimation
+        {
+            From = Math.Sign(direction) * 24, To = 0,
+            Duration = fade.Duration, EasingFunction = fade.EasingFunction, EnableDependentAnimation = true,
+        };
+        Storyboard.SetTarget(slide, transform);
+        Storyboard.SetTargetProperty(slide, "X");
+        featureTransition.Children.Add(slide);
         featureTransition.Begin();
     }
 
@@ -173,14 +298,44 @@ internal sealed partial class StartProfileView
         {
             0 => ("Silo", isPersian ? "سریال · علمی‌تخیلی" : "Series · Science fiction", Color.FromArgb(255, 33, 86, 107)),
             1 => ("Dune: Part Two", isPersian ? "فیلم · ماجراجویی" : "Film · Adventure", Color.FromArgb(255, 128, 69, 40)),
-            _ => ("Severance", isPersian ? "سریال · معمایی" : "Series · Mystery", Color.FromArgb(255, 65, 77, 134)),
+            2 => ("Severance", isPersian ? "سریال · معمایی" : "Series · Mystery", Color.FromArgb(255, 65, 77, 134)),
+            _ => ("Arrival", isPersian ? "فیلم · علمی‌تخیلی" : "Film · Science fiction", Color.FromArgb(255, 57, 78, 89)),
         };
         featureTitle.Text = title;
-        featureCaption.Text = caption;
-        featureCount.Text = $"{featureIndex + 1} / 3";
+        categoryBadge.Text = caption;
+        featureCaption.Text = isPersian ? $"پروندهٔ {featureIndex + 1}" : $"Edition {featureIndex + 1}";
+        featureCount.Text = $"{featureIndex + 1} / {Covers.Length}";
+        featureDescription.Text = isPersian ? "معرفی کوتاه و نگاهی به فضای داستان" : "A short introduction to the story and its world";
+        featureReadingTime.Text = isPersian ? "◷  ۲ دقیقه مطالعه" : "◷  2 min read";
+        for (var index = 0; index < markers.Children.Count; index++)
+        {
+            var indicator = (Button)markers.Children[index];
+            ((Border)indicator.Content).Opacity = index == featureIndex ? 1 : .25;
+            AutomationProperties.SetName(indicator, isPersian ? $"پیشنهاد {index + 1}" : $"Pick {index + 1}");
+        }
+        _ = LoadCoverAsync(featureIndex);
         var gradient = new LinearGradientBrush { StartPoint = new Point(1, 0), EndPoint = new Point(0, 1) };
         gradient.GradientStops.Add(new GradientStop { Color = color, Offset = 0 });
         gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, 18, 24, 41), Offset = 1 });
         featureCard.Background = gradient;
+    }
+    private async Task LoadCoverAsync(int index)
+    {
+        try
+        {
+            using var stream = typeof(StartProfileView).Assembly.GetManifestResourceStream("StartNews." + Covers[index]);
+            if (stream is null) return;
+            using var input = stream.AsRandomAccessStream();
+            var cover = new BitmapImage { DecodePixelWidth = 480 };
+            await cover.SetSourceAsync(input);
+            await root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                if (featureIndex == index) featureCover.Source = cover;
+            });
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            System.Diagnostics.Debug.WriteLine(error.Message);
+        }
     }
 }

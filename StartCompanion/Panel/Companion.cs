@@ -21,6 +21,7 @@ internal static class Companion
     private static bool reserved;
     private static DispatcherTimer? timer;
     private static long nextBrushCheck;
+    private static long retryAfter;
     private static nint startWindow;
     private const string Attached = "Mizon.StartCompanion.Attached.v1";
 
@@ -69,13 +70,14 @@ internal static class Companion
 
     private static void Tick(object? sender, object args)
     {
+        if (Environment.TickCount64 < retryAfter) return;
         try
         {
             Update();
         }
         catch (Exception error)
         {
-            timer?.Stop();
+            retryAfter = Environment.TickCount64 + 750;
             if (startWindow != 0) SetProp(startWindow, "Mizon.StartCompanion.Error.v1", error.HResult);
             OutputDebugString($"Mizon Start Companion: {error}");
             try { Detach(); } catch (Exception cleanupError) { OutputDebugString(cleanupError.ToString()); }
@@ -141,6 +143,7 @@ internal static class Companion
         if (menu!.ActualHeight <= 0 || menu.Visibility != Visibility.Visible)
         {
             overlay.Visibility = Visibility.Collapsed;
+            profileView?.SetPanelVisible(false);
             return;
         }
 
@@ -172,6 +175,8 @@ internal static class Companion
             }
         }
         overlay.Visibility = Visibility.Visible;
+        profileView?.SetPanelVisible(true);
+        RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
         if (GetProp(startWindow, Attached) == 0) SetProp(startWindow, Attached, 1);
     }
 

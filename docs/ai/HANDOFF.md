@@ -899,3 +899,7 @@ The Start companion has a clipped avatar with a demo presence dot, a sample user
 and a local three-card film and series preview. The existing profile snapshot still supplies the
 account name and photo. The preview has no backend or permission changes. The footer follows the
 start of the Phone Link action band when available and exposes its menu through a native flyout.
+
+Start preview 1.0.95 reuses the four news covers and regular glyphs from the FluentIcons
+font. Its local rotation pauses when the host surface is hidden. Recoverable Start
+visual-tree errors release the stale panel and retry attachment with a short backoff.
