@@ -176,16 +176,14 @@ internal static class Companion
             var padding = originalPadding;
             padding.Left += Width + Gap;
             reserved = true;
+            frame.LayoutUpdated += PlacePanelAfterLayout;
             frame.Padding = padding;
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 4);
             return;
         }
 
-        var origin = menu.TransformToVisual(overlay).TransformPoint(new Point());
-        var left = origin.X - Width - Gap;
-        if (Canvas.GetLeft(panel) != left) Canvas.SetLeft(panel, left);
-        if (Canvas.GetTop(panel) != origin.Y) Canvas.SetTop(panel, origin.Y);
-        if (panel!.Height != menu.ActualHeight) panel.Height = menu.ActualHeight;
+        var origin = PlacePanel(menu, overlay, panel!);
+        if (origin.X < Width + Gap) return;
         if (Environment.TickCount64 >= nextBrushCheck)
         {
             nextBrushCheck = Environment.TickCount64 + 1200;
@@ -209,6 +207,31 @@ internal static class Companion
             profileView?.SetPanelVisible(true);
             RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
             SetProp(startWindow, StartPanelSession.Attached, 1);
+        }
+    }
+
+    private static Point PlacePanel(FrameworkElement main, Canvas canvas, Border companion)
+    {
+        var origin = main.TransformToVisual(canvas).TransformPoint(new Point());
+        var left = origin.X - Width - Gap;
+        if (Canvas.GetLeft(companion) != left) Canvas.SetLeft(companion, left);
+        if (Canvas.GetTop(companion) != origin.Y) Canvas.SetTop(companion, origin.Y);
+        if (companion.Height != main.ActualHeight) companion.Height = main.ActualHeight;
+        return origin;
+    }
+
+    private static void PlacePanelAfterLayout(object? sender, object args)
+    {
+        try
+        {
+            if (reserved && menu is { IsLoaded: true } main && overlay is { IsLoaded: true } canvas &&
+                panel is { } companion && main.XamlRoot == canvas.XamlRoot)
+                PlacePanel(main, canvas, companion);
+        }
+        catch (Exception error)
+        {
+            if (startWindow != 0) SetProp(startWindow, "Mizon.StartCompanion.Error.v1", error.HResult);
+            TryStopSession();
         }
     }
 
@@ -362,6 +385,7 @@ internal static class Companion
         {
             if (restorePadding && oldFrame is not null)
             {
+                oldFrame.LayoutUpdated -= PlacePanelAfterLayout;
                 var padding = oldFrame.Padding;
                 // Only undo the left inset we own. Preserve other changes Start made.
                 if (Math.Abs(padding.Left - (originalPadding.Left + Width + Gap)) < .01)
