@@ -910,3 +910,10 @@ a distinct surface. Mizon applies a 3% neutral lift over the borrowed dark
 material, behind its content, and leaves light themes, high contrast and solid
 fallbacks untinted. Never replace the live backdrop with a screenshot-derived
 solid fill. Verify material parity visually on the target Windows build.
+
+The Start companion now releases its overlay and owned left inset when the
+window closes. Its host-side timer checks the launcher process handle and
+stops on launcher exit or unexpected visual-tree errors. A live or stranded
+attachment blocks a second session. Verify by reopening Start repeatedly,
+closing the launcher normally, terminating it while Start is open, and
+checking that native Start still opens after each case.

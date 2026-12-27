@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using Windows.Foundation;
 using WinRT;
 using Windows.UI.Xaml;
@@ -24,12 +25,11 @@ internal static class Companion
     private static Thickness originalPadding;
     private static bool reserved;
     private static DispatcherTimer? timer;
+    private static SafeWaitHandle? launcher;
+    private static nint launcherId;
     private static long nextBrushCheck;
-    private static long retryAfter;
-    private static int failedUpdates;
     private static nint startWindow;
     internal static nint PanelModule { get; private set; }
-    private const string Attached = "Mizon.StartCompanion.Attached.v1";
 
     [UnmanagedCallersOnly(EntryPoint = "MizonStartHook")]
     public static unsafe nint Hook(int code, nuint wParam, nint lParam)
@@ -37,40 +37,43 @@ internal static class Companion
         if (code >= 0 && lParam != 0)
         {
             var message = Marshal.PtrToStructure<CallWindowMessage>(lParam);
-            if (message.Message == RegisterWindowMessage("Mizon.StartCompanion.Control.v1"))
+            if (message.Message == RegisterWindowMessage(StartPanelSession.Control))
             {
                 try
                 {
-                    if (message.WParam == 1 && timer is null)
+                    if (message.WParam == 1 && timer is null && message.LParam > 0 &&
+                        GetProp(message.Window, StartPanelSession.Owner) == 0 &&
+                        GetProp(message.Window, StartPanelSession.Attached) == 0)
                     {
+                        const uint synchronize = 0x00100000;
+                        launcher = OpenProcess(synchronize, false, (uint)message.LParam);
+                        if (launcher.IsInvalid)
+                            throw new InvalidOperationException("The Start companion could not monitor its launcher.");
+                        startWindow = message.Window;
+                        launcherId = message.LParam;
+                        if (!SetProp(startWindow, StartPanelSession.Owner, launcherId))
+                            throw new InvalidOperationException("Could not register the Start companion session.");
+
                         // Native AOT libraries remain mapped for the lifetime of the host.
                         var address = (nint)(delegate* unmanaged<int, nuint, nint, nint>)&Hook;
                         if (!GetModuleHandleEx(5, address, out var module))
                             throw new InvalidOperationException("Could not pin the Native AOT module.");
                         PanelModule = module;
-                        retryAfter = 0;
-                        failedUpdates = 0;
-                        startWindow = message.Window;
                         RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
                         SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 1);
-                        timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+                        timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) };
                         timer.Tick += Tick;
                         timer.Start();
                     }
-                    else if (message.WParam == 0)
+                    else if (message.WParam == 0 && message.LParam == launcherId && launcherId != 0)
                     {
-                        if (timer is not null)
-                        {
-                            timer.Stop();
-                            timer.Tick -= Tick;
-                            timer = null;
-                        }
-                        Detach();
+                        StopSession();
                     }
                 }
                 catch (Exception error)
                 {
                     OutputDebugString($"Mizon Start Companion: {error}");
+                    TryStopSession();
                 }
             }
         }
@@ -79,43 +82,44 @@ internal static class Companion
 
     private static void Tick(object? sender, object args)
     {
-        if (Environment.TickCount64 < retryAfter) return;
         try
         {
+            const uint waitTimeout = 258;
+            if (launcher is null || WaitForSingleObject(launcher, 0) != waitTimeout)
+            {
+                StopSession();
+                return;
+            }
             Update();
         }
         catch (Exception error)
         {
-            retryAfter = Environment.TickCount64 + 750;
-            if (++failedUpdates >= 3)
-                timer?.Stop();
             if (startWindow != 0) SetProp(startWindow, "Mizon.StartCompanion.Error.v1", error.HResult);
             OutputDebugString($"Mizon Start Companion: {error}");
-            try { Detach(); }
-            catch (Exception cleanupError)
-            {
-                timer?.Stop();
-                OutputDebugString(cleanupError.ToString());
-            }
+            TryStopSession();
         }
     }
 
     private static void Update()
     {
-        var content = Window.Current?.Content;
-        if (content?.XamlRoot is not { } root) return;
-        SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 2);
+        if (Window.Current is not { Visible: true, Content: { XamlRoot: { } root } content })
+        {
+            if (overlay is not null) Detach();
+            return;
+        }
         if (overlay is not null && (overlay.XamlRoot != root || menu?.IsLoaded != true)) Detach();
         if (overlay is null)
         {
+            SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 2);
             var animationNode = Find(content, "AnimationRoot");
             if (animationNode is null) return;
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x21);
             var main = Find(animationNode, "MainMenu");
-            if (main is null) return;
+            if (main is not { Visibility: Visibility.Visible, ActualHeight: > 0 }) return;
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x22);
             var frameRoot = AsGrid(VisualTreeHelper.GetParent(animationNode));
-            if (frameRoot is null) return;
+            if (frameRoot is null || frameRoot.ActualWidth <= 0 ||
+                frameRoot.ActualWidth + Width + Gap > root.Size.Width) return;
 
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 3);
             profileView = StartProfileView.Create();
@@ -137,7 +141,6 @@ internal static class Companion
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x32);
             canvas.Children.Add(border);
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x33);
-            originalPadding = frameRoot.Padding;
             frame = frameRoot;
             animation = animationNode;
             menu = main;
@@ -149,22 +152,25 @@ internal static class Companion
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x35);
         }
 
-        SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 4);
-        if (!reserved)
+        if (menu!.ActualHeight <= 0 || menu.Visibility != Visibility.Visible)
         {
-            if (frame!.ActualWidth <= 0 || frame.ActualWidth + Width + Gap > root.Size.Width)
-                return;
-            var padding = originalPadding;
-            padding.Left += Width + Gap;
-            frame.Padding = padding;
-            reserved = true;
+            Detach();
             return;
         }
 
-        if (menu!.ActualHeight <= 0 || menu.Visibility != Visibility.Visible)
+        if (!reserved)
         {
-            overlay.Visibility = Visibility.Collapsed;
-            profileView?.SetPanelVisible(false);
+            if (frame!.ActualWidth <= 0 || frame.ActualWidth + Width + Gap > root.Size.Width)
+            {
+                Detach();
+                return;
+            }
+            originalPadding = frame.Padding;
+            var padding = originalPadding;
+            padding.Left += Width + Gap;
+            reserved = true;
+            frame.Padding = padding;
+            SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 4);
             return;
         }
 
@@ -175,7 +181,7 @@ internal static class Companion
         if (panel!.Height != menu.ActualHeight) panel.Height = menu.ActualHeight;
         if (Environment.TickCount64 >= nextBrushCheck)
         {
-            nextBrushCheck = Environment.TickCount64 + 500;
+            nextBrushCheck = Environment.TickCount64 + 1200;
             var phone = Find(animation!, "RightCompanion");
             if (phone is not null && Find(phone, "ActionsBar") is { ActualHeight: > 0 } actions)
             {
@@ -190,11 +196,13 @@ internal static class Companion
                 SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
             UpdatePanelTint(panel, panelTint!);
         }
-        failedUpdates = 0;
-        overlay.Visibility = Visibility.Visible;
-        profileView?.SetPanelVisible(true);
-        RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
-        if (GetProp(startWindow, Attached) == 0) SetProp(startWindow, Attached, 1);
+        if (overlay.Visibility != Visibility.Visible)
+        {
+            overlay.Visibility = Visibility.Visible;
+            profileView?.SetPanelVisible(true);
+            RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
+            SetProp(startWindow, StartPanelSession.Attached, 1);
+        }
     }
 
     private static void UpdatePanelTint(Border backdrop, Border tint)
@@ -289,19 +297,46 @@ internal static class Companion
     private sealed class FrameworkProjection(IObjectReference reference) : FrameworkElement(reference);
     private sealed class GridProjection(IObjectReference reference) : Grid(reference);
 
+    private static void TryStopSession()
+    {
+        try { StopSession(); }
+        catch (Exception error) { OutputDebugString($"Mizon Start Companion cleanup: {error}"); }
+    }
+
+    private static void StopSession()
+    {
+        try
+        {
+            if (timer is { } activeTimer)
+            {
+                timer = null;
+                activeTimer.Tick -= Tick;
+                activeTimer.Stop();
+            }
+        }
+        finally
+        {
+            try { Detach(); }
+            finally
+            {
+                launcher?.Dispose();
+                launcher = null;
+                if (startWindow != 0 && GetProp(startWindow, StartPanelSession.Owner) == launcherId)
+                    RemoveProp(startWindow, StartPanelSession.Owner);
+                launcherId = 0;
+                startWindow = 0;
+            }
+        }
+    }
+
     private static void Detach()
     {
-        if (frame is not null)
-        {
-            if (overlay is not null) frame.Children.Remove(overlay);
-            if (reserved) frame.Padding = originalPadding;
-        }
-        if (startWindow != 0)
-        {
-            RemoveProp(startWindow, Attached);
-            RemoveProp(startWindow, "Mizon.StartCompanion.Acrylic.v1");
-        }
+        var oldFrame = frame;
+        var oldOverlay = overlay;
+        var oldProfile = profileView;
+        var restorePadding = reserved;
         reserved = false;
+        nextBrushCheck = 0;
         overlay = null;
         panel = null;
         panelTint = null;
@@ -309,6 +344,35 @@ internal static class Companion
         frame = null;
         menu = null;
         animation = null;
+
+        if (startWindow != 0)
+        {
+            RemoveProp(startWindow, StartPanelSession.Attached);
+            RemoveProp(startWindow, "Mizon.StartCompanion.Acrylic.v1");
+        }
+
+        try
+        {
+            if (restorePadding && oldFrame is not null)
+            {
+                var padding = oldFrame.Padding;
+                // Only undo the left inset we own. Preserve other changes Start made.
+                if (Math.Abs(padding.Left - (originalPadding.Left + Width + Gap)) < .01)
+                {
+                    padding.Left = originalPadding.Left;
+                    oldFrame.Padding = padding;
+                }
+            }
+        }
+        finally
+        {
+            try { oldProfile?.SetPanelVisible(false); }
+            finally
+            {
+                if (oldFrame is not null && oldOverlay is not null)
+                    oldFrame.Children.Remove(oldOverlay);
+            }
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -328,6 +392,12 @@ internal static class Companion
 
     [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleExW")]
     private static extern bool GetModuleHandleEx(uint flags, nint address, out nint module);
+
+    [DllImport("kernel32.dll")]
+    private static extern SafeWaitHandle OpenProcess(uint desiredAccess, bool inheritHandle, uint processId);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint WaitForSingleObject(SafeWaitHandle handle, uint milliseconds);
 
     [DllImport("user32.dll", EntryPoint = "GetPropW", CharSet = CharSet.Unicode)]
     private static extern nint GetProp(nint window, string name);

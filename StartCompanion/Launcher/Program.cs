@@ -28,9 +28,13 @@ internal static class Launcher
             profile.Refresh();
 
             var (window, thread) = FindStart();
+            if (GetProp(window, StartPanelSession.Owner) != 0 ||
+                GetProp(window, StartPanelSession.Attached) != 0)
+                throw new InvalidOperationException("Start already has a Mizon panel session. Close the previous session before starting another.");
+
             var module = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Mizon.Panel.dll"));
             var callback = NativeLibrary.GetExport(module, "MizonStartHook");
-            var message = RegisterWindowMessage("Mizon.StartCompanion.Control.v1");
+            var message = RegisterWindowMessage(StartPanelSession.Control);
             if (message == 0) throw new Win32Exception();
             var hook = SetWindowsHookEx(4, callback, module, thread);
             if (hook == 0) throw new Win32Exception();
@@ -40,7 +44,7 @@ internal static class Launcher
             try
             {
                 Send(window, message, 1);
-                const string attached = "Mizon.StartCompanion.Attached.v1";
+                const string attached = StartPanelSession.Attached;
                 for (int i = 0; i < 30 && GetProp(window, attached) == 0; i++)
                     Thread.Sleep(100);
                 if (GetProp(window, attached) == 0)
@@ -52,17 +56,17 @@ internal static class Launcher
                         ? "Phone Link background matched."
                         : "Phone Link background not observed.");
                     Send(window, message, 0);
-                    if (GetProp(window, attached) != 0)
+                    if (GetProp(window, attached) != 0 || GetProp(window, StartPanelSession.Owner) != 0)
                         throw new InvalidOperationException("The panel did not confirm detach.");
                     Console.WriteLine("Panel detached.");
                     return 0;
                 }
                 Console.WriteLine("Press Ctrl+C to detach.");
-                while (!stop.Wait(500) && IsWindow(window)) profile.Refresh();
+                while (!stop.Wait(500) && OwnsSession(window)) profile.Refresh();
             }
             finally
             {
-                try { if (IsWindow(window)) Send(window, message, 0); }
+                try { if (OwnsSession(window)) Send(window, message, 0); }
                 finally { UnhookWindowsHookEx(hook); }
             }
             return 0;
@@ -76,9 +80,12 @@ internal static class Launcher
 
     private static void Send(nint window, uint message, nuint command)
     {
-        if (SendMessageTimeout(window, message, command, 0, 2, 3000, out _) == 0)
+        if (SendMessageTimeout(window, message, command, Environment.ProcessId, 2, 3000, out _) == 0)
             throw new Win32Exception(Marshal.GetLastWin32Error());
     }
+
+    private static bool OwnsSession(nint window) =>
+        IsWindow(window) && GetProp(window, StartPanelSession.Owner) == Environment.ProcessId;
 
     private static (nint Window, uint Thread) FindStart()
     {
