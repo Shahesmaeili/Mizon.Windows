@@ -189,7 +189,7 @@ internal sealed partial class StartProfileView
 
     private void CreateSlide()
     {
-        featureTitle = new() { FontSize = 13, MinHeight = 46, LineHeight = 23, MaxLines = 2, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Foreground = White, TextWrapping = TextWrapping.Wrap };
+        featureTitle = new() { FontSize = 13, MinHeight = 46, LineHeight = 23, MaxLines = 2, FontWeight = new Windows.UI.Text.FontWeight { Weight = 600 }, Foreground = White, TextWrapping = TextWrapping.Wrap };
         featureCaption = new() { FontSize = 12, Foreground = Ink(215, 255, 255, 255) };
         featureDescription = new() { FontSize = 10, MaxLines = 2, LineHeight = 19, Foreground = White, TextWrapping = TextWrapping.Wrap, MinHeight = 38 };
         featureReadingTime = new() { FontSize = 9, Foreground = Ink(255, 153, 207, 250) };
