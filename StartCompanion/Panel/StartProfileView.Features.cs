@@ -304,34 +304,9 @@ internal sealed partial class StartProfileView
         button.CornerRadius = new CornerRadius(footer ? 11 : 10);
         button.Background = Ink(7, 148, 201, 245);
         button.BorderThickness = new Thickness(0);
-        button.FocusVisualPrimaryBrush = Ink(255, 148, 201, 245);
         if (!footer) button.Width = button.Height = 32;
         button.HorizontalContentAlignment = footer ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
         button.VerticalContentAlignment = VerticalAlignment.Center;
-        button.Template = (ControlTemplate)Windows.UI.Xaml.Markup.XamlReader.Load("""
-            <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
-              <Grid Background="Transparent">
-                <VisualStateManager.VisualStateGroups>
-                  <VisualStateGroup x:Name="CommonStates">
-                    <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.14"/></VisualStateGroup.Transitions>
-                    <VisualState x:Name="Normal"/>
-                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1"/></VisualState.Setters></VisualState>
-                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1"/><Setter Target="Face.Opacity" Value="0.7"/></VisualState.Setters></VisualState>
-                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Face.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
-                  </VisualStateGroup>
-                </VisualStateManager.VisualStateGroups>
-                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"/>
-                <ContentPresenter x:Name="Face" Padding="{TemplateBinding Padding}"
-                                  Content="{TemplateBinding Content}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                <Grid x:Name="Hover" Opacity="0" IsHitTestVisible="False">
-                  <Border Background="#94C9F5" Opacity="0.035" CornerRadius="{TemplateBinding CornerRadius}"/>
-                  <Border BorderBrush="#94C9F5" BorderThickness="1" Opacity="0.28" CornerRadius="{TemplateBinding CornerRadius}"/>
-                </Grid>
-              </Grid>
-            </ControlTemplate>
-            """);
     }
 
     private void UpdateRotationLabel()
