@@ -22,6 +22,7 @@ internal sealed partial class StartProfileView
     private TextBlock featureCaption = null!;
     private readonly TextBlock featureCount = new() { FontSize = 11, Foreground = White, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     private Border featureCard = null!;
+    private readonly Grid slideControls = new() { FlowDirection = FlowDirection.LeftToRight };
     private readonly Button previous = new() { Content = Icon("chevron_left"), MinWidth = 34 };
     private readonly Button next = new() { Content = Icon("chevron_right"), MinWidth = 34 };
     private readonly Button overflow = new() { Content = Icon("more_horizontal"), VerticalAlignment = VerticalAlignment.Center };
@@ -108,7 +109,7 @@ internal sealed partial class StartProfileView
         return heading;
     }
 
-    private UIElement CreatePanelBody()
+    private ScrollViewer CreatePanelBody()
     {
         var body = new Grid();
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -148,7 +149,7 @@ internal sealed partial class StartProfileView
             markers.Children.Add(indicator);
         }
 
-        var controls = new Grid { FlowDirection = FlowDirection.LeftToRight };
+        var controls = slideControls;
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -180,7 +181,7 @@ internal sealed partial class StartProfileView
         body.Children.Add(features);
         var scroll = new ScrollViewer
         {
-            Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
             HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
         scroll.SizeChanged += (_, args) => body.MinHeight = args.NewSize.Height;
@@ -259,7 +260,7 @@ internal sealed partial class StartProfileView
             var label = (string)button.Content;
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             row.Children.Add(Icon(symbols[index], 18));
-            row.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = White, VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = label, FontSize = 12, FontFamily = NewsFont(), Foreground = White, VerticalAlignment = VerticalAlignment.Center });
             button.Content = row;
             AutomationProperties.SetName(button, label);
         }
@@ -276,6 +277,8 @@ internal sealed partial class StartProfileView
         nextFeature.Text = isPersian ? "پیشنهاد بعدی" : "Next pick";
         foreach (var label in new[] { featureHeading, previewBadge, featureCount, featureTitle, featureCaption, categoryBadge, featureDescription, featureReadingTime })
             label.FontFamily = NewsFont();
+        Grid.SetColumn(previous, isPersian ? 2 : 0);
+        Grid.SetColumn(next, isPersian ? 0 : 2);
         previous.Content = Icon(isPersian ? "chevron_right" : "chevron_left", 14);
         next.Content = Icon(isPersian ? "chevron_left" : "chevron_right", 14);
         var read = new Grid();
@@ -293,7 +296,7 @@ internal sealed partial class StartProfileView
     }
 
     private FontFamily NewsFont() => isPersian
-        ? new FontFamily("ms-appx://83999a60-c1ad-4cca-af16-4c69bf4a0067/Assets/Fonts/IRANSANS.TTF#IRANSans, IRANSans, Segoe UI")
+        ? new FontFamily("IRANSans, Segoe UI")
         : new FontFamily("Segoe UI");
 
     private static void StyleNewsButton(Button button, bool footer)
@@ -303,7 +306,14 @@ internal sealed partial class StartProfileView
         button.Padding = new Thickness(footer ? 10 : 0);
         button.CornerRadius = new CornerRadius(footer ? 11 : 10);
         button.Background = Ink(7, 148, 201, 245);
-        button.BorderThickness = new Thickness(0);
+        button.BorderThickness = new Thickness(1);
+        button.BorderBrush = Ink(0, 148, 201, 245);
+        button.Resources["ButtonBackgroundPointerOver"] = Ink(16, 148, 201, 245);
+        button.Resources["ButtonBackgroundPressed"] = Ink(16, 148, 201, 245);
+        button.Resources["ButtonBorderBrushPointerOver"] = Ink(71, 148, 201, 245);
+        button.Resources["ButtonBorderBrushPressed"] = Ink(71, 148, 201, 245);
+        button.Resources["ButtonForegroundPointerOver"] = Ink(255, 148, 201, 245);
+        button.Resources["ButtonForegroundPressed"] = Ink(179, 148, 201, 245);
         if (!footer) button.Width = button.Height = 32;
         button.HorizontalContentAlignment = footer ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
         button.VerticalContentAlignment = VerticalAlignment.Center;
