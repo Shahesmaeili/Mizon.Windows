@@ -14,6 +14,7 @@ internal static class Companion
     private const double Width = 280;
     private const double Gap = 8;
     private static Grid? frame;
+    private static Grid? overlayParent;
     private static FrameworkElement? menu;
     private static DependencyObject? animation;
     private static Canvas? overlay;
@@ -108,10 +109,14 @@ internal static class Companion
         // The shell can host a live MainMenu while the projected Window reports false.
         // Treat Window.Visible as a close signal only after observing it report true.
         if (window?.Visible == true) observedWindowVisible = true;
-        if (window?.Content is not { XamlRoot: { } root } content ||
-            (observedWindowVisible && !window.Visible))
+        if (window?.Content is not { XamlRoot: { } root } content)
         {
             if (overlay is not null) Detach();
+            return;
+        }
+        if (observedWindowVisible && !window.Visible)
+        {
+            profileView?.SetPanelVisible(false);
             return;
         }
         if (overlay is not null && (overlay.XamlRoot != root || menu?.IsLoaded != true)) Detach();
@@ -149,19 +154,20 @@ internal static class Companion
             canvas.Children.Add(border);
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x33);
             frame = frameRoot;
+            overlayParent = AsGrid(animationNode) ?? frameRoot;
             animation = animationNode;
             menu = main;
             panel = border;
             panelTint = tint;
             overlay = canvas;
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x34);
-            frameRoot.Children.Add(canvas);
+            overlayParent.Children.Add(canvas);
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x35);
         }
 
         if (menu!.ActualHeight <= 0 || menu.Visibility != Visibility.Visible)
         {
-            Detach();
+            profileView?.SetPanelVisible(false);
             return;
         }
 
@@ -183,7 +189,7 @@ internal static class Companion
         }
 
         var origin = PlacePanel(menu, overlay, panel!);
-        if (origin.X < Width + Gap) return;
+        if (origin.X < Width + Gap && ReferenceEquals(overlayParent, frame)) return;
         if (Environment.TickCount64 >= nextBrushCheck)
         {
             nextBrushCheck = Environment.TickCount64 + 1200;
@@ -201,10 +207,10 @@ internal static class Companion
                 SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
             UpdatePanelTint(panel, panelTint!);
         }
+        profileView?.SetPanelVisible(true);
         if (overlay.Visibility != Visibility.Visible)
         {
             overlay.Visibility = Visibility.Visible;
-            profileView?.SetPanelVisible(true);
             RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
             SetProp(startWindow, StartPanelSession.Attached, 1);
         }
@@ -362,6 +368,7 @@ internal static class Companion
     private static void Detach()
     {
         var oldFrame = frame;
+        var oldParent = overlayParent;
         var oldOverlay = overlay;
         var oldProfile = profileView;
         var restorePadding = reserved;
@@ -372,6 +379,7 @@ internal static class Companion
         panelTint = null;
         profileView = null;
         frame = null;
+        overlayParent = null;
         menu = null;
         animation = null;
 
@@ -400,8 +408,8 @@ internal static class Companion
             try { oldProfile?.SetPanelVisible(false); }
             finally
             {
-                if (oldFrame is not null && oldOverlay is not null)
-                    oldFrame.Children.Remove(oldOverlay);
+                if (oldParent is not null && oldOverlay is not null)
+                    oldParent.Children.Remove(oldOverlay);
             }
         }
     }
