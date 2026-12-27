@@ -154,7 +154,11 @@ internal static class Companion
             nextBrushCheck = Environment.TickCount64 + 500;
             if (Find(animation!, "RightCompanion") is { } phone)
             {
-                if (Find(phone, "ActionsBar") is { } actions) profileView?.SetFooterHeight(actions.ActualHeight);
+                if (Find(phone, "ActionsBar") is { ActualHeight: > 0 } actions)
+                {
+                    var footerTop = actions.TransformToVisual(overlay).TransformPoint(new Point()).Y;
+                    profileView?.SetFooterHeight(origin.Y + menu.ActualHeight - footerTop);
+                }
                 var acrylic = Find(phone, "AcrylicBorder");
                 if (acrylic is not null && MatchBorder(acrylic, panel))
                 {

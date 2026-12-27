@@ -9,13 +9,13 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 
-internal sealed class StartProfileView
+internal sealed partial class StartProfileView
 {
     private readonly Grid root = new();
     private readonly StackPanel content = new() { Padding = new Thickness(18), Spacing = 8 };
     private readonly Border footer = new()
     {
-        Height = 60,
+        Height = 62,
         CornerRadius = new CornerRadius(0, 0, 12, 12),
         BorderThickness = new Thickness(0, 1, 0, 0),
         BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(25, 255, 255, 255)),
@@ -28,7 +28,7 @@ internal sealed class StartProfileView
     private string? packageFamily;
     private bool isPersian;
     private readonly TextBlock displayName = new() { FontSize = 17, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center };
-    private readonly Image avatar = new() { Width = 66, Height = 66, Stretch = Stretch.UniformToFill };
+    private readonly ImageBrush avatar = new() { Stretch = Stretch.UniformToFill };
     private readonly HyperlinkButton signIn = Link("login");
     private readonly HyperlinkButton[] destinations;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -38,23 +38,18 @@ internal sealed class StartProfileView
 
     private StartProfileView()
     {
-        var avatarFrame = new Border
-        {
-            Width = 66, Height = 66, CornerRadius = new CornerRadius(33), Child = avatar, HorizontalAlignment = HorizontalAlignment.Center,
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(55, 128, 128, 128)),
-        };
-        var heading = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 12) };
-        displayName.VerticalAlignment = VerticalAlignment.Center;
-        heading.Children.Add(avatarFrame);
+        var heading = CreateHeading();
         heading.Children.Add(displayName);
+        displayName.FontSize = 12;
+        displayName.Foreground = Ink(200, 237, 241, 252);
         profile = new Border { Child = heading, Visibility = Visibility.Collapsed };
         content.Children.Add(profile);
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.Children.Add(content);
+        root.Children.Add(CreatePanelBody());
         navigationStatus.Children.Add(navigationProgress);
         navigationStatus.Children.Add(navigationText);
-        footer.Child = navigationStatus;
+        footer.Child = CreateFooter();
         AutomationProperties.SetLiveSetting(navigationText, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Grid.SetRow(footer, 1);
         root.Children.Add(footer);
@@ -96,7 +91,7 @@ internal sealed class StartProfileView
         Tag = destination,
         HorizontalAlignment = HorizontalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Left,
-        MinHeight = 38,
+        MinHeight = 42, Foreground = White,
     };
 
     private void SetLabels(bool persian)
@@ -108,6 +103,8 @@ internal sealed class StartProfileView
         destinations[1].Content = persian ? "فیلم و سریال" : "Movies & series";
         destinations[2].Content = persian ? "اپ‌ها" : "Apps";
         destinations[3].Content = "VPN";
+        StyleDestinations();
+        LocalizeFeatures();
     }
 
     private void Refresh()
@@ -129,7 +126,8 @@ internal sealed class StartProfileView
         profile.Visibility = Visibility.Visible;
         signIn.Visibility = Visibility.Collapsed;
         foreach (var destination in destinations) destination.Visibility = Visibility.Visible;
-        avatar.Source = null;
+        avatar.ImageSource = null;
+        portrait.Fill = PortraitPlaceholder;
         if (account.Photo is { } path && Path.IsPathFullyQualified(path) &&
             !path.StartsWith(@"\", StringComparison.Ordinal))
             _ = LoadAvatarAsync(root.Dispatcher, path, generation, account.Revision);
@@ -219,7 +217,8 @@ internal sealed class StartProfileView
                 if (current != generation || !root.IsLoaded || revision != accountRevision) return;
                 var image = new BitmapImage { DecodePixelWidth = 96 };
                 decode = image.SetSourceAsync(stream);
-                avatar.Source = image;
+                avatar.ImageSource = image;
+                portrait.Fill = avatar;
             });
             if (decode is not null) await decode;
         }
@@ -238,7 +237,8 @@ internal sealed class StartProfileView
         signIn.Visibility = Visibility.Visible;
         foreach (var destination in destinations) destination.Visibility = Visibility.Collapsed;
         displayName.Text = string.Empty;
-        avatar.Source = null;
+        avatar.ImageSource = null;
+        portrait.Fill = PortraitPlaceholder;
     }
 
 }

@@ -893,3 +893,9 @@ The movies/apps destinations use their existing landing implementation. Do not c
 - Source paths and the backend solution currently reflect this developer's checkout layout. Verify project references when using an independent worktree or a new machine.
 - The repository had accumulated many feature changes before this publication task. The publication coordinator owns the initial all-code snapshot. Future tasks should commit only their scoped changes, with their own handoff and push result, rather than sweeping another agent's unfinished files.
 - Markdown entry points help agents read the same durable context; they cannot synchronize an already-running AI conversation or prevent concurrent writes. Use [COLLABORATION.md](COLLABORATION.md), separate worktrees and explicit ownership.
+
+### Start panel preview
+The Start companion has a clipped avatar with a demo presence dot, a sample username and emoji,
+and a local three-card film and series preview. The existing profile snapshot still supplies the
+account name and photo. The preview has no backend or permission changes. The footer follows the
+start of the Phone Link action band when available and exposes its menu through a native flyout.
