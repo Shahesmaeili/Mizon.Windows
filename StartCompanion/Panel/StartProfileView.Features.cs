@@ -103,7 +103,7 @@ internal sealed partial class StartProfileView
         };
         identity.Children.Add(new TextBlock { Text = "\U0001F608", FontSize = 15, FontFamily = new FontFamily("Segoe UI Emoji") });
         identity.Children.Add(new TextBlock { Text = "@mizon", Foreground = White, FontSize = 15 });
-        var heading = new StackPanel { Spacing = 6, Margin = new Thickness(0, 4, 0, 12) };
+        var heading = new StackPanel { Spacing = 6, Margin = new Thickness(0, 4, 0, 6) };
         heading.Children.Add(portraitBox);
         heading.Children.Add(identity);
         return heading;
@@ -263,8 +263,8 @@ internal sealed partial class StartProfileView
         {
             var button = destinations[index];
             var label = (string)button.Content;
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-            row.Children.Add(Icon(symbols[index], 18));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(Icon(symbols[index], 20));
             row.Children.Add(StartPanelFonts.Render(new TextBlock { Text = label, FontSize = 12, FontFamily = NewsFont(), Foreground = White, VerticalAlignment = VerticalAlignment.Center }));
             button.Content = row;
             AutomationProperties.SetName(button, label);

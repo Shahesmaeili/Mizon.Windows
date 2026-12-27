@@ -12,7 +12,7 @@ using Windows.UI.Xaml.Media.Imaging;
 internal sealed partial class StartProfileView
 {
     private readonly Grid root = new();
-    private readonly StackPanel content = new() { Padding = new Thickness(18), Spacing = 8 };
+    private readonly StackPanel content = new() { Padding = new Thickness(18, 14, 18, 18), Spacing = 0 };
     private readonly Border footer = new()
     {
         Height = 62,
@@ -94,7 +94,11 @@ internal sealed partial class StartProfileView
         Tag = destination,
         HorizontalAlignment = HorizontalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Left,
-        MinHeight = 42, Foreground = White,
+        Height = 42,
+        MinHeight = 42,
+        Padding = new Thickness(6, 0, 6, 0),
+        VerticalContentAlignment = VerticalAlignment.Center,
+        Foreground = White,
     };
 
     private void SetLabels(bool persian)
