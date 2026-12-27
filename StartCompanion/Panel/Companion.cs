@@ -22,6 +22,7 @@ internal static class Companion
     private static DispatcherTimer? timer;
     private static long nextBrushCheck;
     private static long retryAfter;
+    private static int failedUpdates;
     private static nint startWindow;
     internal static nint PanelModule { get; private set; }
     private const string Attached = "Mizon.StartCompanion.Attached.v1";
@@ -43,6 +44,8 @@ internal static class Companion
                         if (!GetModuleHandleEx(5, address, out var module))
                             throw new InvalidOperationException("Could not pin the Native AOT module.");
                         PanelModule = module;
+                        retryAfter = 0;
+                        failedUpdates = 0;
                         startWindow = message.Window;
                         RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
                         SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 1);
@@ -80,9 +83,16 @@ internal static class Companion
         catch (Exception error)
         {
             retryAfter = Environment.TickCount64 + 750;
+            if (++failedUpdates >= 3)
+                timer?.Stop();
             if (startWindow != 0) SetProp(startWindow, "Mizon.StartCompanion.Error.v1", error.HResult);
             OutputDebugString($"Mizon Start Companion: {error}");
-            try { Detach(); } catch (Exception cleanupError) { OutputDebugString(cleanupError.ToString()); }
+            try { Detach(); }
+            catch (Exception cleanupError)
+            {
+                timer?.Stop();
+                OutputDebugString(cleanupError.ToString());
+            }
         }
     }
 
@@ -110,7 +120,6 @@ internal static class Companion
                 Width = Width,
                 Child = profileView.Element,
                 CornerRadius = new CornerRadius(12),
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(220, 32, 32, 32)),
             };
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 0x31);
             var canvas = new Canvas { Visibility = Visibility.Collapsed };
@@ -170,15 +179,9 @@ internal static class Companion
             {
                 SetProp(startWindow, "Mizon.StartCompanion.Acrylic.v1", 1);
             }
-            else
-            {
-                var shade = panel.ActualTheme == ElementTheme.Light ? (byte)241 : (byte)41;
-                if (panel.Background is not SolidColorBrush fallback ||
-                    fallback.Color.R != shade || fallback.Color.A != 255)
-                    panel.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, shade, shade, shade));
-                RemoveProp(startWindow, "Mizon.StartCompanion.Acrylic.v1");
-            }
+
         }
+        failedUpdates = 0;
         overlay.Visibility = Visibility.Visible;
         profileView?.SetPanelVisible(true);
         RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
