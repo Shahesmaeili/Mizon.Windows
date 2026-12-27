@@ -16,6 +16,8 @@
   <ItemGroup><Compile Include="../Shared/StartProfileChannel.cs" Link="StartProfileChannel.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../Shell/Navigation/AppDeepLinkResult.cs" Link="AppDeepLinkResult.cs" /></ItemGroup>
   <ItemGroup>
+    <Content Include="../../Assets/Fonts/IRANSANS.TTF" Link="Fonts/IRANSANS.TTF"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Icons/*.png" LogicalName="StartIcons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../Assets/Discovery/slow-motion.jpg;../../Assets/Discovery/artist-stage-02.jpg;../../Assets/Discovery/city-lights.jpg;../../Assets/Discovery/quiet-room.jpg" LogicalName="StartNews.%(Filename)%(Extension)" />
   </ItemGroup>

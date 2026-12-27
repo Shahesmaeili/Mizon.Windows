@@ -23,6 +23,7 @@ internal static class Companion
     private static long nextBrushCheck;
     private static long retryAfter;
     private static nint startWindow;
+    internal static nint PanelModule { get; private set; }
     private const string Attached = "Mizon.StartCompanion.Attached.v1";
 
     [UnmanagedCallersOnly(EntryPoint = "MizonStartHook")]
@@ -39,8 +40,9 @@ internal static class Companion
                     {
                         // Native AOT libraries remain mapped for the lifetime of the host.
                         var address = (nint)(delegate* unmanaged<int, nuint, nint, nint>)&Hook;
-                        if (!GetModuleHandleEx(5, address, out _))
+                        if (!GetModuleHandleEx(5, address, out var module))
                             throw new InvalidOperationException("Could not pin the Native AOT module.");
+                        PanelModule = module;
                         startWindow = message.Window;
                         RemoveProp(startWindow, "Mizon.StartCompanion.Error.v1");
                         SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 1);

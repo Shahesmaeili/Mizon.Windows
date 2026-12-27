@@ -296,7 +296,7 @@ internal sealed partial class StartProfileView
     }
 
     private FontFamily NewsFont() => isPersian
-        ? new FontFamily("IRANSans, Segoe UI")
+        ? StartPanelFonts.Persian
         : new FontFamily("Segoe UI");
 
     private static void StyleNewsButton(Button button, bool footer)
