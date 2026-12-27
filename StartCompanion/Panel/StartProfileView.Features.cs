@@ -26,9 +26,9 @@ internal sealed partial class StartProfileView
     private readonly Button previous = new() { Content = Icon("chevron_left"), MinWidth = 34 };
     private readonly Button next = new() { Content = Icon("chevron_right"), MinWidth = 34 };
     private readonly Button overflow = new() { Content = Icon("more_horizontal"), VerticalAlignment = VerticalAlignment.Center };
-    private readonly MenuFlyout menu = new() { Placement = Windows.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedRight };
-    private readonly MenuFlyoutItem openApp = new() { Icon = new SymbolIcon(Symbol.OpenPane) };
-    private readonly MenuFlyoutItem nextFeature = new() { Icon = new SymbolIcon(Symbol.Video) };
+    private readonly Flyout menu = new() { Placement = Windows.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedRight };
+    private readonly Button openApp = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Button nextFeature = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private Storyboard? featureTransition;
     private readonly Grid slideViewport = new();
     private Border? outgoingCard;
@@ -122,10 +122,10 @@ internal sealed partial class StartProfileView
         };
         var header = new Grid();
         featureHeading.HorizontalAlignment = HorizontalAlignment.Left;
-        header.Children.Add(featureHeading);
+        header.Children.Add(StartPanelFonts.Render(featureHeading));
         header.Children.Add(new Border
         {
-            Child = previewBadge, HorizontalAlignment = HorizontalAlignment.Right,
+            Child = StartPanelFonts.Render(previewBadge), HorizontalAlignment = HorizontalAlignment.Right,
             CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 3, 6, 3),
             Background = Ink(30, 153, 207, 250),
         });
@@ -156,7 +156,7 @@ internal sealed partial class StartProfileView
         controls.Children.Add(previous);
         Grid.SetColumn(featureCount, 1);
         var playback = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Center };
-        playback.Children.Add(featureCount);
+        playback.Children.Add(StartPanelFonts.Render(featureCount));
         playback.Children.Add(pause);
         Grid.SetColumn(playback, 1);
         controls.Children.Add(playback);
@@ -200,9 +200,9 @@ internal sealed partial class StartProfileView
         var copy = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom };
 
         AutomationProperties.SetLiveSetting(featureTitle, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        copy.Children.Add(featureTitle);
-        copy.Children.Add(featureDescription);
-        copy.Children.Add(featureReadingTime);
+        copy.Children.Add(StartPanelFonts.Render(featureTitle));
+        copy.Children.Add(StartPanelFonts.Render(featureDescription));
+        copy.Children.Add(StartPanelFonts.Render(featureReadingTime));
         copy.Padding = new Thickness(12);
         var article = new StackPanel();
         var artwork = new Grid();
@@ -211,7 +211,7 @@ internal sealed partial class StartProfileView
         artwork.Children.Add(featureCover);
         artwork.Children.Add(new Border
         {
-            Child = categoryBadge, Background = Ink(210, 23, 31, 48),
+            Child = StartPanelFonts.Render(categoryBadge), Background = Ink(210, 23, 31, 48),
             CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 4, 7, 4),
             BorderBrush = Ink(48, 255, 255, 255), BorderThickness = new Thickness(1),
             Margin = new Thickness(10), VerticalAlignment = VerticalAlignment.Top,
@@ -220,7 +220,7 @@ internal sealed partial class StartProfileView
         featureCaption.FontSize = 10;
         featureCaption.Margin = new Thickness(9, 0, 9, 9);
         featureCaption.VerticalAlignment = VerticalAlignment.Bottom;
-        artwork.Children.Add(featureCaption);
+        artwork.Children.Add(StartPanelFonts.Render(featureCaption));
         article.Children.Add(artwork);
         article.Children.Add(copy);
         foreach (var label in new[] { featureTitle, featureDescription, featureReadingTime, categoryBadge, featureCaption })
@@ -241,12 +241,17 @@ internal sealed partial class StartProfileView
         shelf.Children.Add(navigationStatus);
         Grid.SetColumn(overflow, 1);
         shelf.Children.Add(overflow);
-        menu.Items.Add(openApp);
-        menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(nextFeature);
+        var menuItems = new StackPanel { Spacing = 4 };
+        menuItems.Children.Add(openApp);
+        menuItems.Children.Add(nextFeature);
+        menu.Content = menuItems;
         overflow.Flyout = menu;
-        openApp.Click += (_, args) => OpenDestination(profile.Visibility == Visibility.Visible ? destinations[1] : signIn, args);
-        nextFeature.Click += (_, _) => MoveFeature(1);
+        openApp.Click += (_, args) =>
+        {
+            menu.Hide();
+            OpenDestination(profile.Visibility == Visibility.Visible ? destinations[1] : signIn, args);
+        };
+        nextFeature.Click += (_, _) => { menu.Hide(); MoveFeature(1); };
         root.Unloaded += (_, _) => FinishTransition();
         return shelf;
     }
@@ -260,7 +265,7 @@ internal sealed partial class StartProfileView
             var label = (string)button.Content;
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             row.Children.Add(Icon(symbols[index], 18));
-            row.Children.Add(new TextBlock { Text = label, FontSize = 12, FontFamily = NewsFont(), Foreground = White, VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(StartPanelFonts.Render(new TextBlock { Text = label, FontSize = 12, FontFamily = NewsFont(), Foreground = White, VerticalAlignment = VerticalAlignment.Center }));
             button.Content = row;
             AutomationProperties.SetName(button, label);
         }
@@ -273,8 +278,8 @@ internal sealed partial class StartProfileView
         AutomationProperties.SetName(previous, isPersian ? "پیشنهاد قبلی" : "Previous pick");
         AutomationProperties.SetName(next, isPersian ? "پیشنهاد بعدی" : "Next pick");
         AutomationProperties.SetName(overflow, isPersian ? "گزینه‌های بیشتر" : "More options");
-        openApp.Text = isPersian ? "باز کردن میزون" : "Open Mizon";
-        nextFeature.Text = isPersian ? "پیشنهاد بعدی" : "Next pick";
+        SetMenuLabel(openApp, Symbol.OpenPane, isPersian ? "باز کردن میزون" : "Open Mizon");
+        SetMenuLabel(nextFeature, Symbol.Video, isPersian ? "پیشنهاد بعدی" : "Next pick");
         foreach (var label in new[] { featureHeading, previewBadge, featureCount, featureTitle, featureCaption, categoryBadge, featureDescription, featureReadingTime })
             label.FontFamily = NewsFont();
         Grid.SetColumn(previous, isPersian ? 2 : 0);
@@ -282,17 +287,26 @@ internal sealed partial class StartProfileView
         previous.Content = Icon(isPersian ? "chevron_right" : "chevron_left", 14);
         next.Content = Icon(isPersian ? "chevron_left" : "chevron_right", 14);
         var read = new Grid();
-        read.Children.Add(new TextBlock
+        read.Children.Add(StartPanelFonts.Render(new TextBlock
         {
             Text = isPersian ? "خواندن معرفی" : "Read feature", FontSize = 11, FontFamily = NewsFont(),
             Foreground = Ink(255, 148, 201, 245), HorizontalAlignment = HorizontalAlignment.Right,
-        });
+        }));
         var arrow = Icon(isPersian ? "chevron_left" : "chevron_right", 13);
         arrow.HorizontalAlignment = HorizontalAlignment.Left;
         read.Children.Add(arrow);
         readFeature.Content = read;
         UpdateRotationLabel();
         ShowFeature();
+    }
+
+    private static void SetMenuLabel(Button button, Symbol symbol, string text)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(new SymbolIcon(symbol) { Width = 16, Height = 16, Foreground = White });
+        row.Children.Add(StartPanelFonts.Render(new TextBlock { Text = text, Foreground = White, FontSize = 12 }));
+        button.Content = row;
+        AutomationProperties.SetName(button, text);
     }
 
     private FontFamily NewsFont() => isPersian

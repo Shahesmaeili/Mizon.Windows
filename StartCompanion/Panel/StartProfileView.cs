@@ -39,7 +39,7 @@ internal sealed partial class StartProfileView
     private StartProfileView()
     {
         var heading = CreateHeading();
-        heading.Children.Add(displayName);
+        heading.Children.Add(StartPanelFonts.Render(displayName));
         displayName.FontSize = 12;
         displayName.Foreground = Ink(200, 237, 241, 252);
         profile = new Border { Child = heading, Visibility = Visibility.Collapsed, Padding = new Thickness(18, 18, 18, 0) };
@@ -51,7 +51,7 @@ internal sealed partial class StartProfileView
         Grid.SetRow(scrollBody, 1);
         root.Children.Add(scrollBody);
         navigationStatus.Children.Add(navigationProgress);
-        navigationStatus.Children.Add(navigationText);
+        navigationStatus.Children.Add(StartPanelFonts.Render(navigationText));
         footer.Child = CreateFooter();
         AutomationProperties.SetLiveSetting(navigationText, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Grid.SetRow(footer, 2);
@@ -103,7 +103,9 @@ internal sealed partial class StartProfileView
         displayName.FontFamily = NewsFont();
         signIn.FontFamily = NewsFont();
         root.FlowDirection = persian ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        signIn.Content = persian ? "ورود به میزون" : "Sign in to Mizon";
+        var signInLabel = persian ? "ورود به میزون" : "Sign in to Mizon";
+        signIn.Content = StartPanelFonts.Render(new TextBlock { Text = signInLabel, Foreground = White });
+        AutomationProperties.SetName(signIn, signInLabel);
         destinations[0].Content = persian ? "موسیقی" : "Music";
         destinations[1].Content = persian ? "فیلم و سریال" : "Movies & series";
         destinations[2].Content = persian ? "اپ‌ها" : "Apps";
