@@ -28,6 +28,7 @@ internal static class Companion
     private static SafeWaitHandle? launcher;
     private static nint launcherId;
     private static long nextBrushCheck;
+    private static bool observedWindowVisible;
     private static nint startWindow;
     internal static nint PanelModule { get; private set; }
 
@@ -49,6 +50,7 @@ internal static class Companion
                         launcher = OpenProcess(synchronize, false, (uint)message.LParam);
                         if (launcher.IsInvalid)
                             throw new InvalidOperationException("The Start companion could not monitor its launcher.");
+                        observedWindowVisible = false;
                         startWindow = message.Window;
                         launcherId = message.LParam;
                         if (!SetProp(startWindow, StartPanelSession.Owner, launcherId))
@@ -102,7 +104,12 @@ internal static class Companion
 
     private static void Update()
     {
-        if (Window.Current is not { Visible: true, Content: { XamlRoot: { } root } content })
+        var window = Window.Current;
+        // The shell can host a live MainMenu while the projected Window reports false.
+        // Treat Window.Visible as a close signal only after observing it report true.
+        if (window?.Visible == true) observedWindowVisible = true;
+        if (window?.Content is not { XamlRoot: { } root } content ||
+            (observedWindowVisible && !window.Visible))
         {
             if (overlay is not null) Detach();
             return;
