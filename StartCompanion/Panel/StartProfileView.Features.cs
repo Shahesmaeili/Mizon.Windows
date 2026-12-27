@@ -171,6 +171,8 @@ internal sealed partial class StartProfileView
         controls.Children.Add(next);
         features.Children.Add(controls);
         features.Children.Add(readFeature);
+        foreach (var button in new[] { previous, next, pause, readFeature })
+            StyleNewsButton(button, button == readFeature);
         readFeature.Click += (_, args) => OpenDestination(destinations[1], args);
         previous.Click += (_, _) => MoveFeature(-1);
         next.Click += (_, _) => MoveFeature(1);
@@ -187,28 +189,31 @@ internal sealed partial class StartProfileView
 
     private void CreateSlide()
     {
-        featureTitle = new() { FontSize = 18, Foreground = White, TextWrapping = TextWrapping.Wrap };
+        featureTitle = new() { FontSize = 13, MinHeight = 46, LineHeight = 23, MaxLines = 2, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Foreground = White, TextWrapping = TextWrapping.Wrap };
         featureCaption = new() { FontSize = 12, Foreground = Ink(215, 255, 255, 255) };
-        featureDescription = new() { FontSize = 12, Foreground = White, TextWrapping = TextWrapping.Wrap, MinHeight = 34 };
-        featureReadingTime = new() { FontSize = 10, Foreground = Ink(255, 153, 207, 250) };
-        featureCover = new() { Height = 145, Stretch = Stretch.UniformToFill };
+        featureDescription = new() { FontSize = 10, MaxLines = 2, LineHeight = 19, Foreground = White, TextWrapping = TextWrapping.Wrap, MinHeight = 38 };
+        featureReadingTime = new() { FontSize = 9, Foreground = Ink(255, 153, 207, 250) };
+        featureCover = new() { Height = 154, Stretch = Stretch.UniformToFill };
         categoryBadge = new() { Foreground = White, FontSize = 10 };
         featureCard = new() { CornerRadius = new CornerRadius(10), MinHeight = 112, Padding = new Thickness(12) };
-        var copy = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
+        var copy = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom };
 
         AutomationProperties.SetLiveSetting(featureTitle, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         copy.Children.Add(featureTitle);
         copy.Children.Add(featureDescription);
         copy.Children.Add(featureReadingTime);
-        copy.Padding = new Thickness(10);
+        copy.Padding = new Thickness(12);
         var article = new StackPanel();
         var artwork = new Grid();
+        artwork.Height = 154;
+        artwork.Background = Ink(255, 18, 28, 43);
         artwork.Children.Add(featureCover);
         artwork.Children.Add(new Border
         {
             Child = categoryBadge, Background = Ink(210, 23, 31, 48),
-            CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 4, 7, 4),
-            Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Top,
+            CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 4, 7, 4),
+            BorderBrush = Ink(48, 255, 255, 255), BorderThickness = new Thickness(1),
+            Margin = new Thickness(10), VerticalAlignment = VerticalAlignment.Top,
             HorizontalAlignment = HorizontalAlignment.Left,
         });
         featureCaption.FontSize = 10;
@@ -217,6 +222,10 @@ internal sealed partial class StartProfileView
         artwork.Children.Add(featureCaption);
         article.Children.Add(artwork);
         article.Children.Add(copy);
+        foreach (var label in new[] { featureTitle, featureDescription, featureReadingTime, categoryBadge, featureCaption })
+            label.FontFamily = NewsFont();
+        featureCard.BorderThickness = new Thickness(1);
+        featureCard.BorderBrush = Ink(22, 255, 255, 255);
         featureCard.Padding = new Thickness(0);
         featureCard.Child = article;
         featureCard.RenderTransform = new TranslateTransform();
@@ -265,14 +274,69 @@ internal sealed partial class StartProfileView
         AutomationProperties.SetName(overflow, isPersian ? "گزینه‌های بیشتر" : "More options");
         openApp.Text = isPersian ? "باز کردن میزون" : "Open Mizon";
         nextFeature.Text = isPersian ? "پیشنهاد بعدی" : "Next pick";
-        readFeature.Content = isPersian ? "معرفی فیلم و سریال" : "Explore film & series";
+        foreach (var label in new[] { featureHeading, previewBadge, featureCount, featureTitle, featureCaption, categoryBadge, featureDescription, featureReadingTime })
+            label.FontFamily = NewsFont();
+        previous.Content = Icon(isPersian ? "chevron_right" : "chevron_left", 14);
+        next.Content = Icon(isPersian ? "chevron_left" : "chevron_right", 14);
+        var read = new Grid();
+        read.Children.Add(new TextBlock
+        {
+            Text = isPersian ? "خواندن معرفی" : "Read feature", FontSize = 11, FontFamily = NewsFont(),
+            Foreground = Ink(255, 148, 201, 245), HorizontalAlignment = HorizontalAlignment.Right,
+        });
+        var arrow = Icon(isPersian ? "chevron_left" : "chevron_right", 13);
+        arrow.HorizontalAlignment = HorizontalAlignment.Left;
+        read.Children.Add(arrow);
+        readFeature.Content = read;
         UpdateRotationLabel();
         ShowFeature();
     }
 
+    private FontFamily NewsFont() => isPersian
+        ? new FontFamily("ms-appx://83999a60-c1ad-4cca-af16-4c69bf4a0067/Assets/Fonts/IRANSANS.TTF#IRANSans, IRANSans, Segoe UI")
+        : new FontFamily("Segoe UI");
+
+    private static void StyleNewsButton(Button button, bool footer)
+    {
+        button.MinWidth = 0;
+        button.MinHeight = footer ? 38 : 0;
+        button.Padding = new Thickness(footer ? 10 : 0);
+        button.CornerRadius = new CornerRadius(footer ? 11 : 10);
+        button.Background = Ink(7, 148, 201, 245);
+        button.BorderThickness = new Thickness(0);
+        button.FocusVisualPrimaryBrush = Ink(255, 148, 201, 245);
+        if (!footer) button.Width = button.Height = 32;
+        button.HorizontalContentAlignment = footer ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+        button.VerticalContentAlignment = VerticalAlignment.Center;
+        button.Template = (ControlTemplate)Windows.UI.Xaml.Markup.XamlReader.Load("""
+            <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
+              <Grid Background="Transparent">
+                <VisualStateManager.VisualStateGroups>
+                  <VisualStateGroup x:Name="CommonStates">
+                    <VisualStateGroup.Transitions><VisualTransition GeneratedDuration="0:0:0.14"/></VisualStateGroup.Transitions>
+                    <VisualState x:Name="Normal"/>
+                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Hover.Opacity" Value="1"/><Setter Target="Face.Opacity" Value="0.7"/></VisualState.Setters></VisualState>
+                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Face.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+                  </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"/>
+                <ContentPresenter x:Name="Face" Padding="{TemplateBinding Padding}"
+                                  Content="{TemplateBinding Content}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                <Grid x:Name="Hover" Opacity="0" IsHitTestVisible="False">
+                  <Border Background="#94C9F5" Opacity="0.035" CornerRadius="{TemplateBinding CornerRadius}"/>
+                  <Border BorderBrush="#94C9F5" BorderThickness="1" Opacity="0.28" CornerRadius="{TemplateBinding CornerRadius}"/>
+                </Grid>
+              </Grid>
+            </ControlTemplate>
+            """);
+    }
+
     private void UpdateRotationLabel()
     {
-        pause.Content = Icon(paused ? "play" : "pause");
+        pause.Content = Icon(paused ? "play" : "pause", 12);
         AutomationProperties.SetName(pause, paused
             ? (isPersian ? "ادامهٔ اسلایدر" : "Resume slideshow")
             : (isPersian ? "توقف اسلایدر" : "Pause slideshow"));
@@ -364,12 +428,12 @@ internal sealed partial class StartProfileView
 
     private void ShowFeature()
     {
-        var (title, caption, color) = featureIndex switch
+        var (title, caption) = featureIndex switch
         {
-            0 => ("Silo", isPersian ? "سریال · علمی‌تخیلی" : "Series · Science fiction", Color.FromArgb(255, 33, 86, 107)),
-            1 => ("Dune: Part Two", isPersian ? "فیلم · ماجراجویی" : "Film · Adventure", Color.FromArgb(255, 128, 69, 40)),
-            2 => ("Severance", isPersian ? "سریال · معمایی" : "Series · Mystery", Color.FromArgb(255, 65, 77, 134)),
-            _ => ("Arrival", isPersian ? "فیلم · علمی‌تخیلی" : "Film · Science fiction", Color.FromArgb(255, 57, 78, 89)),
+            0 => ("Silo", isPersian ? "سریال · علمی‌تخیلی" : "Series · Science fiction"),
+            1 => ("Dune: Part Two", isPersian ? "فیلم · ماجراجویی" : "Film · Adventure"),
+            2 => ("Severance", isPersian ? "سریال · معمایی" : "Series · Mystery"),
+            _ => ("Arrival", isPersian ? "فیلم · علمی‌تخیلی" : "Film · Science fiction"),
         };
         featureTitle.Text = title;
         categoryBadge.Text = caption;
@@ -384,10 +448,7 @@ internal sealed partial class StartProfileView
             AutomationProperties.SetName(indicator, isPersian ? $"پیشنهاد {index + 1}" : $"Pick {index + 1}");
         }
         _ = LoadCoverAsync(featureIndex, featureCover);
-        var gradient = new LinearGradientBrush { StartPoint = new Point(1, 0), EndPoint = new Point(0, 1) };
-        gradient.GradientStops.Add(new GradientStop { Color = color, Offset = 0 });
-        gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, 18, 24, 41), Offset = 1 });
-        featureCard.Background = gradient;
+        featureCard.Background = Ink(11, 255, 255, 255);
     }
     private async Task LoadCoverAsync(int index, Image target)
     {

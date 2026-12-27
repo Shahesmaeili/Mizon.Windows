@@ -97,6 +97,8 @@ internal sealed partial class StartProfileView
     private void SetLabels(bool persian)
     {
         isPersian = persian;
+        displayName.FontFamily = NewsFont();
+        signIn.FontFamily = NewsFont();
         root.FlowDirection = persian ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         signIn.Content = persian ? "ورود به میزون" : "Sign in to Mizon";
         destinations[0].Content = persian ? "موسیقی" : "Music";
