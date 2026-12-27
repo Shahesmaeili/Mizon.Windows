@@ -15,13 +15,13 @@ internal sealed partial class StartProfileView
     private static SolidColorBrush White => Ink(255, 255, 255, 255);
     private static SolidColorBrush PortraitPlaceholder => Ink(255, 59, 72, 101);
     private readonly Windows.UI.Xaml.Shapes.Path portrait = new() { Fill = PortraitPlaceholder };
-    private readonly TextBlock categoryBadge = new() { Foreground = White, FontSize = 10 };
+    private TextBlock categoryBadge = null!;
     private readonly TextBlock previewBadge = new() { Foreground = Ink(255, 153, 207, 250), FontSize = 10 };
     private readonly TextBlock featureHeading = new() { FontSize = 13, Foreground = White };
-    private readonly TextBlock featureTitle = new() { FontSize = 18, Foreground = White, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock featureCaption = new() { FontSize = 12, Foreground = Ink(215, 255, 255, 255) };
+    private TextBlock featureTitle = null!;
+    private TextBlock featureCaption = null!;
     private readonly TextBlock featureCount = new() { FontSize = 11, Foreground = White, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-    private readonly Border featureCard = new() { CornerRadius = new CornerRadius(10), MinHeight = 112, Padding = new Thickness(12) };
+    private Border featureCard = null!;
     private readonly Button previous = new() { Content = Icon("chevron_left"), MinWidth = 34 };
     private readonly Button next = new() { Content = Icon("chevron_right"), MinWidth = 34 };
     private readonly Button overflow = new() { Content = Icon("more_horizontal"), VerticalAlignment = VerticalAlignment.Center };
@@ -29,10 +29,14 @@ internal sealed partial class StartProfileView
     private readonly MenuFlyoutItem openApp = new() { Icon = new SymbolIcon(Symbol.OpenPane) };
     private readonly MenuFlyoutItem nextFeature = new() { Icon = new SymbolIcon(Symbol.Video) };
     private Storyboard? featureTransition;
+    private readonly Grid slideViewport = new();
+    private Border? outgoingCard;
+    private int requestedIndex;
+    private int requestedDirection;
     private int featureIndex;
-    private readonly Image featureCover = new() { Height = 145, Stretch = Stretch.UniformToFill };
-    private readonly TextBlock featureDescription = new() { FontSize = 12, Foreground = White, TextWrapping = TextWrapping.Wrap, MinHeight = 34 };
-    private readonly TextBlock featureReadingTime = new() { FontSize = 10, Foreground = Ink(255, 153, 207, 250) };
+    private Image featureCover = null!;
+    private TextBlock featureDescription = null!;
+    private TextBlock featureReadingTime = null!;
     private readonly StackPanel markers = new() { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button readFeature = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Button pause = new();
@@ -47,7 +51,7 @@ internal sealed partial class StartProfileView
         if (!visible)
         {
             rotation.Stop();
-            featureTransition?.Stop();
+            FinishTransition();
         }
         else UpdateRotation();
     }
@@ -125,31 +129,12 @@ internal sealed partial class StartProfileView
             Background = Ink(30, 153, 207, 250),
         });
         features.Children.Add(header);
-        var copy = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
-
-        copy.Children.Add(featureTitle);
-        copy.Children.Add(featureDescription);
-        copy.Children.Add(featureReadingTime);
-        copy.Padding = new Thickness(10);
-        var article = new StackPanel();
-        var artwork = new Grid();
-        artwork.Children.Add(featureCover);
-        artwork.Children.Add(new Border
+        CreateSlide();
+        features.Children.Add(slideViewport);
+        slideViewport.SizeChanged += (_, args) =>
         {
-            Child = categoryBadge, Background = Ink(210, 23, 31, 48),
-            CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 4, 7, 4),
-            Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Top,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        });
-        featureCaption.FontSize = 10;
-        featureCaption.Margin = new Thickness(9, 0, 9, 9);
-        featureCaption.VerticalAlignment = VerticalAlignment.Bottom;
-        artwork.Children.Add(featureCaption);
-        article.Children.Add(artwork);
-        article.Children.Add(copy);
-        featureCard.Padding = new Thickness(0);
-        featureCard.Child = article;
-        features.Children.Add(featureCard);
+            slideViewport.Clip = new RectangleGeometry { Rect = new Rect(0, 0, args.NewSize.Width, args.NewSize.Height) };
+        };
         features.Children.Add(markers);
         for (var index = 0; index < Covers.Length; index++)
         {
@@ -159,7 +144,7 @@ internal sealed partial class StartProfileView
                 Padding = new Thickness(2, 6, 2, 6),
                 Content = new Border { Width = 42, Height = 3, CornerRadius = new CornerRadius(2), Background = Ink(255, 153, 207, 250) },
             };
-            indicator.Click += (_, _) => MoveFeature(target - featureIndex);
+            indicator.Click += (_, _) => MoveFeature(target - requestedIndex);
             markers.Children.Add(indicator);
         }
 
@@ -189,7 +174,6 @@ internal sealed partial class StartProfileView
         readFeature.Click += (_, args) => OpenDestination(destinations[1], args);
         previous.Click += (_, _) => MoveFeature(-1);
         next.Click += (_, _) => MoveFeature(1);
-        AutomationProperties.SetLiveSetting(featureTitle, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Grid.SetRow(features, 1);
         body.Children.Add(features);
         var scroll = new ScrollViewer
@@ -199,6 +183,44 @@ internal sealed partial class StartProfileView
         };
         scroll.SizeChanged += (_, args) => body.MinHeight = args.NewSize.Height;
         return scroll;
+    }
+
+    private void CreateSlide()
+    {
+        featureTitle = new() { FontSize = 18, Foreground = White, TextWrapping = TextWrapping.Wrap };
+        featureCaption = new() { FontSize = 12, Foreground = Ink(215, 255, 255, 255) };
+        featureDescription = new() { FontSize = 12, Foreground = White, TextWrapping = TextWrapping.Wrap, MinHeight = 34 };
+        featureReadingTime = new() { FontSize = 10, Foreground = Ink(255, 153, 207, 250) };
+        featureCover = new() { Height = 145, Stretch = Stretch.UniformToFill };
+        categoryBadge = new() { Foreground = White, FontSize = 10 };
+        featureCard = new() { CornerRadius = new CornerRadius(10), MinHeight = 112, Padding = new Thickness(12) };
+        var copy = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
+
+        AutomationProperties.SetLiveSetting(featureTitle, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        copy.Children.Add(featureTitle);
+        copy.Children.Add(featureDescription);
+        copy.Children.Add(featureReadingTime);
+        copy.Padding = new Thickness(10);
+        var article = new StackPanel();
+        var artwork = new Grid();
+        artwork.Children.Add(featureCover);
+        artwork.Children.Add(new Border
+        {
+            Child = categoryBadge, Background = Ink(210, 23, 31, 48),
+            CornerRadius = new CornerRadius(5), Padding = new Thickness(7, 4, 7, 4),
+            Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Top,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        });
+        featureCaption.FontSize = 10;
+        featureCaption.Margin = new Thickness(9, 0, 9, 9);
+        featureCaption.VerticalAlignment = VerticalAlignment.Bottom;
+        artwork.Children.Add(featureCaption);
+        article.Children.Add(artwork);
+        article.Children.Add(copy);
+        featureCard.Padding = new Thickness(0);
+        featureCard.Child = article;
+        featureCard.RenderTransform = new TranslateTransform();
+        slideViewport.Children.Add(featureCard);
     }
 
     private Grid CreateFooter()
@@ -215,7 +237,7 @@ internal sealed partial class StartProfileView
         overflow.Flyout = menu;
         openApp.Click += (_, args) => OpenDestination(profile.Visibility == Visibility.Visible ? destinations[1] : signIn, args);
         nextFeature.Click += (_, _) => MoveFeature(1);
-        root.Unloaded += (_, _) => featureTransition?.Stop();
+        root.Unloaded += (_, _) => FinishTransition();
         return shelf;
     }
 
@@ -266,30 +288,78 @@ internal sealed partial class StartProfileView
     private void MoveFeature(int direction)
     {
         if (direction == 0) return;
-        featureIndex = (featureIndex + direction + Covers.Length) % Covers.Length;
-        featureTransition?.Stop();
+        requestedIndex = (requestedIndex + direction + Covers.Length) % Covers.Length;
+        requestedDirection = Math.Sign(direction);
+        rotation.Stop();
+        if (featureTransition is null) StartTransition();
+    }
+
+    private void StartTransition()
+    {
+        if (requestedIndex == featureIndex)
+        {
+            UpdateRotation();
+            return;
+        }
+
+        featureIndex = requestedIndex;
+        outgoingCard = featureCard;
+        outgoingCard.IsHitTestVisible = false;
+        AutomationProperties.SetAccessibilityView(outgoingCard, Windows.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        CreateSlide();
         ShowFeature();
-        if (!new UISettings().AnimationsEnabled) return;
-        var fade = new DoubleAnimation
+
+        if (!panelVisible || !new UISettings().AnimationsEnabled)
         {
-            From = 0, To = 1, Duration = new Duration(TimeSpan.FromMilliseconds(360)),
+            FinishTransition();
+            UpdateRotation();
+            return;
+        }
+
+        var distance = Math.Min(48, Math.Max(20, slideViewport.ActualWidth * .14))
+            * (requestedDirection > 0 ? -1 : 1) * (isPersian ? 1 : -1);
+        var storyboard = featureTransition = new Storyboard();
+        Animate(storyboard, (TranslateTransform)featureCard.RenderTransform, "X", distance, 0);
+        Animate(storyboard, featureCard, "Opacity", 0, 1);
+        Animate(storyboard, (TranslateTransform)outgoingCard.RenderTransform, "X", 0, -distance);
+        Animate(storyboard, outgoingCard, "Opacity", 1, 0);
+        storyboard.Completed += TransitionCompleted;
+        storyboard.Begin();
+    }
+
+    private static void Animate(Storyboard storyboard, DependencyObject target, string property, double from, double to)
+    {
+        var animation = new DoubleAnimation
+        {
+            From = from, To = to, Duration = new Duration(TimeSpan.FromMilliseconds(360)),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            EnableDependentAnimation = true,
         };
-        Storyboard.SetTarget(fade, featureCard);
-        Storyboard.SetTargetProperty(fade, "Opacity");
-        featureTransition = new Storyboard();
-        featureTransition.Children.Add(fade);
-        var transform = new TranslateTransform();
-        featureCard.RenderTransform = transform;
-        var slide = new DoubleAnimation
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, property);
+        storyboard.Children.Add(animation);
+    }
+
+    private void TransitionCompleted(object? sender, object args)
+    {
+        FinishTransition();
+        if (panelVisible && root.IsLoaded) StartTransition();
+    }
+
+    private void FinishTransition()
+    {
+        if (featureTransition is { } storyboard)
         {
-            From = Math.Sign(direction) * 24, To = 0,
-            Duration = fade.Duration, EasingFunction = fade.EasingFunction, EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(slide, transform);
-        Storyboard.SetTargetProperty(slide, "X");
-        featureTransition.Children.Add(slide);
-        featureTransition.Begin();
+            storyboard.Completed -= TransitionCompleted;
+            storyboard.Stop();
+            featureTransition = null;
+        }
+        if (outgoingCard is { } outgoing)
+        {
+            slideViewport.Children.Remove(outgoing);
+            outgoingCard = null;
+        }
+        if (!panelVisible || !root.IsLoaded) requestedIndex = featureIndex;
     }
 
     private void ShowFeature()
@@ -313,13 +383,13 @@ internal sealed partial class StartProfileView
             ((Border)indicator.Content).Opacity = index == featureIndex ? 1 : .25;
             AutomationProperties.SetName(indicator, isPersian ? $"پیشنهاد {index + 1}" : $"Pick {index + 1}");
         }
-        _ = LoadCoverAsync(featureIndex);
+        _ = LoadCoverAsync(featureIndex, featureCover);
         var gradient = new LinearGradientBrush { StartPoint = new Point(1, 0), EndPoint = new Point(0, 1) };
         gradient.GradientStops.Add(new GradientStop { Color = color, Offset = 0 });
         gradient.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, 18, 24, 41), Offset = 1 });
         featureCard.Background = gradient;
     }
-    private async Task LoadCoverAsync(int index)
+    private async Task LoadCoverAsync(int index, Image target)
     {
         try
         {
@@ -330,7 +400,7 @@ internal sealed partial class StartProfileView
             await cover.SetSourceAsync(input);
             await root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                if (featureIndex == index) featureCover.Source = cover;
+                target.Source = cover;
             });
         }
         catch (Exception error) when (error is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException)
