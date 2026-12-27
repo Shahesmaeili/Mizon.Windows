@@ -23,6 +23,7 @@ public partial class HomePageViewModel
 
     public ImageSource? ProfileImage { get => field; private set => SetField(ref field, value); }
     public string DisplayName { get => field; private set => SetField(ref field, value); } = "حساب من";
+    private string FullProfileName => $"{FirstName} {LastName}".Trim();
     public string UsernameLabel => string.IsNullOrWhiteSpace(Username) ? "بدون نام کاربری" : "@" + Username;
     public string ProfileButtonLabel => $"{LocalizationService.Current.Format("ProfileMenu/AccountMenuFor", DisplayName)} · {ProfilePresenceLabel}";
     public string EmailVerification { get => field; private set => SetField(ref field, value); } = string.Empty;
@@ -61,7 +62,7 @@ public partial class HomePageViewModel
         LastName = account.LastName;
         NickName = account.NickName;
         EmailAddress = account.EmailAddress;
-        var fullName = $"{FirstName} {LastName}".Trim();
+        var fullName = FullProfileName;
         DisplayName = !string.IsNullOrWhiteSpace(NickName) ? NickName.Trim()
             : !string.IsNullOrWhiteSpace(fullName) ? fullName : Username ?? "حساب من";
         _profileMediaPublicId = account.MeProfile?.MediaPublicId;
@@ -70,7 +71,7 @@ public partial class HomePageViewModel
         EmailVerification = account.EmailAddressIsVerified ? "ایمیل تأییدشده" : "ایمیل تأیید نشده";
         OnPropertyChanged(nameof(UsernameLabel));
         OnPropertyChanged(nameof(ProfileButtonLabel));
-        TaskbarProfileBridge.PublishProfile(_taskbarProfileSession, DisplayName, ProfileImagePath);
+        TaskbarProfileBridge.PublishProfile(_taskbarProfileSession, DisplayName, ProfileImagePath, fullName: fullName);
         if (updateMood) ApplyMood(account.CurrentMood);
         TryStartNearbyDiscovery();
     }

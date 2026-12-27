@@ -93,7 +93,7 @@ public partial class HomePageViewModel : MainViewModel
         set
         {
             if (SetField(ref field, value) && _hasAccount)
-                TaskbarProfileBridge.PublishProfile(_taskbarProfileSession, DisplayName, value);
+                TaskbarProfileBridge.PublishProfile(_taskbarProfileSession, DisplayName, value, fullName: FullProfileName);
         }
     }
 

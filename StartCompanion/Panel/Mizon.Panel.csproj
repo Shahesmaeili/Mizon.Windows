@@ -14,4 +14,5 @@
     <CsWinRTInputs Include="C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.26100.0\Windows.winmd" />
   </ItemGroup>
   <ItemGroup><Compile Include="../Shared/StartProfileChannel.cs" Link="StartProfileChannel.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../Shell/Navigation/AppDeepLinkResult.cs" Link="AppDeepLinkResult.cs" /></ItemGroup>
 </Project>

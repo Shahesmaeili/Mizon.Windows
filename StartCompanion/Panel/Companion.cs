@@ -16,6 +16,7 @@ internal static class Companion
     private static DependencyObject? animation;
     private static Canvas? overlay;
     private static Border? panel;
+    private static StartProfileView? profileView;
     private static Thickness originalPadding;
     private static bool reserved;
     private static DispatcherTimer? timer;
@@ -99,10 +100,11 @@ internal static class Companion
             if (frameRoot is null) return;
 
             SetProp(startWindow, "Mizon.StartCompanion.Status.v1", 3);
+            profileView = StartProfileView.Create();
             var border = new Border
             {
                 Width = Width,
-                Child = StartProfileView.Create(),
+                Child = profileView.Element,
                 CornerRadius = new CornerRadius(12),
                 Background = new SolidColorBrush(Windows.UI.Color.FromArgb(220, 32, 32, 32)),
             };
@@ -152,6 +154,7 @@ internal static class Companion
             nextBrushCheck = Environment.TickCount64 + 500;
             if (Find(animation!, "RightCompanion") is { } phone)
             {
+                if (Find(phone, "ActionsBar") is { } actions) profileView?.SetFooterHeight(actions.ActualHeight);
                 var acrylic = Find(phone, "AcrylicBorder");
                 if (acrylic is not null && MatchBorder(acrylic, panel))
                 {
@@ -241,6 +244,7 @@ internal static class Companion
         reserved = false;
         overlay = null;
         panel = null;
+        profileView = null;
         frame = null;
         menu = null;
         animation = null;

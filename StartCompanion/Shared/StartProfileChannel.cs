@@ -12,7 +12,7 @@ internal static class StartProfileChannel
     private static string GetUserPrefix()
     {
         using var identity = WindowsIdentity.GetCurrent();
-        return @"Local\Mizon.StartProfile.v2." + identity.User!.Value;
+        return @"Local\Mizon.StartProfile.v3." + identity.User!.Value;
     }
 
     internal static bool TryRead(out Account? account)
@@ -33,7 +33,8 @@ internal static class StartProfileChannel
                 var persian = reader.ReadBoolean();
                 var name = reader.ReadString();
                 var path = reader.ReadString();
-                account = new(revision, name, path.Length > 0 ? path : null, persian);
+                var family = reader.ReadString();
+                account = new(revision, name, path.Length > 0 ? path : null, persian, family.Length > 0 ? family : null);
                 return true;
             }
             finally { mutex.ReleaseMutex(); }
@@ -50,5 +51,5 @@ internal static class StartProfileChannel
         catch (AbandonedMutexException) { return true; }
     }
 
-    internal readonly record struct Account(long Revision, string Name, string? Photo, bool Persian);
+    internal readonly record struct Account(long Revision, string Name, string? Photo, bool Persian, string? PackageFamily);
 }

@@ -25,6 +25,7 @@ internal sealed class StartProfilePublisher : IDisposable
                 writer.Write(current.Persian);
                 writer.Write(Limit(current.Name, 256));
                 writer.Write(Limit(current.Photo ?? string.Empty, 2048));
+                writer.Write(Limit(current.PackageFamily ?? string.Empty, 255));
             }
         }
         finally { gate.ReleaseMutex(); }
@@ -52,12 +53,14 @@ internal sealed class StartProfilePublisher : IDisposable
             if (!string.Equals(owner.ProcessName, "Mizon.Windows", StringComparison.OrdinalIgnoreCase) ||
                 owner.StartTime.ToUniversalTime().Ticks != data.GetProperty("mainProcessStartTimeUtcTicks").GetInt64())
                 return null;
-            var name = data.GetProperty("displayName").GetString();
+            var fullName = data.TryGetProperty("fullName", out var full) ? full.GetString() : null;
+            var name = string.IsNullOrWhiteSpace(fullName) ? data.GetProperty("displayName").GetString() : fullName;
             if (string.IsNullOrWhiteSpace(name)) return null;
             return new StartProfileChannel.Account(data.GetProperty("revision").GetInt64(), name,
                 data.TryGetProperty("imagePath", out var path) ? path.GetString() : null,
                 data.TryGetProperty("languageTag", out var tag) &&
-                tag.GetString()?.StartsWith("fa", StringComparison.OrdinalIgnoreCase) == true);
+                tag.GetString()?.StartsWith("fa", StringComparison.OrdinalIgnoreCase) == true,
+                data.TryGetProperty("packageFamilyName", out var family) ? family.GetString() : null);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or
             ArgumentException or InvalidOperationException or KeyNotFoundException or

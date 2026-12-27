@@ -22,8 +22,8 @@ internal static class TaskbarProfileBridge
     internal static long CurrentSession => Publisher.CurrentSession;
     internal static void SetPackageFamilyName(string? packageFamilyName) => Publisher.SetPackageFamilyName(packageFamilyName);
     internal static void SynchronizeAuthentication(string? token) => Publisher.SynchronizeAuthentication(token);
-    internal static void PublishProfile(long session, string displayName, string? imagePath, Guid? clientPublicId = null)
-        => Publisher.PublishProfile(session, displayName, imagePath, clientPublicId);
+    internal static void PublishProfile(long session, string displayName, string? imagePath, Guid? clientPublicId = null, string? fullName = null)
+        => Publisher.PublishProfile(session, displayName, imagePath, clientPublicId, fullName);
     internal static void PublishMood(long session, Guid? publicId, string? emoji, string? title, string? animationPath, string? effectPath)
         => Publisher.PublishMood(session, publicId, emoji, title, animationPath, effectPath);
     internal static void PublishPresence(long session, bool isOnline) => Publisher.PublishPresence(session, isOnline);
@@ -84,15 +84,16 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
         logoutWrite?.GetAwaiter().GetResult();
     }
 
-    internal void PublishProfile(long session, string displayName, string? imagePath, Guid? clientPublicId = null)
+    internal void PublishProfile(long session, string displayName, string? imagePath, Guid? clientPublicId = null, string? fullName = null)
     {
         lock (Gate)
         {
             if (!_authenticated || session != _session) return;
             var name = string.IsNullOrWhiteSpace(displayName) ? "حساب میزون" : displayName.Trim();
             var path = LocalMediaPath(imagePath);
+            var profileFullName = string.IsNullOrWhiteSpace(fullName) ? null : fullName.Trim();
             if (_current is { IsAuthenticated: true } current && current.Session == session &&
-                current.DisplayName == name && current.ImagePath == path && current.ClientPublicId == clientPublicId)
+                current.DisplayName == name && current.FullName == profileFullName && current.ImagePath == path && current.ClientPublicId == clientPublicId)
             {
                 ScheduleLaunch();
                 return;
@@ -100,10 +101,10 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
             // Completing an avatar download or refreshing Me must not erase the
             // independently prepared mood paths for this same account.
             var snapshot = _current is { IsAuthenticated: true } previous && previous.Session == session && previous.ClientPublicId == clientPublicId
-                ? previous with { Revision = NextRevision(), DisplayName = name, ImagePath = path }
+                ? previous with { Revision = NextRevision(), DisplayName = name, ImagePath = path, FullName = profileFullName }
                 : new Snapshot(session, NextRevision(), true, clientPublicId, name, path)
                 {
-                    IsOnline = _presenceOnline, PresenceUpdatedAtUtcTicks = _presenceUpdatedAtUtcTicks,
+                    FullName = profileFullName, IsOnline = _presenceOnline, PresenceUpdatedAtUtcTicks = _presenceUpdatedAtUtcTicks,
                     LanguageTag = _languageTag, OnlinePresenceLabel = _onlinePresenceLabel, OfflinePresenceLabel = _offlinePresenceLabel
                 };
             Queue(snapshot);
@@ -222,7 +223,7 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
                         writer.WriteStartObject(); writer.WriteNumber("version", 1); writer.WriteNumber("revision", snapshot.Revision);
                         writer.WriteBoolean("isAuthenticated", snapshot.IsAuthenticated);
                         if (snapshot.ClientPublicId is { } id) writer.WriteString("clientPublicId", id); else writer.WriteNull("clientPublicId");
-                        writer.WriteString("displayName", snapshot.DisplayName); writer.WriteString("imagePath", snapshot.ImagePath);
+                        writer.WriteString("fullName", snapshot.FullName); writer.WriteString("displayName", snapshot.DisplayName); writer.WriteString("imagePath", snapshot.ImagePath);
                         if (snapshot.MoodPublicId is { } moodId) writer.WriteString("moodPublicId", moodId); else writer.WriteNull("moodPublicId");
                         writer.WriteString("moodEmoji", snapshot.MoodEmoji); writer.WriteString("moodTitle", snapshot.MoodTitle);
                         writer.WriteString("moodAnimationPath", snapshot.MoodAnimationPath); writer.WriteString("moodEffectPath", snapshot.MoodEffectPath);
@@ -375,5 +376,5 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
     private sealed record Snapshot(long Session, long Revision, bool IsAuthenticated, Guid? ClientPublicId, string DisplayName, string? ImagePath,
         Guid? MoodPublicId = null, string? MoodEmoji = null, string? MoodTitle = null, string? MoodAnimationPath = null, string? MoodEffectPath = null,
         bool IsOnline = false, long PresenceUpdatedAtUtcTicks = 0, string LanguageTag = "fa-IR",
-        string OnlinePresenceLabel = "آنلاین", string OfflinePresenceLabel = "آفلاین", string? PackageFamilyName = null);
+        string OnlinePresenceLabel = "آنلاین", string OfflinePresenceLabel = "آفلاین", string? PackageFamilyName = null, string? FullName = null);
 }
