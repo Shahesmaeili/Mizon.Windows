@@ -1,8 +1,31 @@
 using Mizon.Windows.Features.Vpn.Particles;
 using System.Diagnostics;
 using System.Numerics;
+using Mizon.Windows.Features.Music.Suggestions;
 
 var assertions = 0;
+var slot = new StartSuggestionAnchor(-300, 240, 174, 1000, 980, 910, 1, 58, 52, 351, 27);
+Check(slot.IsInvocation(1020) && !slot.IsInvocation(1401), "Only fresh requests can open the desktop result.");
+Check(!(slot with { TipX = float.NaN }).IsVisible(1001) && !(slot with { Side = 700 }).IsVisible(1001)
+    && !slot.IsVisible(999), "Reject corrupt geometry and future frames.");
+if (OperatingSystem.IsWindows())
+{
+    var suffix = Guid.NewGuid().ToString("N");
+    using var appChannel = new StartSuggestionChannel(true, suffix);
+    using var panelChannel = new StartSuggestionChannel(false, suffix);
+    panelChannel.Publish(slot);
+    Check(appChannel.Changed.WaitOne(100) && appChannel.TryRead(out var request) && request == slot,
+        "A scaled negative-origin display and a drag survive transport.");
+    byte[] buffer = [];
+    long stamp = 0;
+    appChannel.Present([10, 20, 30, 40], 1, 116, .42);
+    Check(panelChannel.ReadFrame(ref buffer, ref stamp, out var side, out var dips, out var alpha)
+        && side == 1 && dips == 116 && alpha == .42 && buffer.SequenceEqual(new byte[] {10,20,30,40}),
+        "Frame payload, size and opacity round-trip.");
+    Check(!panelChannel.ReadFrame(ref buffer, ref stamp, out _, out _, out _), "Do not repaint the previous frame.");
+    panelChannel.Publish(default);
+    Check(appChannel.TryRead(out var reset) && !reset.IsVisible(1001), "Detaching invalidates the slot.");
+}
 void Check(bool value, string message)
 {
     assertions++;

@@ -1,5 +1,10 @@
 # Windows handoff
 
+## Start song suggestions — 2026-12-28
+
+The companion and app must be updated together. See the [rendering and
+desktop result notes](tasks/2026-12-28-start-cloud.md) for scope and checks.
+
 ## Music suggestion cloud performance — 2026-12-28
 
 The cloud now schedules a single pending frame from XAML rendering. The

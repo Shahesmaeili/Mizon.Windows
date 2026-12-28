@@ -379,6 +379,7 @@ public sealed partial class MusicSuggestionWidget
     {
         if (ActiveSuggestion is not { } song || _suggestionPlayer is not { } player || _changingPlayback) return false;
         player.NavigationService.InternalNavigate(typeof(MusicsPage), new() { [PageConstants.MUSIC_ID] = song.MusicPublicId });
+        Desktop?.ShowDetails();
         return true;
     }
 

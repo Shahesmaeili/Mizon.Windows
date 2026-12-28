@@ -8,6 +8,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Features/Music/Suggestions/StartSuggestionAnchor.cs" Link="Production/StartSuggestionAnchor.cs"/>
     <Compile Include="../../Features/Vpn/Particles/ParticleModel.cs" Link="Production/ParticleModel.cs"/>
     <Compile Include="../../Features/Vpn/Particles/ParticleScene.cs" Link="Production/ParticleScene.cs"/>
     <Compile Include="../../Features/Music/Suggestions/MusicSuggestionMotion.cs" Link="Production/MusicSuggestionMotion.cs"/>

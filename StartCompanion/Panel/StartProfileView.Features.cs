@@ -172,6 +172,7 @@ internal sealed partial class StartProfileView
         controls.Children.Add(next);
         features.Children.Add(controls);
         features.Children.Add(readFeature);
+        features.Children.Add(cloudSlot);
         foreach (var button in new[] { previous, next, pause, readFeature })
             StyleNewsButton(button, button == readFeature);
         readFeature.Click += (_, args) => OpenDestination(destinations[1], args);
@@ -185,6 +186,7 @@ internal sealed partial class StartProfileView
             HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
         scroll.SizeChanged += (_, args) => body.MinHeight = args.NewSize.Height;
+        BindCloudSlot(scroll);
         return scroll;
     }
 

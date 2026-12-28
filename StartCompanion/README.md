@@ -1,5 +1,10 @@
 # Mizon Start Companion
 
+The signed-in panel places a Windows.UI.Xaml song suggestion below the
+film carousel. Use matching app and panel builds. The app supplies Win2D
+frames while the slot is visible and owns the desktop result and player.
+See [integration notes](../docs/ai/tasks/2026-12-28-start-cloud.md).
+
 This optional Windows companion is based on the C# source from the STARTPANEL prototype.
 The two projects publish as .NET 11 Native AOT. The launcher loads its adjacent
 `Mizon.Panel.dll` and targets only the current Windows session's Start menu.

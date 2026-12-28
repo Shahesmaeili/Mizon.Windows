@@ -14,6 +14,7 @@
     <CsWinRTInputs Include="C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.26100.0\Windows.winmd" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../Features/Music/Suggestions/StartSuggestionAnchor.cs" Link="StartSuggestionAnchor.cs" />
     <Compile Include="../Shared/StartProfileChannel.cs" Link="StartProfileChannel.cs" />
     <Compile Include="../Shared/StartPanelSession.cs" Link="StartPanelSession.cs" />
   </ItemGroup>
