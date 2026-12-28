@@ -205,6 +205,15 @@ Do not quote memory or latency improvements without measurements from the same s
 
 Record changed behavior, owned paths, affected repositories/contracts, checks actually executed, unverified UI/consent-dependent cases and known limits. Link source documents rather than copying stale inventories. Finished task changes need an accurate commit and push under the standing user instruction; leave another agent's unfinished changes untouched.
 
+## Pixel-perfect controls
+
+Every control in every Windows page, dialog, flyout, widget and companion must match its design pixel for pixel at the corresponding size and scale. Use the supplied reference when available. Otherwise follow the established Mizon control and its shared styles.
+
+- Match bounds, padding, spacing, text baselines, typography, icon alignment, corner radii, strokes, colors and shadows. Keep shared edges crisp at the target DPI.
+- Check resting, hover, pressed, focused, selected, disabled and loading states where applicable. Avoid unintended shifts, clipping, seams and blurry borders during transitions or after images and fonts load.
+- Compare narrow and wide layouts at representative display scales such as 100%, 125%, 150% and 200%. Preserve responsive layout, text scaling, RTL and LTR alignment, visible focus and accessible input targets.
+- Record which visual comparisons were performed and which remain unverified. A successful build alone cannot establish pixel accuracy.
+
 ## Motion throughout the app
 
 Animate visible color, loading, reveal, and layout transitions across the Windows app. Keep adjacent elements in sync with expanding and collapsing surfaces. Retarget from the current visual state on rapid changes, release motion callbacks when a surface unloads, and apply the final state immediately when Windows animations are disabled.
