@@ -150,6 +150,7 @@ internal static class MizonAuthSchemas
             "musicRecognition" => "Current microphone search status and the public track IDs in ranked order. Cleared when the search panel closes.",
             "allowHeadsetControl" => "Independent consent to change ANC on the connected headset selected in the open playback device picker.",
             "allowSpatialAudioControl" => "Independent consent to enable or disable head-tracked playback for the headset selected in the open device picker.",
+            "airPodsControlsConnection" => "State of the automatic selected-output connection: available (waiting to retry), connecting or connected. Omitted on other outputs.",
             "earbudSpatialAudioAvailable" => "The selected headset and the current application audio route support head tracking.",
             "earbudSpatialAudioEnabled" => "Mizon accepted the sensor and enabled its head-tracked renderer for this output.",
             "earbudSpatialAudioPending" => "The playback picker is waiting for its first valid head-motion sample.",

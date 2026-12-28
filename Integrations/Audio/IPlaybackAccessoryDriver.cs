@@ -12,7 +12,10 @@ internal enum EarbudPlacement { Disconnected, Wearing, Idle, InCase, ClosedCase,
 internal enum HeadsetListeningMode : byte { Off = 1, NoiseCancellation, Transparency, Adaptive }
 
 internal readonly record struct EarbudStatus(byte? Charge, EarbudPlacement? Placement,
-    double? Voltage = null, double? Temperature = null);
+    double? Voltage = null, double? Temperature = null)
+{
+    internal bool? IsCharging { get; init; }
+}
 
 internal readonly record struct PlaybackAccessorySnapshot(
     EarbudStatus Left, EarbudStatus Right, byte? CaseCharge, bool? NoiseCancellation,
@@ -22,6 +25,7 @@ internal readonly record struct PlaybackAccessorySnapshot(
     internal byte? ExtendedStatusRevision { get; init; }
     internal HeadsetListeningMode? ListeningMode { get; init; }
     internal long? CaseObservedAt { get; init; }
+    internal bool AirPodsMotionAvailable { get; init; }
 }
 
 internal readonly record struct EarbudProductImages(string? Left, string? Right, string? Pair = null);
@@ -33,7 +37,7 @@ internal interface IPlaybackAccessoryDriver
     bool UsesLiveAccessoryStatus => HasSeparateEarbudBatteries;
     bool UsesSamsungCaseCache => false;
     bool CanTrackHeadMotion(PlaybackAccessorySnapshot? status, GalaxyBudsFinish? finish, string title) => false;
-    IReadOnlyList<HeadsetListeningMode> ListeningModes => Array.Empty<HeadsetListeningMode>();
+    IReadOnlyList<HeadsetListeningMode> GetListeningModes(Guid container) => Array.Empty<HeadsetListeningMode>();
     EarbudProductImages? GetProductImages(GalaxyBudsFinish? finish) => null;
     ValueTask<PlaybackAccessorySnapshot?> ReadAsync(Guid container, BluetoothAudioTelemetry standard, CancellationToken token,
         IProgress<PlaybackAccessorySnapshot>? progress = null);

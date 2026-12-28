@@ -5,8 +5,10 @@ using Mizon.Windows.Shell.Navigation;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
+using Mizon.Windows.Integrations.Audio.AirPods;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Mizon.Windows;
@@ -23,8 +25,14 @@ internal static partial class Program
     private static volatile bool _exiting;
 
     [STAThread]
-    public static int Main(string[] args)
+    public static int Main(string[] args) => args.Length != 0 && args[0] is AirPodsRadioRecovery.Switch or AirPodsRadioRecovery.AcquireSwitch
+        ? AirPodsRadioRecovery.Run(args)
+        : RunShell(args);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int RunShell(string[] args)
     {
+        InitializeWindowsAppSdk();
         WinRT.ComWrappersSupport.InitializeComWrappers();
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
         _instance = AppInstance.FindOrRegisterForKey("Mizon.MainWindow");
@@ -82,6 +90,24 @@ internal static partial class Program
             _instance.UnregisterKey();
         }
         return 0;
+    }
+
+    // Keep the SDK-generated routines and their order. Only their invocation
+    // moves from the module initializer to the normal graphical entry point.
+    private static void InitializeWindowsAppSdk()
+    {
+#if MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_BOOTSTRAP
+        Microsoft.Windows.ApplicationModel.DynamicDependency.BootstrapCS.AutoInitialize.AccessWindowsAppSDK();
+#endif
+#if MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_DEPLOYMENTMANAGER
+        Microsoft.Windows.ApplicationModel.WindowsAppRuntime.DeploymentManagerCS.AutoInitialize.AccessWindowsAppSDK();
+#endif
+#if MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_UNDOCKEDREGFREEWINRT
+        Microsoft.Windows.Foundation.UndockedRegFreeWinRTCS.AutoInitialize.AccessWindowsAppSDK();
+#endif
+#if MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_COMPATIBILITY
+        Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Compatibility.AutoInitialize.ConfigureRuntimeCompatibility();
+#endif
     }
 
     internal static void ConnectActivationHandler(DispatcherQueue dispatcher, Action<AppActivationEnvelope> handler)

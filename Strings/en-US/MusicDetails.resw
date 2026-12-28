@@ -226,14 +226,15 @@
   <data name="EarbudNoiseOn" xml:space="preserve"><value>On</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>Off</value></data>
   <data name="HeadsetListeningMode" xml:space="preserve"><value>Listening mode</value></data>
-  <data name="HeadsetListeningModeUnavailable" xml:space="preserve"><value>Headset controls unavailable</value></data>
+  <data name="HeadsetListeningModeApplying" xml:space="preserve"><value>Applying listening mode</value></data>
+  <data name="HeadsetListeningModeFailed" xml:space="preserve"><value>The headset did not confirm the requested listening mode.</value></data>
   <data name="HeadsetTransparency" xml:space="preserve"><value>Transparency</value></data>
   <data name="HeadsetAdaptive" xml:space="preserve"><value>Adaptive Audio</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>360 Audio</value></data>
   <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>Unavailable on this output</value></data>
   <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>Turn your head to hear the music stay in place. Look in one direction for more than 7 seconds and the sound will gently center there.</value></data>
   <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>Connecting to the motion sensor…</value></data>
-  <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>Mizon couldn’t start head tracking. Wear the connected Galaxy Buds and try again.</value></data>
+  <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>Mizon couldn’t start head tracking. Wear the selected headset and try again.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>Headset battery unavailable</value></data>
   <data name="RelatedAlbum" xml:space="preserve"><value>Album</value></data>
   <data name="RelatedEmpty" xml:space="preserve"><value>There are no tracks in this section.</value></data>

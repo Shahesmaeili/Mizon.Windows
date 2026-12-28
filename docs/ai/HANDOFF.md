@@ -1,5 +1,18 @@
 # Windows handoff
 
+## Unified Visual Studio and main source — 2026-12-28
+
+Version 1.0.113 retains the accessory, audio, localized controls and tests
+from the Visual Studio checkout at `fbcbff5`. It uses Windows App SDK
+2.7.1-experimental and FluentIcons.WinUI 2.2.346-ci. See the [service
+notes](../../AirPodsService/README.md) for the optional external radio
+inputs. Syncing the source does not install drivers or provision a service.
+Keep the previous checkout branch for its local history.
+
+The x64 checkout build, synthetic AirPods protocol and session checks,
+spatial DSP and MCP access checks passed. Live hardware, ARM64 and the
+Start panel visuals remain unverified.
+
 ## Start song suggestions — 2026-12-28
 
 The companion and app must be updated together. See the [rendering and
@@ -16,6 +29,8 @@ clock. See [measurements and remaining checks](tasks/2026-12-28-suggestion-cloud
 
 See the [voice rendition handoff](tasks/2026-12-16-track-voice-renditions.md).
 
+
+Updated: 2026-12-09. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
 
 ## Track music video button — 2026-12-13
 
@@ -186,8 +201,22 @@ continue to select the discussion section. Remixes stay hidden pending the
 database relationship and backend endpoint. The lyrics expander is present from
 the initial layout, with an empty state when no lyric lines are available.
 
+## AirPods USB/IP playback evaluation
 
-Updated: 2026-12-04. This records the latest source and verification checkpoint. Check Git status, remote changes and active task notes before continuing.
+The .NET 11 NativeAOT Windows service owns the virtual radio while running.
+The WinUI player automatically follows the compatible selected AirPods Pro 2
+USB-C stereo endpoint. Its accessory connection survives picker close and track
+navigation. Changing playback output releases the client pipe while the Windows
+service keeps running. The picker shares the Galaxy Buds layout and controls,
+with no separate AirPods connect or disconnect action.
+
+The service reused the idle signed controller after WPods was disabled and
+recovered a stale WinUSB binding using the saved original Intel INF. The paired
+AirPods returned exact earbud and case batteries, an acknowledged listening-mode
+change and physical head motion. The WinUI player subsequently rendered continuous
+44.1 kHz stereo. See the [service setup](../../AirPodsService/README.md) and
+the [hardware verification](tasks/2026-12-04-windows-airpods.md) for what was
+measured and remaining limits.
 
 ## Loading indicators
 
@@ -238,7 +267,8 @@ for seven-second recentering with uneven motion reports. The
 [selected headset watch](tasks/2026-12-04-selected-headset-watch.md) describes
 how the selected device keeps reporting when the playback device menu closes.
 See the [AirPods and track contributors handoff](tasks/2026-12-04-windows-airpods.md)
-for the .NET-only AirPods BLE reader, supported telemetry and the Windows AAP boundary.
+for BLE fallback, AAP read and control coverage, 44.1 kHz playback and scoped
+driver recovery.
 The track insights panel shows daily, monthly and yearly view history and
 uses the same aggregate endpoint for listening patterns and comment totals.
 Each card opens a native detail flyout. See the [track insight handoff](tasks/2026-12-04-track-insights.md).

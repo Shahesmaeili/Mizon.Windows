@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' And '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <Import Project="../Integrations/Audio/AirPods/Transport/AirPodsPrivate.targets" />
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
+    <Compile Include="../Integrations/Audio/AirPods/AirPodsAapCommands.cs;../Integrations/Audio/AirPods/AirPodsServiceWire.cs;../Integrations/Audio/AirPods/AirPodsRadioBinding.cs;../Integrations/Audio/AirPods/AirPodsRadioRecovery.cs;../Integrations/Audio/AirPods/AirPodsRadioLease.cs;../Integrations/Audio/AirPods/AirPodsUsbIpController.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../Integrations/Audio/AirPods/Driver/*.cs;../Integrations/Audio/AirPods/Transport/AirPodsKernelImport.cs;../Integrations/Audio/AirPods/Transport/AirPodsRadioPackets.cs;../Integrations/Audio/AirPods/Transport/AirPodsPrivateIntegration.cs" Link="Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../Integrations/Audio/AirPods/Driver/AirPodsDriverPayload.targets" />
+</Project>

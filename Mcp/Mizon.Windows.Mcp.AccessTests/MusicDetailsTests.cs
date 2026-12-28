@@ -238,7 +238,14 @@ internal static partial class Program
             Assert((await peer.Call("get_music_details")).MusicDetails?.WaveformStructures is
                 [{ Title: "chorus", PersianTitle: "ترجیع‌بند", StartTimeInMilliseconds: 68520, EndTimeInMilliseconds: 89250 }],
                 "The approved detail reader receives exact, localized structure segments");
-            await host.Ui(() => host.MusicDetailsPage.Loading = true);
+            foreach (var connection in new[] { "connecting", "connected", "available" })
+            {
+                await host.Ui(() => host.MusicDetailsPage.AirPodsConnection = connection);
+                Assert((await peer.Call("get_music_details")).MusicDetails?.AirPodsControlsConnection == connection,
+                    "The approved track reader can observe the automatic connection without opening the picker");
+            }
+            Assert(!(await peer.Call("start_airpods_radio")).Success, "An MCP read grant cannot request Windows driver takeover");
+            await host.Ui(() => { host.MusicDetailsPage.AirPodsConnection = null; host.MusicDetailsPage.Loading = true; });
             Assert((await peer.Call("get_music_details")).MusicDetails is
                 { MetadataLoading: true, WaveformLoading: true, WaveformCommentsLoading: true, MetadataLoadFailed: false,
                     WaveformStructureLoading: true, WaveformStructures.Length: 0, LyricLineCount: 0, ActiveLyricLineOrder: null },
@@ -266,8 +273,8 @@ internal static partial class Program
                   PlaybackDeviceRightBatteryPercent: null, PlaybackDeviceBatteryPercent: null },
                 "A missing side preserves the known two-earbud layout through the pipe");
             Assert((await peer.Call("get_music_details")).MusicDetails is
-                { LeftEarbud: { Charge: 0, Placement: "InCase", Voltage: 4.3, TemperatureCelsius: 35.9 },
-                    RightEarbud: { Placement: "Wearing", Voltage: null }, EarbudCaseCharge: 98, EarbudCaseChargeLastKnown: true, EarbudNoiseCancellation: false,
+                { LeftEarbud: { Charge: 0, Placement: "InCase", Voltage: 4.3, TemperatureCelsius: 35.9, IsCharging: true },
+                    RightEarbud: { Placement: "Wearing", Voltage: null, IsCharging: false }, EarbudCaseCharge: 98, EarbudCaseChargeLastKnown: true, EarbudNoiseCancellation: false,
                     PlaybackAccessoryModel: "Buds3", PlaybackAccessoryFinish: "Buds3White", EarbudCaseIsCharging: null, PlaybackDeviceIsCharging: null },
                 "Accessory diagnostics and unknown measurements survive scoped readback");
             await host.Ui(() => host.MusicDetailsPage.CaseChargeLastKnown = false);
@@ -942,6 +949,7 @@ internal static partial class Program
         public bool Loading { get; set; }
         public bool LoadFailed { get; set; }
         public bool HeadphonesAttached { get; set; }
+        public string? AirPodsConnection { get; set; }
         public bool XboxAttached { get; set; }
         public bool? DeviceIsCharging { get; set; }
         public bool? CaseIsCharging { get; set; }
@@ -1021,8 +1029,8 @@ internal static partial class Program
             PlaybackDeviceIsCharging = XboxAttached ? DeviceIsCharging : null,
             PlaybackDeviceRightBatteryPercent = HeadphonesAttached && !RightBatteryUnavailable ? (byte)78 : null,
             PlaybackDeviceHasSeparateEarbudBatteries = HeadphonesAttached,
-            LeftEarbud = HeadphonesAttached ? new(0, "InCase", 4.3, 35.9) : null,
-            RightEarbud = HeadphonesAttached ? new(RightBatteryUnavailable ? null : (byte)78, "Wearing", null, null) : null,
+            LeftEarbud = HeadphonesAttached ? new(0, "InCase", 4.3, 35.9) { IsCharging = true } : null,
+            RightEarbud = HeadphonesAttached ? new(RightBatteryUnavailable ? null : (byte)78, "Wearing", null, null) { IsCharging = false } : null,
             EarbudCaseCharge = HeadphonesAttached ? (byte)98 : null,
             EarbudCaseChargeLastKnown = HeadphonesAttached && CaseChargeLastKnown,
             EarbudCaseIsCharging = HeadphonesAttached ? CaseIsCharging : null,
@@ -1031,6 +1039,7 @@ internal static partial class Program
             EarbudNoiseCancellationWearRequirement = NoiseWearRequirement,
             EarbudNoiseCancellationPending = AudioCommandPending,
             EarbudSpatialAudioAvailable = HeadphonesAttached,
+            AirPodsControlsConnection = AirPodsConnection,
             EarbudSpatialAudioEnabled = SpatialAudio,
             PlaybackAccessoryModel = HeadphonesAttached ? "Buds3" : null,
             PlaybackAccessoryFinish = HeadphonesAttached ? "Buds3White" : null,

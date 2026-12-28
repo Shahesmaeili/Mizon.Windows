@@ -2,16 +2,17 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
-    <WindowsSdkPackageVersion>10.0.26100.75</WindowsSdkPackageVersion>
+    <WindowsSdkPackageVersion>10.0.26100.87</WindowsSdkPackageVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Integrations/Audio/AirPods/AirPodsPlaybackRoute.cs;../../Integrations/Audio/AirPods/AirPodsServicePackets.cs;../../Integrations/Audio/AirPods/AirPodsServiceWire.cs;../../Integrations/Audio/AirPods/AirPodsHeadMotion.cs;../../Integrations/Audio/AirPods/AirPodsAapProtocol.cs;../../Integrations/Audio/AirPods/AirPodsAapSession.cs;../../Integrations/Audio/AirPods/AirPodsAapCommands.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Shared/Composition/MorphingGeometryTransition.cs;../../Features/Music/Playback/MusicTransportMotion.cs;../../Features/Music/Details/MusicPageViewModel.Transport.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Features/Music/Playback/AudioPlayerService.cs" Link="Production/%(Filename)%(Extension)" />
-    <Compile Include="../../Features/Music/Playback/AudioRenderEndpoint.cs" Link="Production/%(Filename)%(Extension)" />
+    <Compile Include="../../Features/Music/Playback/AudioRenderEndpoint.cs;../../Features/Music/Playback/AudioEndpointVolumeReader.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Integrations/Audio/BluetoothAudioTelemetry.cs;../../Integrations/Audio/BluetoothAudioSignalReader.cs;../../Integrations/Audio/BluetoothBatteryReader.cs;../../Integrations/Audio/IPlaybackAccessoryDriver.cs;../../Integrations/Audio/AirPods/AirPodsModels.cs;../../Integrations/Audio/AirPods/AirPodsDriver.cs;../../Integrations/Audio/GalaxyBuds/GalaxyBudsModels.cs;../../Integrations/Audio/GalaxyBuds/SamsungBudsProtocol.cs;../../Integrations/Audio/GalaxyBuds/SamsungCaseChargeCache.cs;../../Integrations/Audio/GalaxyBuds/SamsungBudsReader.cs;../../Integrations/Audio/Xbox/XboxHeadsetModels.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../Features/Music/Playback/AudioTrackSources.cs" Link="Production/AudioTrackSources.cs" />
     <Compile Include="../../Features/Music/Playback/HeadTrackingPose.cs;../../Features/Music/Playback/HeadTrackedAudioRenderer.cs;../../Features/Music/Playback/HeadTrackedPlaybackSession.cs;../../Features/Music/Playback/SpatialStereoBuffer.cs" Link="Production/%(Filename)%(Extension)" />

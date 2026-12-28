@@ -93,6 +93,7 @@ public sealed record McpMusicDetailsState
     public bool EarbudSpatialAudioAvailable { get; init; }
     public bool EarbudSpatialAudioEnabled { get; init; }
     public bool EarbudSpatialAudioPending { get; init; }
+    public string? AirPodsControlsConnection { get; init; }
     public string? PlaybackAccessoryModel { get; init; }
     public string? PlaybackAccessoryFinish { get; init; }
     public bool PlaybackDeviceListReady { get; init; }
@@ -163,7 +164,10 @@ public sealed record McpWaveformStructurePlayback(Guid MusicPublicId, int? Start
 
 public sealed record McpMusicFileStructure(string Title, string? PersianTitle, int StartTimeInMilliseconds, int EndTimeInMilliseconds);
 
-public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius);
+public sealed record McpEarbudStatus(byte? Charge, string? Placement, double? Voltage, double? TemperatureCelsius)
+{
+    public bool? IsCharging { get; init; }
+}
 public sealed record McpMusicInsights(string Period, string? OpenPanel, bool Loading, bool Failed, long? TotalViews,
     long? Plays, long? Comments, McpMusicViewBucket[] Buckets)
 {

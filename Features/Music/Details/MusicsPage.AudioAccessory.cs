@@ -8,8 +8,10 @@ using Mizon.Windows.Integrations.Audio.Xbox;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Linq;
+using Mizon.Windows.Integrations.Audio.AirPods;
 using Symbol = FluentIcons.Common.Symbol;
 
 namespace Mizon.Windows.Features.Music.Details;
@@ -17,9 +19,6 @@ namespace Mizon.Windows.Features.Music.Details;
 public sealed partial class MusicsPage
 {
     private long _earbudSpatialAction;
-    private bool _syncingListeningMode;
-    private IPlaybackAccessoryDriver? _listeningModeSource;
-    private int _listeningModeLanguage = -1;
 
     private void SyncAudioAccessory()
     {
@@ -50,8 +49,8 @@ public sealed partial class MusicsPage
             batteries.LeftBatteryPercent is null && batteries.RightBatteryPercent is null && batteries.HasSeparateEarbudBatteries
             ? Localization.Format("MusicDetails/AudioOutputBattery", combinedCharge) : null;
         EarbudCombinedCharge.Update(BatterySymbol(batteries.BatteryPercent), combined, combined ?? string.Empty, Localization.TextFontFamily);
-        var listeningDriver = device.Endpoint.AccessoryDriver is { ListeningModes.Count: > 0 } driver ? driver : null;
-        SyncListeningMode(listeningDriver, details?.ListeningMode, pending);
+        var listeningModes = device.ListeningModes;
+        SyncListeningMode(listeningModes, details?.ListeningMode, pending);
         var left = Text("EarbudLeft");
         var right = Text("EarbudRight");
         UpdateEarbudBadges(left, details?.Left, batteries.LeftBatteryPercent,
@@ -68,13 +67,13 @@ public sealed partial class MusicsPage
         var caseCharging = device.DisplayCaseIsCharging == true;
         if (caseCharging)
         {
-            caseLabel = $"{(caseCharge.HasValue ? caseLabel : Text("EarbudsCase"))} Â· {Text("EarbudCharging")}";
+            caseLabel = $"{(caseCharge.HasValue ? caseLabel : Text("EarbudsCase"))} · {Text("EarbudCharging")}";
             if (!caseCharge.HasValue) caseHint = null;
         }
         EarbudCaseReading.Update(caseCharging ? Symbol.Flash : BatterySymbol(caseCharge), model == GalaxyBudsModel.Buds ? null : caseLabel,
             caseLabel, Localization.TextFontFamily, caseHint);
 
-        EarbudNoiseCancellationButton.Visibility = listeningDriver is null && (pending || details?.NoiseCancellation.HasValue == true)
+        EarbudNoiseCancellationButton.Visibility = listeningModes.Count == 0 && (pending || details?.NoiseCancellation.HasValue == true)
             ? Visibility.Visible : Visibility.Collapsed;
         if (details?.NoiseCancellation is bool confirmed)
             EarbudNoiseCancellationButton.IsChecked = confirmed;
@@ -84,7 +83,7 @@ public sealed partial class MusicsPage
         var noiseEnabled = details?.NoiseCancellation == true;
         var wearHint = NoiseWearHint();
         EarbudNoiseStatus.Text = pending ? Text("EarbudNoiseApplying") : noiseEnabled
-            ? wearHint is null ? Text("EarbudNoiseOn") : $"{Text("EarbudNoiseOn")} Â· {wearHint}"
+            ? wearHint is null ? Text("EarbudNoiseOn") : $"{Text("EarbudNoiseOn")} · {wearHint}"
             : wearHint ?? Text("EarbudNoiseOff");
         AutomationProperties.SetItemStatus(EarbudNoiseCancellationButton, pending
             ? Text("EarbudApplyingNoiseCancellation") : EarbudNoiseStatus.Text);
@@ -128,7 +127,7 @@ public sealed partial class MusicsPage
             ? Localization.Format("MusicDetails/AudioOutputBattery", charge) : null;
         var charging = model != XboxHeadsetModel.Stereo1984 && telemetry.DeviceIsCharging == true;
         if (charging)
-            chargeLabel = chargeLabel is null ? Text("EarbudCharging") : $"{chargeLabel} Â· {Text("EarbudCharging")}";
+            chargeLabel = chargeLabel is null ? Text("EarbudCharging") : $"{chargeLabel} · {Text("EarbudCharging")}";
         XboxHeadsetBattery.Update(charging ? Symbol.Flash : BatterySymbol(telemetry.BatteryPercent), chargeLabel,
             chargeLabel ?? string.Empty, Localization.TextFontFamily);
     }
@@ -140,52 +139,43 @@ public sealed partial class MusicsPage
             image.Source = new BitmapImage { DecodePixelHeight = 216, UriSource = new Uri(uri) };
     }
 
-    private void SyncListeningMode(IPlaybackAccessoryDriver? driver, HeadsetListeningMode? confirmed, bool pending)
+    private void SyncListeningMode(IReadOnlyList<HeadsetListeningMode> modes, HeadsetListeningMode? confirmed, bool pending)
     {
-        HeadsetListeningModesPanel.Visibility = driver is null ? Visibility.Collapsed : Visibility.Visible;
-        _syncingListeningMode = true;
-        try
-        {
-            if (!ReferenceEquals(driver, _listeningModeSource) || _listeningModeLanguage != Localization.Revision)
-            {
-                _listeningModeSource = driver;
-                _listeningModeLanguage = Localization.Revision;
-                HeadsetListeningModePicker.ItemsSource = driver?.ListeningModes.Select(mode => Text(mode switch
-                {
-                    HeadsetListeningMode.Off => "EarbudNoiseOff",
-                    HeadsetListeningMode.NoiseCancellation => "EarbudNoiseCancellation",
-                    HeadsetListeningMode.Transparency => "HeadsetTransparency",
-                    _ => "HeadsetAdaptive"
-                })).ToArray();
-            }
-            var selected = -1;
-            if (driver is not null && confirmed is { } mode)
-                for (var index = 0; index < driver.ListeningModes.Count; index++)
-                    if (mode == driver.ListeningModes[index]) { selected = index; break; }
+        HeadsetListeningModesPanel.Visibility = modes.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var enabled = confirmed.HasValue && !pending && !ViewModel.IsAudioDeviceSwitchPending;
+        Update(HeadsetModeOff, HeadsetListeningMode.Off);
+        Update(HeadsetModeNoiseCancellation, HeadsetListeningMode.NoiseCancellation);
+        Update(HeadsetModeTransparency, HeadsetListeningMode.Transparency);
+        Update(HeadsetModeAdaptive, HeadsetListeningMode.Adaptive);
+        HeadsetListeningModeProgress.IsActive = pending && modes.Count > 0;
+        HeadsetListeningModeProgress.Visibility = HeadsetListeningModeProgress.IsActive ? Visibility.Visible : Visibility.Collapsed;
 
-            HeadsetListeningModePicker.SelectedIndex = selected;
-            HeadsetListeningModePicker.IsEnabled = confirmed.HasValue && !pending && !ViewModel.IsAudioDeviceSwitchPending;
-            HeadsetListeningModeProgress.IsActive = pending && driver is not null;
-            HeadsetListeningModeProgress.Visibility = HeadsetListeningModeProgress.IsActive ? Visibility.Visible : Visibility.Collapsed;
-            AutomationProperties.SetItemStatus(HeadsetListeningModePicker,
-                pending ? Text("EarbudApplyingNoiseCancellation") : confirmed is null ? Text("HeadsetListeningModeUnavailable") : "");
+        void Update(ToggleButton button, HeadsetListeningMode mode)
+        {
+            button.Visibility = modes.Contains(mode) ? Visibility.Visible : Visibility.Collapsed;
+            button.IsChecked = confirmed == mode;
+            button.IsEnabled = enabled;
         }
-        finally { _syncingListeningMode = false; }
     }
 
-    private async void HeadsetListeningMode_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    private async void HeadsetListeningMode_Click(object sender, RoutedEventArgs args)
     {
-        var index = HeadsetListeningModePicker.SelectedIndex;
-        if (_syncingListeningMode || !_audioOutputMenuOpen || _listeningModeSource is not { } driver ||
-            index < 0 || index >= driver.ListeningModes.Count)
+        if (!_audioOutputMenuOpen || sender is not ToggleButton { Tag: string value } ||
+            !Enum.TryParse<HeadsetListeningMode>(value, out var mode) ||
+            _observedAudioOutput is not { } output)
             return;
+
         var music = MusicPublicId;
-        var applied = await ViewModel.SetSelectedListeningModeAsync(driver.ListeningModes[index], CancellationToken.None);
-        if (MusicPublicId != music || !IsMusicDetailsActive || !_audioOutputMenuOpen) return;
+        var root = _audioOutputRoot;
+        EarbudActionHint.Visibility = Visibility.Collapsed;
+        SyncAudioAccessory();
+        var applied = await ViewModel.SetSelectedListeningModeAsync(mode, CancellationToken.None);
+        if (!IsMusicDetailsActive || !_audioOutputMenuOpen || MusicPublicId != music ||
+            root != _audioOutputRoot || output != _observedAudioOutput) return;
         SyncAudioAccessory();
         if (!applied)
         {
-            EarbudActionHint.Text = Text("EarbudNoiseCancellationFailed");
+            EarbudActionHint.Text = Text("HeadsetListeningModeFailed");
             EarbudActionHint.Visibility = Visibility.Visible;
         }
     }
@@ -202,12 +192,13 @@ public sealed partial class MusicsPage
             EarbudPlacement.Disconnected => "EarbudDisconnected",
             _ => null
         };
+        var charging = status?.IsCharging == true;
         var battery = charge is byte percent ? Localization.Format("MusicDetails/AudioOutputPercent", percent) : null;
-        var placement = phase is not null ? Text(phase) : null;
+        var placement = phase is not null ? Text(phase) : charging ? Text("EarbudCharging") : null;
         var font = Localization.TextFontFamily;
-        batteryBadge.Update(BatterySymbol(charge), battery, $"{side} Â· {battery}", font);
-        placementBadge.Update(status?.Placement == EarbudPlacement.Charging ? Symbol.Flash : Symbol.Headphones,
-            placement, $"{side} Â· {placement}", font);
+        batteryBadge.Update(charging ? Symbol.Flash : BatterySymbol(charge), battery, $"{side} · {battery}", font);
+        placementBadge.Update(charging || status?.Placement == EarbudPlacement.Charging ? Symbol.Flash : Symbol.Headphones,
+            placement, $"{side} · {placement}", font);
     }
 
     private static Symbol BatterySymbol(byte? charge) => charge switch

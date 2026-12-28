@@ -226,14 +226,15 @@
   <data name="EarbudNoiseOn" xml:space="preserve"><value>روشن</value></data>
   <data name="EarbudNoiseOff" xml:space="preserve"><value>خاموش</value></data>
   <data name="HeadsetListeningMode" xml:space="preserve"><value>حالت شنیدن</value></data>
-  <data name="HeadsetListeningModeUnavailable" xml:space="preserve"><value>کنترل هدفون در دسترس نیست</value></data>
+  <data name="HeadsetListeningModeApplying" xml:space="preserve"><value>در حال تغییر حالت شنیدن</value></data>
+  <data name="HeadsetListeningModeFailed" xml:space="preserve"><value>هدفون تغییر حالت شنیدن را تأیید نکرد.</value></data>
   <data name="HeadsetTransparency" xml:space="preserve"><value>شنیدن صدای محیط</value></data>
   <data name="HeadsetAdaptive" xml:space="preserve"><value>صدای تطبیقی</value></data>
   <data name="EarbudSpatialAudio" xml:space="preserve"><value>صدای ۳۶۰</value></data>
   <data name="EarbudSpatialAudioStatus" xml:space="preserve"><value>روی این خروجی در دسترس نیست</value></data>
   <data name="EarbudSpatialAudioHint" xml:space="preserve"><value>با چرخاندن سر، موسیقی در جای خودش می‌ماند. اگر بیش از ۷ ثانیه به یک سمت نگاه کنی، مرکز صدا به‌آرامی به همان سمت می‌آید.</value></data>
   <data name="EarbudSpatialAudioConnecting" xml:space="preserve"><value>در حال اتصال به حسگر حرکت…</value></data>
-  <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>ردیابی حرکت سر شروع نشد. گلکسی بادز متصل را در گوش بگذار و دوباره امتحان کن.</value></data>
+  <data name="EarbudSpatialAudioFailed" xml:space="preserve"><value>ردیابی حرکت سر شروع نشد. هدفون انتخاب‌شده را در گوش بگذار و دوباره امتحان کن.</value></data>
   <data name="HeadsetBatteryUnavailable" xml:space="preserve"><value>شارژ هدفون در دسترس نیست</value></data>
   <data name="RelatedAlbum" xml:space="preserve"><value>آلبوم</value></data>
   <data name="RelatedEmpty" xml:space="preserve"><value>آهنگی برای نمایش در این بخش پیدا نشد.</value></data>

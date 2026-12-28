@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Mizon.Windows.Integrations.Audio;
@@ -22,6 +23,9 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     public required string Title { get => field; set => SetField(ref field, value); }
     public required DeviceInformation DeviceInformation { get; init; }
     internal AudioRenderEndpoint Endpoint { get; init; }
+    internal IReadOnlyList<HeadsetListeningMode> ListeningModes =>
+        Endpoint is { BluetoothContainer: Guid container, AccessoryDriver: { } driver }
+            ? driver.GetListeningModes(container) : Array.Empty<HeadsetListeningMode>();
     internal PlaybackAccessorySnapshot? AccessoryDetails { get => field; set => SetField(ref field, value); }
     internal GalaxyBudsFinish? ReportedEarbudFinish { get; set; }
     internal long AccessoryUpdatedAt { get; set; }
@@ -60,7 +64,7 @@ public sealed class AudioDeviceItemViewModel : ViewModelBase
     {
         if (Endpoint.AccessoryDriver is { UsesSamsungCaseCache: false, HasSeparateEarbudBatteries: true })
         {
-            var observed = AccessoryDetails is { CaseObservedAt: long time } && now - time < freshness;
+            var observed = AccessoryDetails is { CaseChargeIsLastKnown: false, CaseObservedAt: long time } && now - time < freshness;
             DisplayCaseIsCharging = observed ? AccessoryDetails?.CaseIsCharging : null;
             DisplayCaseCharge = observed && AccessoryDetails?.CaseCharge is byte percent ? (percent, false)
                 : _lastCaseReading is { } stored && now - stored.At < 30 * 60 * 1000 ? (stored.Percent, true) : (null, false);

@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Mizon.Windows.Integrations.Audio.AirPods;
 using Windows.Devices.Enumeration;
 using Windows.Media;
 using Windows.Media.Audio;
@@ -106,6 +107,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private AudioGraph? _audioGraph;
     private AudioDeviceOutputNode? _deviceOutputNode;
     private AudioSubmixNode? _playbackBus;
+    private IAudioNode? _volumeNode;
     private AudioTrackSources? _sources;
     private HeadTrackingPose? _headTracking;
     private string? _headTrackingOutputId;
@@ -368,13 +370,16 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         if (_audioGraph is not null) return;
 
         await InitializeSmtcAsync();
-        var (graph, output, bus) = await OpenGraphAsync(null);
+        var defaultUsbIp = await AudioRenderEndpoint.GetDefaultUsbIpOutputAsync(_lifetime.Token);
+        var (graph, output, bus, volumeNode) = await OpenGraphAsync(defaultUsbIp, _lifetime.Token);
         try
         {
             lock (_graphLock)
             {
                 ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-                output.OutgoingGain = _volume * _outputLevel;
+                volumeNode.OutgoingGain = _volume * _outputLevel;
+                _renderDeviceIsBluetooth = defaultUsbIp is not null;
+                _volumeNode = volumeNode;
                 _deviceOutputNode = output;
                 _playbackBus = bus;
                 _audioGraph = graph;
@@ -385,46 +390,108 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             ReleaseNodes(null, output, graph, bus);
             throw;
         }
+        if (defaultUsbIp is not null)
+            _ = AirPodsPlaybackRoute.Follow(defaultUsbIp.Id, AudioRenderEndpoint.Read(defaultUsbIp));
     }
 
-    private static async Task<(AudioGraph Graph, AudioDeviceOutputNode Output, AudioSubmixNode Bus)> OpenGraphAsync(
+    private static async Task<(AudioGraph Graph, AudioDeviceOutputNode Output, AudioSubmixNode Bus, IAudioNode Volume)> OpenGraphAsync(
         DeviceInformation? device, CancellationToken token = default)
     {
+        var raw = device is not null && AudioRenderEndpoint.RequiresRawAudioGraph(device);
         var settings = new AudioGraphSettings(AudioRenderCategory.Media)
         {
-            DesiredRenderDeviceAudioProcessing = AudioProcessing.Default
+            DesiredRenderDeviceAudioProcessing = raw ? AudioProcessing.Raw : AudioProcessing.Default
         };
         if (device is not null) settings.PrimaryRenderDevice = device;
-        var opened = await AudioGraph.CreateAsync(settings);
-        if (device is not null && opened.Status != AudioGraphCreationStatus.Success && IsChangingEndpoint(opened.ExtendedError))
+        for (int attempt = 0; ; attempt++)
         {
-            // The Bluetooth audio driver can recreate a profile just as the picker selects it.
-            await Task.Delay(TimeSpan.FromMilliseconds(180), token);
-            opened = await AudioGraph.CreateAsync(settings);
-        }
-        if (opened.Status != AudioGraphCreationStatus.Success)
-            throw new InvalidOperationException($"Unable to create the audio graph: {opened.Status}.", opened.ExtendedError);
+            token.ThrowIfCancellationRequested();
+            var opened = await AudioGraph.CreateAsync(settings);
+            if (opened.Status != AudioGraphCreationStatus.Success)
+            {
+                if (attempt == 0 && device is not null && IsChangingEndpoint(opened.ExtendedError))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(180), token);
+                    continue;
+                }
+                throw new InvalidOperationException($"Unable to create the audio graph: {opened.Status}.", opened.ExtendedError);
+            }
 
-        var graph = opened.Graph;
-        try
-        {
-            var result = await graph.CreateDeviceOutputNodeAsync();
-            if (result.Status != AudioDeviceNodeCreationStatus.Success)
-                throw new InvalidOperationException($"Unable to open the audio output: {result.Status}.", result.ExtendedError);
-            var bus = graph.CreateSubmixNode();
-            bus.AddOutgoingConnection(result.DeviceOutputNode);
-            return (graph, result.DeviceOutputNode, bus);
+            var graph = opened.Graph;
+            AudioDeviceOutputNode? output = null;
+            AudioSubmixNode? bus = null;
+            var adopted = false;
+            try
+            {
+                var result = await graph.CreateDeviceOutputNodeAsync();
+                if (result.Status != AudioDeviceNodeCreationStatus.Success)
+                    throw new InvalidOperationException($"Unable to open the audio output: {result.Status}.", result.ExtendedError);
+                output = result.DeviceOutputNode;
+                bus = graph.CreateSubmixNode();
+                bus.AddOutgoingConnection(output);
+                if (raw)
+                {
+                    if (graph.RenderDeviceAudioProcessing != AudioProcessing.Raw || output.EncodingProperties.ChannelCount < 2 ||
+                        !string.Equals(graph.PrimaryRenderDevice?.Id, device!.Id, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("The selected Bluetooth output does not provide raw stereo.");
+                    // A2DP can expose an enabled endpoint during reconnect whose first
+                    // graph opens successfully but never consumes audio, or stops after
+                    // a few quanta. Verify its clock before advancing a real decoder.
+                    graph.Start();
+                    var ready = await IsRenderClockRunningAsync(graph, token);
+                    graph.Stop();
+                    if (!ready)
+                    {
+                        AppLog.Information($"Bluetooth raw stereo preroll stalled on attempt {attempt + 1} after {graph.CompletedQuantumCount} quanta.");
+                        if (attempt < 2) continue;
+                        throw new InvalidOperationException("The Bluetooth stereo output opened but its render clock did not start.");
+                    }
+                }
+                adopted = true;
+                // Both the dry mix and the spatial tap receive the bus gain.
+                // Leave the raw hardware endpoint at unity for software fades.
+                return (graph, output, bus, raw ? bus : output);
+            }
+            catch (Exception error) when (raw && attempt < 2 && IsChangingEndpoint(error.InnerException ?? error))
+            {
+                AppLog.Information($"Bluetooth raw stereo endpoint was invalidated on attempt {attempt + 1}.");
+            }
+            finally
+            {
+                if (!adopted) ReleaseNodes(null, output, graph, bus);
+            }
         }
-        catch
+    }
+
+    internal static async Task<bool> IsRenderClockRunningAsync(AudioGraph graph, CancellationToken token)
+    {
+        var quantumCount = graph.CompletedQuantumCount;
+        var firstQuantum = quantumCount;
+        var requiredQuanta = (ulong)Math.Ceiling(.75 * graph.EncodingProperties.SampleRate / graph.SamplesPerQuantum);
+        var start = Stopwatch.GetTimestamp();
+        long firstTick = 0;
+        while (Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(2))
         {
-            graph.Dispose();
-            throw;
+            await Task.Delay(TimeSpan.FromMilliseconds(125), token).ConfigureAwait(false);
+            var current = graph.CompletedQuantumCount;
+            if (current == quantumCount)
+            {
+                firstTick = 0;
+                firstQuantum = current;
+                continue;
+            }
+            quantumCount = current;
+            if (firstTick == 0) firstTick = Stopwatch.GetTimestamp();
+            else if (current - firstQuantum >= requiredQuanta &&
+                     Stopwatch.GetElapsedTime(firstTick) >= TimeSpan.FromMilliseconds(750)) return true;
         }
+        return false;
     }
 
     private static bool IsChangingEndpoint(Exception? error) => error?.HResult is
         unchecked((int)0x88890004) or // AUDCLNT_E_DEVICE_INVALIDATED
-        unchecked((int)0x8889000F);   // AUDCLNT_E_ENDPOINT_CREATE_FAILED
+        unchecked((int)0x8889000F) or // AUDCLNT_E_ENDPOINT_CREATE_FAILED
+        unchecked((int)0x88890026);   // AUDCLNT_E_RESOURCES_INVALIDATED
 
     public async Task TogglePlayPauseAsync()
     {
@@ -652,8 +719,8 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
     private void ApplyOutputLevel(double level)
     {
         _outputLevel = level;
-        if (_deviceOutputNode is { } output)
-            output.OutgoingGain = _volume * level;
+        if (_volumeNode is { } node)
+            node.OutgoingGain = _volume * level;
     }
 
     private async ValueTask FadeOutputAsync(double targetLevel)
@@ -826,16 +893,19 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             var currentDevice = _audioGraph?.PrimaryRenderDevice;
-            if (string.Equals(currentDevice?.Id, newDevice.Id, StringComparison.OrdinalIgnoreCase))
+            var sameDevice = string.Equals(currentDevice?.Id, newDevice.Id, StringComparison.OrdinalIgnoreCase);
+            if (sameDevice && (!AudioRenderEndpoint.RequiresRawAudioGraph(newDevice) ||
+                               _audioGraph?.RenderDeviceAudioProcessing == AudioProcessing.Raw))
             {
                 _renderDeviceIsBluetooth = isBluetooth;
+                _ = AirPodsPlaybackRoute.Follow(newDevice.Id, AudioRenderEndpoint.Read(newDevice));
                 return;
             }
 
             await InitializeSmtcAsync();
             await _releaseRetired;
             var reopenTrack = _sources is not null;
-            if (isBluetooth && _renderDeviceIsBluetooth && currentDevice is not null)
+            if (isBluetooth && (_renderDeviceIsBluetooth || sameDevice) && currentDevice is not null)
                 await SwitchBluetoothOutputAsync(currentDevice, newDevice, reopenTrack);
             else
                 await InstallOutputGraphAsync(newDevice, reopenTrack);
@@ -863,6 +933,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             _audioGraph = null;
             _deviceOutputNode = null;
             _playbackBus = null;
+            _volumeNode = null;
             _sources = null;
             _reverbEffectDefinition = null;
             _releaseRetired = Task.Run(() => ReleaseNodes(sources, output, graph, bus));
@@ -882,6 +953,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             catch (Exception restoreError)
             {
                 _renderDeviceIsBluetooth = false;
+                _ = AirPodsPlaybackRoute.Follow(null);
                 lock (_graphLock)
                 {
                     StopHeadTracking();
@@ -895,7 +967,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
     private async Task InstallOutputGraphAsync(DeviceInformation device, bool reopenTrack)
     {
-        var (candidateGraph, candidateOutput, candidateBus) = await OpenGraphAsync(device, _lifetime.Token);
+        var (candidateGraph, candidateOutput, candidateBus, volumeNode) = await OpenGraphAsync(device, _lifetime.Token);
         AudioTrackSources? candidateSources = null;
         var transferred = false;
         try
@@ -916,7 +988,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 var position = ClampPosition(Position, candidateSources?.Duration ?? TrackDuration);
                 try
                 {
-                    candidateOutput.OutgoingGain = _volume * _outputLevel;
+                    volumeNode.OutgoingGain = _volume * _outputLevel;
                     candidateSources?.Activate(position, _stemMixBalance);
                     if (wasPlaying) candidateGraph.Start();
                 }
@@ -930,6 +1002,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                 if (!keepTracking) StopHeadTracking();
                 _audioGraph = candidateGraph;
                 _deviceOutputNode = candidateOutput;
+                _volumeNode = volumeNode;
                 _playbackBus = candidateBus;
                 _sources = candidateSources;
                 if (keepTracking && _headTracking is not null && !TryStartSpatialRendering()) StopHeadTracking();
@@ -955,6 +1028,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         {
             if (!transferred) ReleaseNodes(candidateSources, candidateOutput, candidateGraph, candidateBus);
         }
+        _ = AirPodsPlaybackRoute.Follow(device.Id, AudioRenderEndpoint.Read(device));
     }
 
     private static TimeSpan ClampPosition(TimeSpan position, TimeSpan duration) =>
@@ -1308,6 +1382,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
                     _cachedStemFiles?.Release();
                     _cachedStemFiles = null;
                     _deviceOutputNode = null;
+                    _volumeNode = null;
                     _playbackBus = null;
                     _audioGraph = null;
                     _playState = AudioPlayerState.Idle;
@@ -1322,6 +1397,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
         }
         finally
         {
+            await AirPodsPlaybackRoute.Follow(null).ConfigureAwait(false);
             _lifetime.Dispose();
             _playbackTransitionLock.Release();
         }

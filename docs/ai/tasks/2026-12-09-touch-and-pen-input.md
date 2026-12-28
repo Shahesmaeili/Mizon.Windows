@@ -35,3 +35,13 @@ active digitizer was detected for physical verification on the development host.
 The unit checks cover pointer ownership, cancellation and top-edge swipe
 eligibility. Visual and physical coverage of every existing control remains a
 device test.
+
+## Validation
+
+| Check | Result |
+| --- | --- |
+| WinUI MSBuild Debug x64 after merging with the Visual Studio checkout | Passed |
+| WinUI MSBuild Release x64 NativeAOT publication | Passed. PE machine type x64, file version 1.0.5.0. |
+| WinUI Release ARM64 managed compilation | Passed |
+| WinUI Release ARM64 NativeAOT publication | Blocked by the missing Visual Studio C++ ARM64 build tools on this host. |
+| Headless MCP access and input lifecycle suite | 557 assertions passed |

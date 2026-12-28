@@ -13,6 +13,13 @@ using Windows.Media.Devices;
 if (args.Contains("--airpods-protocol"))
 {
     await AirPodsChecks.RunAsync();
+    await AirPodsSessionChecks.RunAsync();
+    return;
+}
+
+if (args.Contains("--render-clock"))
+{
+    await AirPodsPlaybackChecks.VerifyRenderClockAsync();
     return;
 }
 
@@ -97,7 +104,10 @@ try
     var spatialRecenter = args.Contains("--spatial-recenter");
     var spatialSoak = spatialOutput && args.Contains("--soak");
     var liveHold = spatialOutput && args.Contains("--live-hold");
-    Signal.Write(main, true, true, repetitions: spatialSoak ? 4 : liveHold ? 2 : 1, steadyProbe: spatialOutput || spatialRecenter);
+    var airPodsPlayback = Array.IndexOf(args, "--airpods-spatial-render");
+    var virtualStereo = Array.IndexOf(args, "--airpods-virtual-stereo");
+    SystemMediaTransportControlsInterop.UseDesktopInterop = virtualStereo >= 0 || args.Contains("--airpods-native-baseline");
+    Signal.Write(main, true, true, repetitions: virtualStereo >= 0 ? 14 : spatialSoak || airPodsPlayback >= 0 ? 4 : liveHold ? 2 : 1, steadyProbe: virtualStereo >= 0 || spatialOutput || spatialRecenter || airPodsPlayback >= 0 || args.Contains("--airpods-native-baseline"), probeHz: virtualStereo >= 0 || args.Contains("--airpods-raw-graph-matrix") ? 600 : 0);
     Signal.Write(vocal, true, false);
     Signal.Write(backing, false, true);
     using var dispatcher = new DispatcherQueue();
@@ -170,6 +180,28 @@ try
             Check(player.AudioPlayerState == AudioPlayerState.Playing &&
                 difference.TotalMilliseconds is >= -50 and <= 400, label);
         }
+    }
+    if (virtualStereo >= 0)
+    {
+        if (virtualStereo + 1 >= args.Length) throw new ArgumentException("Missing the test pipe ID.");
+        await AirPodsPlaybackChecks.VerifyVirtualStereoFirstAsync(player, main, args[virtualStereo + 1]);
+        return;
+    }
+    if (args.Contains("--airpods-raw-graph-matrix"))
+    {
+        await AirPodsPlaybackChecks.RunRawMatrixAsync(main);
+        return;
+    }
+    if (args.Contains("--airpods-native-baseline"))
+    {
+        await AirPodsPlaybackChecks.VerifyNativeStereoAsync(player, main);
+        return;
+    }
+    if (airPodsPlayback >= 0)
+    {
+        if (airPodsPlayback + 1 >= args.Length) throw new ArgumentException("Missing the test pipe ID.");
+        await AirPodsPlaybackChecks.Run(player, main, args[airPodsPlayback + 1]);
+        return;
     }
     if (spatialRecenter)
     {
@@ -509,7 +541,7 @@ try
         Signal.Write(silent, false, false);
         player.Volume = .6;
         await player.PlayAsync(silent);
-        var output = TestCapture.DeviceOutput(player);
+        var output = TestCapture.VolumeNode(player);
         Check(output.OutgoingGain < .15, "new playback starts near silence");
         await Task.Delay(150);
         Check(output.OutgoingGain is > 0 and < .6, "playback gain increases gradually");

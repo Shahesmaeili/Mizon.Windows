@@ -4,6 +4,8 @@
 		<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
 		<ApplicationIcon>Assets\AppIcon\Mizon.ico</ApplicationIcon>
 		<DefaultLanguage>fa-IR</DefaultLanguage>
+		<!-- The recovery command executes before any Windows App SDK activation. -->
+		<WindowsAppSdkAutoInitialize>false</WindowsAppSdkAutoInitialize>
 		<DefaultItemExcludes>$(DefaultItemExcludes);Mcp\**\*.resw;StartCompanion\**</DefaultItemExcludes>
 	</PropertyGroup>
 	<ItemGroup>
@@ -25,6 +27,7 @@
 		     compiled into the WinUI application. -->
 		<Compile Remove="WindowsSearch\**\*.cs" />
 		<Compile Remove="Mcp\**\*.cs" />
+		<Compile Remove="AirPodsService\**\*.cs" />
 		<!-- Headless localization fixtures/output belong to their test executable,
 		     not to MRT's automatic recursive .resw discovery for the application. -->
 		<PRIResource Remove="Mcp\**\*" />
@@ -235,7 +238,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.WinUI.Lottie" Version="8.2.250604" />
-		<PackageReference Include="FluentIcons.WinUI" Version="2.2.345" />
+		<PackageReference Include="FluentIcons.WinUI" Version="2.2.346-ci" />
 		<PackageReference Include="Microsoft.AspNetCore.Http.Connections.Client" Version="11.0.0" />
 		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
 		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client.Core" Version="11.0.0" />
@@ -243,7 +246,7 @@
 		<PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
 		<PackageReference Include="Microsoft.AI.Actions" Version="0.1.0" />
 		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.29648.1000-preview" />
-		<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.4-experimental" />
+		<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.1-experimental" />
 		<PackageReference Include="RGB.NET.Devices.OpenRGB" Version="3.2.0" />
 		<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
 		<PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
@@ -329,4 +332,14 @@
 	</ItemGroup>
   <Import Project="Build\TaskbarPreviewXaml.targets" />
   <Import Project="Build\AppMetadata.targets" />
+  <Import Project="Integrations\Audio\AirPods\Transport\AirPodsPrivate.targets" />
+  <Import Project="Integrations\Audio\AirPods\Driver\AirPodsDriverPayload.targets" />
+	<Target Name="SelectDeferredWindowsAppSdkInitializers" BeforeTargets="BeforeCompile">
+		<PropertyGroup>
+			<DefineConstants Condition="'$(WindowsAppSdkBootstrapInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_BOOTSTRAP</DefineConstants>
+			<DefineConstants Condition="'$(WindowsAppSdkDeploymentManagerInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_DEPLOYMENTMANAGER</DefineConstants>
+			<DefineConstants Condition="'$(WindowsAppSdkUndockedRegFreeWinRTInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_UNDOCKEDREGFREEWINRT</DefineConstants>
+			<DefineConstants Condition="'$(WindowsAppSdkCompatibilityInitialize)' == 'true'">$(DefineConstants);MICROSOFT_WINDOWSAPPSDK_AUTOINITIALIZE_COMPATIBILITY</DefineConstants>
+		</PropertyGroup>
+	</Target>
 </Project>
