@@ -79,6 +79,11 @@ public partial class App : Application
     /// <param name="args">Details about the launch request and process.</param>
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (Features.Music.Suggestions.SuggestionApplication.IsStandalone)
+        {
+            Features.Music.Suggestions.SuggestionApplication.Open(this);
+            return;
+        }
         AppLog.Information("Application launch started.");
         MainMizonWindow = new MainWindow();
         var taskbarService = Services.GetRequiredService<ITaskbarService>();

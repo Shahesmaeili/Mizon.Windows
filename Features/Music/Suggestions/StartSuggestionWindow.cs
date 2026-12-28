@@ -20,7 +20,7 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 
 internal sealed partial class StartSuggestionWindow : Window
 {
-    private readonly MainWindow _owner;
+    private readonly System.Numerics.Vector2 _offset;
     private readonly Grid _root = new() { FlowDirection = FlowDirection.LeftToRight };
     private readonly MusicSuggestionWidget _widget = new()
     {
@@ -30,14 +30,13 @@ internal sealed partial class StartSuggestionWindow : Window
     private RectInt32 _slot, _desktop, _screen;
     private bool _expanded, _closed, _invoking;
     internal bool HasInput { get; private set; }
-    internal bool IsBusy => _expanded || _invoking;
     internal bool WaitingForLayout => _invoking;
-    internal MusicSuggestionWidget Widget => _widget;
-    internal bool Dark => _root.RequestedTheme != ElementTheme.Light;
 
-    internal StartSuggestionWindow(MainWindow owner)
+    internal StartSuggestionWindow(SuggestionLaunch request)
     {
-        _owner = owner;
+        _slot = new(request.X, request.Y, request.Side, request.Side);
+        _offset = new(request.Dx, request.Dy);
+        App.MainMizonWindow = this;
         Closed += OnClosed;
         try
         {
@@ -49,7 +48,6 @@ internal sealed partial class StartSuggestionWindow : Window
             AppWindow.SetPresenter(presenter);
             AppWindow.IsShownInSwitchers = false;
             SystemBackdrop = new ClearBackdrop();
-            _root.RequestedTheme = (owner.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default;
             _widget.Desktop = this;
             _widget.OverlayHost = _root;
             _widget.Lighting = services.GetRequiredService<RgbMusicLightingService>();
@@ -66,17 +64,10 @@ internal sealed partial class StartSuggestionWindow : Window
         }
     }
 
-    internal bool Place(StartSuggestionAnchor anchor, StartSuggestionChannel channel)
-    {
-        _slot = new(anchor.X, anchor.Y, anchor.Side, anchor.Side);
-        return _widget.RenderStartFrame(anchor, channel);
-    }
-
     internal void Invoke()
     {
         if (_invoking || _closed || _expanded) return;
         _invoking = true;
-        _widget.EndStartFrames();
         _widget.Loaded += Ready;
         Content = _root;
         Expand();
@@ -92,7 +83,7 @@ internal sealed partial class StartSuggestionWindow : Window
             try
             {
                 PositionCloud();
-                if (!_widget.OpenFromStart()) Close();
+                if (!_widget.OpenFromStart(_offset)) Close();
             }
             catch (Exception error)
             {
@@ -151,10 +142,14 @@ internal sealed partial class StartSuggestionWindow : Window
             (_desktop.Y + _desktop.Height - _screen.Y - _screen.Height) / scale + 16);
     }
 
-    internal void ShowDetails()
+    internal async void ShowDetails(Guid id)
     {
-        _widget.CloseSuggestion();
-        _owner.ActivateExistingWindow();
+        try
+        {
+            if (await Launcher.LaunchUriAsync(new Uri($"mizon://music/{id:D}")) && !_closed)
+                _widget.CloseSuggestion();
+        }
+        catch (Exception error) { AppLog.Error("Could not open music details.", error); }
     }
 
     internal void DismissAfterFade()
@@ -191,7 +186,6 @@ internal sealed partial class StartSuggestionWindow : Window
         _root.SizeChanged -= OnSizeChanged;
         if (_expanded && _root.XamlRoot is { } root) root.Changed -= OnRootChanged;
         _widget.Loaded -= Ready;
-        _widget.EndStartFrames();
         _widget.LeavePage();
         _widget.Desktop = null;
         // The widget removes its host SizeChanged subscription on Unloaded.

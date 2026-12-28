@@ -1,6 +1,11 @@
+#if START_CLOUD_XAML
+using Windows.System;
+using AppLog = StartCloudDiagnostics;
+#else
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Shared.Imaging;
 using Microsoft.UI.Dispatching;
+#endif
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Windows.Media;

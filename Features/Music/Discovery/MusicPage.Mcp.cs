@@ -20,9 +20,6 @@ namespace Mizon.Windows.Features.Music.Discovery;
 
 public sealed partial class MusicPage : IMcpMusicHomePage
 {
-    private Mizon.Windows.Features.Music.Suggestions.MusicSuggestionWidget McpSuggestion =>
-        (App.MainMizonWindow as Mizon.Windows.Shell.MainWindow)?.OpenStartSuggestion ?? SongSuggestion;
-
     private CancellationTokenSource? _mcpHomeLifetime;
     private ContentDialog? _mcpPreviewDialog;
     private bool _mcpPlaybackHandoff;
@@ -110,22 +107,22 @@ public sealed partial class MusicPage : IMcpMusicHomePage
             : ["select", "play", "resume", "pause", "previous", "next", "mute"];
         Add("music_videos", MusicVideos.IsPreviewLoading, MusicVideos.HasPreviewError, null, videoItems, "demo", actions: videoActions,
             localizedTitle: Localization.GetString("MusicHome/MusicVideosTitle"));
-        var suggestion = McpSuggestion.ActiveSuggestion;
-        var suggestionTransport = McpSuggestion.IsSuggestionPlaying ? "pause" : "play";
-        string[] suggestionActions = McpSuggestion.CanSeekSuggestion
+        var suggestion = SongSuggestion.ActiveSuggestion;
+        var suggestionTransport = SongSuggestion.IsSuggestionPlaying ? "pause" : "play";
+        string[] suggestionActions = SongSuggestion.CanSeekSuggestion
             ? ["open", suggestionTransport, "seek"]
             : ["open", suggestionTransport];
         McpMusicHomeItemState[] suggestionItems = suggestion is null ? [] : [new()
         {
-            Id = suggestion.MusicPublicId.ToString("D"), Kind = "music", Title = McpSuggestion.SuggestionDisplayTitle,
+            Id = suggestion.MusicPublicId.ToString("D"), Kind = "music", Title = SongSuggestion.SuggestionDisplayTitle,
             Subtitle = suggestion.Artist, DurationSeconds = suggestion.Duration.TotalSeconds,
-            PositionSeconds = McpSuggestion.SuggestionPosition, IsPlaying = McpSuggestion.IsSuggestionPlaying,
+            PositionSeconds = SongSuggestion.SuggestionPosition, IsPlaying = SongSuggestion.IsSuggestionPlaying,
             TargetId = suggestion.MusicPublicId.ToString("D"), TargetKind = "music",
-            WaveformAvailable = McpSuggestion.HasSuggestionWaveform, ImageAvailable = McpSuggestion.HasSuggestionCover,
+            WaveformAvailable = SongSuggestion.HasSuggestionWaveform, ImageAvailable = SongSuggestion.HasSuggestionCover,
             IsAvailable = true, CanOpen = true, IsSelected = true, Actions = suggestionActions
         }];
-        Add("suggestion", McpSuggestion.IsSuggestionLoading, McpSuggestion.HasSuggestionError,
-            McpSuggestion.SuggestionMessage, suggestionItems, "api", actions: !McpSuggestion.IsSuggestionOpen ? ["suggest"] :
+        Add("suggestion", SongSuggestion.IsSuggestionLoading, SongSuggestion.HasSuggestionError,
+            SongSuggestion.SuggestionMessage, suggestionItems, "api", actions: !SongSuggestion.IsSuggestionOpen ? ["suggest"] :
             suggestion is null ? ["next", "dismiss"] : ["next", "dismiss", .. suggestionActions],
             localizedTitle: Localization.GetString("MusicHome/ShellSuggestionTitle"));
         Add("library", Library.IsLoading, Library.HasError, Library.StatusText,
@@ -165,7 +162,7 @@ public sealed partial class MusicPage : IMcpMusicHomePage
             ActiveArtistId = selectedArtist?.Artist.PublicId.ToString("D"),
             ActiveNewsIndex = LatestNews.McpSelectedIndex, SelectedDayIndex = WeeklyRhythm.McpSelectedIndex,
             ActiveDialog = _mcpPreviewDialog is not null ? "preview" : LatestNews.McpDialogOpen ? "news" :
-                ActiveMcpStory?.McpDialogOpen == true ? "story_profile" : McpSuggestion.IsSuggestionOpen ? "suggestion" : null,
+                ActiveMcpStory?.McpDialogOpen == true ? "story_profile" : SongSuggestion.IsSuggestionOpen ? "suggestion" : null,
             Actions = ["set_language", "dismiss"]
         };
 
@@ -238,7 +235,7 @@ public sealed partial class MusicPage : IMcpMusicHomePage
         }
         if (input.Section == "music_videos")
         {
-            if (_dialogOpen || LatestNews.McpDialogOpen || ActiveMcpStory is not null || McpSuggestion.IsSuggestionOpen)
+            if (_dialogOpen || LatestNews.McpDialogOpen || ActiveMcpStory is not null || SongSuggestion.IsSuggestionOpen)
                 return new() { Code = "busy", Message = "Close the current preview before using music videos." };
             if (input.Action == "select")
                 return MusicVideos.Select(input.Index!.Value) ? Done("selected") : Missing();
@@ -267,25 +264,25 @@ public sealed partial class MusicPage : IMcpMusicHomePage
         if (input.Section == "suggestion")
         {
             if (input.Action == "dismiss")
-                return McpSuggestion.CloseSuggestion() ? Done("dismissed") : Unavailable("No suggestion is open.");
+                return SongSuggestion.CloseSuggestion() ? Done("dismissed") : Unavailable("No suggestion is open.");
 
             if (input.Action == "next")
-                return await McpSuggestion.NextSuggestionAsync(token) ? Done("advanced") : Unavailable("A new suggestion is not available.");
+                return await SongSuggestion.NextSuggestionAsync(token) ? Done("advanced") : Unavailable("A new suggestion is not available.");
 
             if (input.Action is "play" or "resume" or "pause")
-                return await McpSuggestion.PlaySuggestionAsync(input.Action != "pause", token)
+                return await SongSuggestion.PlaySuggestionAsync(input.Action != "pause", token)
                     ? Done(input.Action == "pause" ? "paused" : "playing") : Unavailable("The suggested song is unavailable for playback.");
 
             if (input.Action == "open")
-                return McpSuggestion.OpenSuggestionDetails() ? Done("opened") : Unavailable("No suggested song is open.");
+                return SongSuggestion.OpenSuggestionDetails() ? Done("opened") : Unavailable("No suggested song is open.");
 
             if (input.Action == "seek")
-                return McpSuggestion.SeekSuggestion(input.Value!.Value)
+                return SongSuggestion.SeekSuggestion(input.Value!.Value)
                     ? Done("seeked") : Unavailable("That position is unavailable on the suggested song.");
 
             if (_dialogOpen || LatestNews.McpDialogOpen || ActiveMcpStory is not null)
                 return new() { Code = "busy", Message = "Dismiss the current preview before opening another one." };
-            return await McpSuggestion.RevealAndOpenAsync(token)
+            return await SongSuggestion.RevealAndOpenAsync(token)
                 ? Done("opened") : Unavailable("Song suggestions are unavailable.");
         }
         if (input.Action == "dismiss")
@@ -293,7 +290,7 @@ public sealed partial class MusicPage : IMcpMusicHomePage
             if (ActiveMcpStory is { } viewer) await viewer.CloseAsync();
             if (input.Section == "all")
             {
-                if (McpSuggestion.IsSuggestionOpen) return Unavailable("Use the suggestion close action to close this card.");
+                if (SongSuggestion.IsSuggestionOpen) return Unavailable("Use the suggestion close action to close this card.");
                 _mcpPreviewDialog?.Hide();
                 LatestNews.McpDismiss();
                 RecommendedRail.McpDismissProfile();
@@ -301,7 +298,7 @@ public sealed partial class MusicPage : IMcpMusicHomePage
             }
             return Done("dismissed");
         }
-        if (input.Action is "open" or "profile" or "add_story" && (_dialogOpen || LatestNews.McpDialogOpen || ActiveMcpStory?.McpDialogOpen == true || McpSuggestion.IsSuggestionOpen))
+        if (input.Action is "open" or "profile" or "add_story" && (_dialogOpen || LatestNews.McpDialogOpen || ActiveMcpStory?.McpDialogOpen == true || SongSuggestion.IsSuggestionOpen))
             return new() { Code = "busy", Message = "Dismiss the current preview before opening another one." };
         if (input.Section == "featured")
         {

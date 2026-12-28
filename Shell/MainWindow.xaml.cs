@@ -3,7 +3,6 @@ using Mizon.Windows.Features.Following;
 using Mizon.Windows.Features.Music.Details;
 using Mizon.Windows.Features.Music.Library;
 using Mizon.Windows.Features.Music.Playback;
-using Mizon.Windows.Features.Music.Suggestions;
 using Mizon.Windows.Features.Music.Video;
 using Mizon.Windows.Features.Profiles;
 using Mizon.Windows.Features.Profiles.Presence;
@@ -31,8 +30,6 @@ public sealed partial class MainWindow : Window
     private readonly ProfilePresenceService _profilePresence;
     private readonly LocalStorageService _presenceStorage;
     private TaskbarPreviewXamlService? _taskbarPreviewXaml;
-    private readonly StartSuggestionHost _startSuggestions;
-    internal MusicSuggestionWidget? OpenStartSuggestion => _startSuggestions.Active;
 
     internal void ShowWindowOverlay(UIElement overlay)
     {
@@ -79,7 +76,6 @@ public sealed partial class MainWindow : Window
         InitializeWindowPresentation();
         var navigationService = ((App)App.Current).Services.GetRequiredService<NavigationService>();
         navigationService.MainInitialize(MainFrame);
-        _startSuggestions = new(this, navigationService);
         navigationService.MainNavigationChanged += NavigationChanged;
         navigationService.InternalNavigationChanged += NavigationChanged;
         LocalizationService.Current.PropertyChanged += LocalizationChanged;
@@ -163,7 +159,6 @@ public sealed partial class MainWindow : Window
 
     private void PresenceAuthenticationChanged(object? sender, bool hasSession)
     {
-        if (!hasSession) _startSuggestions.Reset();
         if (!hasSession) _profilePresence.SetSession(false, TaskbarProfileBridge.CurrentSession);
         // Becoming authenticated is owned by the validated HomePage lifecycle.
     }
@@ -177,7 +172,6 @@ public sealed partial class MainWindow : Window
 
     private void MainWindow_Closed(object sender, WindowEventArgs args)
     {
-        _startSuggestions.Dispose();
         _taskbarPreviewXaml?.Dispose();
         _taskbarPreviewXaml = null;
         DisposeWindowPresentation();

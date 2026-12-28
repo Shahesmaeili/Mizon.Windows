@@ -14,26 +14,31 @@ gesture and animation. Show the song result on the desktop with animated dimming
 
 ## Implementation and decisions
 
-Windows.UI.Xaml owns the slot, pointer capture, keyboard and controller
-activation, WriteableBitmap and the enlarged drag popup. The authenticated
-Mizon instance renders the original Win2D signal into a reusable target.
-A per-user session channel carries local gesture coordinates and a single
-latest BGRA frame. Neither UI waits on a contended mutex. The 400 ms lease
-expires if the panel stops refreshing. A missing publisher, sign-out or
-unload stops the preview. The app owns the WinUI result window spanning
-the virtual desktop. It centers the original result on the source display
-and keeps the same widget instance for the gesture and arrival. Existing
-permission-gated music home actions target the open desktop suggestion
-while that adapter is available. The feature adds no endpoint or launcher
-behavior. Pair both binaries for deployment or rollback.
+Version 1.0.114 supersedes the shared frame transport. Windows.UI.Xaml owns
+pointer capture, keyboard and gamepad activation, the WriteableBitmap and
+the expanded popup. Motion, release, projection, tear gate, burst simulation,
+opacity easing and synthesized sound are compiled from the music feature.
+The panel uses a CPU rasterizer instead of loading Win2D into its host.
+Stroke, glow and ripple details still require visual comparison. The panel
+does not control RGB or trigger the application's haptics adapter.
+
+The panel dispatches mizon-suggestion with bounded geometry only. The
+Suggestions package entry starts Mizon.Suggestions.exe in its own process.
+The two entry points use the same packaged runtime and compiled application
+code. The suggestion path executes before main instance registration, creates
+only the desktop window and exits on close. It uses the SDK, existing
+package account session, its own player and the original WinUI result.
+Changing the account closes the result. Only Details navigates to Mizon.
+Existing music home MCP access covers the in-app widget only. No desktop
+remote control or shared authorization was introduced.
 
 ## Verification and follow-up
 
-Check the x64 app and Native AOT panel, particle checks including isolated
-channel round-trip, gamepad session and MCP access suites. The broader
-isolated MCP suite has baseline VPN and music detail schema failures.
-No launcher or Start UI was run. Manually compare idle, drag, tear, release,
-close, feedback, playback, keyboard, touch, pen and Xbox input on a real
-desktop. Check Start visibility, high DPI and mixed monitor layouts.
-Rendering includes a GPU readback and cross-process copy. Measure latency
-and clipping on hardware before asserting a pixel or timing match.
+Redeploy the updated package along with the panel. Check the x64 output
+manifest and appxrecipe for Mizon.Suggestions.exe. The particle checks
+cover independent drawing, tear vs short release, recovery, negative display
+origins and rejected protocol input. Gamepad and MCP access checks use
+synthetic inputs. No launcher or Start UI was run. Verify actual protocol
+activation, authenticated playback, desktop dimming, touch, pen, Xbox,
+mixed DPI and rendering cost on hardware. Check ARM64 and native MSIX
+output separately. No app startup or system settings were changed.

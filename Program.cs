@@ -34,6 +34,8 @@ internal static partial class Program
     {
         InitializeWindowsAppSdk();
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        if (string.Equals(System.IO.Path.GetFileName(Environment.ProcessPath), "Mizon.Suggestions.exe", StringComparison.OrdinalIgnoreCase))
+            return Features.Music.Suggestions.SuggestionApplication.Run();
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
         _instance = AppInstance.FindOrRegisterForKey("Mizon.MainWindow");
         using var actionProviderReady = new EventWaitHandle(false, EventResetMode.ManualReset,

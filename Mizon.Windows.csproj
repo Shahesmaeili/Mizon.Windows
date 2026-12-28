@@ -332,6 +332,27 @@
 	</ItemGroup>
   <Import Project="Build\TaskbarPreviewXaml.targets" />
   <Import Project="Build\AppMetadata.targets" />
+  <!-- Separate process with the same XAML resources, runtime and package identity. -->
+  <Target Name="PackageSuggestionHost" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(PublishAot)' != 'true'">
+    <ItemGroup>
+      <Content Include="$(IntermediateOutputPath)Mizon.Suggestions.exe" Link="Mizon.Suggestions.exe" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BuildSuggestionAppHost" AfterTargets="_CreateAppHost" BeforeTargets="_CopyOutOfDateSourceItemsToOutputDirectory"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(PublishAot)' != 'true' And Exists('$(AppHostIntermediatePath)')">
+    <Copy SourceFiles="$(AppHostIntermediatePath)" DestinationFiles="$(IntermediateOutputPath)Mizon.Suggestions.exe" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)Mizon.Suggestions.exe" />
+    </ItemGroup>
+  </Target>
+  <Target Name="PublishNativeSuggestionHost" AfterTargets="LinkNative"
+          Condition="'$(PublishAot)' == 'true' And Exists('$(NativeBinary)')">
+    <Copy SourceFiles="$(NativeBinary)" DestinationFiles="$(NativeOutputPath)Mizon.Suggestions.exe" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(NativeOutputPath)Mizon.Suggestions.exe" RelativePath="Mizon.Suggestions.exe" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
   <Import Project="Integrations\Audio\AirPods\Transport\AirPodsPrivate.targets" />
   <Import Project="Integrations\Audio\AirPods\Driver\AirPodsDriverPayload.targets" />
 	<Target Name="SelectDeferredWindowsAppSdkInitializers" BeforeTargets="BeforeCompile">

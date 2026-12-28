@@ -1,5 +1,12 @@
 # Windows handoff
 
+## Standalone desktop suggestions — 2026-12-28
+
+As of 1.0.114 the cloud runs locally in the panel. The separate MSIX
+Suggestions entry handles a single bounded request. The main window
+does not provide frames, navigate or handle playback for this popup.
+See [deployment and verification](tasks/2026-12-28-start-cloud.md).
+
 ## Unified Visual Studio and main source — 2026-12-28
 
 Version 1.0.113 retains the accessory, audio, localized controls and tests

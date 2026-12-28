@@ -136,8 +136,6 @@ internal sealed partial class StartProfileView
         packageFamily = account.PackageFamily;
         displayName.Text = account.Name;
         profile.Visibility = Visibility.Visible;
-        cloudSlot.Visibility = Visibility.Visible;
-        RefreshCloudSlot();
         signIn.Visibility = Visibility.Collapsed;
         foreach (var destination in destinations) destination.Visibility = Visibility.Visible;
         avatar.ImageSource = null;
@@ -248,8 +246,6 @@ internal sealed partial class StartProfileView
         revision = -1;
         packageFamily = null;
         profile.Visibility = Visibility.Collapsed;
-        cloudSlot.Visibility = Visibility.Collapsed;
-        StopCloudSlot();
         signIn.Visibility = Visibility.Visible;
         foreach (var destination in destinations) destination.Visibility = Visibility.Collapsed;
         displayName.Text = string.Empty;

@@ -28,9 +28,12 @@ public class LocalStorageService
         AuthenticationChanged?.Invoke(this, !string.IsNullOrWhiteSpace(token));
     }
 
+    internal string? ReadSessionToken() =>
+        LocalSettings.Values.TryGetValue(JwtTokenKey, out object? value) ? value as string : null;
+
     public string? GetJwtToken()
     {
-        var token = LocalSettings.Values.TryGetValue(JwtTokenKey, out object? value) ? value as string : null;
+        var token = ReadSessionToken();
         PublishExternalAuthentication(token);
         return token;
     }

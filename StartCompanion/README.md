@@ -1,8 +1,9 @@
 # Mizon Start Companion
 
-The signed-in panel places a Windows.UI.Xaml song suggestion below the
-film carousel. Use matching app and panel builds. The app supplies Win2D
-frames while the slot is visible and owns the desktop result and player.
+The panel renders its Windows.UI.Xaml song cloud below the film carousel
+without a profile publisher. The packaged Mizon.Suggestions executable
+opens the desktop card and uses the SDK and player in its own process.
+The package must be deployed and an account session must be valid to fetch songs.
 See [integration notes](../docs/ai/tasks/2026-12-28-start-cloud.md).
 
 This optional Windows companion is based on the C# source from the STARTPANEL prototype.

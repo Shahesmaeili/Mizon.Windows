@@ -9,6 +9,9 @@ using Windows.UI.Xaml.Media.Imaging;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Foundation;
 using Windows.System;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Diagnostics;
 
 internal sealed partial class StartProfileView
 {
@@ -16,26 +19,25 @@ internal sealed partial class StartProfileView
     {
         Width = 116, Height = 116, Margin = new Thickness(0, 10, 0, 0),
         HorizontalAlignment = HorizontalAlignment.Center,
-        FlowDirection = FlowDirection.LeftToRight,
-        Visibility = Visibility.Collapsed
+        FlowDirection = FlowDirection.LeftToRight
     };
     private readonly DispatcherTimer cloudLease = new() { Interval = TimeSpan.FromMilliseconds(100) };
-    private StartSuggestionChannel? cloudChannel;
-    private ButtonAutomationPeer? cloudPeer;
-    private long cloudInvoke;
+    private StartCloudFrame frame = new();
+    private MusicSuggestionAudio? cloudSound;
+    private MusicCloudFrameCadence cadence;
+    private readonly Windows.UI.ViewManagement.UISettings cloudSettings = new();
+    private static double CloudTime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+    private long lastOpen;
     private bool cloudInView;
     private readonly Button cloudOpen = new() { Width = 116, Height = 116, Opacity = 0, UseSystemFocusVisuals = true };
     private readonly Image cloudImage = new() { Width = 116, Height = 116, IsHitTestVisible = false };
     private readonly Border cloudPull = new() { Background = Ink(0, 0, 0, 0), ManipulationMode = ManipulationModes.None };
-    private Point cloudOrigin, cloudTip;
+    private Vector2 cloudTip;
+    private static Vector2 LocalPoint(Point p) => new((float)p.X - 58, (float)p.Y - 58);
     private uint? cloudPointer;
-    private long cloudGesture, cloudStamp;
-    private int cloudPhase;
     private bool cloudRendering;
-    private byte[] cloudPixels = [];
     private WriteableBitmap? cloudBitmap;
     private Stream? cloudStream;
-    private StartSuggestionAnchor cloudAnchor;
     private Popup? cloudOverflow;
     private Image? cloudStretch;
 
@@ -44,32 +46,43 @@ internal sealed partial class StartProfileView
         cloudSlot.Children.Add(cloudImage);
         cloudSlot.Children.Add(cloudOpen);
         cloudSlot.Children.Add(cloudPull);
+        cloudPull.PointerEntered += (_, _) =>
+        {
+            if (DispatcherQueue.GetForCurrentThread() is { } queue)
+                (cloudSound ??= new(queue)).Prepare();
+        };
         cloudPull.PointerPressed += (_, e) =>
         {
             var point = e.GetCurrentPoint(cloudPull);
             if (cloudPointer != null || !point.Properties.IsLeftButtonPressed || !cloudPull.CapturePointer(e.Pointer)) return;
-            cloudOrigin = cloudTip = point.Position;
+            cloudTip = LocalPoint(point.Position);
+            if (!frame.Begin(cloudTip, CloudTime, !cloudSettings.AnimationsEnabled))
+            {
+                cloudPull.ReleasePointerCapture(e.Pointer);
+                return;
+            }
             cloudPointer = e.Pointer.PointerId;
-            cloudGesture = Environment.TickCount64;
-            cloudPhase = e.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse ? 1 : 2;
+            cloudSound?.SetPan(0);
+            cloudSound?.Play(MusicSuggestionSoundCue.Grab, .48f);
             cloudOpen.Focus(FocusState.Pointer);
-            SendCloudGesture();
             e.Handled = true;
         };
         cloudPull.PointerMoved += (_, e) =>
         {
             if (cloudPointer != e.Pointer.PointerId) return;
-            cloudTip = e.GetCurrentPoint(cloudPull).Position;
+            cloudTip = LocalPoint(e.GetCurrentPoint(cloudPull).Position);
+            frame.Move(cloudTip, CloudTime);
+            cloudSound?.SetPan(frame.Pan);
             e.Handled = true;
         };
         cloudPull.PointerReleased += (_, e) =>
         {
             if (cloudPointer != e.Pointer.PointerId) return;
-            cloudTip = e.GetCurrentPoint(cloudPull).Position;
+            cloudTip = LocalPoint(e.GetCurrentPoint(cloudPull).Position);
             cloudPointer = null;
-            cloudPhase = 0;
             cloudPull.ReleasePointerCapture(e.Pointer);
-            SendCloudGesture();
+            if (frame.Release(CloudTime)) OpenDesktopSuggestion(cloudTip);
+            else cloudSound?.Play(MusicSuggestionSoundCue.Release, frame.ReleaseStrength);
             e.Handled = true;
         };
         cloudPull.PointerCanceled += CancelCloud;
@@ -88,11 +101,7 @@ internal sealed partial class StartProfileView
             else StopCloudSlot();
         };
         scroll.ViewChanged += (_, _) => RefreshCloudSlot();
-        cloudOpen.Click += (_, _) =>
-        {
-            cloudInvoke = Environment.TickCount64;
-            RefreshCloudSlot();
-        };
+        cloudOpen.Click += (_, _) => OpenDesktopSuggestion(default);
         cloudSlot.Loaded += (_, _) => RefreshCloudSlot();
         cloudOpen.GotFocus += (_, _) => cloudOpen.Opacity =
             cloudOpen.FocusState == FocusState.Keyboard ? 1 : 0;
@@ -107,25 +116,14 @@ internal sealed partial class StartProfileView
         try
         {
             if (!cloudLease.IsEnabled) cloudLease.Start();
-            if (cloudSlot.XamlRoot is not { IsHostVisible: true } xamlRoot) { ReleaseCloudChannel(); return; }
-            // Ask our own button peer for physical screen pixels, including
-            // scroll offsets and the current monitor's origin and scale.
-            cloudPeer ??= new ButtonAutomationPeer(cloudOpen);
-            var rect = cloudPeer.GetBoundingRectangle();
-            if (rect.IsEmpty || cloudPeer.IsOffscreen() ||
-                Math.Abs(rect.Width - 116 * xamlRoot.RasterizationScale) > 2 ||
-                Math.Abs(rect.Height - rect.Width) > 2) { ReleaseCloudChannel(); return; }
-            cloudChannel ??= new(false);
-            cloudAnchor = new((int)Math.Round(rect.X), (int)Math.Round(rect.Y),
-                (int)Math.Round(rect.Width), Environment.TickCount64, cloudInvoke);
+            if (cloudSlot.XamlRoot is not { IsHostVisible: true } xamlRoot) { ReleaseCloudSurface(); return; }
             if (!cloudRendering)
             {
                 CompositionTarget.Rendering += RenderCloud;
                 cloudRendering = true;
             }
-            SendCloudGesture();
         }
-        catch (Exception) { ReleaseCloudChannel(); }
+        catch (Exception) { ReleaseCloudSurface(); }
     }
 
     private void CancelCloud(object sender, PointerRoutedEventArgs args)
@@ -135,30 +133,45 @@ internal sealed partial class StartProfileView
 
     private void CancelGesture()
     {
+        cloudSound?.Cancel();
         cloudPointer = null;
-        cloudPhase = 3;
         cloudPull.ReleasePointerCaptures();
-        SendCloudGesture();
+        frame = new();
     }
 
-    private void SendCloudGesture()
+    private async void OpenDesktopSuggestion(Vector2 offset)
     {
+        if (Environment.TickCount64 - lastOpen < 750) return;
+        lastOpen = Environment.TickCount64;
         try
         {
-            cloudChannel?.Publish(cloudAnchor with { Timestamp = Environment.TickCount64, Gesture = cloudGesture,
-                Phase = cloudPhase, OriginX = (float)cloudOrigin.X, OriginY = (float)cloudOrigin.Y,
-                TipX = (float)cloudTip.X, TipY = (float)cloudTip.Y });
+            var rect = new ButtonAutomationPeer(cloudOpen).GetBoundingRectangle();
+            if (rect.IsEmpty || rect.Width < 1) return;
+            var launch = new SuggestionLaunch((int)Math.Round(rect.X), (int)Math.Round(rect.Y),
+                (int)Math.Round(rect.Width), (int)Math.Clamp(offset.X, -364, 364), (int)Math.Clamp(offset.Y, -364, 364));
+            if (await Launcher.LaunchUriAsync(launch.ToUri())) return;
         }
-        catch (Exception) { ReleaseCloudChannel(); }
+        catch (Exception) { }
+        _ = root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+        {
+            if (root.IsLoaded) SetNavigationStatus(isPersian ? "پیشنهاد آهنگ در دسترس نیست" : "Song suggestions unavailable", false);
+        });
     }
 
     private void RenderCloud(object? sender, object args)
     {
         try
         {
-            if (cloudChannel is not { } channel) return;
-            SendCloudGesture();
-            if (!channel.ReadFrame(ref cloudPixels, ref cloudStamp, out var side, out var dips, out var opacity)) return;
+            var now = CloudTime;
+            if (cloudSlot.XamlRoot is not { IsHostVisible: true } host || !cadence.TrySchedule(now)) return;
+            var reduced = !cloudSettings.AnimationsEnabled;
+            var dips = !reduced && frame.Expanded(now) ? (frame.Torn ? 832 : 372) : 116;
+            var side = Math.Clamp((int)Math.Round(dips * host.RasterizationScale), 1, 1024);
+            var wasTorn = frame.Torn;
+            var pixels = frame.Draw(now, side, dips, cloudSlot.ActualTheme != ElementTheme.Light, reduced);
+            if (!wasTorn && frame.Torn) cloudSound?.Play(MusicSuggestionSoundCue.Tear, .68f + .32f * frame.Speed);
+            if (frame.Tracking && !frame.Torn) cloudSound?.SetPull(frame.Strength, frame.Speed, frame.Size);
+            var opacity = frame.Opacity;
             if (cloudBitmap?.PixelWidth != side)
             {
                 cloudStream?.Dispose();
@@ -167,7 +180,7 @@ internal sealed partial class StartProfileView
                 cloudImage.Source = cloudBitmap;
             }
             cloudStream!.Position = 0;
-            cloudStream.Write(cloudPixels, 0, side * side * 4);
+            cloudStream.Write(MemoryMarshal.AsBytes(pixels));
             cloudBitmap.Invalidate();
             if (dips > 116 && cloudSlot.XamlRoot is { IsHostVisible: true } root)
             {
@@ -190,24 +203,24 @@ internal sealed partial class StartProfileView
                 if (cloudStretch != null) cloudStretch.Source = null;
             }
         }
-        catch (Exception) { ReleaseCloudChannel(); }
+        catch (Exception) { ReleaseCloudSurface(); }
     }
 
     private void StopCloudSlot()
     {
         cloudLease.Stop();
-        cloudInvoke = 0;
-        cloudPeer = null;
-        ReleaseCloudChannel();
+        ReleaseCloudSurface();
     }
 
-    private void ReleaseCloudChannel()
+    private void ReleaseCloudSurface()
     {
-        if (!cloudRendering && cloudChannel == null && cloudPointer == null) return;
+        if (!cloudRendering && cloudPointer == null) return;
         if (cloudRendering) CompositionTarget.Rendering -= RenderCloud;
         cloudRendering = false;
+        cloudSound?.Suspend();
+        cloudSound = null;
         cloudPointer = null;
-        cloudPhase = 3;
+        frame = new();
         cloudPull.ReleasePointerCaptures();
         cloudImage.Source = null;
         if (cloudOverflow != null) cloudOverflow.IsOpen = false;
@@ -216,10 +229,11 @@ internal sealed partial class StartProfileView
         cloudStream?.Dispose();
         cloudStream = null;
         cloudBitmap = null;
-        cloudPixels = [];
-        try { cloudChannel?.Publish(default); }
-        catch (Exception) { }
-        cloudChannel?.Dispose();
-        cloudChannel = null;
+        cadence = default;
     }
+}
+
+internal static class StartCloudDiagnostics
+{
+    internal static void Error(string message, Exception error) => Debug.WriteLine($"{message} {error.HResult:X8}");
 }

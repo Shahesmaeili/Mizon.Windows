@@ -4,28 +4,22 @@ using System.Numerics;
 using Mizon.Windows.Features.Music.Suggestions;
 
 var assertions = 0;
-var slot = new StartSuggestionAnchor(-300, 240, 174, 1000, 980, 910, 1, 58, 52, 351, 27);
-Check(slot.IsInvocation(1020) && !slot.IsInvocation(1401), "Only fresh requests can open the desktop result.");
-Check(!(slot with { TipX = float.NaN }).IsVisible(1001) && !(slot with { Side = 700 }).IsVisible(1001)
-    && !slot.IsVisible(999), "Reject corrupt geometry and future frames.");
-if (OperatingSystem.IsWindows())
-{
-    var suffix = Guid.NewGuid().ToString("N");
-    using var appChannel = new StartSuggestionChannel(true, suffix);
-    using var panelChannel = new StartSuggestionChannel(false, suffix);
-    panelChannel.Publish(slot);
-    Check(appChannel.Changed.WaitOne(100) && appChannel.TryRead(out var request) && request == slot,
-        "A scaled negative-origin display and a drag survive transport.");
-    byte[] buffer = [];
-    long stamp = 0;
-    appChannel.Present([10, 20, 30, 40], 1, 116, .42);
-    Check(panelChannel.ReadFrame(ref buffer, ref stamp, out var side, out var dips, out var alpha)
-        && side == 1 && dips == 116 && alpha == .42 && buffer.SequenceEqual(new byte[] {10,20,30,40}),
-        "Frame payload, size and opacity round-trip.");
-    Check(!panelChannel.ReadFrame(ref buffer, ref stamp, out _, out _, out _), "Do not repaint the previous frame.");
-    panelChannel.Publish(default);
-    Check(appChannel.TryRead(out var reset) && !reset.IsVisible(1001), "Detaching invalidates the slot.");
-}
+var launch = new SuggestionLaunch(-300, 240, 174, 280, -30);
+Check(SuggestionLaunch.TryParse(launch.ToUri(), out var decoded) && decoded == launch, "Multi-display launch geometry round-trips.");
+foreach (var bad in new[] { "other/0/0/116/0/0", "open/0/0/800/0/0", "open/0/0/116/-365/0", "open/0/0/116/0/0?token=test", "open/0/0/116/0" })
+    Check(!SuggestionLaunch.TryParse(new Uri("mizon-suggestion://" + bad), out _), "Invalid activation was accepted.");
+var panelCloud = new StartCloudFrame();
+Check(panelCloud.Draw(1, 116, 116, true, false).ContainsAnyExcept(0u), "Cloud should render without an app channel.");
+Check(panelCloud.Begin(default, 1, false), "Cloud grab.");
+panelCloud.Move(new(100, 0), 1.01);
+panelCloud.Draw(1.02, 372, 372, true, false);
+Check(!panelCloud.Release(1.03), "Short pull must rebound without opening.");
+Check(panelCloud.Begin(default, 2, false), "Cloud grab after rebound.");
+panelCloud.Move(new(300, 0), 2.01);
+panelCloud.Draw(2.02, 372, 372, true, false);
+Check(panelCloud.Release(2.03) && !panelCloud.Release(2.04), "A sampled tear should launch once.");
+for (int f = 0; f < 120; f++) panelCloud.Draw(2.04 + f / 60d, 416, 832, true, false);
+Check(!panelCloud.Expanded(4.5), "Cloud returns to inline size.");
 void Check(bool value, string message)
 {
     assertions++;

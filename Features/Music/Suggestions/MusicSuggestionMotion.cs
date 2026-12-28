@@ -23,6 +23,25 @@ internal readonly record struct MusicSuggestionPull(Vector2 Offset, double Stren
 
 internal static class MusicCloudRecovery
 {
+    internal static double EaseInOut(double progress)
+    {
+        if (progress is <= 0 or >= 1) return progress;
+        const double x1 = 0.42;
+        const double x2 = 0.58;
+        // Solve the same cubic curve used by the Mac animation's opacity transition.
+        var parameter = progress;
+        for (var step = 0; step < 5; step++)
+        {
+            var remaining = 1 - parameter;
+            var position = 3 * remaining * remaining * parameter * x1
+                + 3 * remaining * parameter * parameter * x2 + parameter * parameter * parameter;
+            var slope = 3 * remaining * remaining * x1 + 6 * remaining * parameter * (x2 - x1)
+                + 3 * parameter * parameter * (1 - x2);
+            parameter -= (position - progress) / slope;
+        }
+        return MusicCloudBurst.Smooth(parameter);
+    }
+
     internal static double Compression(double burstAge)
     {
         if (burstAge < 0) return 0;

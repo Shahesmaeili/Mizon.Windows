@@ -86,19 +86,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
     public LocalizationService Localization => LocalizationService.Current;
     internal Grid? OverlayHost { get; set; }
     internal StartSuggestionWindow? Desktop { get; set; }
-    internal bool OpenFromStart()
-    {
-        if (_tracking && _burstStart >= 0)
-        {
-            CompletePull(_startRelease);
-            return _reveal.IsRunning || IsSuggestionOpen;
-        }
-        return TryOpen(default, fromPull: false, playSound: true);
-    }
+    internal bool OpenFromStart(Vector2 offset) => TryOpen(offset, fromPull: offset != default, playSound: true);
     internal ScrollViewer? PresentationViewport { get; set; }
     internal RgbMusicLightingService? Lighting { get; set; }
 
-    private bool CanInteract => _preview || (_loaded && _windowActive && _root?.IsHostVisible == true);
+    private bool CanInteract => _loaded && _windowActive && _root?.IsHostVisible == true;
     private bool IsDark => ActualTheme != ElementTheme.Light;
     // Preserve the reference date's animation phase while measuring gestures on a monotonic clock.
     private static readonly double ReferenceClockOffset =
@@ -270,7 +262,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void UpdateRendering()
     {
-        var active = !_preview && _inViewport && CanInteract && (!_reduced || _rgbGesture || _tearGate.IsTracking);
+        var active = _inViewport && CanInteract && (!_reduced || _rgbGesture || _tearGate.IsTracking);
         if (_rendering == active) return;
         _rendering = active;
         _frameCadence = default;
@@ -481,27 +473,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var target = _illuminated ? 1 : 0.42;
         var duration = _illuminated ? 0.20 : 0.55;
         var progress = _reduced ? 1 : Math.Clamp((now - _illuminationStart) / duration, 0, 1);
-        _illumination = _illuminationFrom + (target - _illuminationFrom) * EaseInOut(progress);
+        _illumination = _illuminationFrom + (target - _illuminationFrom) * MusicCloudRecovery.EaseInOut(progress);
         return _illumination;
-    }
-
-    private static double EaseInOut(double progress)
-    {
-        if (progress is <= 0 or >= 1) return progress;
-        const double x1 = 0.42;
-        const double x2 = 0.58;
-        // Solve the same cubic curve used by the Mac animation's opacity transition.
-        var parameter = progress;
-        for (var step = 0; step < 5; step++)
-        {
-            var remaining = 1 - parameter;
-            var position = 3 * remaining * remaining * parameter * x1
-                + 3 * remaining * parameter * parameter * x2 + parameter * parameter * parameter;
-            var slope = 3 * remaining * remaining * x1 + 6 * remaining * parameter * (x2 - x1)
-                + 3 * parameter * parameter * (1 - x2);
-            parameter -= (position - progress) / slope;
-        }
-        return MusicCloudBurst.Smooth(parameter);
     }
 
     private Vector2 CenterIn(UIElement target) => AsVector(OpenButton.TransformToVisual(target)

@@ -16,7 +16,7 @@
   <Identity
     Name="83999a60-c1ad-4cca-af16-4c69bf4a0067"
     Publisher="CN=alish"
-    Version="1.0.113.0" />
+    Version="1.0.114.0" />
 
   <mp:PhoneIdentity PhoneProductId="83999a60-c1ad-4cca-af16-4c69bf4a0067" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -115,6 +115,16 @@
 				</uap:ShareTarget>
 			</uap:Extension>
 		</Extensions>
+    </Application>
+    <Application Id="Suggestions" Executable="Mizon.Suggestions.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Mizon Suggestions" Description="Mizon song suggestions"
+        AppListEntry="none" BackgroundColor="transparent"
+        Square150x150Logo="Assets\AppIcon\Square150x150Logo.png" Square44x44Logo="Assets\AppIcon\Square44x44Logo.png" />
+      <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="mizon-suggestion" />
+        </uap:Extension>
+      </Extensions>
     </Application>
   </Applications>
 
