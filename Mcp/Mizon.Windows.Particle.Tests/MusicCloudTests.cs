@@ -5,12 +5,61 @@ internal static class MusicCloudTests
 {
     internal static void Run(Action<bool, string> check)
     {
+        VerifyFrameCadence(check);
+        VerifyParticleExpiry(check);
         VerifyFrameGate(check);
         VerifyPressAndReturn(check);
         VerifyDelayedFilaments(check);
+        VerifyBurstReuse(check);
         VerifyFeedback(check);
         VerifyLights(check);
         VerifyRecovery(check);
+    }
+
+    private static void VerifyFrameCadence(Action<bool, string> check)
+    {
+        foreach (var refresh in new[] { 30, 60, 90, 120, 144, 165, 240 })
+        {
+            var clock = new MusicCloudFrameCadence();
+            var accepted = 0;
+            for (var i = 0; i < refresh * 2; i++)
+            {
+                var now = 100 + (double)i / refresh;
+                if (clock.TrySchedule(now)) accepted++;
+                check(!clock.TrySchedule(now), "Duplicate callbacks cannot enqueue two frames.");
+            }
+            check(accepted == 2 * Math.Min(refresh, 60), "Presentation keeps the original animation budget.");
+            check(clock.TrySchedule(110) && !clock.TrySchedule(110.001) && clock.TrySchedule(110.017),
+                "A stalled dispatcher resumes with a live sample and no catch-up work.");
+            check(clock.TrySchedule(0) && !clock.TrySchedule(0), "Resetting the compositor clock cannot stall rendering.");
+            clock = default;
+            check(clock.TrySchedule(110.018), "A reattached surface can paint immediately.");
+        }
+    }
+
+    private static void VerifyParticleExpiry(Action<bool, string> check)
+    {
+        var activity = new MusicCloudActivity();
+        Span<MusicCloudProjection.Dot> dots = stackalloc MusicCloudProjection.Dot[MusicCloudProjection.Count];
+        MusicCloudProjection.Project(dots, 10, -1, default, -1, null);
+        Span<Vector3> rests = stackalloc Vector3[dots.Length];
+        var previous = new List<MusicCloudActivity.Mote>();
+        var expired = 0;
+        for (var frame = 0; frame < 180; frame++)
+        {
+            var now = 10 + frame / 60d;
+            activity.Motion.Advance(now, frame < 60 ? 1 : 0, Vector2.Zero, rests);
+            activity.Advance(now, -1, default, default, null, dots);
+            var index = 0;
+            foreach (var mote in previous)
+            {
+                if (now - mote.Birth >= mote.Life) expired++;
+                else check(activity.Motes[index++] == mote, "Survivors keep their original draw order before new arrivals.");
+            }
+            previous.Clear();
+            foreach (ref readonly var mote in activity.Motes) previous.Add(mote);
+        }
+        check(expired > 300 && activity.Motes.IsEmpty, "A sustained pull expires every particle after release.");
     }
 
     private static void VerifyFeedback(Action<bool, string> check)
@@ -171,7 +220,7 @@ internal static class MusicCloudTests
         var selected = MusicCloudProjection.FindNode(Vector2.Zero, 1, motion);
         check(selected >= 0, "A pointer on the cluster can pick a projected neuron.");
         motion.BeginGrab(selected, dots[selected].Point, 1);
-        check(motion.Grabbed == selected && motion.Energy == 0.5 && motion.Impacts.Count == 1,
+        check(motion.Grabbed == selected && motion.Energy == 0.5 && motion.Impacts.Length == 1,
             "Pressing without moving lights the cloud and starts an impulse.");
 
         for (var frame = 1; frame <= 45; frame++)
@@ -193,8 +242,34 @@ internal static class MusicCloudTests
         check(motion.Grabbed == selected && !motion.IsReturning(1.767),
             "Regrabbing a returning neuron pins it to the newly rendered position.");
         motion.Reset();
-        check(motion.Grabbed < 0 && motion.Impacts.Count == 0 && motion.Energy == 0,
+        check(motion.Grabbed < 0 && motion.Impacts.IsEmpty && motion.Energy == 0,
             "Reset clears physics and charged impacts.");
+    }
+
+    private static void VerifyBurstReuse(Action<bool, string> check)
+    {
+        var source = new MusicCloudActivity();
+        var reference = new MusicCloudActivity();
+        Span<MusicCloudProjection.Dot> dots = stackalloc MusicCloudProjection.Dot[MusicCloudProjection.Count];
+        MusicCloudProjection.Project(dots, 15, -1, default, -1, null);
+        var pointer = new Vector2(220, -146);
+        var burst = new MusicCloudBurst(pointer, dots, source);
+        _ = new MusicCloudBurst(pointer, dots, reference);
+        burst.Step(0.35, dots, pointer);
+        check(!burst.TryRestart(null, dots, source), "A burst with a different trail layout requires fresh storage.");
+        check(burst.TryRestart(-pointer, dots, source), "The next pull can reuse the existing particle buffers.");
+        var fresh = new MusicCloudBurst(-pointer, dots, reference);
+        check(burst.Age == 0 && burst.ImpactNode == fresh.ImpactNode, "Reusing storage resets the clock and keeps the seed sequence.");
+        for (var frame = 1; frame <= 90; frame++)
+        {
+            burst.Step(frame / 60d, dots, -pointer);
+            fresh.Step(frame / 60d, dots, -pointer);
+            check(burst.Motes.SequenceEqual(fresh.Motes) && burst.Filaments.SequenceEqual(fresh.Filaments),
+                "A reused burst follows the same simulation as a newly allocated one.");
+            for (var i = 0; i < burst.Filaments.Length; i++)
+                for (var step = 0; step < burst.Filaments[i].Samples; step++)
+                    check(burst.TrailPoint(i, step) == fresh.TrailPoint(i, step), "Only the new pointer's trail is visible.");
+        }
     }
 
     private static void VerifyDelayedFilaments(Action<bool, string> check)

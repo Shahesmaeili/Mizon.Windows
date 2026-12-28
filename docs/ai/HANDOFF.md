@@ -1,5 +1,12 @@
 # Windows handoff
 
+## Music suggestion cloud performance — 2026-12-28
+
+The cloud now schedules a single pending frame from XAML rendering. The
+pointer tear gate still samples every frame, independently of the 60 Hz
+simulation budget. Keep the two halves of the clipped arrival on the same
+clock. See [measurements and remaining checks](tasks/2026-12-28-suggestion-cloud-performance.md).
+
 ## Track voice renditions — 2026-12-16
 
 See the [voice rendition handoff](tasks/2026-12-16-track-voice-renditions.md).

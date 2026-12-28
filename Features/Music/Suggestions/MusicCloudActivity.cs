@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mizon.Windows.Features.Music.Suggestions;
 
@@ -11,7 +12,7 @@ internal sealed class MusicCloudActivity
     internal readonly record struct Mote(double Birth, Vector2 Start, Vector2 Velocity, double Life, double Radius, double Opacity)
     {
         internal const double Drag = 2.6;
-        internal Vector2 Position(double age) => Start + Velocity * (float)((1 - Math.Exp(-Drag * age)) / Drag);
+        internal Vector2 PositionAtDecay(double decay) => Start + Velocity * (float)((1 - decay) / Drag);
     }
 
     private readonly List<Strike> _strikes = new(20);
@@ -21,12 +22,13 @@ internal sealed class MusicCloudActivity
     private double _moteRemainder;
     private double _burstStart = -1;
     private double _tearStart = -1;
+    private MusicCloudBurst? _burstBuffer;
     private Vector2? _lastPointer;
     private ulong _randomState = 0x4c8e_91da_134b_1527;
 
     internal MusicCloudDynamics Motion { get; } = new();
-    internal IReadOnlyList<Strike> Strikes => _strikes;
-    internal IReadOnlyList<Mote> Motes => _motes;
+    internal ReadOnlySpan<Strike> Strikes => CollectionsMarshal.AsSpan(_strikes);
+    internal ReadOnlySpan<Mote> Motes => CollectionsMarshal.AsSpan(_motes);
     internal MusicCloudBurst? Burst { get; private set; }
 
     internal void Reset()
@@ -58,11 +60,10 @@ internal sealed class MusicCloudActivity
         _lastTime = time;
         if (elapsed <= 0) return;
 
-        for (var index = _motes.Count - 1; index >= 0; index--)
-            if (time - _motes[index].Birth >= _motes[index].Life) _motes.RemoveAt(index);
+        if (_motes.Count != 0) ExpireMotes(time);
         for (var index = _strikes.Count - 1; index >= 0; index--)
             if (time - _strikes[index].Birth >= (_strikes[index].ToGrab ? 0.36 : 0.745)) _strikes.RemoveAt(index);
-        foreach (var strike in _strikes)
+        foreach (ref readonly var strike in Strikes)
         {
             if (strike.ToGrab) continue;
             var arrival = strike.Birth + 0.045;
@@ -86,7 +87,7 @@ internal sealed class MusicCloudActivity
             var rapidInterval = 0.03 + 0.05 * Unit();
             deadline = time + idleInterval + (rapidInterval - idleInterval) * pace;
             var live = 0;
-            foreach (var strike in _strikes)
+            foreach (ref readonly var strike in Strikes)
                 if (time - strike.Birth < 0.36) live++;
             if (live < 1 + (int)(tension * 10)) AddStrike(time, tension, Motion.Grabbed, dots);
         }
@@ -106,7 +107,11 @@ internal sealed class MusicCloudActivity
             {
                 if (Math.Abs(_burstStart - start) > 0.001)
                 {
-                    Burst = new(_lastPointer, dots, this);
+                    // The drawing session consumes the burst synchronously. Keep
+                    // its bounded storage for the next pull while the widget is live.
+                    if (_burstBuffer is null || !_burstBuffer.TryRestart(_lastPointer, dots, this))
+                        _burstBuffer = new(_lastPointer, dots, this);
+                    Burst = _burstBuffer;
                     _burstStart = start;
                 }
                 Burst?.Step(age - MusicSuggestionPull.CollapseSeconds, dots, _lastPointer);
@@ -136,6 +141,21 @@ internal sealed class MusicCloudActivity
         }
     }
 
+    private void ExpireMotes(double time)
+    {
+        // Lifetimes overlap. Keep the draw order and move each survivor at most once.
+        var motes = CollectionsMarshal.AsSpan(_motes);
+        var write = 0;
+        while (write < motes.Length && time - motes[write].Birth < motes[write].Life) write++;
+        if (write == motes.Length) return;
+        for (var read = write + 1; read < motes.Length; read++)
+        {
+            ref readonly var mote = ref motes[read];
+            if (time - mote.Birth < mote.Life) motes[write++] = mote;
+        }
+        _motes.RemoveRange(write, motes.Length - write);
+    }
+
     private void AddStrike(double time, double level, int grabbed, ReadOnlySpan<MusicCloudProjection.Dot> dots)
     {
         var hubs = MusicCloudProjection.Hubs;
@@ -149,7 +169,7 @@ internal sealed class MusicCloudActivity
         }
         var target = Neighbor(source, dots);
         var pendingEchoes = 0;
-        foreach (var strike in _strikes)
+        foreach (ref readonly var strike in Strikes)
             if (strike.Echo >= 0 && strike.Birth + strike.Echo > time) pendingEchoes++;
         var echo = pendingEchoes < 3 && Unit() < 0.62 ? 0.095 + 0.17 * Unit() : -1;
         _strikes.Add(new(time, source, target, Neighbor(target, dots), echo, 0.75 + 0.5 * Unit(), seed, false));

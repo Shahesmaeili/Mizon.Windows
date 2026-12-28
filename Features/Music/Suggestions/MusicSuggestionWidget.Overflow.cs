@@ -1,4 +1,3 @@
-using Mizon.Windows.Features.Authentication;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.UI;
 using Microsoft.Graphics.Canvas.UI.Xaml;
@@ -19,7 +18,6 @@ public sealed partial class MusicSuggestionWidget
     private CanvasControl? _overflowSurface;
     private MusicSuggestionSignal? _overflowRenderer;
     private Rect _overflowBounds;
-    private double _overflowTime;
     private bool _overflowUnavailable;
     private CanvasGeometry? _overflowClip;
     private Rect _clipBounds;
@@ -45,17 +43,16 @@ public sealed partial class MusicSuggestionWidget
 
     private bool MayDrawArrivalOutside => _arrivalSurface is not null && _arrivalOffset != Vector2.Zero;
 
-    private void UpdateOverflow(double now, bool bursting)
+    private void UpdateOverflow(bool bursting)
     {
-        if (_overflowUnavailable || _reduced || !CanInteract || !_inViewport || _root is not { } root
-            || OverlayHost is not { IsLoaded: true, ActualWidth: > 0, ActualHeight: > 0 } host
-            || (_stretchSurface is null && !MayDrawArrivalOutside))
+        if ((_stretchSurface is null && !MayDrawArrivalOutside) || _overflowUnavailable || _reduced
+            || !_inViewport || !CanInteract || _root is not { } root
+            || OverlayHost is not { IsLoaded: true, ActualWidth: > 0, ActualHeight: > 0 } host)
         {
             CloseOverflow();
             return;
         }
 
-        _overflowTime = now;
         var center = CloudCenterInRoot();
         var effects = Rect.Empty;
         if (_stretchSurface is not null)
@@ -174,6 +171,7 @@ public sealed partial class MusicSuggestionWidget
         var drawing = args.DrawingSession;
         var world = _overflowBounds;
         var page = _inlinePageBounds;
+        renderer.SetCoveredPage(page);
         if (_overflowClip is null || !_clipBounds.Equals(world) || !_clipPageBounds.Equals(page))
         {
             _overflowClip?.Dispose();
@@ -203,7 +201,7 @@ public sealed partial class MusicSuggestionWidget
             }
 
             if (MayDrawArrivalOutside && ResultCard.ActualWidth > 0 && ResultCard.ActualHeight > 0)
-                renderer.DrawArrival(drawing, center, center + _arrivalOffset, CardBoundsInRoot(), _overflowTime - _arrivalStart, IsDark);
+                renderer.DrawArrival(drawing, center, center + _arrivalOffset, CardBoundsInRoot(), ArrivalAge, IsDark);
         }
         finally { drawing.Transform = original; }
     }

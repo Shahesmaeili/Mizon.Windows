@@ -116,7 +116,10 @@ internal static class MusicCloudProjection
     }
 
     internal static double ProjectionRadius(double time, double energy) =>
-        41.76 * (1 + Math.Sin(time * (Math.Tau / 1.4)) * 0.06 + energy * 0.08);
+        RadiusAt(Math.Sin(time * (Math.Tau / 1.4)), energy);
+
+    private static double RadiusAt(double oscillation, double energy) =>
+        41.76 * (1 + oscillation * 0.06 + energy * 0.08);
 
     internal static void RestPositions(Span<Vector3> positions, double time, double warp)
     {
@@ -124,7 +127,7 @@ internal static class MusicCloudProjection
         var orbitTime = time + warp;
         for (var index = 0; index < Neurons.Length; index++)
         {
-            var neuron = Neurons[index];
+            ref readonly var neuron = ref Neurons[index];
             var (sine, cosine) = Math.SinCos(neuron.Phase + orbitTime * neuron.Speed);
             var wave = neuron.Phase + orbitTime * 0.9;
             var position = neuron.Home * (float)cosine + neuron.Cross * (float)sine + neuron.Axial * (float)(1 - cosine)
@@ -145,11 +148,12 @@ internal static class MusicCloudProjection
         }
         var energy = motion?.Energy ?? 0;
         var collapse = 1 - 0.82 * MusicCloudRecovery.Compression(burstAge);
-        var radius = ProjectionRadius(time, energy) * collapse;
-        var pulse = 0.9 + 0.1 * Math.Sin(time * (Math.Tau / 1.4)) + 0.25 * energy;
+        var oscillation = Math.Sin(time * (Math.Tau / 1.4));
+        var radius = RadiusAt(oscillation, energy) * collapse;
+        var pulse = 0.9 + 0.1 * oscillation + 0.25 * energy;
         for (var index = 0; index < Neurons.Length; index++)
         {
-            var neuron = Neurons[index];
+            ref readonly var neuron = ref Neurons[index];
             var rest = rests[index];
             var position = rest + (motion is null ? default : motion.Offsets[index]);
             var point = ProjectPoint(position, radius) + (index == grabbed ? drag : Vector2.Zero);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mizon.Windows.Features.Music.Suggestions;
 
@@ -8,6 +9,7 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 internal sealed class MusicCloudDynamics
 {
     internal readonly record struct Impact(int Node, double Birth, double Strength);
+    private readonly record struct Wave(Vector3 Origin, double Front, double Remaining, double Strength);
 
     private readonly Vector3[] _offsets = new Vector3[MusicCloudProjection.Count];
     private readonly Vector3[] _velocities = new Vector3[MusicCloudProjection.Count];
@@ -22,7 +24,7 @@ internal sealed class MusicCloudDynamics
 
     internal ReadOnlySpan<Vector3> Offsets => _offsets;
     internal ReadOnlySpan<float> Charge => _charge;
-    internal IReadOnlyList<Impact> Impacts => _impacts;
+    internal ReadOnlySpan<Impact> Impacts => CollectionsMarshal.AsSpan(_impacts);
     internal int Grabbed { get; private set; } = -1;
     internal double Tension { get; private set; }
     internal double Energy { get; private set; }
@@ -122,6 +124,17 @@ internal sealed class MusicCloudDynamics
             pinned = new(_anchor.X / _grabScale - heldRest.X, -_anchor.Y / _grabScale - heldRest.Y, 0);
         }
 
+        // The wavefront and decay are common to all 90 nodes. The live impact
+        // list is bounded to 64 and can be empty for the entire idle phase.
+        Span<Wave> waves = stackalloc Wave[_impacts.Count];
+        var active = 0;
+        foreach (ref readonly var impact in Impacts)
+        {
+            var age = time - impact.Birth;
+            if (age >= 0)
+                waves[active++] = new(MusicCloudProjection.Home(impact.Node), 2.4 * age, 1 - age / 0.7, 30 * impact.Strength);
+        }
+        waves = waves[..active];
         _moving = false;
         for (var i = 0; i < _offsets.Length; i++)
         {
@@ -140,17 +153,14 @@ internal sealed class MusicCloudDynamics
             }
 
             if (jitter > 0 && !held) velocity += new Vector3(RandomSigned(), RandomSigned(), RandomSigned()) * jitter;
-            foreach (var impact in _impacts)
+            foreach (ref readonly var wave in waves)
             {
-                var age = time - impact.Birth;
-                if (age < 0) continue;
-                var direction = MusicCloudProjection.Home(i) - MusicCloudProjection.Home(impact.Node);
+                var direction = MusicCloudProjection.Home(i) - wave.Origin;
                 var distance = direction.Length();
                 if (distance <= 0.001f) continue;
-                var front = (distance - 2.4 * age) / 0.16;
+                var front = (distance - wave.Front) / 0.16;
                 if (Math.Abs(front) >= 2.5) continue;
-                var remaining = 1 - age / 0.7;
-                var acceleration = 30 * impact.Strength * Math.Exp(-front * front) * remaining * remaining;
+                var acceleration = wave.Strength * Math.Exp(-front * front) * wave.Remaining * wave.Remaining;
                 velocity += direction * (float)(acceleration * elapsed / distance);
             }
 
@@ -174,6 +184,27 @@ internal sealed class MusicCloudDynamics
             bits = (bits ^ (bits >> 27)) * 0x94d0_49bb_1331_11eb;
             return (float)(((bits ^ (bits >> 31)) >> 40) / 8_388_608d - 1);
         }
+    }
+}
+
+/// <summary>Align the original 60 Hz simulation budget to presentation opportunities.</summary>
+internal struct MusicCloudFrameCadence
+{
+    private const double Interval = 1d / 60;
+    private double _next;
+
+    internal bool TrySchedule(double now)
+    {
+        // Keep the phase across tiny dispatch variations. After a stall take
+        // one live sample, never a burst of catch-up updates.
+        if (now + 0.002 < _next)
+        {
+            if (_next - now <= Interval + 0.002) return false;
+            // A new compositor can restart its presentation clock.
+            _next = 0;
+        }
+        _next = now + 0.002 >= _next + Interval ? now + Interval : _next + Interval;
+        return true;
     }
 }
 

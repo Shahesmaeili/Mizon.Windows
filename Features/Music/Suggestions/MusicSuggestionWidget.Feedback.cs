@@ -39,7 +39,7 @@ public sealed partial class MusicSuggestionWidget
         // The native adapter plays the first alignment tap as it accepts the device.
         MarkLightingPulse(pulse, now);
         UpdateCloudLighting(now, (float)_illumination, 0, _spring.At(now).Offset);
-        UpdateTimer();
+        UpdateRendering();
     }
 
     private void HoldFeedback_Tick(DispatcherQueueTimer sender, object args)

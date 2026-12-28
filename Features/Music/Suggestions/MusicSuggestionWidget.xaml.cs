@@ -26,7 +26,9 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 public sealed partial class MusicSuggestionWidget : UserControl
 {
     private readonly UISettings _settings = new();
-    private readonly DispatcherQueueTimer _clock;
+    private readonly DispatcherQueueHandler _renderFrame;
+    private MusicCloudFrameCadence _frameCadence;
+    private bool _rendering, _frameQueued;
     private readonly DispatcherQueueTimer _reveal;
     private readonly DispatcherQueueTimer _holdFeedback;
     private readonly MusicSuggestionHaptics _haptics = new();
@@ -44,6 +46,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private XamlRoot? _root;
     private Pointer? _pointer;
     private Vector2 _press, _burstRest, _burstTip, _arrivalOffset;
+    private Rect _arrivalBounds;
     private (double Left, double Top)? _stretchPosition;
     private Vector2? _pointerSpot;
     private MusicCloudTearGate _tearGate;
@@ -52,7 +55,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private float _pulseStrength;
     private double _pulseStart = -1;
     private double _lightingReleased = -1;
-    private bool _tracking, _illuminated, _samplingPull;
+    private bool _tracking, _illuminated;
     private bool _wantStretch, _stretchReady;
     private CanvasControl? _pendingSurfaceSwap;
     private double _illumination = 0.42, _illuminationFrom = 0.42, _illuminationStart;
@@ -71,9 +74,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         ResultHeader.RenderTransform = _headerOffset;
         TrackTitle.RenderTransform = _titleOffset;
         TrackDetails.RenderTransform = _detailsOffset;
-        _clock = DispatcherQueue.CreateTimer();
-        _clock.Interval = TimeSpan.FromSeconds(1d / 60);
-        _clock.Tick += Tick;
+        _renderFrame = RenderFrame;
         _reveal = DispatcherQueue.CreateTimer();
         _reveal.IsRepeating = false;
         _reveal.Tick += (_, _) => OpenAfterTear();
@@ -252,15 +253,41 @@ public sealed partial class MusicSuggestionWidget : UserControl
             _activity = null;
         }
 
-        UpdateOverflow(Time, _burstStart >= 0);
-        UpdateTimer();
+        UpdateOverflow(_burstStart >= 0);
+        UpdateRendering();
     }
 
-    private void UpdateTimer()
+    private void UpdateRendering()
     {
-        var shouldRun = CanInteract && _inViewport && (!_reduced || _rgbGesture);
-        if (shouldRun && !_clock.IsRunning) _clock.Start();
-        else if (!shouldRun && _clock.IsRunning) _clock.Stop();
+        var active = _inViewport && CanInteract && (!_reduced || _rgbGesture || _tearGate.IsTracking);
+        if (_rendering == active) return;
+        _rendering = active;
+        _frameCadence = default;
+        if (active) CompositionTarget.Rendering += OnRendering;
+        else CompositionTarget.Rendering -= OnRendering;
+    }
+
+    private void OnRendering(object? sender, object args)
+    {
+        if (!_rendering) return;
+        // The tear gate must see every display sample, even with reduced motion
+        // or a refresh rate above the simulation rate.
+        if (_tearGate.IsTracking) SamplePull(Time);
+        if (_frameQueued || (_reduced && !_rgbGesture)) return;
+        var presentation = args is RenderingEventArgs frame ? frame.RenderingTime.TotalSeconds : 0;
+        if (presentation <= 0) presentation = MonotonicTime;
+        if (!_frameCadence.TrySchedule(presentation)) return;
+
+        // CanvasControl also consumes Rendering. Invalidate after its pending
+        // Draw callbacks have run, regardless of subscription order.
+        _frameQueued = DispatcherQueue.TryEnqueue(_renderFrame);
+    }
+
+    private void RenderFrame()
+    {
+        _frameQueued = false;
+        if (!_rendering || (_reduced && !_rgbGesture)) return;
+        AdvanceFrame(Time);
     }
 
     private CanvasControl CreateSurface(TypedEventHandler<CanvasControl, CanvasDrawEventArgs> handler)
@@ -334,7 +361,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (!IsSuggestionOpen || _arrivalStart < 0 || ResultCard.ActualWidth <= 0) return;
         var card = ResultCard.TransformToVisual(ArrivalHost).TransformBounds(new(0, 0, ResultCard.ActualWidth, ResultCard.ActualHeight));
         var center = CenterIn(ArrivalHost);
-        _renderer?.DrawArrival(args.DrawingSession, center, center + _arrivalOffset, card, Time - _arrivalStart, IsDark);
+        var drawing = args.DrawingSession;
+        drawing.Transform = Matrix3x2.CreateTranslation(-(float)_arrivalBounds.X, -(float)_arrivalBounds.Y);
+        _renderer?.DrawArrival(drawing, center, center + _arrivalOffset, card, ArrivalAge, IsDark);
     }
 
     private void Project(double now, Vector2 offset)
@@ -358,8 +387,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
             _pointerSpot is { } pointer ? BoundedSignalPoint(pointer) : null, _dots);
     }
 
-    private void Tick(DispatcherQueueTimer sender, object args) => AdvanceFrame(Time);
-
     private void AdvanceFrame(double now)
     {
         var spring = _spring.At(now);
@@ -368,9 +395,10 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var tension = _activity?.Motion.Tension ?? 0;
         var returning = _activity?.Motion.IsReturning(now) == true;
         var moving = !_reduced && (_tracking || bursting || returning || spring.Offset.LengthSquared() > 0.25f * 0.25f);
+        var previousOpacity = _illumination;
         var opacity = UpdateIllumination(now, _tracking || bursting || tension > 0.01);
-        UpdateCloudLighting(now, (float)opacity, (float)tension, spring.Offset);
-        UpdateSuggestionSound(now, spring);
+        if (_rgbGesture) UpdateCloudLighting(now, (float)opacity, (float)tension, spring.Offset);
+        if (_tracking) UpdateSuggestionSound(now, spring);
         _wantStretch = moving && OverlayHost is { IsLoaded: true };
         if (_wantStretch && OverlayHost is { } host)
         {
@@ -382,8 +410,9 @@ public sealed partial class MusicSuggestionWidget : UserControl
                 host.Children.Insert(0, _stretchHost);
             }
             var side = StretchSide(bursting);
-            if (double.IsFinite(_stretchSurface.Width)) side = Math.Max(side, _stretchSurface.Width);
-            if (_stretchSurface.Width != side) _stretchSurface.Width = _stretchSurface.Height = side;
+            var width = _stretchSurface.Width;
+            if (double.IsFinite(width)) side = Math.Max(side, width);
+            if (width != side) _stretchSurface.Width = _stretchSurface.Height = side;
             var center = CenterIn(host);
             var position = (Left: center.X - side / 2, Top: center.Y - side / 2);
             if (_stretchPosition != position)
@@ -392,14 +421,14 @@ public sealed partial class MusicSuggestionWidget : UserControl
                 Canvas.SetTop(_stretchSurface, position.Top);
                 _stretchPosition = position;
             }
-            if (_stretchReady) _stretchSurface.Opacity = opacity;
+            if (_stretchReady && previousOpacity != opacity) _stretchSurface.Opacity = opacity;
             _stretchSurface.Invalidate();
         }
         if (!_wantStretch || !_stretchReady)
         {
             if (_quietSurface is { } quiet)
             {
-                quiet.Opacity = opacity;
+                if (previousOpacity != opacity || _stretchReady) quiet.Opacity = opacity;
                 quiet.Invalidate();
             }
             // Keep the previous surface until the replacement has painted a current frame.
@@ -419,11 +448,15 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (_arrivalStart >= 0)
         {
             if (now - _arrivalStart >= 1.12) StopArrival();
-            else _arrivalSurface?.Invalidate();
+            else
+            {
+                ResizeArrival();
+                _arrivalSurface?.Invalidate();
+            }
         }
         AdvanceScrim(now);
-        UpdateOverflow(now, bursting);
-        UpdateTimer();
+        UpdateOverflow(bursting);
+        if (_reduced && !_rgbGesture) UpdateRendering();
     }
 
     private double UpdateIllumination(double now, bool illuminated)
@@ -507,11 +540,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
         var now = Time;
         _tracking = true;
         _tearGate.Begin(now);
-        if (!_samplingPull)
-        {
-            CompositionTarget.Rendering += SamplePullOnRender;
-            _samplingPull = true;
-        }
         _press = centered;
         _pointerSpot = centered;
         _grabbed = selected;
@@ -524,7 +552,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         else if (_reduced && _quietSurface is { } quiet) quiet.Opacity = 1;
         PlaySuggestionSound(MusicSuggestionSoundCue.Grab, 0.48f, center: true);
         UpdateSuggestionSound(now, default);
-        UpdateTimer();
+        UpdateRendering();
     }
 
     private void Pull_Moved(object sender, PointerRoutedEventArgs args)
@@ -550,16 +578,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private static Vector2 PointerPosition(Point point) => AsVector(point) - new Vector2((float)MusicSuggestionPull.Side / 2);
 
-    private void SamplePullOnRender(object? sender, object args) => SamplePull(Time);
-
-    private void StopSamplingPull()
-    {
-        _tearGate.End();
-        if (!_samplingPull) return;
-        CompositionTarget.Rendering -= SamplePullOnRender;
-        _samplingPull = false;
-    }
-
     private void SamplePull(double time)
     {
         if (!CanInteract || !_tracking || IsSuggestionOpen || _burstStart >= 0 || !_tearGate.TrySample(time))
@@ -574,7 +592,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
             _burstTip = dots[_grabbed].Point;
             motion.EndGrab();
         }
-        StopSamplingPull();
+        if (_reduced && !_rgbGesture) UpdateRendering();
         _burstStart = time;
         PlaySuggestionSound(MusicSuggestionSoundCue.Tear, 0.68f + 0.32f * Math.Clamp(spring.Velocity.Length() / 810, 0, 1));
         _holdFeedback.Stop();
@@ -594,7 +612,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         if (!_tracking) return;
         // A release between frames never promotes its endpoint into an armed pull.
-        StopSamplingPull();
+        _tearGate.End();
         _tracking = false;
         var pointer = PointerPosition(position);
         _pointerSpot = pointer;
@@ -622,7 +640,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
                 _reveal.Start();
             }
         }
-        UpdateTimer();
+        UpdateRendering();
         if (_reduced && _quietSurface is { } quiet)
         {
             quiet.Opacity = 0.42;
@@ -669,7 +687,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         PullTarget.ClearState();
         _tracking = _illuminated = false;
         _illumination = _illuminationFrom = 0.42;
-        StopSamplingPull();
+        _tearGate.End();
         StopPending();
         _grabbed = -1;
         _pointerSpot = null;
@@ -677,7 +695,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         RemoveStretch();
         CloseOverflow();
         if (_quietSurface is { } quiet) quiet.Opacity = 0.42;
-        UpdateTimer();
+        UpdateRendering();
     }
 
     private void Widget_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
@@ -797,6 +815,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private void StopArrival()
     {
         _arrivalStart = -1;
+        _arrivalBounds = default;
         RemoveSurface(ref _arrivalSurface, ArrivalHost, DrawArrival);
     }
 
@@ -863,11 +882,30 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (OverlayHost is { } host) ResultCard.Width = Math.Clamp(host.ActualWidth - 32, 0, 372);
     }
 
+    // Both sides of the page clip must sample the same part of a moving strand.
+    private double ArrivalAge => Math.Max(0, _frameTime - _arrivalStart);
+
     private void ResizeArrival()
     {
         if (_arrivalSurface is not { } canvas || OverlayHost is not { } host) return;
-        canvas.Width = host.ActualWidth;
-        canvas.Height = host.ActualHeight;
+        // The result is centered. Until it has a measured height, keep the full
+        // vertical extent. Subsequent frames need only the tiles around the paths.
+        var width = host.ActualWidth;
+        var height = host.ActualHeight;
+        var cardWidth = Math.Max(ResultCard.Width, ResultCard.ActualWidth);
+        var cardHeight = ResultCard.ActualHeight;
+        if (cardHeight <= 0) cardHeight = height;
+        var center = CenterIn(host);
+        var end = center + _arrivalOffset;
+        var bounds = MusicSuggestionSignal.ArrivalBounds(center, end,
+            new Rect((width - cardWidth) / 2, (height - cardHeight) / 2, cardWidth, cardHeight),
+            width, height);
+        if (_arrivalBounds.Equals(bounds)) return;
+        _arrivalBounds = bounds;
+        Canvas.SetLeft(canvas, bounds.X);
+        Canvas.SetTop(canvas, bounds.Y);
+        canvas.Width = bounds.Width;
+        canvas.Height = bounds.Height;
     }
 
     private void RevealText(double age)

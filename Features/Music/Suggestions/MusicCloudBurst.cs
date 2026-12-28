@@ -10,7 +10,7 @@ internal sealed class MusicCloudBurst
     private readonly Mote[] _motes;
     private readonly Filament[] _filaments;
     private readonly Vector2[] _trails;
-    private readonly Vector2 _origin;
+    private Vector2 _origin;
 
     internal struct Mote
     {
@@ -27,7 +27,7 @@ internal sealed class MusicCloudBurst
         internal bool Finished;
     }
 
-    internal int ImpactNode { get; }
+    internal int ImpactNode { get; private set; }
     internal double Age { get; private set; }
     internal ReadOnlySpan<Mote> Motes => _motes;
     internal ReadOnlySpan<Filament> Filaments => _filaments;
@@ -35,13 +35,28 @@ internal sealed class MusicCloudBurst
     internal MusicCloudBurst(Vector2? pointer, ReadOnlySpan<MusicCloudProjection.Dot> dots,
         MusicCloudActivity random)
     {
-        _origin = pointer.GetValueOrDefault();
         _filaments = pointer.HasValue ? new Filament[StrandCount] : [];
         _trails = new Vector2[_filaments.Length * TrailLength];
+        _motes = new Mote[4 * dots.Length + 440];
+        Restart(pointer, dots, random);
+    }
+
+    internal bool TryRestart(Vector2? pointer, ReadOnlySpan<MusicCloudProjection.Dot> dots,
+        MusicCloudActivity random)
+    {
+        if (pointer.HasValue != (_filaments.Length != 0) || _motes.Length != 4 * dots.Length + 440) return false;
+        Restart(pointer, dots, random);
+        return true;
+    }
+
+    private void Restart(Vector2? pointer, ReadOnlySpan<MusicCloudProjection.Dot> dots,
+        MusicCloudActivity random)
+    {
+        Age = 0;
+        _origin = pointer.GetValueOrDefault();
         var hubs = MusicCloudProjection.Hubs;
         ImpactNode = hubs[(int)(random.Unit() * hubs.Length)];
         var returning = 4 * dots.Length;
-        _motes = new Mote[returning + 440];
         for (var index = 0; index < _motes.Length; index++)
         {
             var target = index < returning ? index % dots.Length : -1;
@@ -59,6 +74,8 @@ internal sealed class MusicCloudBurst
             };
         }
 
+        // Resetting Samples and Next in each new filament makes old trail
+        // coordinates inaccessible until overwritten by AppendTrail.
         if (!pointer.HasValue) return;
         var distance = _origin.Length();
         var outward = distance > 1 ? _origin / distance : Vector2.UnitX;
@@ -86,6 +103,7 @@ internal sealed class MusicCloudBurst
         var elapsed = Math.Min(0.05, time - Age);
         if (elapsed <= 0) return;
         Age = time;
+        var fullFollow = (float)(1 - Math.Exp(-16 * elapsed));
         for (var index = 0; index < _motes.Length; index++)
         {
             ref var mote = ref _motes[index];
@@ -95,7 +113,8 @@ internal sealed class MusicCloudBurst
             {
                 var weight = Smooth((time - mote.Delay) * 2);
                 var target = (nodes[mote.Target].Point - mote.Position) * (float)(13 * weight);
-                velocity += (target - velocity) * (float)(1 - Math.Exp(-16 * elapsed * weight));
+                var follow = weight == 1 ? fullFollow : (float)(1 - Math.Exp(-16 * elapsed * weight));
+                velocity += (target - velocity) * follow;
             }
             mote.Velocity = velocity;
             mote.Position += velocity * (float)elapsed;

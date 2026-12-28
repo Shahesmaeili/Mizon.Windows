@@ -1,4 +1,3 @@
-using Mizon.Windows.Features.Authentication;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Brushes;
 using Microsoft.Graphics.Canvas.Effects;
@@ -26,6 +25,8 @@ internal sealed class MusicSuggestionSignal : IDisposable
     private readonly GaussianBlurEffect _blur = new() { BorderMode = EffectBorderMode.Soft };
     private readonly RippleSample[]?[] _rippleProfiles = new RippleSample[MusicCloudProjection.Count][];
     private ArrivalPaths? _arrivalPaths;
+    private Vector2 _coveredMin, _coveredMax;
+    private bool _hasCover;
     private readonly CanvasStrokeStyle _round = new()
     {
         StartCap = CanvasCapStyle.Round, EndCap = CanvasCapStyle.Round, LineJoin = CanvasLineJoin.Round
@@ -40,6 +41,19 @@ internal sealed class MusicSuggestionSignal : IDisposable
         _lightGlow = SetUnitRadius(new(device, LightInk, Opacity(LightInk, 0)));
     }
 
+    // The popup is clipped to the area outside the page. Avoid recording geometry
+    // that the clip would fully discard. Leave a guard band for antialiasing.
+    internal void SetCoveredPage(Rect page)
+    {
+        _hasCover = !page.IsEmpty && page.Width > 4 && page.Height > 4;
+        _coveredMin = new((float)page.Left + 2, (float)page.Top + 2);
+        _coveredMax = new((float)page.Right - 2, (float)page.Bottom - 2);
+    }
+
+    private bool Covered(Vector2 point, float margin) =>
+        _hasCover && Vector2.GreaterThanOrEqualAll(point - new Vector2(margin), _coveredMin)
+            && Vector2.LessThanOrEqualAll(point + new Vector2(margin), _coveredMax);
+
     internal void Draw(CanvasDrawingSession drawing, Vector2 center, ReadOnlySpan<MusicCloudProjection.Dot> dots,
         MusicCloudActivity activity, double time, bool dark, bool reduced, double burstAge = -1)
     {
@@ -51,20 +65,26 @@ internal sealed class MusicSuggestionSignal : IDisposable
         var tension = reduced ? 0 : motion.Tension;
         var ambient = reduced ? 0 : Math.Max(tension, motion.Energy);
         var level = ambient + (1 - ambient) * compression;
-        var field = FieldBrush(level, dark, ink);
         var fieldRadius = (float)((57 + 16 * level) * (1 - 0.63 * compression));
         var rest = (dark ? 0.058 : 0.054) * (1 + 0.52 * Math.Sin(time * (Math.Tau / 1.4)));
         var full = dark ? 0.313 : 0.263;
         var pullGlow = (dark ? 0.055 : 0.046) * tension * tension * tension;
-        DrawGlow(drawing, center, fieldRadius, rest + (full - rest) * level + pullGlow + 0.32 * compression, field);
+        if (!Covered(center, fieldRadius))
+            DrawGlow(drawing, center, fieldRadius, rest + (full - rest) * level + pullGlow + 0.32 * compression,
+                FieldBrush(level, dark, ink));
 
         var charge = !reduced && motion.Grabbed >= 0 ? 1 : Math.Min(1, 2 * level);
         var radius = (float)(3 * (1.065 + 0.085 * charge));
-        foreach (var dot in dots) DrawGlow(drawing, center + dot.Point, dot.Radius * radius, dot.Opacity, dotBrush);
+        foreach (ref readonly var dot in dots)
+        {
+            var point = center + dot.Point;
+            var size = dot.Radius * radius;
+            if (!Covered(point, size)) DrawGlow(drawing, point, size, dot.Opacity, dotBrush);
+        }
         if (reduced) return;
 
         DrawGrab(drawing, center, dots, motion, time, ink, glow);
-        foreach (var strike in activity.Strikes)
+        foreach (ref readonly var strike in activity.Strikes)
         {
             var head = center + dots[strike.Source].Point;
             var tip = center + dots[strike.Target].Point;
@@ -73,13 +93,14 @@ internal sealed class MusicSuggestionSignal : IDisposable
             if (strike.Echo >= 0)
                 DrawStrike(drawing, tip, center + dots[strike.EchoTarget].Point, age - strike.Echo, strike.Seed + 12, ink, glow);
         }
-        if (activity.Motes.Count > 0) DrawMotes(drawing, center, activity.Motes, time, ink);
+        if (!activity.Motes.IsEmpty && (!_hasCover || !MotesCovered(center, activity.Motes, time)))
+            DrawMotes(drawing, center, activity.Motes, time, ink);
         DrawShockwave(drawing, center, burstAge - MusicCloudShockwave.Delay, ink, glow);
         if (activity.Burst is not { } burst) return;
 
         var burstOpacity = MusicCloudRecovery.BurstOpacity(burst.Age);
         if (burstOpacity <= 0.002) return;
-        DrawBurst(drawing, center, burst, ink, burstOpacity);
+        if (!_hasCover || !BurstCovered(center, burst)) DrawBurst(drawing, center, burst, ink, burstOpacity);
         var impactAge = burst.Age - 0.9;
         if (impactAge is >= 0 and < 0.7)
         {
@@ -95,6 +116,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
     {
         if (age is < 0 or >= MusicCloudShockwave.Duration) return;
         var radius = (float)MusicCloudShockwave.Radius(age);
+        if (Covered(center, radius + 24)) return;
         var gain = MusicCloudShockwave.Gain(age);
         BlurCircle(drawing, center, radius, Opacity(ink, 0.58 * gain), 8, 3.2f);
         BlurCircle(drawing, center, radius, Opacity(ink, 0.82 * gain), 3.1f, 0.85f);
@@ -124,9 +146,9 @@ internal sealed class MusicSuggestionSignal : IDisposable
         MusicCloudDynamics motion, double time, Color ink, CanvasRadialGradientBrush glow)
     {
         var highPull = Math.Clamp((motion.Tension - 0.6) / 0.35, 0, 1);
-        var ringGain = 1 / Math.Sqrt(1 + highPull * Math.Max(0, motion.Impacts.Count - 1));
+        var ringGain = 1 / Math.Sqrt(1 + highPull * Math.Max(0, motion.Impacts.Length - 1));
         var scale = MathF.Sqrt(116f / 20);
-        foreach (var impact in motion.Impacts)
+        foreach (ref readonly var impact in motion.Impacts)
         {
             var age = time - impact.Birth;
             if (age is < 0 or >= 0.7) continue;
@@ -142,6 +164,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
         var dot = dots[motion.Grabbed];
         var tip = center + dot.Point;
         var rest = center + dot.Rest;
+        if (Covered(tip, 16) && Covered(rest, 16)) return;
         var delta = tip - rest;
         var span = delta.Length();
         var tension = motion.Tension;
@@ -214,6 +237,9 @@ internal sealed class MusicSuggestionSignal : IDisposable
         var intensity = age < 0.03 ? age / 0.03 : Math.Exp(-3.2 * age / 0.36);
         var alpha = intensity * ((int)(age * 40) % 3 == 1 ? 0.4 : 1);
         if (span <= 0.001 || alpha <= 0.02) return;
+        // Lightning can branch by 19% of its span from an already bent point.
+        var margin = span * 0.4f + 10;
+        if (Covered(head, margin) && Covered(tip, margin)) return;
 
         var normal = new Vector2(-delta.Y, delta.X) / span;
         var shape = seed + (int)(age * 22) * 31;
@@ -264,6 +290,7 @@ internal sealed class MusicSuggestionSignal : IDisposable
         var remaining = 1 - age / 0.7;
         var pulse = 1 + 0.06 * Math.Sin(time * (Math.Tau / 1.4)) + 0.08 * tension;
         var radius = Math.Max(0.5, 116 * 0.36 * 2.4 * age * pulse);
+        if (Covered(center, (float)(1.4 * radius + 6))) return;
         var alpha = 1 - Math.Exp(-1.6 * 0.38 * strength * remaining * remaining);
         var width = (float)(0.55 + 0.088 * radius);
         var profile = _rippleProfiles[seed] ??= CreateRippleProfile(seed);
@@ -312,30 +339,61 @@ internal sealed class MusicSuggestionSignal : IDisposable
         private CanvasPathBuilder? _path;
     }
 
+    // Keep compound paths intact. Removing a figure from a visible path can
+    // change Direct2D tessellation (including the edges of other figures).
+    private bool MotesCovered(Vector2 center, ReadOnlySpan<MusicCloudActivity.Mote> motes, double time)
+    {
+        foreach (ref readonly var mote in motes)
+        {
+            var decay = Math.Exp(-MusicCloudActivity.Mote.Drag * Math.Max(0, time - mote.Birth));
+            if (!Covered(center + mote.PositionAtDecay(decay), (float)(4 * mote.Radius))) return false;
+        }
+        return true;
+    }
+
     private static void DrawMotes(CanvasDrawingSession drawing, Vector2 center,
-        System.Collections.Generic.IReadOnlyList<MusicCloudActivity.Mote> motes, double time, Color ink)
+        ReadOnlySpan<MusicCloudActivity.Mote> motes, double time, Color ink)
     {
         OpacityPaths paths = default;
         try
         {
-            for (var i = 0; i < motes.Count; i++)
+            foreach (ref readonly var mote in motes)
             {
-                var mote = motes[i];
                 var age = Math.Max(0, time - mote.Birth);
                 var progress = age / mote.Life;
                 var alpha = Math.Max(0, 1 - progress) * Math.Min(1, 8 * progress) * mote.Opacity;
                 if (alpha < 0.015) continue;
                 var launchSpeed = mote.Velocity.Length();
                 if (launchSpeed <= 0) continue;
-                var velocity = launchSpeed * Math.Exp(-MusicCloudActivity.Mote.Drag * age);
+                var decay = Math.Exp(-MusicCloudActivity.Mote.Drag * age);
+                var velocity = launchSpeed * decay;
                 var length = (float)(mote.Radius * Math.Min(3, 1 + velocity / 120));
-                AddEllipse(paths[Bucket(alpha)] ??= new(drawing), center + mote.Position(age),
+                var point = center + mote.PositionAtDecay(decay);
+                AddEllipse(paths[Bucket(alpha)] ??= new(drawing), point,
                     mote.Velocity * (length / launchSpeed), (float)mote.Radius);
             }
             for (var bucket = 0; bucket < 8; bucket++)
                 FillPath(drawing, paths[bucket], Opacity(ink, (bucket + 0.5) / 8));
         }
         finally { DisposePaths(paths); }
+    }
+
+    private bool BurstCovered(Vector2 center, MusicCloudBurst burst)
+    {
+        foreach (ref readonly var mote in burst.Motes)
+        {
+            // Even the longest streak is at most five times the initial size.
+            if (burst.Age < mote.Life && !Covered(center + mote.Position, (float)(6 * mote.Size))) return false;
+        }
+        var filaments = burst.Filaments;
+        for (var i = 0; i < filaments.Length; i++)
+        {
+            ref readonly var filament = ref filaments[i];
+            if (filament.Finished || filament.Samples < 2) continue;
+            for (var j = 0; j < filament.Samples; j++)
+                if (!Covered(center + burst.TrailPoint(i, j), 2)) return false;
+        }
+        return true;
     }
 
     private void DrawBurst(CanvasDrawingSession drawing, Vector2 center, MusicCloudBurst burst, Color ink, double opacity)
@@ -352,8 +410,9 @@ internal sealed class MusicSuggestionSignal : IDisposable
                 var speed = mote.Velocity.Length();
                 var direction = speed > 0.001 ? mote.Velocity / speed : Vector2.UnitX;
                 var size = (float)(mote.Size * (0.42 + 0.58 * fade));
-                AddEllipse(particles[Bucket(mote.Shade * fade)] ??= new(drawing),
-                    center + mote.Position, direction * (size * Math.Min(5, 1 + speed * 0.012f)), size);
+                var point = center + mote.Position;
+                var length = size * Math.Min(5, 1 + speed * 0.012f);
+                AddEllipse(particles[Bucket(mote.Shade * fade)] ??= new(drawing), point, direction * length, size);
             }
             var filaments = burst.Filaments;
             for (var index = 0; index < filaments.Length; index++)
@@ -363,16 +422,18 @@ internal sealed class MusicSuggestionSignal : IDisposable
                 var fade = Math.Min(1, (burst.Age - filament.Start) / 0.04)
                     * (1 - 0.7 * MusicCloudBurst.Smooth((filament.CaptureTime - 0.05) * 4));
                 var shade = fade * filament.Shade;
+                var previous = center + burst.TrailPoint(index, 0);
                 for (var step = 1; step < filament.Samples; step++)
                 {
+                    var point = center + burst.TrailPoint(index, step);
                     var path = trails[Bucket(shade * step / (filament.Samples - 1))] ??= new(drawing);
-                    path.BeginFigure(center + burst.TrailPoint(index, step - 1));
-                    path.AddLine(center + burst.TrailPoint(index, step));
+                    path.BeginFigure(previous);
+                    path.AddLine(point);
                     path.EndFigure(CanvasFigureLoop.Open);
+                    previous = point;
                 }
                 var radius = (float)(filament.Width * 1.55);
-                AddEllipse(particles[Bucket(shade)] ??= new(drawing),
-                    center + filament.Position, new(radius, 0), radius);
+                AddEllipse(particles[Bucket(shade)] ??= new(drawing), previous, new(radius, 0), radius);
             }
             for (var bucket = 0; bucket < 8; bucket++)
             {
@@ -404,6 +465,22 @@ internal sealed class MusicSuggestionSignal : IDisposable
         foreach (var path in paths) path?.Dispose();
     }
 
+    internal static Rect ArrivalBounds(Vector2 cloud, Vector2 pointer, Rect card, double width, double height)
+    {
+        // Cubic control points extend at most 40 + 15 DIPs near the cloud,
+        // or 10 + 58 around the pointer. Include the stroke, tip and AA.
+        const double padding = 80;
+        const double tile = 64;
+        var left = Math.Min(card.Left, Math.Min(cloud.X, pointer.X));
+        var top = Math.Min(card.Top, Math.Min(cloud.Y, pointer.Y));
+        var right = Math.Max(card.Right, Math.Max(cloud.X, pointer.X));
+        var bottom = Math.Max(card.Bottom, Math.Max(cloud.Y, pointer.Y));
+        var x = Math.Max(0, Math.Floor((left - padding) / tile) * tile);
+        var y = Math.Max(0, Math.Floor((top - padding) / tile) * tile);
+        return new Rect(x, y, Math.Min(width, Math.Ceiling((right + padding) / tile) * tile) - x,
+            Math.Min(height, Math.Ceiling((bottom + padding) / tile) * tile) - y);
+    }
+
     internal void DrawArrival(CanvasDrawingSession drawing, Vector2 cloud, Vector2 pointer, Rect bounds, double age, bool dark)
     {
         if (age is < 0 or >= 1.12 || bounds.Width <= 0 || bounds.Height <= 0) return;
@@ -423,20 +500,16 @@ internal sealed class MusicSuggestionSignal : IDisposable
                 (age - 0.18 - delay) / 0.48, color, (float)(0.38 + 0.6 * depth));
             var trace = (age - 0.40 - delay) / 0.66;
             if (trace is >= 0 and < 1)
-                Stroke(drawing, paths.Outline, paths.OutlineLength, edgeFraction, Math.Min(1, edgeFraction + 0.12 * trace),
-                    Opacity(ink, alpha * Math.Sin(Math.PI * trace)), 0.6f);
+                DrawSegment(drawing, paths.Outline, paths.OutlineLength, edgeFraction, Math.Min(1, edgeFraction + 0.12 * trace),
+                    Opacity(ink, alpha * Math.Sin(Math.PI * trace)), 0.6f, showTip: false);
         }
     }
 
     private void Streak(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, float length, double time, Color ink, float width)
     {
         if (time is < 0 or >= 1) return;
-        using var path = new CanvasPathBuilder(drawing);
-        if (!AppendSegment(path, points, length, Math.Max(0, (time - 0.32) / 0.68), Math.Min(1, time * 1.55), out var tip))
-            return;
-        using var geometry = CanvasGeometry.CreatePath(path);
-        drawing.DrawGeometry(geometry, ink, width, _round);
-        drawing.FillCircle(tip, width, ink);
+        DrawSegment(drawing, points, length, Math.Max(0, (time - 0.32) / 0.68), Math.Min(1, time * 1.55),
+            ink, width, showTip: true);
     }
 
     private static void WriteCurve(Vector2 start, Vector2 end, double spread, Span<Vector2> points)
@@ -487,24 +560,17 @@ internal sealed class MusicSuggestionSignal : IDisposable
         return count;
     }
 
-    private void Stroke(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, float length, double from, double to, Color ink, float width)
+    private void DrawSegment(CanvasDrawingSession drawing, ReadOnlySpan<Vector2> points, float length,
+        double from, double to, Color ink, float width, bool showTip)
     {
         if (to <= from) return;
-        using var path = new CanvasPathBuilder(drawing);
-        if (!AppendSegment(path, points, length, from, to, out _)) return;
-        using var geometry = CanvasGeometry.CreatePath(path);
-        drawing.DrawGeometry(geometry, ink, width, _round);
-    }
-
-    private static bool AppendSegment(CanvasPathBuilder path, ReadOnlySpan<Vector2> points, float length, double from, double to,
-        out Vector2 end)
-    {
-        end = default;
-        if (to <= from) return false;
+        // Defer Win2D allocations until we know the segment reaches this surface.
+        Span<Vector2> segment = stackalloc Vector2[points.Length];
+        var count = 0;
+        var hidden = _hasCover;
         var lo = (float)(length * from);
         var hi = (float)(length * to);
         var total = 0f;
-        var hasFigure = false;
         for (var i = 1; i < points.Length && total < hi; i++)
         {
             var a = points[i - 1];
@@ -513,18 +579,21 @@ internal sealed class MusicSuggestionSignal : IDisposable
             if (step <= 0) continue;
             if (total + step > lo)
             {
-                if (!hasFigure)
+                if (count == 0)
                 {
-                    path.BeginFigure(Vector2.Lerp(a, b, Math.Max(0, (lo - total) / step)));
-                    hasFigure = true;
+                    segment[count++] = Vector2.Lerp(a, b, Math.Max(0, (lo - total) / step));
+                    hidden = Covered(segment[0], width);
                 }
-                end = Vector2.Lerp(a, b, Math.Min(1, (hi - total) / step));
-                path.AddLine(end);
+                var end = Vector2.Lerp(a, b, Math.Min(1, (hi - total) / step));
+                segment[count++] = end;
+                hidden = hidden && Covered(end, width);
             }
             total += step;
         }
-        if (hasFigure) path.EndFigure(CanvasFigureLoop.Open);
-        return hasFigure;
+        if (count == 0 || hidden) return;
+        using var geometry = Polyline(drawing, segment[..count]);
+        drawing.DrawGeometry(geometry, ink, width, _round);
+        if (showTip) drawing.FillCircle(segment[count - 1], width, ink);
     }
 
     private static float Length(ReadOnlySpan<Vector2> points)
