@@ -264,8 +264,9 @@ internal sealed partial class StartProfileView
                 var state = await SuggestionLaunchPipe.ReadStateAsync(pipe, deadline.Token);
                 if (!token.IsCancellationRequested)
                 {
-                    Update(state);
-                    if (!_poll.IsEnabled) _poll.Start();
+                    Update(state, action != SuggestionAction.Status || state.Error is not null);
+                    if (state.Id == Guid.Empty) _poll.Stop();
+                    else if (!_poll.IsEnabled) _poll.Start();
                 }
             }
             catch (OperationCanceledException) when (_closing) { }
@@ -285,7 +286,7 @@ internal sealed partial class StartProfileView
             }
         }
 
-        private void Update(SuggestionCardState state)
+        private void Update(SuggestionCardState state, bool updateStatus)
         {
             var changed = _state.Id != state.Id;
             _state = state;
@@ -311,6 +312,7 @@ internal sealed partial class StartProfileView
                 _cover.Source = null;
                 if (state.CoverPath is { } path) _ = ShowCoverAsync(path);
             }
+            if (!updateStatus) return;
             _status.Text = state.Error switch
             {
                 "signin" => Text("Sign in to Mizon for song suggestions", "برای پیشنهاد آهنگ وارد میزون شو"),
