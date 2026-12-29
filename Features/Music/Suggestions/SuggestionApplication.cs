@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -34,8 +35,10 @@ internal static class SuggestionApplication
 
     internal static void Open(App app)
     {
+        global::Windows.System.DispatcherQueueController? backdropQueue = null;
         try
         {
+            backdropQueue = CreateBackdropQueue();
             var storage = app.Services.GetRequiredService<LocalStorageService>();
             var session = storage.ReadSessionToken();
             var api = app.Services.GetRequiredService<MizonApi>();
@@ -52,11 +55,11 @@ internal static class SuggestionApplication
                 if ((window.WaitingForLayout && Environment.TickCount64 > deadline) ||
                     storage.ReadSessionToken() != session) window.Close();
             };
-            window.Closed += (_, _) =>
+            window.Closed += async (_, _) =>
             {
                 watch.Stop();
                 App.MainMizonWindow = null;
-                app.Exit();
+                await ExitAsync();
             };
             watch.Start();
             window.Invoke();
@@ -64,7 +67,58 @@ internal static class SuggestionApplication
         catch (Exception error)
         {
             AppLog.Error("Could not open the independent suggestion window.", error);
-            app.Exit();
+            _ = ExitAsync();
+        }
+
+        async Task ExitAsync()
+        {
+            var queue = backdropQueue;
+            backdropQueue = null;
+            try
+            {
+                if (queue is not null) await queue.ShutdownQueueAsync();
+            }
+            catch (Exception error)
+            {
+                AppLog.Error("Could not shut down the suggestion backdrop queue.", error);
+            }
+            finally
+            {
+                app.Exit();
+            }
         }
     }
+
+    private static global::Windows.System.DispatcherQueueController? CreateBackdropQueue()
+    {
+        // Windows.UI.Composition uses the system queue, distinct from WinUI's queue.
+        if (global::Windows.System.DispatcherQueue.GetForCurrentThread() is not null) return null;
+
+        var options = new DispatcherQueueOptions
+        {
+            Size = Marshal.SizeOf<DispatcherQueueOptions>(),
+            ThreadType = 2, // DQTYPE_THREAD_CURRENT
+            ApartmentType = 0 // DQTAT_COM_NONE: WinUI already initialized this STA.
+        };
+        Marshal.ThrowExceptionForHR(CreateDispatcherQueueController(options, out var controller));
+        try
+        {
+            return WinRT.MarshalInterface<global::Windows.System.DispatcherQueueController>.FromAbi(controller);
+        }
+        finally
+        {
+            Marshal.Release(controller);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DispatcherQueueOptions
+    {
+        internal int Size;
+        internal int ThreadType;
+        internal int ApartmentType;
+    }
+
+    [DllImport("CoreMessaging.dll", ExactSpelling = true)]
+    private static extern int CreateDispatcherQueueController(DispatcherQueueOptions options, out nint controller);
 }
