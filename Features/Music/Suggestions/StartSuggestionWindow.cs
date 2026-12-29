@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
@@ -32,7 +33,7 @@ internal sealed partial class StartSuggestionWindow : Window
     internal bool HasInput { get; private set; }
     internal bool WaitingForLayout => _invoking;
 
-    internal StartSuggestionWindow(SuggestionLaunch request)
+    internal StartSuggestionWindow(SuggestionLaunch request, Task prepareRequest)
     {
         _slot = new(request.X, request.Y, request.Side, request.Side);
         _offset = new(request.Dx, request.Dy);
@@ -47,12 +48,12 @@ internal sealed partial class StartSuggestionWindow : Window
             presenter.IsAlwaysOnTop = true;
             AppWindow.SetPresenter(presenter);
             AppWindow.IsShownInSwitchers = false;
-            SystemBackdrop = new ClearBackdrop();
+            SystemBackdrop = new ClearBackdrop(WinRT.Interop.WindowNative.GetWindowHandle(this));
             _widget.Desktop = this;
             _widget.OverlayHost = _root;
             _widget.Lighting = services.GetRequiredService<RgbMusicLightingService>();
             _widget.Configure(services.GetRequiredService<MizonApi>(), services.GetRequiredService<MediaDownloader>(),
-                services.GetRequiredService<MusicPageViewModel>(), services.GetRequiredService<MusicPlaylistPlaybackService>());
+                services.GetRequiredService<MusicPageViewModel>(), services.GetRequiredService<MusicPlaylistPlaybackService>(), prepareRequest);
             _root.Children.Add(_widget);
             _root.KeyDown += OnKeyDown;
             Activated += OnActivated;
@@ -101,9 +102,11 @@ internal sealed partial class StartSuggestionWindow : Window
         var top = _screen.Y;
         var right = left + _screen.Width;
         var bottom = top + _screen.Height;
-        foreach (var display in DisplayArea.FindAll())
+        // Index the WinRT vector directly to avoid querying its iterable projection.
+        var displays = DisplayArea.FindAll();
+        for (var index = 0; index < displays.Count; index++)
         {
-            var area = display.OuterBounds;
+            var area = displays[index].OuterBounds;
             left = Math.Min(left, area.X);
             top = Math.Min(top, area.Y);
             right = Math.Max(right, area.X + area.Width);
@@ -192,13 +195,22 @@ internal sealed partial class StartSuggestionWindow : Window
         SystemBackdrop = null;
     }
 
-    private sealed partial class ClearBackdrop : SystemBackdrop
+    private sealed partial class ClearBackdrop(nint hwnd) : SystemBackdrop
     {
+        private const uint EraseBackground = 0x0014;
+        private const uint DwmCompositionChanged = 0x031E;
+        private const nuint SubclassId = 1;
+
+        private WindowSubclass? _subclass;
         private global::Windows.UI.Composition.Compositor? _compositor;
         private global::Windows.UI.Composition.CompositionColorBrush? _brush;
         protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop target, XamlRoot xamlRoot)
         {
             base.OnTargetConnected(target, xamlRoot);
+            ConfigureTransparency(hwnd);
+            WindowSubclass callback = OnWindowMessage;
+            if (SetWindowSubclass(hwnd, callback, SubclassId, 0))
+                _subclass = callback;
             _compositor = new();
             _brush = _compositor.CreateColorBrush(Colors.Transparent);
             target.SystemBackdrop = _brush;
@@ -206,6 +218,11 @@ internal sealed partial class StartSuggestionWindow : Window
 
         protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop target)
         {
+            if (_subclass is { } callback)
+            {
+                RemoveWindowSubclass(hwnd, callback, SubclassId);
+                _subclass = null;
+            }
             target.SystemBackdrop = null;
             _brush?.Dispose();
             _brush = null;
@@ -213,5 +230,72 @@ internal sealed partial class StartSuggestionWindow : Window
             _compositor = null;
             base.OnTargetDisconnected(target);
         }
+
+        private static nint OnWindowMessage(nint window, uint message, nint wParam,
+            nint lParam, nuint id, nuint data)
+        {
+            if (message == EraseBackground && GetClientRect(window, out var rect) &&
+                FillRect(wParam, in rect, GetStockObject(4)) != 0) return 1;
+            if (message == DwmCompositionChanged) ConfigureTransparency(window);
+            return DefSubclassProc(window, message, wParam, lParam);
+        }
+
+        private static void ConfigureTransparency(nint window)
+        {
+            // Enable DWM alpha composition while keeping blur outside the client area.
+            _ = DwmExtendFrameIntoClientArea(window, in ZeroMargins);
+            var region = CreateRectRgn(-2, -2, -1, -1);
+            if (region == 0) return;
+            try
+            {
+                var blur = new BlurBehind { Flags = 3, Enable = 1, Region = region };
+                _ = DwmEnableBlurBehindWindow(window, in blur);
+            }
+            finally
+            {
+                _ = DeleteObject(region);
+            }
+        }
+
+        private static readonly NativeRect ZeroMargins;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BlurBehind
+        {
+            public uint Flags;
+            public int Enable;
+            public nint Region;
+            public int TransitionOnMaximized;
+        }
+
+        private delegate nint WindowSubclass(nint window, uint message, nint wParam,
+            nint lParam, nuint id, nuint data);
+
+        [DllImport("dwmapi.dll", ExactSpelling = true)]
+        private static extern int DwmExtendFrameIntoClientArea(nint window, in NativeRect margins);
+        [DllImport("dwmapi.dll", ExactSpelling = true)]
+        private static extern int DwmEnableBlurBehindWindow(nint window, in BlurBehind blur);
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        private static extern nint CreateRectRgn(int left, int top, int right, int bottom);
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        private static extern nint GetStockObject(int index);
+        [DllImport("gdi32.dll", ExactSpelling = true)]
+        private static extern int DeleteObject(nint handle);
+        [DllImport("user32.dll", ExactSpelling = true)]
+        private static extern bool GetClientRect(nint window, out NativeRect rect);
+        [DllImport("user32.dll", ExactSpelling = true)]
+        private static extern int FillRect(nint dc, in NativeRect rect, nint brush);
+        [DllImport("comctl32.dll", ExactSpelling = true)]
+        private static extern bool SetWindowSubclass(nint window, WindowSubclass callback, nuint id, nuint data);
+        [DllImport("comctl32.dll", ExactSpelling = true)]
+        private static extern bool RemoveWindowSubclass(nint window, WindowSubclass callback, nuint id);
+        [DllImport("comctl32.dll", ExactSpelling = true)]
+        private static extern nint DefSubclassProc(nint window, uint message, nint wParam, nint lParam);
     }
 }

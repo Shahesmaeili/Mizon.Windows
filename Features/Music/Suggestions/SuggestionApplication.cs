@@ -42,11 +42,12 @@ internal static class SuggestionApplication
             var storage = app.Services.GetRequiredService<LocalStorageService>();
             var session = storage.ReadSessionToken();
             var api = app.Services.GetRequiredService<MizonApi>();
-            api.SetDeviceInformation(DeviceInformations.GetOsVersion(), DeviceInformations.GetDeviceIdentifier(),
-                DeviceInformations.GetDeviceModel(), DeviceInformations.GetDeviceName(),
-                DeviceInformations.GetDeviceUsername(), MizonVersions.CurrentVersion);
             if (!string.IsNullOrWhiteSpace(session)) api.SetToken(session);
-            var window = new StartSuggestionWindow(_request);
+            // Show the card independently of the Windows device information lookups.
+            var prepareRequest = Task.Run(() => api.SetDeviceInformation(DeviceInformations.GetOsVersion(),
+                DeviceInformations.GetDeviceIdentifier(), DeviceInformations.GetDeviceModel(),
+                DeviceInformations.GetDeviceName(), DeviceInformations.GetDeviceUsername(), MizonVersions.CurrentVersion));
+            var window = new StartSuggestionWindow(_request, prepareRequest);
             var watch = window.DispatcherQueue.CreateTimer();
             watch.Interval = TimeSpan.FromMilliseconds(500);
             var deadline = Environment.TickCount64 + 4000;

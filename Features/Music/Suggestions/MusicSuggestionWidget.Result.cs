@@ -23,6 +23,7 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 public sealed partial class MusicSuggestionWidget
 {
     private MizonApi? _suggestionApi;
+    private Task? _prepareSuggestionRequest;
     private MediaDownloader? _suggestionDownloader;
     private MusicPageViewModel? _suggestionPlayer;
     private MusicPlaylistPlaybackService? _suggestionPlaylist;
@@ -53,9 +54,11 @@ public sealed partial class MusicSuggestionWidget
     internal string SuggestionDisplayTitle => ActiveSuggestion is { } song
         ? Localized(song.Title, song.PersianTitle) ?? string.Empty : string.Empty;
 
-    internal void Configure(MizonApi api, MediaDownloader downloader, MusicPageViewModel player, MusicPlaylistPlaybackService playlist)
+    internal void Configure(MizonApi api, MediaDownloader downloader, MusicPageViewModel player,
+        MusicPlaylistPlaybackService playlist, Task? prepareRequest = null)
     {
         _suggestionApi = api;
+        _prepareSuggestionRequest = prepareRequest;
         _suggestionDownloader = downloader;
         _suggestionPlayer = player;
         _suggestionPlaylist = playlist;
@@ -85,6 +88,7 @@ public sealed partial class MusicSuggestionWidget
         UpdateResultText();
         try
         {
+            if (_prepareSuggestionRequest is { } preparation) await preparation.WaitAsync(token);
             var response = await _suggestionApi!.SendRequestAsync(new MusicSuggestionOperation(new()
             {
                 ExcludeMusicPublicId = _lastSuggestion
@@ -185,6 +189,7 @@ public sealed partial class MusicSuggestionWidget
         var token = request.Token;
         try
         {
+            if (_prepareSuggestionRequest is { } preparation) await preparation.WaitAsync(token);
             var response = await _suggestionApi!.SendRequestAsync(new MediaOperation(new() { MediaPublicId = cover }), token);
             if (!response.IsSuccess || response.Content is not { } media ||
                 !Uri.TryCreate(media.StoragePath, UriKind.Absolute, out var uri)) return;
