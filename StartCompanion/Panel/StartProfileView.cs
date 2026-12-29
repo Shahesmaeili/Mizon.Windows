@@ -94,9 +94,9 @@ internal sealed partial class StartProfileView
         Tag = destination,
         HorizontalAlignment = HorizontalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Left,
-        Height = 42,
-        MinHeight = 42,
-        Padding = new Thickness(6, 0, 6, 0),
+        MinHeight = 36,
+        Margin = new Thickness(-6, 0, -6, 3),
+        Padding = new Thickness(4, 0, 4, 0),
         VerticalContentAlignment = VerticalAlignment.Center,
         Foreground = White,
     };

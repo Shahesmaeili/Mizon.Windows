@@ -265,8 +265,8 @@ internal sealed partial class StartProfileView
         {
             var button = destinations[index];
             var label = (string)button.Content;
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(Icon(symbols[index], 20));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(Icon(symbols[index], 16));
             row.Children.Add(StartPanelFonts.Render(new TextBlock { Text = label, FontSize = 12, FontFamily = NewsFont(), Foreground = White, VerticalAlignment = VerticalAlignment.Center }));
             button.Content = row;
             AutomationProperties.SetName(button, label);
