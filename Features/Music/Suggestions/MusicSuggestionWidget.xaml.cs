@@ -86,7 +86,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
     public LocalizationService Localization => LocalizationService.Current;
     internal Grid? OverlayHost { get; set; }
     internal StartSuggestionWindow? Desktop { get; set; }
-    internal bool OpenFromStart(Vector2 offset) => TryOpen(offset, fromPull: offset != default, playSound: true);
+    internal bool OpenFromStart(Vector2 offset, bool focusCard) =>
+        TryOpen(offset, fromPull: offset != default, playSound: true, focusCard: focusCard);
     internal ScrollViewer? PresentationViewport { get; set; }
     internal RgbMusicLightingService? Lighting { get; set; }
 
@@ -720,7 +721,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
     }
 
     private bool TryOpen(Vector2 offset, bool fromPull, double arrivalTime = -1, bool playSound = false,
-        CancellationToken token = default)
+        CancellationToken token = default, bool focusCard = true)
     {
         if (!CanInteract || !_inViewport || _suggestionApi is null || OverlayHost is not { IsLoaded: true } host) return false;
         if (IsSuggestionOpen) return true;
@@ -755,7 +756,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
             PlaySuggestionSound(MusicSuggestionSoundCue.Arrive, fromPull ? 1 : 0.65f, center: !fromPull);
         _ = NextSuggestionAsync(token);
         UpdatePlaybackTimer();
-        if (!CloseButton.Focus(FocusState.Programmatic))
+        if (focusCard && !CloseButton.Focus(FocusState.Programmatic))
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (IsSuggestionOpen) CloseButton.Focus(FocusState.Programmatic);

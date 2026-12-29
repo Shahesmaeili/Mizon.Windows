@@ -31,6 +31,7 @@ internal static class Companion
     private static long nextBrushCheck;
     private static bool observedWindowVisible;
     private static nint startWindow;
+    internal static nint StartWindow => startWindow;
     internal static nint PanelModule { get; private set; }
 
     [UnmanagedCallersOnly(EntryPoint = "MizonStartHook")]

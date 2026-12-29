@@ -29,7 +29,7 @@ internal sealed partial class StartSuggestionWindow : Window
         HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
     };
     private RectInt32 _slot, _desktop, _screen;
-    private bool _expanded, _closed, _invoking;
+    private bool _expanded, _closed, _invoking, _showWithoutActivation;
     internal bool HasInput { get; private set; }
     internal bool WaitingForLayout => _invoking;
     internal event Action? Dismissed;
@@ -47,7 +47,8 @@ internal sealed partial class StartSuggestionWindow : Window
             AppWindow.SetPresenter(presenter);
             AppWindow.IsShownInSwitchers = false;
             AppWindow.Closing += OnWindowClosing;
-            SystemBackdrop = new ClearBackdrop(WinRT.Interop.WindowNative.GetWindowHandle(this));
+            SystemBackdrop = new ClearBackdrop(WinRT.Interop.WindowNative.GetWindowHandle(this),
+                () => _showWithoutActivation);
             _widget.Desktop = this;
             _widget.OverlayHost = _root;
             _widget.Lighting = services.GetRequiredService<RgbMusicLightingService>();
@@ -69,6 +70,7 @@ internal sealed partial class StartSuggestionWindow : Window
         if (_invoking || _closed || _expanded) return;
         _slot = new(request.X, request.Y, request.Side, request.Side);
         _offset = new(request.Dx, request.Dy);
+        _showWithoutActivation = _offset != default;
         App.MainMizonWindow = this;
         _invoking = true;
         _widget.Loaded += Ready;
@@ -86,7 +88,11 @@ internal sealed partial class StartSuggestionWindow : Window
             try
             {
                 PositionCloud();
-                if (!_widget.OpenFromStart(_offset)) Dismiss();
+                if (!_widget.OpenFromStart(_offset, focusCard: !_showWithoutActivation))
+                {
+                    AppLog.Information("Start suggestion card could not open after layout.");
+                    Dismiss();
+                }
             }
             catch (Exception error)
             {
@@ -121,7 +127,15 @@ internal sealed partial class StartSuggestionWindow : Window
         if (_root.XamlRoot is { } root) root.Changed += OnRootChanged;
         AppWindow.MoveAndResize(_desktop);
         PositionCloud();
-        Activate();
+        if (_showWithoutActivation)
+        {
+            AppWindow.Show(false);
+            ClearBackdrop.ShowAboveStart(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        }
+        else
+        {
+            Activate();
+        }
     }
 
     private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => PositionCloud();
@@ -225,12 +239,13 @@ internal sealed partial class StartSuggestionWindow : Window
         SystemBackdrop = null;
     }
 
-    private sealed partial class ClearBackdrop(nint hwnd) : SystemBackdrop
+    private sealed partial class ClearBackdrop(nint hwnd, Func<bool> keepStartFocused) : SystemBackdrop
     {
         private const uint EraseBackground = 0x0014;
         private const uint DwmCompositionChanged = 0x031E;
         private const uint CalculateNonClientSize = 0x0083;
         private const uint PaintNonClient = 0x0085;
+        private const uint MouseActivate = 0x0021;
         private const uint ActivateNonClient = 0x0086;
         private const nuint SubclassId = 1;
 
@@ -268,9 +283,13 @@ internal sealed partial class StartSuggestionWindow : Window
             base.OnTargetDisconnected(target);
         }
 
-        private static nint OnWindowMessage(nint window, uint message, nint wParam,
+        internal static void ShowAboveStart(nint window) =>
+            _ = SetWindowPos(window, -1, 0, 0, 0, 0, 0x13); // TOPMOST, no move, resize or activation.
+
+        private nint OnWindowMessage(nint window, uint message, nint wParam,
             nint lParam, nuint id, nuint data)
         {
+            if (message == MouseActivate && keepStartFocused()) return 3; // MA_NOACTIVATE
             if (message is CalculateNonClientSize or PaintNonClient) return 0;
             if (message == ActivateNonClient)
             {

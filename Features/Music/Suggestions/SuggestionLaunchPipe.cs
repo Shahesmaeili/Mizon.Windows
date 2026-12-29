@@ -16,7 +16,7 @@ internal static class SuggestionLaunchPipe
     internal static async Task<bool> TrySendAsync(SuggestionLaunch request)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(120));
-        using var client = new NamedPipeClientStream(".", Name, PipeDirection.Out, Options);
+        using var client = new NamedPipeClientStream(".", Name, PipeDirection.InOut, Options);
         try
         {
             await client.ConnectAsync(timeout.Token).ConfigureAwait(false);
@@ -28,7 +28,9 @@ internal static class SuggestionLaunchPipe
             frame[0] = (byte)uri.Length;
             Encoding.ASCII.GetBytes(uri, frame.AsSpan(1));
             await client.WriteAsync(frame, timeout.Token).ConfigureAwait(false);
-            return true;
+            var acknowledgement = new byte[1];
+            await client.ReadExactlyAsync(acknowledgement, timeout.Token).ConfigureAwait(false);
+            return acknowledgement[0] == 1;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
@@ -36,13 +38,13 @@ internal static class SuggestionLaunchPipe
         }
     }
 
-    internal static async Task ListenAsync(Action<SuggestionLaunch> receive, CancellationToken shutdown)
+    internal static async Task ListenAsync(Func<SuggestionLaunch, bool> receive, CancellationToken shutdown)
     {
         var length = new byte[1];
         var payload = new byte[MaximumUriLength];
         while (!shutdown.IsCancellationRequested)
         {
-            using var server = new NamedPipeServerStream(Name, PipeDirection.In, 1,
+            using var server = new NamedPipeServerStream(Name, PipeDirection.InOut, 1,
                 PipeTransmissionMode.Byte, Options);
             try
             {
@@ -53,8 +55,10 @@ internal static class SuggestionLaunchPipe
                 if (length[0] is 0 or > MaximumUriLength) continue;
                 await server.ReadExactlyAsync(payload.AsMemory(0, length[0]), timeout.Token).ConfigureAwait(false);
                 var text = Encoding.ASCII.GetString(payload, 0, length[0]);
-                if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && SuggestionLaunch.TryParse(uri, out var request))
-                    receive(request);
+                var accepted = Uri.TryCreate(text, UriKind.Absolute, out var uri) &&
+                    SuggestionLaunch.TryParse(uri, out var request) && receive(request);
+                length[0] = accepted ? (byte)1 : (byte)0;
+                await server.WriteAsync(length, timeout.Token).ConfigureAwait(false);
             }
             catch (IOException) { }
             catch (OperationCanceledException) { }
@@ -64,7 +68,7 @@ internal static class SuggestionLaunchPipe
     private static string GetName()
     {
         using var process = Process.GetCurrentProcess();
-        return $"Mizon.StartCompanion.Suggestions.{process.SessionId}";
+        return $"Mizon.StartCompanion.Suggestions.v2.{process.SessionId}";
     }
 
     [DllImport("kernel32.dll", ExactSpelling = true)]

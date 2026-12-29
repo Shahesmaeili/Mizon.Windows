@@ -21,7 +21,7 @@ internal sealed class StartCloudFrame
     internal double Opacity { get; private set; } = .42;
     internal bool Tracking { get; private set; }
     internal bool Torn => burst >= 0;
-    internal bool IsReadyForCard(double now) => Torn && now - burst >= MusicSuggestionPull.CollapseSeconds;
+    internal double CardDelay(double now) => Torn ? Math.Max(0, MusicSuggestionPull.CollapseSeconds - (now - burst)) : 0;
     internal float Pan => (tip.X - origin.X) / (float)(MusicSuggestionPull.ActivationDistance * .68);
     internal float Strength => (float)pull.Strength;
     internal float Speed { get; private set; }
@@ -59,6 +59,7 @@ internal sealed class StartCloudFrame
     internal bool Release(double now)
     {
         if (!Tracking) return false;
+        TryTear(now, spring.At(now).Offset);
         Tracking = false;
         gate.End();
         ReleaseStrength = Math.Clamp(Strength + spring.At(now).Velocity.Length() / 1000, 0, 1);
@@ -74,16 +75,7 @@ internal sealed class StartCloudFrame
         Speed = Math.Clamp(spring.At(now).Velocity.Length() / 810, 0, 1);
         Size = (float)((MusicCloudProjection.ProjectionRadius(now, motion.Energy) - 38) / 13);
         var offset = spring.At(now).Offset;
-        if (gate.TrySample(now))
-        {
-            MusicCloudProjection.Project(dots, now, selected, offset, -1, motion);
-            rest = dots[selected].Rest;
-            resisted = dots[selected].Point;
-            motion.EndGrab();
-            burst = now;
-            spring.Retarget(default, now);
-            pull = default;
-        }
+        TryTear(now, offset);
         var age = Torn ? now - burst : -1;
         Span<Vector3> rests = stackalloc Vector3[MusicCloudProjection.Count];
         var computed = !reduced && motion.Advance(now, age is > 0 and < MusicSuggestionPull.CollapseSeconds ? 1 : pull.Strength, offset, rests);
@@ -155,6 +147,19 @@ internal sealed class StartCloudFrame
                 if (!trail.Finished && wave.Age >= trail.Start) Glow(trail.Position, trail.Width * 4, alpha * trail.Shade);
         }
         return pixels;
+    }
+
+    private void TryTear(double now, Vector2 offset)
+    {
+        if (!gate.TrySample(now)) return;
+        var motion = activity.Motion;
+        MusicCloudProjection.Project(dots, now, selected, offset, -1, motion);
+        rest = dots[selected].Rest;
+        resisted = dots[selected].Point;
+        motion.EndGrab();
+        burst = now;
+        spring.Retarget(default, now);
+        pull = default;
     }
 
     private void Line(Vector2 start, Vector2 end, double alpha, double phase)

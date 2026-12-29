@@ -159,10 +159,7 @@ internal static class SuggestionApplication
             try
             {
                 await SuggestionLaunchPipe.ListenAsync(request =>
-                {
-                    Activations.Enqueue(request);
-                    _dispatcher?.TryEnqueue(DrainActivations);
-                }, shutdown);
+                    _dispatcher?.TryEnqueue(() => _host?.Activate(request)) == true, shutdown);
             }
             catch (Exception error)
             {

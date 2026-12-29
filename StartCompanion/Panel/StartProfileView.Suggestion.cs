@@ -33,7 +33,8 @@ internal sealed partial class StartProfileView
     private readonly Image cloudImage = new() { Width = 116, Height = 116, IsHitTestVisible = false };
     private readonly Border cloudPull = new() { Background = Ink(0, 0, 0, 0), ManipulationMode = ManipulationModes.None };
     private Vector2 cloudTip;
-    private Vector2? pendingSuggestion;
+    private SuggestionLaunch? pendingSuggestion;
+    private readonly DispatcherTimer suggestionDelay = new();
     private static Vector2 LocalPoint(Point p) => new((float)p.X - 58, (float)p.Y - 58);
     private uint? cloudPointer;
     private bool cloudRendering;
@@ -47,6 +48,13 @@ internal sealed partial class StartProfileView
         cloudSlot.Children.Add(cloudImage);
         cloudSlot.Children.Add(cloudOpen);
         cloudSlot.Children.Add(cloudPull);
+        suggestionDelay.Tick += (_, _) =>
+        {
+            suggestionDelay.Stop();
+            var request = pendingSuggestion;
+            pendingSuggestion = null;
+            if (request is { } launch) OpenDesktopSuggestion(launch);
+        };
         cloudPull.PointerEntered += (_, _) =>
         {
             if (DispatcherQueue.GetForCurrentThread() is { } queue)
@@ -82,12 +90,14 @@ internal sealed partial class StartProfileView
             cloudTip = LocalPoint(e.GetCurrentPoint(cloudPull).Position);
             cloudPointer = null;
             cloudPull.ReleasePointerCapture(e.Pointer);
-            if (frame.Release(CloudTime))
+            var now = CloudTime;
+            var wasTorn = frame.Torn;
+            var opensCard = frame.Release(now);
+            if (opensCard)
             {
-                if (!cloudSettings.AnimationsEnabled || frame.IsReadyForCard(CloudTime))
-                    OpenDesktopSuggestion(cloudTip);
-                else
-                    pendingSuggestion = cloudTip;
+                if (!wasTorn) cloudSound?.Play(MusicSuggestionSoundCue.Tear, .68f + .32f * frame.Speed);
+                var offset = cloudTip == default ? Vector2.UnitY : cloudTip;
+                QueueDesktopSuggestion(offset, cloudSettings.AnimationsEnabled ? frame.CardDelay(now) : 0);
             }
             else cloudSound?.Play(MusicSuggestionSoundCue.Release, frame.ReleaseStrength);
             e.Handled = true;
@@ -96,7 +106,7 @@ internal sealed partial class StartProfileView
         cloudPull.PointerCaptureLost += CancelCloud;
         cloudOpen.PreviewKeyDown += (_, e) =>
         {
-            if (cloudPointer == null || e.Key is not (VirtualKey.Escape or VirtualKey.GamepadB)) return;
+            if ((cloudPointer == null && !pendingSuggestion.HasValue) || e.Key is not (VirtualKey.Escape or VirtualKey.GamepadB)) return;
             CancelGesture();
             e.Handled = true;
         };
@@ -108,7 +118,7 @@ internal sealed partial class StartProfileView
             else StopCloudSlot();
         };
         scroll.ViewChanged += (_, _) => RefreshCloudSlot();
-        cloudOpen.Click += (_, _) => OpenDesktopSuggestion(default);
+        cloudOpen.Click += (_, _) => QueueDesktopSuggestion(default, 0);
         cloudSlot.Loaded += (_, _) => RefreshCloudSlot();
         cloudOpen.GotFocus += (_, _) => cloudOpen.Opacity =
             cloudOpen.FocusState == FocusState.Keyboard ? 1 : 0;
@@ -141,25 +151,65 @@ internal sealed partial class StartProfileView
     private void CancelGesture()
     {
         cloudSound?.Cancel();
+        suggestionDelay.Stop();
         pendingSuggestion = null;
         cloudPointer = null;
         cloudPull.ReleasePointerCaptures();
         frame = new();
     }
 
-    private async void OpenDesktopSuggestion(Vector2 offset)
+    private void QueueDesktopSuggestion(Vector2 offset, double delay)
     {
-        if (Environment.TickCount64 - lastOpen < 750) return;
+        if (pendingSuggestion.HasValue || Environment.TickCount64 - lastOpen < 750) return;
+        var rect = new FrameworkElementAutomationPeer(cloudSlot).GetBoundingRectangle();
+        if (rect.IsEmpty || rect.Width < 1)
+        {
+            if (cloudSlot.XamlRoot is not { } xamlRoot || !TryGetStartOrigin(out var start)) return;
+            var point = cloudSlot.TransformToVisual(null).TransformPoint(default);
+            var scale = xamlRoot.RasterizationScale;
+            rect = new Rect(start.X + point.X * scale, start.Y + point.Y * scale, 116 * scale, 116 * scale);
+        }
+        var launch = new SuggestionLaunch((int)Math.Round(rect.X), (int)Math.Round(rect.Y),
+            (int)Math.Clamp(Math.Round(rect.Width), 96, 600),
+            (int)Math.Clamp(offset.X, -364, 364), (int)Math.Clamp(offset.Y, -364, 364));
+        if (delay <= 0)
+        {
+            OpenDesktopSuggestion(launch);
+            return;
+        }
+        pendingSuggestion = launch;
+        suggestionDelay.Interval = TimeSpan.FromSeconds(delay);
+        suggestionDelay.Start();
+    }
+
+    private static bool TryGetStartOrigin(out ScreenPoint origin)
+    {
+        origin = default;
+        return Companion.StartWindow != 0 && ClientToScreen(Companion.StartWindow, ref origin);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenPoint
+    {
+        internal int X, Y;
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool ClientToScreen(nint window, ref ScreenPoint point);
+
+    private async void OpenDesktopSuggestion(SuggestionLaunch launch)
+    {
         lastOpen = Environment.TickCount64;
         try
         {
-            var rect = new ButtonAutomationPeer(cloudOpen).GetBoundingRectangle();
-            if (rect.IsEmpty || rect.Width < 1) return;
-            var launch = new SuggestionLaunch((int)Math.Round(rect.X), (int)Math.Round(rect.Y),
-                (int)Math.Round(rect.Width), (int)Math.Clamp(offset.X, -364, 364), (int)Math.Clamp(offset.Y, -364, 364));
-            if (await SuggestionLaunchPipe.TrySendAsync(launch) || await Launcher.LaunchUriAsync(launch.ToUri())) return;
+            if (await SuggestionLaunchPipe.TrySendAsync(launch)) return;
         }
-        catch (Exception) { }
+        catch (Exception error) { StartCloudDiagnostics.Error("Suggestion pipe", error); }
+        try
+        {
+            if (await Launcher.LaunchUriAsync(launch.ToUri())) return;
+        }
+        catch (Exception error) { StartCloudDiagnostics.Error("Suggestion activation", error); }
         _ = root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
         {
             if (root.IsLoaded) SetNavigationStatus(isPersian ? "پیشنهاد آهنگ در دسترس نیست" : "Song suggestions unavailable", false);
@@ -192,9 +242,10 @@ internal sealed partial class StartProfileView
             cloudBitmap.Invalidate();
             if (dips > 116 && cloudSlot.XamlRoot is { IsHostVisible: true } root)
             {
-                cloudStretch ??= new Image { IsHitTestVisible = false };
+                cloudStretch ??= new Image { IsHitTestVisible = false, AllowFocusOnInteraction = false };
                 cloudOverflow ??= new Popup { XamlRoot = root, Child = cloudStretch,
-                    IsHitTestVisible = false, IsLightDismissEnabled = false, FlowDirection = FlowDirection.LeftToRight };
+                    IsHitTestVisible = false, AllowFocusOnInteraction = false, IsLightDismissEnabled = false, ShouldConstrainToRootBounds = false,
+                    FlowDirection = FlowDirection.LeftToRight };
                 var center = cloudSlot.TransformToVisual(null).TransformPoint(new(58, 58));
                 cloudStretch.Source = cloudBitmap;
                 cloudStretch.Width = cloudStretch.Height = dips;
@@ -209,14 +260,6 @@ internal sealed partial class StartProfileView
                 cloudImage.Opacity = opacity;
                 if (cloudOverflow != null) cloudOverflow.IsOpen = false;
                 if (cloudStretch != null) cloudStretch.Source = null;
-            }
-            if (pendingSuggestion is { } offset && (reduced || frame.IsReadyForCard(now)))
-            {
-                pendingSuggestion = null;
-                _ = this.root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-                {
-                    if (cloudSlot.XamlRoot is { IsHostVisible: true }) OpenDesktopSuggestion(offset);
-                });
             }
         }
         catch (Exception) { ReleaseCloudSurface(); }
@@ -233,7 +276,6 @@ internal sealed partial class StartProfileView
         if (!cloudRendering && cloudPointer == null) return;
         if (cloudRendering) CompositionTarget.Rendering -= RenderCloud;
         cloudRendering = false;
-        pendingSuggestion = null;
         cloudSound?.Suspend();
         cloudSound = null;
         cloudPointer = null;
