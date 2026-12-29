@@ -28,6 +28,8 @@ dotnet publish Launcher/Mizon.Launcher.csproj -c Release -r win-x64 -o out/win-x
 ```
 
 Open Start at least once before starting the launcher manually. Keep the launcher open
-while the panel is in use. Ctrl+C requests detachment. Use only one Start companion at
-a time. The panel depends on the Start visual structure from the prototype; shell changes
-can make it unavailable. The launcher reports when Start does not confirm attachment.
+while the panel is in use. Ctrl+C detaches the panel. The Start host keeps the loaded
+Native AOT module mapped until it exits. The launcher loads a versioned copy from its
+per-user cache so Visual Studio can rebuild the panel while Start is running.
+Use only one Start companion at a time. The panel depends on the Start visual structure
+from the prototype; shell changes can make it unavailable. The launcher reports when Start does not confirm attachment.

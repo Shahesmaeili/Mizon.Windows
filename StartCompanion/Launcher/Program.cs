@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Microsoft.Win32;
 
 return Launcher.Run(args);
@@ -32,7 +33,7 @@ internal static class Launcher
                 GetProp(window, StartPanelSession.Attached) != 0)
                 throw new InvalidOperationException("Start already has a Mizon panel session. Close the previous session before starting another.");
 
-            var module = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "Mizon.Panel.dll"));
+            var module = NativeLibrary.Load(StagePanel());
             var callback = NativeLibrary.GetExport(module, "MizonStartHook");
             var message = RegisterWindowMessage(StartPanelSession.Control);
             if (message == 0) throw new Win32Exception();
@@ -76,6 +77,62 @@ internal static class Launcher
             Console.Error.WriteLine(error.Message);
             return 1;
         }
+    }
+
+    private static string StagePanel()
+    {
+        const string libraryName = "Mizon.Panel.dll";
+        var source = Path.Combine(AppContext.BaseDirectory, "StartPanel");
+        if (!Directory.Exists(source)) source = AppContext.BaseDirectory;
+
+        var library = Path.Combine(source, libraryName);
+        var font = Path.Combine(source, "Fonts", "IRANSANS.TTF");
+        using var libraryStream = File.OpenRead(library);
+        var version = Convert.ToHexString(SHA256.HashData(libraryStream));
+        if (File.Exists(font))
+        {
+            using var fontStream = File.OpenRead(font);
+            version += "-" + Convert.ToHexString(SHA256.HashData(fontStream));
+        }
+
+        // Start pins the module until it exits. Keep the build output replaceable.
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Mizon", "StartCompanion", "PanelCache");
+        var directory = Path.Combine(cache, version);
+        Directory.CreateDirectory(directory);
+        var stagedLibrary = Path.Combine(directory, libraryName);
+        if (!File.Exists(stagedLibrary))
+        {
+            var pendingLibrary = Path.Combine(directory, "Mizon.Panel.pending");
+            if (File.Exists(font))
+            {
+                var fonts = Directory.CreateDirectory(Path.Combine(directory, "Fonts"));
+                File.Copy(font, Path.Combine(fonts.FullName, "IRANSANS.TTF"), overwrite: true);
+            }
+            File.Copy(library, pendingLibrary, overwrite: true);
+            File.Move(pendingLibrary, stagedLibrary);
+        }
+
+        foreach (var oldVersion in Directory.EnumerateDirectories(cache))
+        {
+            if (oldVersion == directory) continue;
+            try
+            {
+                File.Delete(Path.Combine(oldVersion, libraryName));
+                File.Delete(Path.Combine(oldVersion, "Mizon.Panel.pending"));
+                var oldFonts = Path.Combine(oldVersion, "Fonts");
+                if (Directory.Exists(oldFonts))
+                {
+                    File.Delete(Path.Combine(oldFonts, "IRANSANS.TTF"));
+                    Directory.Delete(oldFonts);
+                }
+                Directory.Delete(oldVersion);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        return stagedLibrary;
     }
 
     private static void Send(nint window, uint message, nuint command)

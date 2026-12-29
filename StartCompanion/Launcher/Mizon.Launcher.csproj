@@ -27,7 +27,7 @@
       <_NativePanelOutput Include="$(_PanelPublishDir)\**\*" Exclude="$(_PanelPublishDir)\*" />
     </ItemGroup>
     <Copy SourceFiles="@(_NativePanelOutput)"
-          DestinationFiles="@(_NativePanelOutput->'$(TargetDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(_NativePanelOutput->'$(TargetDir)StartPanel\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true">
       <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
     </Copy>
