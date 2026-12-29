@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using Windows.Foundation;
 
 internal sealed class StartCloudCursor : IDisposable
 {
@@ -8,10 +9,12 @@ internal sealed class StartCloudCursor : IDisposable
     private readonly Subclass _callback;
     private nint _window, _open, _closed, _current;
     private uint _dpi;
+    private Rect _hoverBounds;
+    private bool _grabbing;
 
     internal StartCloudCursor() => _callback = OnWindowMessage;
 
-    internal void Show(bool grabbing, double scale)
+    internal void Show(bool grabbing, double scale, Rect hoverBounds)
     {
         var window = Companion.StartWindow;
         if (window == 0) return;
@@ -22,6 +25,8 @@ internal sealed class StartCloudCursor : IDisposable
             _window = window;
         }
 
+        _hoverBounds = hoverBounds;
+        _grabbing = grabbing;
         var dpi = double.IsFinite(scale) ? (uint)Math.Round(96 * Math.Clamp(scale, .5, 4)) : 96;
         if (_dpi != dpi)
         {
@@ -33,7 +38,7 @@ internal sealed class StartCloudCursor : IDisposable
         ref var image = ref (grabbing ? ref _closed : ref _open);
         if (image == 0) image = Load(grabbing, dpi);
         _current = image != 0 ? image : LoadCursor(0, 32649); // IDC_HAND
-        if (_current != 0) _ = SetCursor(_current);
+        if (_current != 0 && GetCursor() != _current) _ = SetCursor(_current);
     }
 
     internal void Hide()
@@ -43,6 +48,7 @@ internal sealed class StartCloudCursor : IDisposable
         var wasOurCursor = _current != 0 && GetCursor() == _current;
         _current = 0;
         _window = 0;
+        _grabbing = false;
         if (wasOurCursor) _ = SetCursor(LoadCursor(0, 32512)); // IDC_ARROW
     }
 
@@ -65,13 +71,26 @@ internal sealed class StartCloudCursor : IDisposable
 
     private nint OnWindowMessage(nint hwnd, uint message, nint wParam, nint lParam, nuint id, nuint reference)
     {
-        if (message == SetCursorMessage && _current != 0)
+        if (message == SetCursorMessage && _current != 0 && (_grabbing || ContainsPointer(_hoverBounds)))
         {
             _ = SetCursor(_current);
             return 1;
         }
         return DefSubclassProc(hwnd, message, wParam, lParam);
     }
+
+    internal static bool ContainsPointer(Rect bounds) =>
+        GetCursorPos(out var point) && point.X >= bounds.X && point.Y >= bounds.Y &&
+        point.X < bounds.Right && point.Y < bounds.Bottom;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorPoint
+    {
+        internal int X, Y;
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool GetCursorPos(out CursorPoint point);
 
     private static nint Load(bool grabbing, uint dpi)
     {

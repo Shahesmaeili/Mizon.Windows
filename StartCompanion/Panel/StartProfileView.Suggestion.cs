@@ -62,10 +62,7 @@ internal sealed partial class StartProfileView
             if (DispatcherQueue.GetForCurrentThread() is { } queue)
                 (cloudSound ??= new(queue)).Prepare();
         };
-        cloudPull.PointerExited += (_, e) =>
-        {
-            if (IsMouse(e) && cloudPointer != e.Pointer.PointerId) cloudCursor.Hide();
-        };
+        cloudPull.PointerExited += (_, e) => UpdateCloudCursor(e);
         cloudPull.PointerPressed += (_, e) =>
         {
             var point = e.GetCurrentPoint(cloudPull);
@@ -142,12 +139,22 @@ internal sealed partial class StartProfileView
     private void UpdateCloudCursor(PointerRoutedEventArgs args)
     {
         if (!IsMouse(args)) return;
-        var position = args.GetCurrentPoint(cloudPull).Position;
         var grabbing = cloudPointer == args.Pointer.PointerId;
-        var inside = position.X >= 0 && position.Y >= 0 &&
-            position.X < cloudPull.ActualWidth && position.Y < cloudPull.ActualHeight;
-        if (grabbing || inside)
-            cloudCursor.Show(grabbing, cloudPull.XamlRoot?.RasterizationScale ?? 1);
+        if (suggestionCard is not null || !cloudInView ||
+            cloudPull.XamlRoot is not { IsHostVisible: true } host || !TryGetStartOrigin(out var origin))
+        {
+            cloudCursor.Hide();
+            return;
+        }
+
+        // Popup and particle layout can raise pointer exit/enter in place.
+        // Keep hover tied to the fixed pull surface in physical screen pixels.
+        var position = cloudPull.TransformToVisual(null).TransformPoint(default);
+        var scale = host.RasterizationScale;
+        var bounds = new Rect(origin.X + position.X * scale, origin.Y + position.Y * scale,
+            cloudPull.ActualWidth * scale, cloudPull.ActualHeight * scale);
+        if (grabbing || StartCloudCursor.ContainsPointer(bounds))
+            cloudCursor.Show(grabbing, scale, bounds);
         else
             cloudCursor.Hide();
     }
