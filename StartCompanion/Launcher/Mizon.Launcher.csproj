@@ -6,9 +6,30 @@
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- The panel's sources and native output are checked by its own publish build. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/StartProfileChannel.cs" Link="StartProfileChannel.cs" />
     <Compile Include="../Shared/StartPanelSession.cs" Link="StartPanelSession.cs" />
   </ItemGroup>
+  <Target Name="BuildNativeStartPanel"
+          AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(_IsPublishing)' != 'true' and '$(CopyBuildOutputToOutputDirectory)' != 'false'">
+    <PropertyGroup>
+      <_PanelArtifactsPath>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'start-panel'))</_PanelArtifactsPath>
+      <_PanelPublishDir>$(_PanelArtifactsPath)\$(Configuration)\$(RuntimeIdentifier)</_PanelPublishDir>
+    </PropertyGroup>
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectDirectory)\..\Panel\Mizon.Panel.csproj&quot; -c &quot;$(Configuration)&quot; -r &quot;$(RuntimeIdentifier)&quot; --artifacts-path &quot;$(_PanelArtifactsPath)&quot; -o &quot;$(_PanelPublishDir)&quot; --nologo" />
+    <ItemGroup>
+      <_NativePanelOutput Include="$(_PanelPublishDir)\Mizon.Panel.dll" />
+      <_NativePanelOutput Include="$(_PanelPublishDir)\Mizon.Panel.pdb" Condition="Exists('$(_PanelPublishDir)\Mizon.Panel.pdb')" />
+      <_NativePanelOutput Include="$(_PanelPublishDir)\**\*" Exclude="$(_PanelPublishDir)\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_NativePanelOutput)"
+          DestinationFiles="@(_NativePanelOutput->'$(TargetDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
 </Project>

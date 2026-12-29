@@ -15,6 +15,9 @@ The launcher reads the existing per-user Mizon profile snapshot and checks that 
 
 ## Build
 
+In Visual Studio, set **Mizon.Launcher** as the startup project and press F5.
+The launcher build publishes the panel for the same runtime identifier and copies the native DLL into the build output.
+
 Use the .NET 11 SDK, Windows SDK 10.0.26100.0, and the matching Visual Studio Native AOT linker tools.
 Publish both projects for the same architecture as the Windows shell. Use a separate output
 directory per architecture and keep the two published files together.
