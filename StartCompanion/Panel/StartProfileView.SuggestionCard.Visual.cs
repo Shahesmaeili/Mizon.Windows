@@ -10,6 +10,7 @@ using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Markup;
+using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Shapes;
 using CompositionTarget = Windows.UI.Xaml.Media.CompositionTarget;
@@ -22,6 +23,9 @@ internal sealed partial class StartProfileView
         private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
         private readonly MusicSuggestionArrivalPaths _paths = new();
         private readonly List<Polyline> _strands = [];
+        private readonly List<Ellipse> _strandTips = [];
+        private FrameworkElement? _titleVisual, _artistVisual;
+        private Storyboard? _songTransition, _coverTransition;
         private readonly TranslateTransform _headerOffset = new(), _titleOffset = new(), _artistOffset = new();
         private Vector2 _cloud, _pointer;
         private SpriteVisual? _shadow;
@@ -142,29 +146,44 @@ internal sealed partial class StartProfileView
         {
             var bitmap = new Windows.UI.Xaml.Media.Imaging.BitmapImage();
             image.Source = bitmap;
-            var suffix = _light ? "_light" : "";
+            var darkGlyph = ReferenceEquals(image, _playIcon) ? !_light : _light;
+            var suffix = darkGlyph ? "_light" : "";
             _ = LoadGlyphAsync(bitmap, $"suggestion_{glyph}{suffix}");
         }
 
         private void WireSharedVisuals()
         {
-            Part<TextBlock>("ResultHeading").Text = Text("A song for you", "یه آهنگ برای تو");
-            foreach (var name in new[] { "ResultHeading", "TrackTitle", "TrackDetails", "SuggestionStatus", "SuggestionPlayLabel", "SuggestionDetailsLabel" })
-                if (_overlay.FindName(name) is TextBlock text) text.FontFamily = StartPanelFonts.Persian;
+            var heading = Part<TextBlock>("ResultHeading");
+            heading.Text = Text("A song for you", "یه آهنگ برای تو");
+            _ = UseCardFont(heading, _header);
+            var labels = Part<Grid>("ResultCard");
+            var songLabels = FindTextParent(_song, _title);
+            _titleVisual = UseCardFont(_title, songLabels);
+            _artistVisual = UseCardFont(_artist, songLabels);
+            if (FindTextParent(labels, _status) is { } statusParent)
+                _ = UseCardFont(_status, statusParent);
 
-            // The details label has no name in the original card.
             if (_details.Content is StackPanel details && details.Children.OfType<TextBlock>().FirstOrDefault() is { } label)
             {
-                label.FontFamily = StartPanelFonts.Persian;
                 label.Text = Text("Details", "جزئیات");
+                _ = UseCardFont(label, details);
             }
+            if (_play.Content is StackPanel controls) _ = UseCardFont(_playLabel, controls);
             NameButton(_close, Text("Close suggestion", "بستن پیشنهاد"));
             NameButton(_next, Text("Next song suggestion", "پیشنهاد آهنگ بعدی"));
             AutomationProperties.SetName(_seek, Text("Playback position", "موقعیت پخش آهنگ"));
             SetPlayLabel(false);
 
-            var accent = new UISettings().GetColorValue(UIColorType.Accent);
-            _play.Background = new SolidColorBrush(accent);
+            if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var resource) && resource is Style style)
+                _play.Style = style;
+            else
+            {
+                var accent = new UISettings().GetColorValue(_light ? UIColorType.AccentDark1 : UIColorType.AccentLight2);
+                _play.Background = new SolidColorBrush(accent);
+                _play.Foreground = _light ? Ink(255, 255, 255, 255) : Ink(255, 0, 0, 0);
+            }
+            _playLabel.Foreground = _play.Foreground;
+            _cover.ImageOpened += (_, _) => FadeIn(ref _coverTransition, _cover, 0);
             var tint = _light ? Color.FromArgb(255, 249, 249, 249) : Color.FromArgb(255, 44, 44, 44);
             Part<Border>("SharedCardBackdrop").Background = new AcrylicBrush
             {
@@ -173,9 +192,58 @@ internal sealed partial class StartProfileView
             };
 
             _header.RenderTransform = _headerOffset;
-            _title.RenderTransform = _titleOffset;
-            _artist.RenderTransform = _artistOffset;
+            (_titleVisual ?? _title).RenderTransform = _titleOffset;
+            (_artistVisual ?? _artist).RenderTransform = _artistOffset;
             Part<Grid>("ResultShadowHost").Loaded += (_, _) => AttachShadow();
+        }
+
+        private FrameworkElement UseCardFont(TextBlock label, Panel? parent)
+        {
+            label.FontFamily = _persian ? StartPanelFonts.Persian : new FontFamily("Segoe UI Variable");
+            if (!_persian || parent is null) return label;
+            var index = parent.Children.IndexOf(label);
+            if (index < 0) return label;
+            parent.Children.RemoveAt(index);
+            var rendered = StartPanelFonts.Render(label, forcePersian: true);
+            Grid.SetRow(rendered, Grid.GetRow(label));
+            Grid.SetRowSpan(rendered, Grid.GetRowSpan(label));
+            Grid.SetColumn(rendered, Grid.GetColumn(label));
+            Grid.SetColumnSpan(rendered, Grid.GetColumnSpan(label));
+            rendered.VerticalAlignment = label.VerticalAlignment;
+            parent.Children.Insert(index, rendered);
+            return rendered;
+        }
+
+        private static Panel? FindTextParent(DependencyObject root, TextBlock label)
+        {
+            if (root is Panel panel)
+            {
+                foreach (var child in panel.Children)
+                {
+                    if (ReferenceEquals(child, label) || child.Equals(label)) return panel;
+                    if (FindTextParent(child, label) is { } found) return found;
+                }
+            }
+            else if (root is Border { Child: { } child }) return FindTextParent(child, label);
+            return null;
+        }
+
+        private void FadeIn(ref Storyboard? previous, UIElement target, double from)
+        {
+            previous?.Stop();
+            previous = null;
+            if (!_animations || _closing) return;
+            var animation = new DoubleAnimation
+            {
+                From = from, To = 1, Duration = TimeSpan.FromMilliseconds(190),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop, EnableDependentAnimation = true
+            };
+            Storyboard.SetTarget(animation, target);
+            Storyboard.SetTargetProperty(animation, "Opacity");
+            previous = new Storyboard();
+            previous.Children.Add(animation);
+            previous.Begin();
         }
 
         private static void NameButton(Button button, string label)
@@ -267,8 +335,8 @@ internal sealed partial class StartProfileView
         private void RevealText(double age)
         {
             Reveal(_header, _headerOffset, age - .168);
-            Reveal(_title, _titleOffset, age - .213);
-            Reveal(_artist, _artistOffset, age - .258);
+            Reveal(_titleVisual ?? _title, _titleOffset, age - .213);
+            Reveal(_artistVisual ?? _artist, _artistOffset, age - .258);
 
             static void Reveal(FrameworkElement element, TranslateTransform translation, double elapsed)
             {
@@ -286,9 +354,13 @@ internal sealed partial class StartProfileView
             while (_strands.Count < count * 3)
             {
                 var strand = new Polyline { Stroke = _light ? Ink(255, 0, 0, 0) : Ink(255, 255, 255, 255),
-                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false };
+                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false };
                 _strands.Add(strand);
                 _arrival.Children.Add(strand);
+                var tip = new Ellipse { Fill = strand.Stroke, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+                _strandTips.Add(tip);
+                _arrival.Children.Add(tip);
             }
 
             for (var index = 0; index < count; index++)
@@ -297,9 +369,9 @@ internal sealed partial class StartProfileView
                 var delay = .10 * depth;
                 var alpha = .23 + .52 * depth;
                 var first = index * 2;
-                Streak(_strands[index * 3], _paths.Curve(first), _paths.Lengths[first],
+                Streak(_strands[index * 3], _strandTips[index * 3], _paths.Curve(first), _paths.Lengths[first],
                     (age - delay) / .40, alpha, .45 + .7 * depth);
-                Streak(_strands[index * 3 + 1], _paths.Curve(first + 1), _paths.Lengths[first + 1],
+                Streak(_strands[index * 3 + 1], _strandTips[index * 3 + 1], _paths.Curve(first + 1), _paths.Lengths[first + 1],
                     (age - .18 - delay) / .48, alpha, .38 + .6 * depth);
                 var trace = (age - .40 - delay) / .66;
                 var fraction = (index + .5) / count;
@@ -308,15 +380,16 @@ internal sealed partial class StartProfileView
             }
         }
 
-        private static void Streak(Polyline shape, ReadOnlySpan<Vector2> points, float length, double time, double alpha, double width) =>
+        private static void Streak(Polyline shape, Ellipse tip, ReadOnlySpan<Vector2> points, float length, double time, double alpha, double width) =>
             DrawSegment(shape, points, length, Math.Max(0, (time - .32) / .68), Math.Min(1, time * 1.55),
-                time is >= 0 and < 1 ? alpha : 0, width);
+                time is >= 0 and < 1 ? alpha : 0, width, tip);
 
         private static void DrawSegment(Polyline shape, ReadOnlySpan<Vector2> points, float length,
-            double from, double to, double alpha, double width)
+            double from, double to, double alpha, double width, Ellipse? tip = null)
         {
             var line = shape.Points;
             line.Clear();
+            if (tip is not null) tip.Visibility = Visibility.Collapsed;
             if (alpha <= 0 || to <= from) return;
             shape.Opacity = alpha;
             shape.StrokeThickness = width;
@@ -335,6 +408,16 @@ internal sealed partial class StartProfileView
                     AddPoint(Vector2.Lerp(start, end, Math.Min(1, (hi - total) / step)));
                 }
                 total += step;
+            }
+
+            if (tip is not null && line.Count != 0)
+            {
+                var end = line[line.Count - 1];
+                tip.Width = tip.Height = width * 2;
+                tip.Opacity = alpha;
+                Canvas.SetLeft(tip, end.X - width);
+                Canvas.SetTop(tip, end.Y - width);
+                tip.Visibility = Visibility.Visible;
             }
 
             void AddPoint(Vector2 point) => line.Add(new Point(point.X, point.Y));

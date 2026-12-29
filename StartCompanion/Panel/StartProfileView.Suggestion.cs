@@ -33,6 +33,7 @@ internal sealed partial class StartProfileView
     private readonly Image cloudImage = new() { Width = 116, Height = 116, IsHitTestVisible = false };
     private readonly Border cloudPull = new() { Background = Ink(0, 0, 0, 0), ManipulationMode = ManipulationModes.None };
     private Vector2 cloudTip;
+    private readonly StartCloudCursor cloudCursor = new();
     private SuggestionLaunch? pendingSuggestion;
     private readonly DispatcherTimer suggestionDelay = new();
     private static Vector2 LocalPoint(Point p) => new((float)p.X - 58, (float)p.Y - 58);
@@ -55,10 +56,15 @@ internal sealed partial class StartProfileView
             pendingSuggestion = null;
             if (request is { } launch) OpenDesktopSuggestion(launch);
         };
-        cloudPull.PointerEntered += (_, _) =>
+        cloudPull.PointerEntered += (_, e) =>
         {
+            UpdateCloudCursor(e);
             if (DispatcherQueue.GetForCurrentThread() is { } queue)
                 (cloudSound ??= new(queue)).Prepare();
+        };
+        cloudPull.PointerExited += (_, e) =>
+        {
+            if (IsMouse(e) && cloudPointer != e.Pointer.PointerId) cloudCursor.Hide();
         };
         cloudPull.PointerPressed += (_, e) =>
         {
@@ -71,6 +77,7 @@ internal sealed partial class StartProfileView
                 return;
             }
             cloudPointer = e.Pointer.PointerId;
+            UpdateCloudCursor(e);
             cloudSound?.SetPan(0);
             cloudSound?.Play(MusicSuggestionSoundCue.Grab, .48f);
             cloudOpen.Focus(FocusState.Pointer);
@@ -78,6 +85,7 @@ internal sealed partial class StartProfileView
         };
         cloudPull.PointerMoved += (_, e) =>
         {
+            UpdateCloudCursor(e);
             if (cloudPointer != e.Pointer.PointerId) return;
             cloudTip = LocalPoint(e.GetCurrentPoint(cloudPull).Position);
             frame.Move(cloudTip, CloudTime);
@@ -90,6 +98,7 @@ internal sealed partial class StartProfileView
             cloudTip = LocalPoint(e.GetCurrentPoint(cloudPull).Position);
             cloudPointer = null;
             cloudPull.ReleasePointerCapture(e.Pointer);
+            UpdateCloudCursor(e);
             var now = CloudTime;
             var wasTorn = frame.Torn;
             var opensCard = frame.Release(now);
@@ -127,6 +136,22 @@ internal sealed partial class StartProfileView
         cloudLease.Tick += (_, _) => RefreshCloudSlot();
     }
 
+    private static bool IsMouse(PointerRoutedEventArgs args) =>
+        args.Pointer.PointerDeviceType == Windows.Devices.Input.PointerDeviceType.Mouse;
+
+    private void UpdateCloudCursor(PointerRoutedEventArgs args)
+    {
+        if (!IsMouse(args)) return;
+        var position = args.GetCurrentPoint(cloudPull).Position;
+        var grabbing = cloudPointer == args.Pointer.PointerId;
+        var inside = position.X >= 0 && position.Y >= 0 &&
+            position.X < cloudPull.ActualWidth && position.Y < cloudPull.ActualHeight;
+        if (grabbing || inside)
+            cloudCursor.Show(grabbing, cloudPull.XamlRoot?.RasterizationScale ?? 1);
+        else
+            cloudCursor.Hide();
+    }
+
     private void RefreshCloudSlot()
     {
         if (!cloudSlot.IsLoaded || !cloudInView || cloudSlot.Visibility != Visibility.Visible) return;
@@ -150,6 +175,7 @@ internal sealed partial class StartProfileView
 
     private void CancelGesture()
     {
+        cloudCursor.Hide();
         cloudSound?.Cancel();
         suggestionDelay.Stop();
         pendingSuggestion = null;
@@ -200,6 +226,7 @@ internal sealed partial class StartProfileView
     private void OpenDesktopSuggestion(SuggestionLaunch launch)
     {
         lastOpen = Environment.TickCount64;
+        cloudCursor.Hide();
         OpenStartSuggestion(launch);
     }
 
@@ -260,6 +287,7 @@ internal sealed partial class StartProfileView
 
     private void ReleaseCloudSurface()
     {
+        cloudCursor.Dispose();
         if (!cloudRendering && cloudPointer == null) return;
         if (cloudRendering) CompositionTarget.Rendering -= RenderCloud;
         cloudRendering = false;

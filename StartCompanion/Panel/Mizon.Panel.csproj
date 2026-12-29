@@ -33,6 +33,8 @@
     <Content Include="../../Assets/Fonts/IRANSANS.TTF" Link="Fonts/IRANSANS.TTF"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="../../Features/Music/Suggestions/MusicSuggestionWidget.xaml" LogicalName="StartSuggestion.SharedCard.xaml" />
+    <Content Include="../../Assets/Cursors/grab.cur;../../Assets/Cursors/grabbing.cur"
+             Link="Cursors/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Icons/*.png" LogicalName="StartIcons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../Assets/Discovery/slow-motion.jpg;../../Assets/Discovery/artist-stage-02.jpg;../../Assets/Discovery/city-lights.jpg;../../Assets/Discovery/quiet-room.jpg" LogicalName="StartNews.%(Filename)%(Extension)" />
   </ItemGroup>

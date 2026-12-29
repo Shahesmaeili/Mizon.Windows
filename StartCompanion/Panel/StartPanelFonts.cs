@@ -25,7 +25,7 @@ internal static class StartPanelFonts
         return (fontReady = File.Exists(fontPath) && AddFontResourceEx(fontPath, privateToProcess, 0) > 0).Value;
     }
 
-    internal static Grid Render(TextBlock label)
+    internal static Grid Render(TextBlock label, bool forcePersian = false)
     {
         var image = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill, FlowDirection = FlowDirection.LeftToRight };
         var layer = new Grid();
@@ -49,7 +49,7 @@ internal static class StartPanelFonts
                     Canvas.SetTop(image, position.Y);
                     image.Width = label.ActualWidth;
                     image.Height = label.ActualHeight;
-                    image.Source = HasPersian(label.Text) && RegisterPrivateFont() ? Paint(label) : null;
+                    image.Source = (forcePersian || HasPersian(label.Text)) && RegisterPrivateFont() ? Paint(label, forcePersian) : null;
                 }
                 catch (Exception error) when (error is IOException or ArgumentException or InvalidOperationException or COMException)
                 {
@@ -62,12 +62,13 @@ internal static class StartPanelFonts
         layer.SizeChanged += (_, _) => Queue();
         label.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => Queue());
         label.RegisterPropertyChangedCallback(TextBlock.FlowDirectionProperty, (_, _) => Queue());
+        label.RegisterPropertyChangedCallback(TextBlock.ForegroundProperty, (_, _) => Queue());
         return layer;
     }
 
     private static bool HasPersian(string text) => text.Any(character => character is >= '\u0600' and <= '\u08ff' or >= '\ufb50' and <= '\ufeff');
 
-    private static unsafe WriteableBitmap? Paint(TextBlock label)
+    private static unsafe WriteableBitmap? Paint(TextBlock label, bool useLayoutDirection)
     {
         var scale = Math.Max(1, label.XamlRoot?.RasterizationScale ?? 1);
         var width = (int)Math.Ceiling(label.ActualWidth * scale);
@@ -100,7 +101,12 @@ internal static class StartPanelFonts
 
             const uint right = 2, center = 1, wordBreak = 0x10, singleLine = 0x20, vCenter = 4;
             const uint noPrefix = 0x800, rtl = 0x20000, endEllipsis = 0x8000;
-            uint alignment = label.TextAlignment == TextAlignment.Center ? center : right;
+            uint alignment = label.TextAlignment switch
+            {
+                TextAlignment.Center => center,
+                TextAlignment.Left when useLayoutDirection => 0,
+                _ => !useLayoutDirection || label.FlowDirection == FlowDirection.RightToLeft ? right : 0
+            };
             var options = noPrefix | rtl | alignment | endEllipsis |
                 (label.TextWrapping == TextWrapping.NoWrap ? singleLine | vCenter : wordBreak);
             var rect = new NativeRect { Right = width, Bottom = height };

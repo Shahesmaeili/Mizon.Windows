@@ -340,7 +340,11 @@ internal sealed partial class StartProfileView
                 _updatingSeek = false;
             }
             _duration.Text = state.Id == Guid.Empty ? string.Empty : $"{FormatTime(state.Position)} / {FormatTime(state.Duration)}";
-            if (changed) DrawWaveform(state.Waveform);
+            if (changed)
+            {
+                DrawWaveform(state.Waveform);
+                if (state.Id != Guid.Empty) FadeIn(ref _songTransition, _song, .35);
+            }
             if (_artwork != state.CoverPath)
             {
                 _artwork = state.CoverPath;
@@ -370,7 +374,7 @@ internal sealed partial class StartProfileView
             _waveform.Children.Clear();
             _waveform.ColumnDefinitions.Clear();
             if (bars is not { Length: > 0 }) return;
-            var width = Math.Clamp(240d / bars.Length * .54, .5, 3);
+            var width = Math.Clamp((_waveform.ActualWidth > 0 ? _waveform.ActualWidth : 240) / bars.Length * .54, .5, 3);
             for (var i = 0; i < bars.Length; i++)
             {
                 _waveform.ColumnDefinitions.Add(new ColumnDefinition());
@@ -434,6 +438,8 @@ internal sealed partial class StartProfileView
             if (_closed) return;
             _closed = _closing = true;
             StopRendering();
+            _songTransition?.Stop();
+            _coverTransition?.Stop();
             RemoveShadow();
             _poll.Stop();
             _seekDelay.Stop();

@@ -146,14 +146,17 @@ internal static class Launcher
         if (!Directory.Exists(source)) source = AppContext.BaseDirectory;
 
         var library = Path.Combine(source, libraryName);
-        var font = Path.Combine(source, "Fonts", "IRANSANS.TTF");
-        using var libraryStream = File.OpenRead(library);
-        var version = Convert.ToHexString(SHA256.HashData(libraryStream));
-        if (File.Exists(font))
+        string[] assets = [Path.Combine("Fonts", "IRANSANS.TTF"),
+            Path.Combine("Cursors", "grab.cur"), Path.Combine("Cursors", "grabbing.cur")];
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var path in assets.Prepend(libraryName))
         {
-            using var fontStream = File.OpenRead(font);
-            version += "-" + Convert.ToHexString(SHA256.HashData(fontStream));
+            var file = Path.Combine(source, path);
+            if (!File.Exists(file) && path != libraryName) continue;
+            using var stream = File.OpenRead(file);
+            hash.AppendData(SHA256.HashData(stream));
         }
+        var version = Convert.ToHexString(hash.GetHashAndReset());
 
         // Start pins the module until it exits. Keep the build output replaceable.
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -164,10 +167,13 @@ internal static class Launcher
         if (!File.Exists(stagedLibrary))
         {
             var pendingLibrary = Path.Combine(directory, "Mizon.Panel.pending");
-            if (File.Exists(font))
+            foreach (var asset in assets)
             {
-                var fonts = Directory.CreateDirectory(Path.Combine(directory, "Fonts"));
-                File.Copy(font, Path.Combine(fonts.FullName, "IRANSANS.TTF"), overwrite: true);
+                var file = Path.Combine(source, asset);
+                if (!File.Exists(file)) continue;
+                var destination = Path.Combine(directory, asset);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file, destination, overwrite: true);
             }
             File.Copy(library, pendingLibrary, overwrite: true);
             File.Move(pendingLibrary, stagedLibrary);
@@ -180,11 +186,15 @@ internal static class Launcher
             {
                 File.Delete(Path.Combine(oldVersion, libraryName));
                 File.Delete(Path.Combine(oldVersion, "Mizon.Panel.pending"));
-                var oldFonts = Path.Combine(oldVersion, "Fonts");
-                if (Directory.Exists(oldFonts))
+                foreach (var asset in assets)
                 {
-                    File.Delete(Path.Combine(oldFonts, "IRANSANS.TTF"));
-                    Directory.Delete(oldFonts);
+                    var path = Path.Combine(oldVersion, asset);
+                    if (File.Exists(path)) File.Delete(path);
+                }
+                foreach (var folder in new[] { "Fonts", "Cursors" })
+                {
+                    var path = Path.Combine(oldVersion, folder);
+                    if (Directory.Exists(path)) Directory.Delete(path);
                 }
                 Directory.Delete(oldVersion);
             }
