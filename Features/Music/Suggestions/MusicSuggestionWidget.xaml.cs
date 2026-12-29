@@ -85,9 +85,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     public LocalizationService Localization => LocalizationService.Current;
     internal Grid? OverlayHost { get; set; }
-    internal StartSuggestionWindow? Desktop { get; set; }
-    internal bool OpenFromStart(Vector2 offset) =>
-        TryOpen(offset, fromPull: offset != default, playSound: true);
     internal ScrollViewer? PresentationViewport { get; set; }
     internal RgbMusicLightingService? Lighting { get; set; }
 
@@ -106,14 +103,13 @@ public sealed partial class MusicSuggestionWidget : UserControl
         _loaded = true;
         _reduced = !_settings.AnimationsEnabled;
         _root = XamlRoot;
-        _window = Desktop ?? App.MainMizonWindow;
-        _windowActive = Desktop is not null || AuthGamepadNavigation.IsForeground(_window);
+        _window = App.MainMizonWindow;
+        _windowActive = AuthGamepadNavigation.IsForeground(_window);
         if (_root is not null) _root.Changed += Root_Changed;
         if (_window is not null) _window.Activated += Window_Activated;
         if (OverlayHost is { } host) host.SizeChanged += Overlay_SizeChanged;
         _settings.AnimationsEnabledChanged += Animations_Changed;
         Localization.PropertyChanged += Localization_Changed;
-        if (Desktop is not null) _inViewport = true;
         UpdateClock();
         QueueViewportRefresh();
         UpdatePlaybackTimer();
@@ -725,7 +721,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         if (!CanInteract || !_inViewport || _suggestionApi is null || OverlayHost is not { IsLoaded: true } host) return false;
         if (IsSuggestionOpen) return true;
-        Desktop?.Expand();
         if (_tracking) StopPull();
         _reveal.Stop();
         _resultLifetime = new CancellationTokenSource();
@@ -865,11 +860,6 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private void UpdateCardSize()
     {
-        if (Desktop is { } desktop)
-        {
-            desktop.PositionCard(ResultCard);
-            return;
-        }
         if (OverlayHost is { } host) ResultCard.Width = Math.Clamp(host.ActualWidth - 32, 0, 372);
     }
 
@@ -888,9 +878,7 @@ public sealed partial class MusicSuggestionWidget : UserControl
         if (cardHeight <= 0) cardHeight = height;
         var center = CenterIn(host);
         var end = center + _arrivalOffset;
-        var card = Desktop is not null && ResultCard.IsLoaded && ResultCard.ActualHeight > 0
-            ? ResultCard.TransformToVisual(host).TransformBounds(new Rect(0, 0, ResultCard.ActualWidth, ResultCard.ActualHeight))
-            : new Rect((width - cardWidth) / 2, (height - cardHeight) / 2, cardWidth, cardHeight);
+        var card = new Rect((width - cardWidth) / 2, (height - cardHeight) / 2, cardWidth, cardHeight);
         var bounds = MusicSuggestionSignal.ArrivalBounds(center, end, card, width, height);
         if (_arrivalBounds.Equals(bounds)) return;
         _arrivalBounds = bounds;

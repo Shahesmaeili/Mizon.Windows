@@ -51,6 +51,7 @@ internal sealed partial class StartProfileView
         panelVisible = visible;
         if (!visible)
         {
+            suggestionCard?.Dismiss(immediate: true);
             rotation.Stop();
             FinishTransition();
         }

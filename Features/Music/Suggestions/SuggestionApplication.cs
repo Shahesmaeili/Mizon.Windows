@@ -1,10 +1,15 @@
-using System.Collections.Concurrent;
-using System.Runtime.InteropServices;
+using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Mizon.API;
+using Mizon.API.Client.Operations.Media;
+using Mizon.API.Client.Operations.Musics;
+using Mizon.API.Client.Responses.Musics;
+using Mizon.Windows.Features.Music.Details;
+using Mizon.Windows.Features.Music.Library;
+using Mizon.Windows.Features.Music.Playback;
 using Mizon.Windows.Infrastructure.Device;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Storage;
@@ -15,24 +20,15 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 internal static class SuggestionApplication
 {
     internal static bool IsStandalone { get; private set; }
-    private static readonly ConcurrentQueue<SuggestionLaunch?> Activations = new();
-    private static volatile DispatcherQueue? _dispatcher;
-    private static SuggestionHost? _host;
 
     internal static int Run()
     {
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-        if (!TryReadActivation(activation, out var request)) return 1;
-        var instance = AppInstance.FindOrRegisterForKey("Mizon.DesktopSongSuggestion");
-        if (!instance.IsCurrent)
-        {
-            if (request.HasValue) Program.AllowSetForegroundWindow(instance.ProcessId);
-            Program.RedirectActivation(activation, instance);
-            return 0;
-        }
+        if (activation.Data is not IProtocolActivatedEventArgs protocol ||
+            protocol.Uri.OriginalString != SuggestionLaunch.WarmupUri || !HasLauncherLease()) return 1;
 
-        Activations.Enqueue(request);
-        instance.Activated += OnActivation;
+        var instance = AppInstance.FindOrRegisterForKey("Mizon.DesktopSongSuggestion");
+        if (!instance.IsCurrent) return 0;
         IsStandalone = true;
         try
         {
@@ -44,42 +40,46 @@ internal static class SuggestionApplication
             });
             return 0;
         }
+        finally { instance.UnregisterKey(); }
+    }
+
+    internal static void Open(App app) => _ = RunHostAsync(app);
+
+    private static async Task RunHostAsync(App app)
+    {
+        using var shutdown = new CancellationTokenSource();
+        var watch = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        watch.Interval = TimeSpan.FromMilliseconds(500);
+        watch.Tick += (_, _) =>
+        {
+            if (!HasLauncherLease()) shutdown.Cancel();
+        };
+        try
+        {
+            var api = app.Services.GetRequiredService<MizonApi>();
+            var prepare = Task.Run(() => api.SetDeviceInformation(DeviceInformations.GetOsVersion(),
+                DeviceInformations.GetDeviceIdentifier(), DeviceInformations.GetDeviceModel(),
+                DeviceInformations.GetDeviceName(), DeviceInformations.GetDeviceUsername(), MizonVersions.CurrentVersion));
+            watch.Start();
+            while (!shutdown.IsCancellationRequested)
+            {
+                using var pipe = SuggestionLaunchPipe.Listen();
+                await pipe.WaitForConnectionAsync(shutdown.Token);
+                var session = new CardSession(app.Services, api, prepare);
+                try { await session.RunAsync(pipe, shutdown.Token); }
+                catch (IOException) { }
+                catch (OperationCanceledException) when (shutdown.IsCancellationRequested) { }
+                catch (Exception error) { AppLog.Error("Start song suggestion session failed.", error); }
+                finally { await session.EndAsync(); }
+            }
+        }
+        catch (OperationCanceledException) when (shutdown.IsCancellationRequested) { }
+        catch (Exception error) { AppLog.Error("Start song suggestion host failed.", error); }
         finally
         {
-            _dispatcher = null;
-            instance.Activated -= OnActivation;
-            instance.UnregisterKey();
+            watch.Stop();
+            app.Exit();
         }
-    }
-
-    private static bool TryReadActivation(AppActivationArguments activation, out SuggestionLaunch? request)
-    {
-        request = null;
-        if (activation.Data is not IProtocolActivatedEventArgs protocol) return false;
-        if (protocol.Uri.OriginalString == SuggestionLaunch.WarmupUri) return HasLauncherLease();
-        if (!SuggestionLaunch.TryParse(protocol.Uri, out var launch)) return false;
-        request = launch;
-        return true;
-    }
-
-    private static void OnActivation(object? sender, AppActivationArguments args)
-    {
-        if (!TryReadActivation(args, out var request)) return;
-        Activations.Enqueue(request);
-        _dispatcher?.TryEnqueue(DrainActivations);
-    }
-
-    internal static void Open(App app)
-    {
-        _host = new SuggestionHost(app);
-        _dispatcher = DispatcherQueue.GetForCurrentThread();
-        DrainActivations();
-    }
-
-    private static void DrainActivations()
-    {
-        while (Activations.TryDequeue(out var request))
-            _host?.Activate(request);
     }
 
     private static bool HasLauncherLease()
@@ -89,150 +89,142 @@ internal static class SuggestionApplication
         return true;
     }
 
-    private sealed class SuggestionHost(App app)
+    private sealed class CardSession(IServiceProvider services, MizonApi api, Task prepare)
     {
-        private global::Windows.System.DispatcherQueueController? _backdropQueue;
-        private LocalStorageService? _storage;
-        private MizonApi? _api;
-        private Task? _prepareRequest;
-        private DispatcherQueueTimer? _watch;
-        private CancellationTokenSource? _pipeShutdown;
-        private StartSuggestionWindow? _window;
-        private string? _session;
-        private long _layoutDeadline;
-        private bool _visible;
-        private bool _exiting;
+        private readonly LocalStorageService _storage = services.GetRequiredService<LocalStorageService>();
+        private MusicPageViewModel? _player;
+        private MusicSuggestionResponse? _track;
+        private Guid? _lastSuggestion;
+        private string? _coverPath;
+        private double _cue;
 
-        internal void Activate(SuggestionLaunch? request)
+        internal async Task RunAsync(Stream pipe, CancellationToken shutdown)
         {
-            if (_exiting) return;
-            try
+            var account = _storage.ReadSessionToken();
+            if (string.IsNullOrWhiteSpace(account)) api.ClearToken();
+            else api.SetToken(account);
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+            var accountWatch = DispatcherQueue.GetForCurrentThread().CreateTimer();
+            accountWatch.Interval = TimeSpan.FromMilliseconds(500);
+            accountWatch.Tick += (_, _) =>
             {
-                EnsureWindow();
-                if (request is not { } launch || _visible) return;
-
-                _session = _storage!.ReadSessionToken();
-                if (string.IsNullOrWhiteSpace(_session)) _api!.ClearToken();
-                else _api!.SetToken(_session);
-                _layoutDeadline = Environment.TickCount64 + 4000;
-                _visible = true;
-                _window!.Invoke(launch);
-            }
-            catch (Exception error)
-            {
-                AppLog.Error("Could not open the independent suggestion window.", error);
-                _ = ExitAsync();
-            }
-        }
-
-        private void EnsureWindow()
-        {
-            if (_watch is null)
-            {
-                _backdropQueue = CreateBackdropQueue();
-                _storage = app.Services.GetRequiredService<LocalStorageService>();
-                var api = _api = app.Services.GetRequiredService<MizonApi>();
-                _prepareRequest = Task.Run(() => api.SetDeviceInformation(DeviceInformations.GetOsVersion(),
-                    DeviceInformations.GetDeviceIdentifier(), DeviceInformations.GetDeviceModel(),
-                    DeviceInformations.GetDeviceName(), DeviceInformations.GetDeviceUsername(), MizonVersions.CurrentVersion));
-                _watch = DispatcherQueue.GetForCurrentThread().CreateTimer();
-                _watch.Interval = TimeSpan.FromMilliseconds(500);
-                _watch.Tick += (_, _) => CheckLifetime();
-                _watch.Start();
-                _pipeShutdown = new CancellationTokenSource();
-                _ = ListenForSuggestionsAsync(_pipeShutdown.Token);
-            }
-
-            if (_window is not null) return;
-            _window = new StartSuggestionWindow(_prepareRequest!);
-            _window.Dismissed += () =>
-            {
-                _visible = false;
-                App.MainMizonWindow = null;
-                _api!.ClearToken();
-                _session = null;
+                if (_storage.ReadSessionToken() != account) lifetime.Cancel();
             };
-        }
-
-        private static async Task ListenForSuggestionsAsync(CancellationToken shutdown)
-        {
+            accountWatch.Start();
             try
             {
-                await SuggestionLaunchPipe.ListenAsync(request =>
-                    _dispatcher?.TryEnqueue(() => _host?.Activate(request)) == true, shutdown);
+                while (!lifetime.IsCancellationRequested)
+                {
+                    var command = await SuggestionLaunchPipe.ReadCommandAsync(pipe, lifetime.Token);
+                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                    deadline.CancelAfter(TimeSpan.FromSeconds(12));
+                    SuggestionCardState state;
+                    try
+                    {
+                        state = string.IsNullOrWhiteSpace(account)
+                            ? new(Error: "signin")
+                            : await ExecuteAsync(command, deadline.Token);
+                    }
+                    catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { break; }
+                    catch (Exception error)
+                    {
+                        AppLog.Error("Start song suggestion command failed.", error);
+                        state = Snapshot("unavailable");
+                    }
+                    await SuggestionLaunchPipe.WriteStateAsync(pipe, state, lifetime.Token);
+                }
             }
-            catch (Exception error)
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            finally { accountWatch.Stop(); }
+        }
+
+        private async Task<SuggestionCardState> ExecuteAsync(SuggestionCommand command, CancellationToken token)
+        {
+            switch (command.Action)
             {
-                AppLog.Error("Could not listen for Start song suggestions.", error);
+                case SuggestionAction.Next:
+                    await prepare.WaitAsync(token);
+                    var response = await api.SendRequestAsync(new MusicSuggestionOperation(new()
+                    {
+                        ExcludeMusicPublicId = _lastSuggestion
+                    }), token);
+                    if (!response.IsSuccess || response.Content is not { } track || track.MusicPublicId == Guid.Empty ||
+                        track.AudioMediaPublicId == Guid.Empty || track.Duration <= TimeSpan.Zero)
+                        return Snapshot(response.Error?.Code == 10000 ? "empty" : "unavailable");
+
+                    await StopPlaybackAsync();
+                    _track = track;
+                    _lastSuggestion = track.MusicPublicId;
+                    _cue = 0;
+                    _coverPath = null;
+                    if (track.CoverMediaPublicId is Guid cover && cover != Guid.Empty)
+                        await LoadCoverAsync(cover, token);
+                    return Snapshot();
+
+                case SuggestionAction.TogglePlayback when _track is { } current:
+                    _player ??= services.GetRequiredService<MusicPageViewModel>();
+                    var play = _player.SuggestionPlaybackState(current.MusicPublicId) != AudioPlayerState.Playing;
+                    var success = await _player.SetSuggestionPlaybackAsync(current, play, current.Title ?? string.Empty,
+                        _coverPath, TimeSpan.FromSeconds(_cue), services.GetRequiredService<MusicPlaylistPlaybackService>().Cancel,
+                        token);
+                    return Snapshot(success ? null : "playback");
+
+                case SuggestionAction.Seek when _track is { } song && double.IsFinite(command.Position):
+                    var position = Math.Clamp(command.Position, 0, song.Duration.TotalSeconds);
+                    if (_player is null || _player.SuggestionPlaybackState(song.MusicPublicId) == AudioPlayerState.Idle)
+                        _cue = position;
+                    else if (!_player.SeekSuggestionPlayback(song.MusicPublicId, TimeSpan.FromSeconds(position)))
+                        return Snapshot("playback");
+                    return Snapshot();
+
+                case SuggestionAction.Status:
+                    return Snapshot();
+
+                default:
+                    return Snapshot("unavailable");
             }
         }
 
-        private void CheckLifetime()
+        private async Task LoadCoverAsync(Guid cover, CancellationToken cancellation)
         {
-            if (_visible)
-            {
-                if ((_window!.WaitingForLayout && Environment.TickCount64 > _layoutDeadline) ||
-                    _storage!.ReadSessionToken() != _session) _window.Dismiss();
-                return;
-            }
-
-            if (HasLauncherLease()) Activate(null);
-            else _ = ExitAsync();
-        }
-
-        private async Task ExitAsync()
-        {
-            if (_exiting) return;
-            _exiting = true;
-            _watch?.Stop();
-            _pipeShutdown?.Cancel();
-            _pipeShutdown?.Dispose();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            deadline.CancelAfter(TimeSpan.FromSeconds(1));
             try
             {
-                _window?.CloseHostWindow();
-                if (_backdropQueue is { } queue) await queue.ShutdownQueueAsync();
+                var response = await api.SendRequestAsync(new MediaOperation(new() { MediaPublicId = cover }), deadline.Token);
+                if (response.IsSuccess && response.Content is { } media &&
+                    Uri.TryCreate(media.StoragePath, UriKind.Absolute, out var uri))
+                    _coverPath = await services.GetRequiredService<MediaDownloader>()
+                        .DownloadToCacheAsync(media, uri, cancellationToken: deadline.Token);
             }
-            catch (Exception error)
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { }
+            catch (Exception error) when (error is not OperationCanceledException)
             {
-                AppLog.Error("Could not shut down the suggestion host.", error);
-            }
-            finally
-            {
-                app.Exit();
+                AppLog.Error("Unable to load the Start suggestion artwork.", error);
             }
         }
-    }
 
-    private static global::Windows.System.DispatcherQueueController? CreateBackdropQueue()
-    {
-        // Windows.UI.Composition uses the system queue, distinct from WinUI's queue.
-        if (global::Windows.System.DispatcherQueue.GetForCurrentThread() is not null) return null;
-
-        var options = new DispatcherQueueOptions
+        private SuggestionCardState Snapshot(string? error = null)
         {
-            Size = Marshal.SizeOf<DispatcherQueueOptions>(),
-            ThreadType = 2, // DQTYPE_THREAD_CURRENT
-            ApartmentType = 0 // DQTAT_COM_NONE: WinUI already initialized this STA.
-        };
-        Marshal.ThrowExceptionForHR(CreateDispatcherQueueController(options, out var controller));
-        try
-        {
-            return WinRT.MarshalInterface<global::Windows.System.DispatcherQueueController>.FromAbi(controller);
+            if (_track is not { } track) return new(Error: error);
+            var state = _player?.SuggestionPlaybackState(track.MusicPublicId) ?? AudioPlayerState.Idle;
+            var position = state == AudioPlayerState.Idle ? _cue :
+                _player!.SuggestionPlaybackPosition(track.MusicPublicId).TotalSeconds;
+            var waveform = track.Waveform is { Length: > 0 and <= 48 } bars
+                ? Array.ConvertAll(bars, value => float.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0) : null;
+            return new(track.MusicPublicId, track.Title, track.PersianTitle, track.Artist, track.GenreTitle,
+                track.PersianGenreTitle, track.Duration.TotalSeconds, position, state == AudioPlayerState.Playing,
+                _coverPath, waveform, error);
         }
-        finally
+
+        private Task StopPlaybackAsync() => _player is null
+            ? Task.CompletedTask : services.GetRequiredService<IAudioPlayerService>().StopAsync();
+
+        internal async Task EndAsync()
         {
-            Marshal.Release(controller);
+            try { await StopPlaybackAsync(); }
+            catch (Exception error) { AppLog.Error("Could not stop the Start song preview.", error); }
+            finally { api.ClearToken(); }
         }
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DispatcherQueueOptions
-    {
-        internal int Size;
-        internal int ThreadType;
-        internal int ApartmentType;
-    }
-
-    [DllImport("CoreMessaging.dll", ExactSpelling = true)]
-    private static extern int CreateDispatcherQueueController(DispatcherQueueOptions options, out nint controller);
 }

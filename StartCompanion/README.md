@@ -1,11 +1,11 @@
 # Mizon Start Companion
 
-The panel renders its Windows.UI.Xaml song cloud below the film carousel
-without a profile publisher. The packaged Mizon.Suggestions executable
-opens the desktop card and uses the SDK and player in its own process.
+The panel renders its Windows.UI.Xaml song cloud below the film carousel.
+It hosts the centered suggestion card and its monitor-wide animated scrim in
+a popup belonging to Start. The packaged Mizon.Suggestions executable runs
+without a card window and handles suggestions and playback over a same-user,
+session-scoped pipe. The launcher keeps it ready while the panel is attached.
 The package must be deployed and an account session must be valid to fetch songs.
-The launcher warms a hidden Suggestions window and keeps it available while the
-launcher runs. Dismissing a suggestion hides the window for the next request.
 See [integration notes](../docs/ai/tasks/2026-12-28-start-cloud.md).
 
 This optional Windows companion is based on the C# source from the STARTPANEL prototype.

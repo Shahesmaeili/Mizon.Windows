@@ -233,7 +233,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
 
     private async Task InitializeSmtcAsync()
     {
-        if (_smtc is not null)
+        if (Mizon.Windows.Features.Music.Suggestions.SuggestionApplication.IsStandalone || _smtc is not null)
             return;
 
         var completionSource = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

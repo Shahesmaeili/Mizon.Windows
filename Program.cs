@@ -174,7 +174,7 @@ internal static partial class Program
         catch (ArgumentException) { /* Primary exited during activation. */ }
     }
 
-    internal static void RedirectActivation(AppActivationArguments activation, AppInstance instance)
+    private static void RedirectActivation(AppActivationArguments activation, AppInstance instance)
     {
         // Official WinUI STA pattern: redirect on MTA and pump COM while waiting.
         // Blocking the STA with .Wait() can deadlock activation redirection.
@@ -196,5 +196,5 @@ internal static partial class Program
     private static unsafe partial int CoWaitForMultipleHandles(uint flags, uint timeout, uint count, nint* handles, out uint index);
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool AllowSetForegroundWindow(uint processId);
+    private static partial bool AllowSetForegroundWindow(uint processId);
 }

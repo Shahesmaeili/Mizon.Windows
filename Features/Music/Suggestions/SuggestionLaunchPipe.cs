@@ -1,79 +1,87 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
-using System.Text;
-using Microsoft.Win32.SafeHandles;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Mizon.Windows.Features.Music.Suggestions;
 
+internal enum SuggestionAction { Next, TogglePlayback, Seek, Status }
+
+internal sealed record SuggestionCommand(SuggestionAction Action, double Position = 0);
+
+internal sealed record SuggestionCardState(
+    Guid Id = default, string? Title = null, string? PersianTitle = null,
+    string? Artist = null, string? Genre = null, string? PersianGenre = null,
+    double Duration = 0, double Position = 0, bool Playing = false,
+    string? CoverPath = null, float[]? Waveform = null, string? Error = null);
+
+[JsonSerializable(typeof(SuggestionCommand))]
+[JsonSerializable(typeof(SuggestionCardState))]
+internal sealed partial class SuggestionCardJson : JsonSerializerContext { }
+
 internal static class SuggestionLaunchPipe
 {
-    private const int MaximumUriLength = 96;
+    private const int MaximumFrame = 16 * 1024;
     private const PipeOptions Options = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
     private static readonly string Name = GetName();
 
-    internal static async Task<bool> TrySendAsync(SuggestionLaunch request)
+    internal static async Task<NamedPipeClientStream> ConnectAsync(int timeout, CancellationToken token)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(120));
-        using var client = new NamedPipeClientStream(".", Name, PipeDirection.InOut, Options);
+        var pipe = new NamedPipeClientStream(".", Name, PipeDirection.InOut, Options);
         try
         {
-            await client.ConnectAsync(timeout.Token).ConfigureAwait(false);
-            if (GetNamedPipeServerProcessId(client.SafePipeHandle, out var processId))
-                AllowSetForegroundWindow(processId);
-
-            var uri = request.ToUri().OriginalString;
-            var frame = new byte[uri.Length + 1];
-            frame[0] = (byte)uri.Length;
-            Encoding.ASCII.GetBytes(uri, frame.AsSpan(1));
-            await client.WriteAsync(frame, timeout.Token).ConfigureAwait(false);
-            var acknowledgement = new byte[1];
-            await client.ReadExactlyAsync(acknowledgement, timeout.Token).ConfigureAwait(false);
-            return acknowledgement[0] == 1;
+            await pipe.ConnectAsync(timeout, token);
+            return pipe;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
+        catch
         {
-            return false;
+            pipe.Dispose();
+            throw;
         }
     }
 
-    internal static async Task ListenAsync(Func<SuggestionLaunch, bool> receive, CancellationToken shutdown)
+    internal static NamedPipeServerStream Listen() =>
+        new(Name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, Options);
+
+    internal static Task WriteCommandAsync(Stream stream, SuggestionCommand command, CancellationToken token) =>
+        WriteAsync(stream, command, SuggestionCardJson.Default.SuggestionCommand, token);
+
+    internal static Task<SuggestionCommand> ReadCommandAsync(Stream stream, CancellationToken token) =>
+        ReadAsync(stream, SuggestionCardJson.Default.SuggestionCommand, token);
+
+    internal static Task WriteStateAsync(Stream stream, SuggestionCardState state, CancellationToken token) =>
+        WriteAsync(stream, state, SuggestionCardJson.Default.SuggestionCardState, token);
+
+    internal static Task<SuggestionCardState> ReadStateAsync(Stream stream, CancellationToken token) =>
+        ReadAsync(stream, SuggestionCardJson.Default.SuggestionCardState, token);
+
+    private static async Task WriteAsync<T>(Stream stream, T value, JsonTypeInfo<T> type, CancellationToken token)
     {
-        var length = new byte[1];
-        var payload = new byte[MaximumUriLength];
-        while (!shutdown.IsCancellationRequested)
-        {
-            using var server = new NamedPipeServerStream(Name, PipeDirection.InOut, 1,
-                PipeTransmissionMode.Byte, Options);
-            try
-            {
-                await server.WaitForConnectionAsync(shutdown).ConfigureAwait(false);
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
-                timeout.CancelAfter(TimeSpan.FromMilliseconds(500));
-                await server.ReadExactlyAsync(length, timeout.Token).ConfigureAwait(false);
-                if (length[0] is 0 or > MaximumUriLength) continue;
-                await server.ReadExactlyAsync(payload.AsMemory(0, length[0]), timeout.Token).ConfigureAwait(false);
-                var text = Encoding.ASCII.GetString(payload, 0, length[0]);
-                var accepted = Uri.TryCreate(text, UriKind.Absolute, out var uri) &&
-                    SuggestionLaunch.TryParse(uri, out var request) && receive(request);
-                length[0] = accepted ? (byte)1 : (byte)0;
-                await server.WriteAsync(length, timeout.Token).ConfigureAwait(false);
-            }
-            catch (IOException) { }
-            catch (OperationCanceledException) { }
-        }
+        var payload = JsonSerializer.SerializeToUtf8Bytes(value, type);
+        if (payload.Length > MaximumFrame) throw new InvalidDataException("Suggestion frame is too large.");
+        var header = new byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
+        await stream.WriteAsync(header, token).ConfigureAwait(false);
+        await stream.WriteAsync(payload, token).ConfigureAwait(false);
+    }
+
+    private static async Task<T> ReadAsync<T>(Stream stream, JsonTypeInfo<T> type, CancellationToken token)
+    {
+        var header = new byte[sizeof(int)];
+        await stream.ReadExactlyAsync(header, token).ConfigureAwait(false);
+        var size = BinaryPrimitives.ReadInt32LittleEndian(header);
+        if (size is < 1 or > MaximumFrame) throw new InvalidDataException("Invalid suggestion frame.");
+        var payload = new byte[size];
+        await stream.ReadExactlyAsync(payload, token).ConfigureAwait(false);
+        return JsonSerializer.Deserialize(payload, type) ?? throw new InvalidDataException("Empty suggestion frame.");
     }
 
     private static string GetName()
     {
         using var process = Process.GetCurrentProcess();
-        return $"Mizon.StartCompanion.Suggestions.v2.{process.SessionId}";
+        return $"Mizon.StartCompanion.SuggestionCard.{process.SessionId}";
     }
-
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern bool AllowSetForegroundWindow(uint processId);
 }

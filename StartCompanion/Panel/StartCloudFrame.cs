@@ -22,7 +22,7 @@ internal sealed class StartCloudFrame
     internal bool Tracking { get; private set; }
     private const double TearAnimationSeconds = MusicSuggestionPull.CollapseSeconds + MusicSuggestionPull.BurstSeconds;
     internal bool Torn => burst >= 0;
-    internal double CardDelay(double now) => Torn ? Math.Max(0, TearAnimationSeconds - (now - burst)) : 0;
+    internal double CardDelay(double now) => Torn ? Math.Max(0, MusicSuggestionPull.CollapseSeconds - (now - burst)) : 0;
     internal float Pan => (tip.X - origin.X) / (float)(MusicSuggestionPull.ActivationDistance * .68);
     internal float Strength => (float)pull.Strength;
     internal float Speed { get; private set; }

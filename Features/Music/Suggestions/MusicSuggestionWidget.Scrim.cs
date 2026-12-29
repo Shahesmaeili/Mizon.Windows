@@ -58,6 +58,5 @@ public sealed partial class MusicSuggestionWidget
         ResultScrim.Opacity = 0;
         ResultLayer.Visibility = Visibility.Collapsed;
         OverlayHost?.Children.Remove(ResultLayer);
-        Desktop?.DismissAfterFade();
     }
 }

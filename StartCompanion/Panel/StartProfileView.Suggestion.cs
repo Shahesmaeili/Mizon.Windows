@@ -197,23 +197,10 @@ internal sealed partial class StartProfileView
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern bool ClientToScreen(nint window, ref ScreenPoint point);
 
-    private async void OpenDesktopSuggestion(SuggestionLaunch launch)
+    private void OpenDesktopSuggestion(SuggestionLaunch launch)
     {
         lastOpen = Environment.TickCount64;
-        try
-        {
-            if (await SuggestionLaunchPipe.TrySendAsync(launch)) return;
-        }
-        catch (Exception error) { StartCloudDiagnostics.Error("Suggestion pipe", error); }
-        try
-        {
-            if (await Launcher.LaunchUriAsync(launch.ToUri())) return;
-        }
-        catch (Exception error) { StartCloudDiagnostics.Error("Suggestion activation", error); }
-        _ = root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
-        {
-            if (root.IsLoaded) SetNavigationStatus(isPersian ? "پیشنهاد آهنگ در دسترس نیست" : "Song suggestions unavailable", false);
-        });
+        OpenStartSuggestion(launch);
     }
 
     private void RenderCloud(object? sender, object args)
