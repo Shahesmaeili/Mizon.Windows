@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
@@ -14,74 +15,168 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 internal static class SuggestionApplication
 {
     internal static bool IsStandalone { get; private set; }
-    private static SuggestionLaunch _request;
+    private static readonly ConcurrentQueue<SuggestionLaunch?> Activations = new();
+    private static volatile DispatcherQueue? _dispatcher;
+    private static SuggestionHost? _host;
 
     internal static int Run()
     {
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-        if (activation.Data is not IProtocolActivatedEventArgs protocol ||
-            !SuggestionLaunch.TryParse(protocol.Uri, out _request)) return 1;
-        using var lifetime = new Mutex(true, @"Local\Mizon.DesktopSongSuggestion", out var owns);
-        if (!owns) return 0;
-        IsStandalone = true;
-        Application.Start(_ =>
+        if (!TryReadActivation(activation, out var request)) return 1;
+        var instance = AppInstance.FindOrRegisterForKey("Mizon.DesktopSongSuggestion");
+        if (!instance.IsCurrent)
         {
-            SynchronizationContext.SetSynchronizationContext(
-                new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            new App();
-        });
-        return 0;
+            if (request.HasValue) Program.AllowSetForegroundWindow(instance.ProcessId);
+            Program.RedirectActivation(activation, instance);
+            return 0;
+        }
+
+        Activations.Enqueue(request);
+        instance.Activated += OnActivation;
+        IsStandalone = true;
+        try
+        {
+            Application.Start(_ =>
+            {
+                SynchronizationContext.SetSynchronizationContext(
+                    new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                new App();
+            });
+            return 0;
+        }
+        finally
+        {
+            _dispatcher = null;
+            instance.Activated -= OnActivation;
+            instance.UnregisterKey();
+        }
+    }
+
+    private static bool TryReadActivation(AppActivationArguments activation, out SuggestionLaunch? request)
+    {
+        request = null;
+        if (activation.Data is not IProtocolActivatedEventArgs protocol) return false;
+        if (protocol.Uri.OriginalString == SuggestionLaunch.WarmupUri) return HasLauncherLease();
+        if (!SuggestionLaunch.TryParse(protocol.Uri, out var launch)) return false;
+        request = launch;
+        return true;
+    }
+
+    private static void OnActivation(object? sender, AppActivationArguments args)
+    {
+        if (!TryReadActivation(args, out var request)) return;
+        Activations.Enqueue(request);
+        _dispatcher?.TryEnqueue(DrainActivations);
     }
 
     internal static void Open(App app)
     {
-        global::Windows.System.DispatcherQueueController? backdropQueue = null;
-        try
-        {
-            backdropQueue = CreateBackdropQueue();
-            var storage = app.Services.GetRequiredService<LocalStorageService>();
-            var session = storage.ReadSessionToken();
-            var api = app.Services.GetRequiredService<MizonApi>();
-            if (!string.IsNullOrWhiteSpace(session)) api.SetToken(session);
-            // Show the card independently of the Windows device information lookups.
-            var prepareRequest = Task.Run(() => api.SetDeviceInformation(DeviceInformations.GetOsVersion(),
-                DeviceInformations.GetDeviceIdentifier(), DeviceInformations.GetDeviceModel(),
-                DeviceInformations.GetDeviceName(), DeviceInformations.GetDeviceUsername(), MizonVersions.CurrentVersion));
-            var window = new StartSuggestionWindow(_request, prepareRequest);
-            var watch = window.DispatcherQueue.CreateTimer();
-            watch.Interval = TimeSpan.FromMilliseconds(500);
-            var deadline = Environment.TickCount64 + 4000;
-            watch.Tick += (_, _) =>
-            {
-                if ((window.WaitingForLayout && Environment.TickCount64 > deadline) ||
-                    storage.ReadSessionToken() != session) window.Close();
-            };
-            window.Closed += async (_, _) =>
-            {
-                watch.Stop();
-                App.MainMizonWindow = null;
-                await ExitAsync();
-            };
-            watch.Start();
-            window.Invoke();
-        }
-        catch (Exception error)
-        {
-            AppLog.Error("Could not open the independent suggestion window.", error);
-            _ = ExitAsync();
-        }
+        _host = new SuggestionHost(app);
+        _dispatcher = DispatcherQueue.GetForCurrentThread();
+        DrainActivations();
+    }
 
-        async Task ExitAsync()
+    private static void DrainActivations()
+    {
+        while (Activations.TryDequeue(out var request))
+            _host?.Activate(request);
+    }
+
+    private static bool HasLauncherLease()
+    {
+        if (!EventWaitHandle.TryOpenExisting(SuggestionLaunch.LauncherLease, out var lease)) return false;
+        lease.Dispose();
+        return true;
+    }
+
+    private sealed class SuggestionHost(App app)
+    {
+        private global::Windows.System.DispatcherQueueController? _backdropQueue;
+        private LocalStorageService? _storage;
+        private MizonApi? _api;
+        private Task? _prepareRequest;
+        private DispatcherQueueTimer? _watch;
+        private StartSuggestionWindow? _window;
+        private string? _session;
+        private long _layoutDeadline;
+        private bool _visible;
+        private bool _exiting;
+
+        internal void Activate(SuggestionLaunch? request)
         {
-            var queue = backdropQueue;
-            backdropQueue = null;
+            if (_exiting) return;
             try
             {
-                if (queue is not null) await queue.ShutdownQueueAsync();
+                EnsureWindow();
+                if (request is not { } launch || _visible) return;
+
+                _session = _storage!.ReadSessionToken();
+                if (string.IsNullOrWhiteSpace(_session)) _api!.ClearToken();
+                else _api!.SetToken(_session);
+                _layoutDeadline = Environment.TickCount64 + 4000;
+                _visible = true;
+                _window!.Invoke(launch);
             }
             catch (Exception error)
             {
-                AppLog.Error("Could not shut down the suggestion backdrop queue.", error);
+                AppLog.Error("Could not open the independent suggestion window.", error);
+                _ = ExitAsync();
+            }
+        }
+
+        private void EnsureWindow()
+        {
+            if (_watch is null)
+            {
+                _backdropQueue = CreateBackdropQueue();
+                _storage = app.Services.GetRequiredService<LocalStorageService>();
+                var api = _api = app.Services.GetRequiredService<MizonApi>();
+                _prepareRequest = Task.Run(() => api.SetDeviceInformation(DeviceInformations.GetOsVersion(),
+                    DeviceInformations.GetDeviceIdentifier(), DeviceInformations.GetDeviceModel(),
+                    DeviceInformations.GetDeviceName(), DeviceInformations.GetDeviceUsername(), MizonVersions.CurrentVersion));
+                _watch = DispatcherQueue.GetForCurrentThread().CreateTimer();
+                _watch.Interval = TimeSpan.FromMilliseconds(500);
+                _watch.Tick += (_, _) => CheckLifetime();
+                _watch.Start();
+            }
+
+            if (_window is not null) return;
+            _window = new StartSuggestionWindow(_prepareRequest!);
+            _window.Dismissed += () =>
+            {
+                _visible = false;
+                App.MainMizonWindow = null;
+                _api!.ClearToken();
+                _session = null;
+            };
+        }
+
+        private void CheckLifetime()
+        {
+            if (_visible)
+            {
+                if ((_window!.WaitingForLayout && Environment.TickCount64 > _layoutDeadline) ||
+                    _storage!.ReadSessionToken() != _session) _window.Dismiss();
+                return;
+            }
+
+            if (HasLauncherLease()) Activate(null);
+            else _ = ExitAsync();
+        }
+
+        private async Task ExitAsync()
+        {
+            if (_exiting) return;
+            _exiting = true;
+            _watch?.Stop();
+            try
+            {
+                _window?.CloseHostWindow();
+                if (_backdropQueue is { } queue) await queue.ShutdownQueueAsync();
+            }
+            catch (Exception error)
+            {
+                AppLog.Error("Could not shut down the suggestion host.", error);
             }
             finally
             {

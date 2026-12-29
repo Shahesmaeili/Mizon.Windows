@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="../Shared/StartProfileChannel.cs" Link="StartProfileChannel.cs" />
     <Compile Include="../Shared/StartPanelSession.cs" Link="StartPanelSession.cs" />
+    <Compile Include="../../Features/Music/Suggestions/SuggestionLaunch.cs" Link="SuggestionLaunch.cs" />
   </ItemGroup>
   <Target Name="BuildNativeStartPanel"
           AfterTargets="CopyFilesToOutputDirectory"

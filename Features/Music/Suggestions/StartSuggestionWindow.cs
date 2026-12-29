@@ -21,7 +21,7 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 
 internal sealed partial class StartSuggestionWindow : Window
 {
-    private readonly System.Numerics.Vector2 _offset;
+    private System.Numerics.Vector2 _offset;
     private readonly Grid _root = new() { FlowDirection = FlowDirection.LeftToRight };
     private readonly MusicSuggestionWidget _widget = new()
     {
@@ -32,12 +32,10 @@ internal sealed partial class StartSuggestionWindow : Window
     private bool _expanded, _closed, _invoking;
     internal bool HasInput { get; private set; }
     internal bool WaitingForLayout => _invoking;
+    internal event Action? Dismissed;
 
-    internal StartSuggestionWindow(SuggestionLaunch request, Task prepareRequest)
+    internal StartSuggestionWindow(Task prepareRequest)
     {
-        _slot = new(request.X, request.Y, request.Side, request.Side);
-        _offset = new(request.Dx, request.Dy);
-        App.MainMizonWindow = this;
         Closed += OnClosed;
         try
         {
@@ -47,7 +45,10 @@ internal sealed partial class StartSuggestionWindow : Window
             presenter.IsMinimizable = presenter.IsMaximizable = presenter.IsResizable = false;
             presenter.IsAlwaysOnTop = true;
             AppWindow.SetPresenter(presenter);
+            const int noBorderColor = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
+            WindowNativeInterop.RestoreWindowBorderColor(this, noBorderColor);
             AppWindow.IsShownInSwitchers = false;
+            AppWindow.Closing += OnWindowClosing;
             SystemBackdrop = new ClearBackdrop(WinRT.Interop.WindowNative.GetWindowHandle(this));
             _widget.Desktop = this;
             _widget.OverlayHost = _root;
@@ -65,9 +66,12 @@ internal sealed partial class StartSuggestionWindow : Window
         }
     }
 
-    internal void Invoke()
+    internal void Invoke(SuggestionLaunch request)
     {
         if (_invoking || _closed || _expanded) return;
+        _slot = new(request.X, request.Y, request.Side, request.Side);
+        _offset = new(request.Dx, request.Dy);
+        App.MainMizonWindow = this;
         _invoking = true;
         _widget.Loaded += Ready;
         Content = _root;
@@ -84,14 +88,14 @@ internal sealed partial class StartSuggestionWindow : Window
             try
             {
                 PositionCloud();
-                if (!_widget.OpenFromStart(_offset)) Close();
+                if (!_widget.OpenFromStart(_offset)) Dismiss();
             }
             catch (Exception error)
             {
                 AppLog.Error("Unable to open the desktop song suggestion.", error);
-                Close();
+                Dismiss();
             }
-        })) Close();
+        })) Dismiss();
     }
 
     internal void Expand()
@@ -160,7 +164,7 @@ internal sealed partial class StartSuggestionWindow : Window
         if (_closed || !_expanded) return;
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (!_closed && !_widget.IsSuggestionOpen) Close();
+            if (_expanded && !_closed && !_widget.IsSuggestionOpen) Dismiss();
         });
     }
 
@@ -170,7 +174,7 @@ internal sealed partial class StartSuggestionWindow : Window
         else if (HasInput && !_closed)
         {
             HasInput = false;
-            DispatcherQueue.TryEnqueue(() => { if (!_closed && !HasInput) Close(); });
+            DispatcherQueue.TryEnqueue(() => { if (_expanded && !_closed && !HasInput) Dismiss(); });
         }
     }
 
@@ -178,12 +182,40 @@ internal sealed partial class StartSuggestionWindow : Window
     {
         if (args.Key is not (VirtualKey.Escape or VirtualKey.GamepadB) && args.OriginalKey != VirtualKey.GamepadB) return;
         args.Handled = true;
-        if (!_widget.CloseSuggestion()) Close();
+        if (!_widget.CloseSuggestion()) Dismiss();
+    }
+
+    internal void CloseHostWindow()
+    {
+        AppWindow.Closing -= OnWindowClosing;
+        Close();
+    }
+
+    private void OnWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        args.Cancel = true;
+        Dismiss();
+    }
+
+    internal void Dismiss()
+    {
+        if (_closed || !_expanded) return;
+        _expanded = false;
+        _invoking = false;
+        HasInput = false;
+        _root.SizeChanged -= OnSizeChanged;
+        if (_root.XamlRoot is { } root) root.Changed -= OnRootChanged;
+        _widget.Loaded -= Ready;
+        _widget.LeavePage();
+        AppWindow.Hide();
+        Content = null;
+        Dismissed?.Invoke();
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _closed = true;
+        AppWindow.Closing -= OnWindowClosing;
         Activated -= OnActivated;
         _root.KeyDown -= OnKeyDown;
         _root.SizeChanged -= OnSizeChanged;

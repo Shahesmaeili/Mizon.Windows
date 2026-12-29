@@ -5,6 +5,9 @@ namespace Mizon.Windows.Features.Music.Suggestions;
 // This activation deliberately cannot pass media ids, account state or commands.
 internal readonly record struct SuggestionLaunch(int X, int Y, int Side, int Dx, int Dy)
 {
+    internal const string WarmupUri = "mizon-suggestion://warm/";
+    internal const string LauncherLease = @"Local\Mizon.StartCompanion.SuggestionLease";
+
     internal Uri ToUri() => new(FormattableString.Invariant($"mizon-suggestion://open/{X}/{Y}/{Side}/{Dx}/{Dy}"));
 
     internal static bool TryParse(Uri? uri, out SuggestionLaunch request)

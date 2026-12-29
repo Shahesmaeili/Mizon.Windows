@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.Win32;
+using Mizon.Windows.Features.Music.Suggestions;
 
 return Launcher.Run(args);
 
@@ -36,9 +37,9 @@ internal static class Launcher
             var module = NativeLibrary.Load(StagePanel());
             var callback = NativeLibrary.GetExport(module, "MizonStartHook");
             var message = RegisterWindowMessage(StartPanelSession.Control);
-            if (message == 0) throw new Win32Exception();
+            if (message == 0) throw HookError("RegisterWindowMessage");
             var hook = SetWindowsHookEx(4, callback, module, thread);
-            if (hook == 0) throw new Win32Exception();
+            if (hook == 0) throw HookError("SetWindowsHookEx");
 
             using var stop = new ManualResetEventSlim();
             Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Set(); };
@@ -62,6 +63,9 @@ internal static class Launcher
                     Console.WriteLine("Panel detached.");
                     return 0;
                 }
+                using var suggestionLease = new EventWaitHandle(false, EventResetMode.ManualReset,
+                    SuggestionLaunch.LauncherLease);
+                WarmSuggestionHost();
                 Console.WriteLine("Press Ctrl+C to detach.");
                 while (!stop.Wait(500) && OwnsSession(window)) profile.Refresh();
             }
@@ -76,6 +80,23 @@ internal static class Launcher
         {
             Console.Error.WriteLine(error.Message);
             return 1;
+        }
+    }
+
+    private static void WarmSuggestionHost()
+    {
+        try
+        {
+            using var protocol = Registry.ClassesRoot.OpenSubKey("mizon-suggestion");
+            if (protocol is null) return;
+            using var activation = Process.Start(new ProcessStartInfo(SuggestionLaunch.WarmupUri)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Win32Exception error)
+        {
+            Console.Error.WriteLine($"Could not warm the song suggestion host: {error.Message}");
         }
     }
 
@@ -138,7 +159,13 @@ internal static class Launcher
     private static void Send(nint window, uint message, nuint command)
     {
         if (SendMessageTimeout(window, message, command, Environment.ProcessId, 2, 3000, out _) == 0)
-            throw new Win32Exception(Marshal.GetLastWin32Error());
+            throw HookError("SendMessageTimeout");
+    }
+
+    private static Win32Exception HookError(string operation)
+    {
+        var error = Marshal.GetLastPInvokeError();
+        return new Win32Exception(error, $"{operation} failed (Win32 {error}).");
     }
 
     private static bool OwnsSession(nint window) =>
