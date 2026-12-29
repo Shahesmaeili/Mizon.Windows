@@ -69,6 +69,31 @@ internal static class Companion
                         timer.Tick += Tick;
                         timer.Start();
                     }
+                    else if (message.WParam == 2 && message.Window == startWindow && message.LParam == launcherId &&
+                             profileView is { } view)
+                    {
+                        nint result;
+                        try
+                        {
+                            view.VerifySuggestionMarkup();
+                            result = 1;
+                        }
+                        catch (Exception error)
+                        {
+                            OutputDebugString($"Mizon suggestion markup: {error}");
+                            try
+                            {
+                                var log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                    "Mizon", "Logs", "StartSuggestionMarkup.log");
+                                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(log)!);
+                                File.WriteAllText(log, error.ToString());
+                            }
+                            catch (IOException) { }
+                            catch (UnauthorizedAccessException) { }
+                            result = error.HResult;
+                        }
+                        SetProp(startWindow, StartPanelSession.SuggestionMarkupTest, result);
+                    }
                     else if (message.WParam == 0 && message.LParam == launcherId && launcherId != 0)
                     {
                         StopSession();

@@ -19,6 +19,7 @@
     <Compile Include="../../Features/Music/Suggestions/SuggestionLaunchPipe.cs" Link="SuggestionLaunchPipe.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicSuggestionMotion.cs" Link="MusicSuggestionMotion.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicCloudActivity.cs" Link="MusicCloudActivity.cs" />
+    <Compile Include="../../Features/Music/Suggestions/MusicSuggestionArrivalPaths.cs" Link="MusicSuggestionArrivalPaths.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicCloudBurst.cs" Link="MusicCloudBurst.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicCloudDynamics.cs" Link="MusicCloudDynamics.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicSuggestionAudio.cs" Link="MusicSuggestionAudio.cs" />
@@ -31,6 +32,7 @@
   <ItemGroup>
     <Content Include="../../Assets/Fonts/IRANSANS.TTF" Link="Fonts/IRANSANS.TTF"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../Features/Music/Suggestions/MusicSuggestionWidget.xaml" LogicalName="StartSuggestion.SharedCard.xaml" />
     <EmbeddedResource Include="Icons/*.png" LogicalName="StartIcons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../Assets/Discovery/slow-motion.jpg;../../Assets/Discovery/artist-stage-02.jpg;../../Assets/Discovery/city-lights.jpg;../../Assets/Discovery/quiet-room.jpg" LogicalName="StartNews.%(Filename)%(Extension)" />
   </ItemGroup>

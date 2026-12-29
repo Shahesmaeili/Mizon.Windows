@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Numerics;
+using Windows.Foundation;
+using Windows.UI.Xaml.Shapes;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -17,6 +20,9 @@ using Windows.UI.Xaml.Media.Imaging;
 internal sealed partial class StartProfileView
 {
     private StartSuggestionCard? suggestionCard;
+
+    internal void VerifySuggestionMarkup() =>
+        new StartSuggestionCard(isPersian, cloudSlot.ActualTheme == ElementTheme.Light).Dismiss(immediate: true);
 
     private void OpenStartSuggestion(SuggestionLaunch launch)
     {
@@ -37,7 +43,10 @@ internal sealed partial class StartProfileView
         {
             card.Show(xamlRoot, (bounds.Left - origin.X) / scale, (bounds.Top - origin.Y) / scale,
                 (bounds.Right - bounds.Left) / scale, (bounds.Bottom - bounds.Top) / scale,
-                launch.Dx == 0 && launch.Dy == 0);
+                launch.Dx == 0 && launch.Dy == 0,
+                new Vector2((float)((launch.X + launch.Side / 2d - bounds.Left) / scale),
+                    (float)((launch.Y + launch.Side / 2d - bounds.Top) / scale)),
+                new Vector2(launch.Dx, launch.Dy));
         }
         catch (Exception error)
         {
@@ -76,7 +85,7 @@ internal sealed partial class StartProfileView
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
     private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
 
-    private sealed class StartSuggestionCard
+    private sealed partial class StartSuggestionCard
     {
         private readonly Popup _popup = new()
         {
@@ -84,25 +93,22 @@ internal sealed partial class StartProfileView
             IsLightDismissEnabled = false,
             FlowDirection = FlowDirection.LeftToRight
         };
-        private readonly Grid _overlay = new();
-        private readonly Border _scrim = new() { Background = Ink(0x53, 0, 0, 0), Opacity = 0 };
-        private readonly Border _card = new() { CornerRadius = new CornerRadius(20), Opacity = 0,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock _title = new() { FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly TextBlock _artist = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly TextBlock _status = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
-        private readonly TextBlock _duration = new() { FontSize = 11, TextAlignment = TextAlignment.Right };
-        private readonly Image _cover = new() { Width = 52, Height = 52, Stretch = Stretch.UniformToFill };
-        private readonly ProgressRing _loading = new() { Width = 18, Height = 18, Visibility = Visibility.Collapsed };
-        private readonly Slider _seek = new() { Minimum = 0, Maximum = 1, IsEnabled = false, MinWidth = 0 };
-        private readonly Grid _waveform = new() { Height = 20, IsHitTestVisible = false };
+        private readonly Grid _overlay, _card, _header, _waveform;
+        private readonly StackPanel _song;
+        private readonly Border _scrim;
+        private readonly TextBlock _title, _artist, _status, _duration, _playLabel;
+        private readonly Image _cover, _playIcon;
+        private readonly ProgressRing _loading;
+        private readonly Slider _seek;
         private readonly Button _close, _next, _play, _details;
+        private readonly Canvas _arrival;
+        private readonly List<Border> _bars = [];
         private readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly DispatcherTimer _seekDelay = new() { Interval = TimeSpan.FromMilliseconds(180) };
         private readonly CancellationTokenSource _lifetime = new();
         private readonly bool _persian, _light, _animations;
         private NamedPipeClientStream? _pipe;
-        private Storyboard? _transition;
+
         private SuggestionCardState _state = new();
         private string? _artwork;
         private bool _busy, _updatingSeek, _closing, _closed;
@@ -114,10 +120,27 @@ internal sealed partial class StartProfileView
             _persian = persian;
             _light = light;
             _animations = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
-            _close = CreateButton("×", Text("Close suggestion", "بستن پیشنهاد"));
-            _next = CreateButton(Text("Next", "بعدی"));
-            _play = CreateButton(Text("Play", "پخش"));
-            _details = CreateButton(Text("Details", "جزئیات"));
+            _overlay = LoadSharedCard();
+            _card = Part<Grid>("ResultCard");
+            _header = Part<Grid>("ResultHeader");
+            _waveform = Part<Grid>("WaveformHost");
+            _song = Part<StackPanel>("SongContent");
+            _scrim = Part<Border>("ResultScrim");
+            _title = Part<TextBlock>("TrackTitle");
+            _artist = Part<TextBlock>("TrackDetails");
+            _status = Part<TextBlock>("SuggestionStatus");
+            _duration = Part<TextBlock>("TrackDuration");
+            _playLabel = Part<TextBlock>("SuggestionPlayLabel");
+            _playIcon = Part<Image>("SuggestionPlayIcon");
+            _cover = Part<Image>("TrackCover");
+            _loading = Part<ProgressRing>("SuggestionLoadingRing");
+            _seek = Part<Slider>("WaveformSeek");
+            _close = Part<Button>("CloseButton");
+            _next = Part<Button>("NextButton");
+            _play = Part<Button>("PlayButton");
+            _details = Part<Button>("DetailsButton");
+            _arrival = Part<Canvas>("ArrivalHost");
+            WireSharedVisuals();
             _play.IsEnabled = _details.IsEnabled = false;
             _close.Click += (_, _) => Dismiss();
             _next.Click += async (_, _) => await ExecuteAsync(SuggestionAction.Next);
@@ -152,65 +175,13 @@ internal sealed partial class StartProfileView
                 _seekDelay.Stop();
                 _seekDelay.Start();
             };
-            BuildCard();
         }
 
-        private void BuildCard()
+        internal void Show(XamlRoot root, double x, double y, double width, double height, bool focus,
+            Vector2 cloud, Vector2 pull)
         {
-            var primary = _light ? Ink(255, 25, 27, 33) : Ink(255, 245, 246, 251);
-            var secondary = _light ? Ink(220, 68, 73, 83) : Ink(220, 189, 199, 217);
-            _title.Foreground = primary;
-            _artist.Foreground = _status.Foreground = _duration.Foreground = secondary;
-            AutomationProperties.SetLiveSetting(_title, AutomationLiveSetting.Polite);
-            AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
-            AutomationProperties.SetName(_seek, Text("Playback position", "موقعیت پخش"));
-            _card.Background = _light ? Ink(255, 247, 248, 251) : Ink(255, 33, 36, 44);
-            _card.BorderBrush = _light ? Ink(56, 34, 42, 61) : Ink(45, 232, 240, 255);
-            _card.BorderThickness = new Thickness(1);
-            var content = new StackPanel
-            {
-                Padding = new Thickness(16), Spacing = 8,
-                FlowDirection = _persian ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-                XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled
-            };
-            var header = new Grid { ColumnSpacing = 8 };
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var heading = new TextBlock { Text = Text("Song suggestion", "پیشنهاد آهنگ"), FontSize = 13,
-                Foreground = primary, VerticalAlignment = VerticalAlignment.Center };
-            header.Children.Add(StartPanelFonts.Render(heading));
-            Grid.SetColumn(_close, 1);
-            header.Children.Add(_close);
-            content.Children.Add(header);
-
-            var track = new Grid { ColumnSpacing = 10 };
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var artwork = new Border { CornerRadius = new CornerRadius(8), Background = Ink(55, 120, 139, 172), Child = _cover };
-            track.Children.Add(artwork);
-            var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 3 };
-            labels.Children.Add(StartPanelFonts.Render(_title));
-            labels.Children.Add(StartPanelFonts.Render(_artist));
-            Grid.SetColumn(labels, 1);
-            track.Children.Add(labels);
-            content.Children.Add(track);
-            content.Children.Add(_waveform);
-            content.Children.Add(_seek);
-            content.Children.Add(_duration);
-            content.Children.Add(StartPanelFonts.Render(_status));
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-            actions.Children.Add(_play);
-            actions.Children.Add(_next);
-            actions.Children.Add(_details);
-            actions.Children.Add(_loading);
-            content.Children.Add(actions);
-            _card.Child = content;
-            _overlay.Children.Add(_scrim);
-            _overlay.Children.Add(_card);
-        }
-
-        internal void Show(XamlRoot root, double x, double y, double width, double height, bool focus)
-        {
+            _cloud = cloud;
+            _pointer = cloud + pull;
             _overlay.Width = width;
             _overlay.Height = height;
             _card.Width = Math.Min(372, Math.Max(1, width - 32));
@@ -219,6 +190,7 @@ internal sealed partial class StartProfileView
             _popup.HorizontalOffset = x;
             _popup.VerticalOffset = y;
             _popup.Child = _overlay;
+            if (_animations) RevealText(0);
             _popup.IsOpen = true;
             Animate(true);
             if (focus) _close.Focus(FocusState.Keyboard);
@@ -234,7 +206,8 @@ internal sealed partial class StartProfileView
             {
                 _loading.Visibility = Visibility.Visible;
                 _loading.IsActive = true;
-                _status.Text = Text("Finding a song…", "در حال پیدا کردن آهنگ…");
+                if (_state.Id == Guid.Empty) _song.Opacity = 0;
+                _status.Visibility = Visibility.Collapsed;
             }
             try
             {
@@ -276,7 +249,8 @@ internal sealed partial class StartProfileView
                 _pipe?.Dispose();
                 _pipe = null;
                 _poll.Stop();
-                _status.Text = Text("Song suggestions unavailable", "پیشنهاد آهنگ در دسترس نیست");
+                _song.Opacity = 1;
+                SetStatus("unavailable");
             }
             finally
             {
@@ -294,8 +268,9 @@ internal sealed partial class StartProfileView
             var genre = Localize(state.Genre, state.PersianGenre);
             _artist.Text = string.IsNullOrWhiteSpace(state.Artist) ? genre :
                 string.IsNullOrWhiteSpace(genre) ? state.Artist : state.Artist + " · " + genre;
-            _play.Content = state.Playing ? Text("Pause", "مکث") : Text("Play", "پخش");
-            AutomationProperties.SetName(_play, (string)_play.Content);
+            if (changed || state.Playing != _wasPlaying) SetPlayLabel(state.Playing);
+            _wasPlaying = state.Playing;
+            _song.Opacity = 1;
             _seek.IsEnabled = _play.IsEnabled = _details.IsEnabled = state.Id != Guid.Empty;
             if (!_seekDelay.IsEnabled)
             {
@@ -312,32 +287,47 @@ internal sealed partial class StartProfileView
                 _cover.Source = null;
                 if (state.CoverPath is { } path) _ = ShowCoverAsync(path);
             }
-            if (!updateStatus) return;
-            _status.Text = state.Error switch
+            ColorWaveform(state.Position, state.Duration);
+            if (updateStatus) SetStatus(state.Error);
+        }
+
+        private void SetStatus(string? error)
+        {
+            _status.Text = error switch
             {
                 "signin" => Text("Sign in to Mizon for song suggestions", "برای پیشنهاد آهنگ وارد میزون شو"),
-                "empty" => Text("No song suggestion found", "آهنگی برای پیشنهاد پیدا نشد"),
-                "playback" => Text("Could not control playback", "کنترل پخش ممکن نیست"),
-                "unavailable" => Text("Song suggestions unavailable", "پیشنهاد آهنگ در دسترس نیست"),
+                "empty" => Text("No playable song is available yet.", "هنوز آهنگ قابل پخشی برای پیشنهاد وجود ندارد."),
+                "playback" => Text("Couldn’t change playback. Try again.", "وضعیت پخش تغییر نکرد. دوباره امتحان کن."),
+                "unavailable" => Text("Couldn’t load a suggestion. Try another draw.", "پیشنهاد آهنگ بارگیری نشد. دوباره امتحان کن."),
                 _ => string.Empty
             };
+            _status.Visibility = _status.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void DrawWaveform(float[]? bars)
         {
+            _bars.Clear();
             _waveform.Children.Clear();
             _waveform.ColumnDefinitions.Clear();
             if (bars is not { Length: > 0 }) return;
-            var ink = _light ? Ink(155, 32, 54, 80) : Ink(150, 236, 243, 255);
+            var width = Math.Clamp(240d / bars.Length * .54, .5, 3);
             for (var i = 0; i < bars.Length; i++)
             {
                 _waveform.ColumnDefinitions.Add(new ColumnDefinition());
-                var bar = new Border { Width = 3, Height = 2 + bars[i] * 15, Background = ink,
-                    CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center };
+                var bar = new Border { Width = width, Height = 2 + bars[i] * 26, CornerRadius = new CornerRadius(width / 2),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(bar, i);
                 _waveform.Children.Add(bar);
+                _bars.Add(bar);
             }
+        }
+
+        private void ColorWaveform(double position, double duration)
+        {
+            var played = duration <= 0 ? 0 : (int)(position / duration * _bars.Count);
+            var playedInk = _light ? Ink(255, 0, 100, 158) : Ink(255, 88, 207, 255);
+            var rest = _light ? Ink(155, 32, 54, 80) : Ink(150, 236, 243, 255);
+            for (var i = 0; i < _bars.Count; i++) _bars[i].Background = i < played ? playedInk : rest;
         }
 
         private async Task ShowCoverAsync(string path)
@@ -377,35 +367,12 @@ internal sealed partial class StartProfileView
             else Animate(false);
         }
 
-        private void Animate(bool show)
-        {
-            _transition?.Stop();
-            if (!_animations)
-            {
-                _scrim.Opacity = _card.Opacity = show ? 1 : 0;
-                if (!show) Finish();
-                return;
-            }
-            var storyboard = _transition = new Storyboard();
-            foreach (var target in new UIElement[] { _scrim, _card })
-            {
-                var fade = new DoubleAnimation { To = show ? 1 : 0, Duration = TimeSpan.FromMilliseconds(160),
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                    EnableDependentAnimation = true };
-                Storyboard.SetTarget(fade, target);
-                Storyboard.SetTargetProperty(fade, "Opacity");
-                storyboard.Children.Add(fade);
-            }
-            if (!show) storyboard.Completed += (_, _) => Finish();
-            storyboard.Begin();
-        }
-
         private void Finish()
         {
             if (_closed) return;
             _closed = _closing = true;
-            _transition?.Stop();
-            _transition = null;
+            StopRendering();
+            RemoveShadow();
             _poll.Stop();
             _seekDelay.Stop();
             _lifetime.Cancel();
@@ -415,13 +382,6 @@ internal sealed partial class StartProfileView
             _popup.IsOpen = false;
             _popup.Child = null;
             Closed?.Invoke();
-        }
-
-        private Button CreateButton(string label, string? name = null)
-        {
-            var button = new Button { Content = label, FontFamily = StartPanelFonts.Persian, MinHeight = 32 };
-            AutomationProperties.SetName(button, name ?? label);
-            return button;
         }
 
         private string Text(string english, string persian) => _persian ? persian : english;

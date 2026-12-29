@@ -150,7 +150,10 @@ internal static class SuggestionApplication
                     }), token);
                     if (!response.IsSuccess || response.Content is not { } track || track.MusicPublicId == Guid.Empty ||
                         track.AudioMediaPublicId == Guid.Empty || track.Duration <= TimeSpan.Zero)
+                    {
+                        AppLog.Information($"Start suggestion endpoint returned no playable song (code {response.Error?.Code}, result present: {response.Content is not null}).");
                         return Snapshot(response.Error?.Code == 10000 ? "empty" : "unavailable");
+                    }
 
                     await StopPlaybackAsync();
                     _track = track;

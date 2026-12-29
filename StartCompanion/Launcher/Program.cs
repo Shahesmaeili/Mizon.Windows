@@ -57,6 +57,10 @@ internal static class Launcher
                     Console.WriteLine(GetProp(window, "Mizon.StartCompanion.Acrylic.v1") == 1
                         ? "Phone Link background matched."
                         : "Phone Link background not observed.");
+                    Send(window, message, 2);
+                    var markup = RemoveProp(window, StartPanelSession.SuggestionMarkupTest);
+                    if (markup != 1) throw new InvalidOperationException($"Start suggestion XAML could not load (0x{(uint)markup:X8}).");
+                    Console.WriteLine("Start loaded the shared song suggestion XAML.");
                     Send(window, message, 0);
                     if (GetProp(window, attached) != 0 || GetProp(window, StartPanelSession.Owner) != 0)
                         throw new InvalidOperationException("The panel did not confirm detach.");
@@ -65,9 +69,18 @@ internal static class Launcher
                 }
                 using var suggestionLease = new EventWaitHandle(false, EventResetMode.ManualReset,
                     SuggestionLaunch.LauncherLease);
+                var sessionId = Process.GetCurrentProcess().SessionId;
                 WarmSuggestionHost();
+                var nextHostCheck = Environment.TickCount64 + 3000;
                 Console.WriteLine("Press Ctrl+C to detach.");
-                while (!stop.Wait(500) && OwnsSession(window)) profile.Refresh();
+                while (!stop.Wait(500) && OwnsSession(window))
+                {
+                    profile.Refresh();
+                    var now = Environment.TickCount64;
+                    if (now < nextHostCheck) continue;
+                    nextHostCheck = now + 3000;
+                    if (!IsSuggestionHostRunning(sessionId)) WarmSuggestionHost();
+                }
             }
             finally
             {
@@ -80,6 +93,20 @@ internal static class Launcher
         {
             Console.Error.WriteLine(error.Message);
             return 1;
+        }
+    }
+
+    private static bool IsSuggestionHostRunning(int sessionId)
+    {
+        var processes = Process.GetProcessesByName("Mizon.Suggestions");
+        try
+        {
+            return processes.Any(process => process.SessionId == sessionId && !process.HasExited);
+        }
+        catch (InvalidOperationException) { return false; }
+        finally
+        {
+            foreach (var process in processes) process.Dispose();
         }
     }
 
@@ -200,6 +227,8 @@ internal static class Launcher
     private static extern bool IsWindow(nint window);
     [DllImport("user32.dll", EntryPoint = "GetPropW", CharSet = CharSet.Unicode)]
     private static extern nint GetProp(nint window, string name);
+    [DllImport("user32.dll", EntryPoint = "RemovePropW", CharSet = CharSet.Unicode)]
+    private static extern nint RemoveProp(nint window, string name);
     [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
     private static extern nint SendMessageTimeout(nint window, uint message, nuint wParam,
         nint lParam, uint flags, uint milliseconds, out nuint result);
