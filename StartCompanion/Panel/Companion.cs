@@ -94,6 +94,11 @@ internal static class Companion
                         }
                         SetProp(startWindow, StartPanelSession.SuggestionMarkupTest, result);
                     }
+                    else if (message.WParam == 3 && message.Window == startWindow && message.LParam == launcherId &&
+                             profileView is { } testView)
+                    {
+                        _ = VerifySuggestionRequestAsync(testView, message.Window, launcherId);
+                    }
                     else if (message.WParam == 0 && message.LParam == launcherId && launcherId != 0)
                     {
                         StopSession();
@@ -107,6 +112,19 @@ internal static class Companion
             }
         }
         return CallNextHookEx(0, code, wParam, lParam);
+    }
+
+    private static async Task VerifySuggestionRequestAsync(StartProfileView view, nint window, nint owner)
+    {
+        nint result = -1;
+        try
+        {
+            if (await view.VerifySuggestionRequestAsync().ConfigureAwait(false)) result = 1;
+        }
+        catch (Exception error) { OutputDebugString($"Mizon suggestion request test: {error}"); }
+
+        if (GetProp(window, StartPanelSession.Owner) == owner)
+            SetProp(window, StartPanelSession.SuggestionRequestTest, result);
     }
 
     private static void Tick(object? sender, object args)

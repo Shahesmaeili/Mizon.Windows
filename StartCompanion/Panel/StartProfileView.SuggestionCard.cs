@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Mizon.Windows.Features.Music.Suggestions;
 using Windows.System;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Automation.Peers;
@@ -23,6 +24,24 @@ internal sealed partial class StartProfileView
 
     internal void VerifySuggestionMarkup() =>
         new StartSuggestionCard(isPersian, cloudSlot.ActualTheme == ElementTheme.Light).Dismiss(immediate: true);
+
+    internal async Task<bool> VerifySuggestionRequestAsync()
+    {
+        var dispatcher = cloudSlot.Dispatcher;
+        var card = new StartSuggestionCard(isPersian, cloudSlot.ActualTheme == ElementTheme.Light);
+        var success = false;
+        try
+        {
+            await card.ExecuteAsync(SuggestionAction.Next).ConfigureAwait(false);
+            await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                success = card.HasLoadedTrack;
+                if (!success) card.LogRequestTestFailure();
+            });
+            return success;
+        }
+        finally { await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => card.Dismiss(immediate: true)); }
+    }
 
     private void OpenStartSuggestion(SuggestionLaunch launch)
     {
@@ -112,8 +131,12 @@ internal sealed partial class StartProfileView
         private SuggestionCardState _state = new();
         private string? _artwork;
         private bool _busy, _updatingSeek, _closing, _closed;
+        private Exception? _requestFailure;
 
         internal event Action? Closed;
+
+        internal bool HasLoadedTrack => _pipe is not null && _state.Id != Guid.Empty &&
+            _title.Text.Length != 0 && !_loading.IsActive && !_busy;
 
         internal StartSuggestionCard(bool persian, bool light)
         {
@@ -151,7 +174,8 @@ internal sealed partial class StartProfileView
                 {
                     try
                     {
-                        if (await Launcher.LaunchUriAsync(new Uri($"mizon://music/{_state.Id:D}"))) Dismiss();
+                        if (await Launcher.LaunchUriAsync(new Uri($"mizon://music/{_state.Id:D}")))
+                            await _overlay.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => Dismiss());
                     }
                     catch (Exception error) { StartCloudDiagnostics.Error("Open suggestion details", error); }
                 }
@@ -197,7 +221,7 @@ internal sealed partial class StartProfileView
             _ = ExecuteAsync(SuggestionAction.Next);
         }
 
-        private async Task ExecuteAsync(SuggestionAction action, double position = 0)
+        internal async Task ExecuteAsync(SuggestionAction action, double position = 0)
         {
             if (_busy || _closing || (action != SuggestionAction.Next && _pipe is null)) return;
             _busy = true;
@@ -209,55 +233,91 @@ internal sealed partial class StartProfileView
                 if (_state.Id == Guid.Empty) _song.Opacity = 0;
                 _status.Visibility = Visibility.Collapsed;
             }
+            var dispatcher = _overlay.Dispatcher;
+            var token = _lifetime.Token;
+            var pipe = _pipe;
+            SuggestionCardState? state = null;
+            Exception? failure = null;
             try
             {
-                var token = _lifetime.Token;
-                if (_pipe is null)
-                {
-                    try { _pipe = await SuggestionLaunchPipe.ConnectAsync(120, token); }
-                    catch (TimeoutException)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        if (!await Launcher.LaunchUriAsync(new Uri(SuggestionLaunch.WarmupUri)))
-                            throw new InvalidOperationException("The suggestion host could not start.");
-                        _pipe = await SuggestionLaunchPipe.ConnectAsync(4500, token);
-                    }
-                    if (token.IsCancellationRequested)
-                    {
-                        _pipe.Dispose();
-                        _pipe = null;
-                        return;
-                    }
-                }
+                // The launcher supervises the host. Give it time to restart after
+                // a package deployment without asking the Start UI to launch it.
+                pipe ??= await SuggestionLaunchPipe.ConnectAsync(5000, token).ConfigureAwait(false);
 
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                 deadline.CancelAfter(TimeSpan.FromSeconds(15));
-                var pipe = _pipe;
-                await SuggestionLaunchPipe.WriteCommandAsync(pipe, new(action, position), deadline.Token);
-                var state = await SuggestionLaunchPipe.ReadStateAsync(pipe, deadline.Token);
-                if (!token.IsCancellationRequested)
-                {
-                    Update(state, action != SuggestionAction.Status || state.Error is not null);
-                    if (state.Id == Guid.Empty) _poll.Stop();
-                    else if (!_poll.IsEnabled) _poll.Start();
-                }
+                await SuggestionLaunchPipe.WriteCommandAsync(pipe, new(action, position), deadline.Token)
+                    .ConfigureAwait(false);
+                state = await SuggestionLaunchPipe.ReadStateAsync(pipe, deadline.Token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (_closing) { }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception error)
             {
-                StartCloudDiagnostics.Error("Start suggestion request", error);
-                _pipe?.Dispose();
-                _pipe = null;
-                _poll.Stop();
-                _song.Opacity = 1;
-                SetStatus("unavailable");
+                failure = error;
+                pipe?.Dispose();
+                pipe = null;
             }
-            finally
+
+            try
             {
-                _busy = false;
-                _loading.IsActive = false;
-                _loading.Visibility = Visibility.Collapsed;
+                await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                {
+                    if (_closing)
+                    {
+                        pipe?.Dispose();
+                        return;
+                    }
+
+                    _pipe = pipe;
+                    try
+                    {
+                        if (state is not null)
+                        {
+                            Update(state, action != SuggestionAction.Status || state.Error is not null);
+                            if (state.Id == Guid.Empty) _poll.Stop();
+                            else if (!_poll.IsEnabled) _poll.Start();
+                            return;
+                        }
+
+                        if (failure is not null) ShowRequestFailure(failure);
+                    }
+                    catch (Exception error)
+                    {
+                        ShowRequestFailure(error);
+                    }
+                    finally
+                    {
+                        _busy = false;
+                        _loading.IsActive = false;
+                        _loading.Visibility = Visibility.Collapsed;
+                    }
+                });
             }
+            catch (Exception error)
+            {
+                pipe?.Dispose();
+                StartCloudDiagnostics.Error("Dispatch Start suggestion result", error);
+            }
+        }
+
+        private void ShowRequestFailure(Exception error)
+        {
+            _requestFailure = error;
+            StartCloudDiagnostics.Error("Start suggestion request", error);
+            _pipe?.Dispose();
+            _pipe = null;
+            _poll.Stop();
+            _song.Opacity = 1;
+            SetStatus("unavailable");
+        }
+
+        internal void LogRequestTestFailure()
+        {
+            var directory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Mizon", "Logs");
+            Directory.CreateDirectory(directory);
+            var file = System.IO.Path.Combine(directory, "StartSuggestionRequestTest.log");
+            File.WriteAllText(file, $"Pipe connected: {_pipe is not null}; track: {_state.Id != Guid.Empty}; state: {_state.Error}; loading: {_loading.IsActive}\n{_requestFailure}");
         }
 
         private void Update(SuggestionCardState state, bool updateStatus)
@@ -332,13 +392,15 @@ internal sealed partial class StartProfileView
 
         private async Task ShowCoverAsync(string path)
         {
+            // Create and attach the bitmap on the Start dispatcher before
+            // awaiting its decode. No XAML object is touched after the await.
             try
             {
                 using var file = File.OpenRead(path);
                 using var stream = file.AsRandomAccessStream();
                 var image = new BitmapImage { DecodePixelWidth = 128 };
-                await image.SetSourceAsync(stream);
                 if (!_closing && path == _artwork) _cover.Source = image;
+                await image.SetSourceAsync(stream);
             }
             catch (Exception error) { StartCloudDiagnostics.Error("Read suggestion artwork", error); }
         }

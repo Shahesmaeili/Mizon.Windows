@@ -11,10 +11,11 @@ internal static class Launcher
 {
     internal static int Run(string[] args)
     {
-        bool test = args is ["--test"];
+        bool testSuggestion = args is ["--test-suggestion"];
+        bool test = testSuggestion || args is ["--test"];
         if (args.Length != 0 && !test)
         {
-            Console.Error.WriteLine("Usage: Mizon.Launcher [--test]");
+            Console.Error.WriteLine("Usage: Mizon.Launcher [--test | --test-suggestion]");
             return 2;
         }
 
@@ -61,6 +62,17 @@ internal static class Launcher
                     var markup = RemoveProp(window, StartPanelSession.SuggestionMarkupTest);
                     if (markup != 1) throw new InvalidOperationException($"Start suggestion XAML could not load (0x{(uint)markup:X8}).");
                     Console.WriteLine("Start loaded the shared song suggestion XAML.");
+                    if (testSuggestion)
+                    {
+                        using var testLease = new EventWaitHandle(false, EventResetMode.ManualReset, SuggestionLaunch.LauncherLease);
+                        WarmSuggestionHost();
+                        Send(window, message, 3);
+                        for (var attempt = 0; attempt < 220 && GetProp(window, StartPanelSession.SuggestionRequestTest) == 0; attempt++)
+                            Thread.Sleep(100);
+                        if (RemoveProp(window, StartPanelSession.SuggestionRequestTest) != 1)
+                            throw new InvalidOperationException("Start did not display a song from the suggestion host.");
+                        Console.WriteLine("Start received a song, populated the card and hid its loading indicator.");
+                    }
                     Send(window, message, 0);
                     if (GetProp(window, attached) != 0 || GetProp(window, StartPanelSession.Owner) != 0)
                         throw new InvalidOperationException("The panel did not confirm detach.");
