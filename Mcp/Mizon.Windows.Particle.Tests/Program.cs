@@ -18,6 +18,8 @@ Check(panelCloud.Begin(default, 2, false), "Cloud grab after rebound.");
 panelCloud.Move(new(300, 0), 2.01);
 panelCloud.Draw(2.02, 372, 372, true, false);
 Check(panelCloud.Release(2.03) && !panelCloud.Release(2.04), "A sampled tear should launch once.");
+Check(panelCloud.Expanded(4.20) && panelCloud.CardDelay(4.20) > 0, "The burst is still visible and the card waits through the tail.");
+Check(panelCloud.CardDelay(4.27) == 0, "The card can open after the complete tear animation.");
 for (int f = 0; f < 120; f++) panelCloud.Draw(2.04 + f / 60d, 416, 832, true, false);
 Check(!panelCloud.Expanded(4.5), "Cloud returns to inline size.");
 void Check(bool value, string message)

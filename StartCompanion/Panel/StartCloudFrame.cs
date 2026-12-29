@@ -20,15 +20,16 @@ internal sealed class StartCloudFrame
     private uint[] pixels = [];
     internal double Opacity { get; private set; } = .42;
     internal bool Tracking { get; private set; }
+    private const double TearAnimationSeconds = MusicSuggestionPull.CollapseSeconds + MusicSuggestionPull.BurstSeconds;
     internal bool Torn => burst >= 0;
-    internal double CardDelay(double now) => Torn ? Math.Max(0, MusicSuggestionPull.CollapseSeconds - (now - burst)) : 0;
+    internal double CardDelay(double now) => Torn ? Math.Max(0, TearAnimationSeconds - (now - burst)) : 0;
     internal float Pan => (tip.X - origin.X) / (float)(MusicSuggestionPull.ActivationDistance * .68);
     internal float Strength => (float)pull.Strength;
     internal float Speed { get; private set; }
     internal float Size { get; private set; }
     internal float ReleaseStrength { get; private set; }
     internal bool Expanded(double now) => Tracking || activity.Motion.IsReturning(now) ||
-        (Torn && now - burst < MusicSuggestionPull.ExpandedSeconds);
+        (Torn && now - burst < TearAnimationSeconds);
 
     internal bool Begin(Vector2 point, double now, bool reduced)
     {
@@ -81,7 +82,7 @@ internal sealed class StartCloudFrame
         var computed = !reduced && motion.Advance(now, age is > 0 and < MusicSuggestionPull.CollapseSeconds ? 1 : pull.Strength, offset, rests);
         MusicCloudProjection.Project(dots, reduced ? 0 : now, reduced ? -1 : selected, offset, age,
             reduced ? null : motion, computed ? rests : default);
-        if (!reduced) activity.Advance(now, age, rest, resisted, Tracking || Torn ? tip : null, dots);
+        if (!reduced) activity.Advance(now, age, rest, resisted, Tracking || Torn ? tip : null, dots, TearAnimationSeconds);
         var compression = reduced ? 0 : MusicCloudRecovery.Compression(age);
         var tension = reduced ? 0 : motion.Tension;
         var energy = reduced ? 0 : Math.Max(tension, motion.Energy);

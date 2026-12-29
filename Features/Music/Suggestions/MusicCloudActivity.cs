@@ -49,11 +49,11 @@ internal sealed class MusicCloudActivity
     }
 
     internal void Advance(double time, double age, Vector2 rest, Vector2 resistedTip, Vector2? pointer,
-        ReadOnlySpan<MusicCloudProjection.Dot> dots)
+        ReadOnlySpan<MusicCloudProjection.Dot> dots, double burstDuration = MusicSuggestionPull.BurstSeconds)
     {
         if (!double.IsFinite(time)) return;
         if (time < _lastTime || (_lastTime >= 0 && time - _lastTime > 1)) ResetTransient();
-        var bursting = age is >= 0 and < MusicSuggestionPull.BurstSeconds;
+        var bursting = age >= 0 && age < burstDuration;
         if (pointer.HasValue || !bursting) _lastPointer = pointer;
         var previousTime = _lastTime < 0 ? time : _lastTime;
         var elapsed = Math.Min(0.05, time - previousTime);
