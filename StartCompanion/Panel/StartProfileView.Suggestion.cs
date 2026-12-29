@@ -33,6 +33,7 @@ internal sealed partial class StartProfileView
     private readonly Image cloudImage = new() { Width = 116, Height = 116, IsHitTestVisible = false };
     private readonly Border cloudPull = new() { Background = Ink(0, 0, 0, 0), ManipulationMode = ManipulationModes.None };
     private Vector2 cloudTip;
+    private Vector2? pendingSuggestion;
     private static Vector2 LocalPoint(Point p) => new((float)p.X - 58, (float)p.Y - 58);
     private uint? cloudPointer;
     private bool cloudRendering;
@@ -54,7 +55,7 @@ internal sealed partial class StartProfileView
         cloudPull.PointerPressed += (_, e) =>
         {
             var point = e.GetCurrentPoint(cloudPull);
-            if (cloudPointer != null || !point.Properties.IsLeftButtonPressed || !cloudPull.CapturePointer(e.Pointer)) return;
+            if (cloudPointer != null || pendingSuggestion.HasValue || !point.Properties.IsLeftButtonPressed || !cloudPull.CapturePointer(e.Pointer)) return;
             cloudTip = LocalPoint(point.Position);
             if (!frame.Begin(cloudTip, CloudTime, !cloudSettings.AnimationsEnabled))
             {
@@ -81,7 +82,13 @@ internal sealed partial class StartProfileView
             cloudTip = LocalPoint(e.GetCurrentPoint(cloudPull).Position);
             cloudPointer = null;
             cloudPull.ReleasePointerCapture(e.Pointer);
-            if (frame.Release(CloudTime)) OpenDesktopSuggestion(cloudTip);
+            if (frame.Release(CloudTime))
+            {
+                if (!cloudSettings.AnimationsEnabled || frame.IsReadyForCard(CloudTime))
+                    OpenDesktopSuggestion(cloudTip);
+                else
+                    pendingSuggestion = cloudTip;
+            }
             else cloudSound?.Play(MusicSuggestionSoundCue.Release, frame.ReleaseStrength);
             e.Handled = true;
         };
@@ -134,6 +141,7 @@ internal sealed partial class StartProfileView
     private void CancelGesture()
     {
         cloudSound?.Cancel();
+        pendingSuggestion = null;
         cloudPointer = null;
         cloudPull.ReleasePointerCaptures();
         frame = new();
@@ -149,7 +157,7 @@ internal sealed partial class StartProfileView
             if (rect.IsEmpty || rect.Width < 1) return;
             var launch = new SuggestionLaunch((int)Math.Round(rect.X), (int)Math.Round(rect.Y),
                 (int)Math.Round(rect.Width), (int)Math.Clamp(offset.X, -364, 364), (int)Math.Clamp(offset.Y, -364, 364));
-            if (await Launcher.LaunchUriAsync(launch.ToUri())) return;
+            if (await SuggestionLaunchPipe.TrySendAsync(launch) || await Launcher.LaunchUriAsync(launch.ToUri())) return;
         }
         catch (Exception) { }
         _ = root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
@@ -202,6 +210,14 @@ internal sealed partial class StartProfileView
                 if (cloudOverflow != null) cloudOverflow.IsOpen = false;
                 if (cloudStretch != null) cloudStretch.Source = null;
             }
+            if (pendingSuggestion is { } offset && (reduced || frame.IsReadyForCard(now)))
+            {
+                pendingSuggestion = null;
+                _ = this.root.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+                {
+                    if (cloudSlot.XamlRoot is { IsHostVisible: true }) OpenDesktopSuggestion(offset);
+                });
+            }
         }
         catch (Exception) { ReleaseCloudSurface(); }
     }
@@ -217,6 +233,7 @@ internal sealed partial class StartProfileView
         if (!cloudRendering && cloudPointer == null) return;
         if (cloudRendering) CompositionTarget.Rendering -= RenderCloud;
         cloudRendering = false;
+        pendingSuggestion = null;
         cloudSound?.Suspend();
         cloudSound = null;
         cloudPointer = null;

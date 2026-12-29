@@ -21,6 +21,7 @@ internal sealed class StartCloudFrame
     internal double Opacity { get; private set; } = .42;
     internal bool Tracking { get; private set; }
     internal bool Torn => burst >= 0;
+    internal bool IsReadyForCard(double now) => Torn && now - burst >= MusicSuggestionPull.CollapseSeconds;
     internal float Pan => (tip.X - origin.X) / (float)(MusicSuggestionPull.ActivationDistance * .68);
     internal float Strength => (float)pull.Strength;
     internal float Speed { get; private set; }

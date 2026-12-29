@@ -45,8 +45,6 @@ internal sealed partial class StartSuggestionWindow : Window
             presenter.IsMinimizable = presenter.IsMaximizable = presenter.IsResizable = false;
             presenter.IsAlwaysOnTop = true;
             AppWindow.SetPresenter(presenter);
-            const int noBorderColor = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
-            WindowNativeInterop.RestoreWindowBorderColor(this, noBorderColor);
             AppWindow.IsShownInSwitchers = false;
             AppWindow.Closing += OnWindowClosing;
             SystemBackdrop = new ClearBackdrop(WinRT.Interop.WindowNative.GetWindowHandle(this));
@@ -231,6 +229,9 @@ internal sealed partial class StartSuggestionWindow : Window
     {
         private const uint EraseBackground = 0x0014;
         private const uint DwmCompositionChanged = 0x031E;
+        private const uint CalculateNonClientSize = 0x0083;
+        private const uint PaintNonClient = 0x0085;
+        private const uint ActivateNonClient = 0x0086;
         private const nuint SubclassId = 1;
 
         private WindowSubclass? _subclass;
@@ -242,7 +243,11 @@ internal sealed partial class StartSuggestionWindow : Window
             ConfigureTransparency(hwnd);
             WindowSubclass callback = OnWindowMessage;
             if (SetWindowSubclass(hwnd, callback, SubclassId, 0))
+            {
                 _subclass = callback;
+                // Refresh the frame after making the entire window its client area.
+                _ = SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37);
+            }
             _compositor = new();
             _brush = _compositor.CreateColorBrush(Colors.Transparent);
             target.SystemBackdrop = _brush;
@@ -266,6 +271,13 @@ internal sealed partial class StartSuggestionWindow : Window
         private static nint OnWindowMessage(nint window, uint message, nint wParam,
             nint lParam, nuint id, nuint data)
         {
+            if (message is CalculateNonClientSize or PaintNonClient) return 0;
+            if (message == ActivateNonClient)
+            {
+                RemoveFrameDecoration(window);
+                // Keep activation state while asking Windows to skip repainting its frame.
+                return DefSubclassProc(window, message, wParam, -1);
+            }
             if (message == EraseBackground && GetClientRect(window, out var rect) &&
                 FillRect(wParam, in rect, GetStockObject(4)) != 0) return 1;
             if (message == DwmCompositionChanged) ConfigureTransparency(window);
@@ -274,6 +286,7 @@ internal sealed partial class StartSuggestionWindow : Window
 
         private static void ConfigureTransparency(nint window)
         {
+            RemoveFrameDecoration(window);
             // Enable DWM alpha composition while keeping blur outside the client area.
             _ = DwmExtendFrameIntoClientArea(window, in ZeroMargins);
             var region = CreateRectRgn(-2, -2, -1, -1);
@@ -287,6 +300,16 @@ internal sealed partial class StartSuggestionWindow : Window
             {
                 _ = DeleteObject(region);
             }
+        }
+
+        private static void RemoveFrameDecoration(nint window)
+        {
+            const int borderColor = 34;
+            const int cornerPreference = 33;
+            uint noBorderColor = 0xFFFFFFFE;
+            uint doNotRound = 1;
+            _ = DwmSetWindowAttribute(window, borderColor, in noBorderColor, sizeof(uint));
+            _ = DwmSetWindowAttribute(window, cornerPreference, in doNotRound, sizeof(uint));
         }
 
         private static readonly NativeRect ZeroMargins;
@@ -311,6 +334,10 @@ internal sealed partial class StartSuggestionWindow : Window
 
         [DllImport("dwmapi.dll", ExactSpelling = true)]
         private static extern int DwmExtendFrameIntoClientArea(nint window, in NativeRect margins);
+        [DllImport("dwmapi.dll", ExactSpelling = true)]
+        private static extern int DwmSetWindowAttribute(nint window, int attribute, in uint value, uint size);
+        [DllImport("user32.dll", ExactSpelling = true)]
+        private static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
         [DllImport("dwmapi.dll", ExactSpelling = true)]
         private static extern int DwmEnableBlurBehindWindow(nint window, in BlurBehind blur);
         [DllImport("gdi32.dll", ExactSpelling = true)]

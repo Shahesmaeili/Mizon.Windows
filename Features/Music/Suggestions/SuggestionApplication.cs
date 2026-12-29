@@ -96,6 +96,7 @@ internal static class SuggestionApplication
         private MizonApi? _api;
         private Task? _prepareRequest;
         private DispatcherQueueTimer? _watch;
+        private CancellationTokenSource? _pipeShutdown;
         private StartSuggestionWindow? _window;
         private string? _session;
         private long _layoutDeadline;
@@ -138,6 +139,8 @@ internal static class SuggestionApplication
                 _watch.Interval = TimeSpan.FromMilliseconds(500);
                 _watch.Tick += (_, _) => CheckLifetime();
                 _watch.Start();
+                _pipeShutdown = new CancellationTokenSource();
+                _ = ListenForSuggestionsAsync(_pipeShutdown.Token);
             }
 
             if (_window is not null) return;
@@ -149,6 +152,22 @@ internal static class SuggestionApplication
                 _api!.ClearToken();
                 _session = null;
             };
+        }
+
+        private static async Task ListenForSuggestionsAsync(CancellationToken shutdown)
+        {
+            try
+            {
+                await SuggestionLaunchPipe.ListenAsync(request =>
+                {
+                    Activations.Enqueue(request);
+                    _dispatcher?.TryEnqueue(DrainActivations);
+                }, shutdown);
+            }
+            catch (Exception error)
+            {
+                AppLog.Error("Could not listen for Start song suggestions.", error);
+            }
         }
 
         private void CheckLifetime()
@@ -169,6 +188,8 @@ internal static class SuggestionApplication
             if (_exiting) return;
             _exiting = true;
             _watch?.Stop();
+            _pipeShutdown?.Cancel();
+            _pipeShutdown?.Dispose();
             try
             {
                 _window?.CloseHostWindow();

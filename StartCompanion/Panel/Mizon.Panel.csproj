@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../Features/Music/Suggestions/SuggestionLaunch.cs" Link="SuggestionLaunch.cs" />
+    <Compile Include="../../Features/Music/Suggestions/SuggestionLaunchPipe.cs" Link="SuggestionLaunchPipe.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicSuggestionMotion.cs" Link="MusicSuggestionMotion.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicCloudActivity.cs" Link="MusicCloudActivity.cs" />
     <Compile Include="../../Features/Music/Suggestions/MusicCloudBurst.cs" Link="MusicCloudBurst.cs" />
