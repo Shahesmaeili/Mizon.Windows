@@ -98,17 +98,13 @@ public sealed partial class DiscoveryFeatureHero : UserControl
     {
         if (_loaded || !IsLoaded) return;
         _loaded = true;
-        Bindings.Update();
+        Bindings.Initialize();
         Localization.PropertyChanged += HeroLocalizationChanged;
         _playRequested = _settings.AnimationsEnabled;
         _spectrum = new(HeroSpectrumHost, SpectrumPointerRoot ?? HeroSurface, App.MainMizonWindow?.AppWindow.Id ?? default);
         _lighting = new(HeroSurface);
         _spectrum.SetPalette(HeroArtwork.Palette);
         HeroArtwork.ImagePresented += Artwork_Presented;
-        _media = new(HeroVideo, Downloader);
-        _media.Changed += Media_Changed;
-        _media.Ended += Media_Ended;
-        _media.Failed += Media_Failed;
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(250);
         _timer.Tick += Timer_Tick;
@@ -116,7 +112,6 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         _root = XamlRoot;
         if (_root is not null) _root.Changed += Root_Changed;
         _hostVisible = _root?.IsHostVisible == true;
-        _fullWindowToken = HeroVideo.RegisterPropertyChangedCallback(MediaPlayerElement.IsFullWindowProperty, FullWindowChanged);
         AttachViewModel();
         UpdateLayoutState(ActualWidth);
         RefreshItems();
@@ -145,13 +140,13 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         _settings.AnimationsEnabledChanged -= AnimationsChanged;
         if (_root is not null) _root.Changed -= Root_Changed;
         _root = null;
-        HeroVideo.UnregisterPropertyChangedCallback(MediaPlayerElement.IsFullWindowProperty, _fullWindowToken);
-        HeroVideo.IsFullWindow = false;
-        HeroVideo.AreTransportControlsEnabled = false;
-        HeroVideo.IsHitTestVisible = false;
         if (_timer is not null) { _timer.Stop(); _timer.Tick -= Timer_Tick; _timer = null; }
         if (_media is not null)
         {
+            HeroVideo.UnregisterPropertyChangedCallback(MediaPlayerElement.IsFullWindowProperty, _fullWindowToken);
+            HeroVideo.IsFullWindow = false;
+            HeroVideo.AreTransportControlsEnabled = false;
+            HeroVideo.IsHitTestVisible = false;
             _media.Changed -= Media_Changed;
             _media.Ended -= Media_Ended;
             _media.Failed -= Media_Failed;
@@ -198,9 +193,20 @@ public sealed partial class DiscoveryFeatureHero : UserControl
     private void Items_Changed(object? sender, NotifyCollectionChangedEventArgs args) => QueueRefresh();
     private void ViewModel_Changed(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(MusicFeaturesViewModel.Items))
+        {
+            // A completed preview batch changes images only. Item_Changed handles the
+            // selected feature and CollectionChanged handles membership and order.
+            if (!_loaded || _refreshQueued || _observed is not { } feed) return;
+            foreach (Button button in ThumbnailButtons.Children)
+            {
+                if (button.Tag is not int index || (uint)index >= (uint)feed.Items.Count) continue;
+                SetThumbnailSource(button, feed.Items[index]);
+            }
+            return;
+        }
         if (args.PropertyName is nameof(MusicFeaturesViewModel.IsLoading) or nameof(MusicFeaturesViewModel.HasError)
-            or nameof(MusicFeaturesViewModel.StatusText) or nameof(MusicFeaturesViewModel.HasItems)
-            or nameof(MusicFeaturesViewModel.Items)) QueueRefresh();
+            or nameof(MusicFeaturesViewModel.StatusText) or nameof(MusicFeaturesViewModel.HasItems)) QueueRefresh();
     }
 
     private void QueueRefresh()
@@ -220,7 +226,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         {
             MediaOptionsFlyout.Hide();
             CancelSelection();
-            HeroVideo.IsFullWindow = false;
+            HeroVideo?.IsFullWindow = false;
             HideVideo();
             _media?.Stop();
             if (_selected is not null) _selected.PropertyChanged -= Item_Changed;
@@ -261,7 +267,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         MediaOptionsFlyout.Hide();
         HeroArtwork.RetainForSelection(_videoTransitionFrame, _videoPalette);
         CancelSelection();
-        HeroVideo.IsFullWindow = false;
+        HeroVideo?.IsFullWindow = false;
         HideVideo();
         _media?.Stop();
         if (_selected is not null) _selected.PropertyChanged -= Item_Changed;
@@ -275,12 +281,25 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         _videoEnded = _seeking = false;
         ShowStatus(string.Empty);
         _selectionCancellation = new();
+        if (_selected.IsVideo && _media is null) CreateVideoSession();
         UpdatePresentation();
         if (_selected.IsVideo) _ = LoadVideoAsync(_selected, _selectionVersion, _selectionCancellation.Token);
         if (announce) AccessibilityAnnouncements.Announce(MainTitle, _selected.AutomationName, "hero-selection");
         RefreshSelectedWindowBorder();
         SelectedItemChanged?.Invoke(this, _selected);
         UpdateActive();
+    }
+
+    // Image-only feeds need neither a native video surface nor its event hooks.
+    // Keep the session across selections so mute and volume survive a slide change.
+    private void CreateVideoSession()
+    {
+        if (HeroVideo is null) FindName(nameof(HeroVideo));
+        _media = new(HeroVideo, Downloader);
+        _media.Changed += Media_Changed;
+        _media.Ended += Media_Ended;
+        _media.Failed += Media_Failed;
+        _fullWindowToken = HeroVideo.RegisterPropertyChangedCallback(MediaPlayerElement.IsFullWindowProperty, FullWindowChanged);
     }
 
     private void CancelSelection()
@@ -400,7 +419,7 @@ public sealed partial class DiscoveryFeatureHero : UserControl
             button.Tag = index;
             button.Width = button.Height = _layoutState == "CompactHero" ? 24 : 30;
             button.BorderBrush = index == _index ? _selectedStroke : _normalStroke;
-            ((Image)((Grid)button.Content).Children[0]).Source = item.PreviewImage;
+            SetThumbnailSource(button, item);
             AutomationProperties.SetName(button, Localization.Format("MusicHome/FeatureNumber", index + 1, item.DisplayTitle));
             ToolTipService.SetToolTip(button, item.Title);
             AutomationProperties.SetPositionInSet(button, index + 1);
@@ -409,13 +428,20 @@ public sealed partial class DiscoveryFeatureHero : UserControl
         }
     }
 
-    private bool CanPresent => _loaded && _hostVisible && (_inViewport || HeroVideo.IsFullWindow);
+    private static void SetThumbnailSource(Button button, MusicFeatureItemViewModel item)
+    {
+        var image = (Image)((Grid)button.Content).Children[0];
+        if (!ReferenceEquals(image.Source, item.PreviewImage)) image.Source = item.PreviewImage;
+    }
+
+    private bool IsVideoFullWindow => HeroVideo?.IsFullWindow == true;
+    private bool CanPresent => _loaded && _hostVisible && (_inViewport || IsVideoFullWindow);
     private bool CanAdvance => CanPresent && _playRequested && !_pointerInside && !_focusInside && !_menuOpen && !_saving && !_seeking;
     private void UpdateActive()
     {
         _lastTick = Stopwatch.GetTimestamp();
         _media?.SetActive(CanPresent);
-        _lighting?.SetActive(CanPresent && _selected is not null && !HeroVideo.IsFullWindow && _settings.AnimationsEnabled);
+        _lighting?.SetActive(CanPresent && _selected is not null && !IsVideoFullWindow && _settings.AnimationsEnabled);
         UpdateMediaMotion();
         var needsClock = _selected is { IsVideo: true }
             ? _sourceLoading || _media?.IsLoading == true || _media?.WantsToPlay == true || (_videoEnded && CanAdvance)

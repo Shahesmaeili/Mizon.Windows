@@ -8,9 +8,16 @@ public sealed partial class MusicSuggestionWidget
 {
     private MusicSuggestionAudio? _sound;
 
-    private void PrepareSuggestionSound(object sender, RoutedEventArgs args)
+    private void PrepareSuggestion(object sender, RoutedEventArgs args)
     {
-        if (CanInteract && _inViewport) (_sound ??= new(DispatcherQueue)).Prepare();
+        if (!CanInteract || !_inViewport) return;
+        (_sound ??= new(DispatcherQueue)).Prepare();
+        if (ResultParking is null && !_prepareQueued)
+            _prepareQueued = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                _prepareQueued = false;
+                if (CanInteract && _inViewport) EnsureResultView();
+            });
     }
 
     private void PlaySuggestionSound(MusicSuggestionSoundCue cue, float strength = 1, bool center = false)

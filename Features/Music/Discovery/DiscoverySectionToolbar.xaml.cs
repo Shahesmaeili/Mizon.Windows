@@ -30,7 +30,7 @@ public sealed partial class DiscoverySectionToolbar : UserControl
         Unloaded += LocalizationUnloaded;
     }
 
-    private void LocalizationLoaded(object sender, RoutedEventArgs args) => Bindings.Update();
+    private void LocalizationLoaded(object sender, RoutedEventArgs args) => Bindings.Initialize();
     private void LocalizationUnloaded(object sender, RoutedEventArgs args)
     {
         if (!IsLoaded) Bindings.StopTracking();

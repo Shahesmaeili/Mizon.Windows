@@ -39,7 +39,7 @@ public sealed partial class StoryOrbitCard : UserControl
     {
         if (_loaded || !IsLoaded) return;
         _loaded = true;
-        Bindings.Update();
+        Bindings.Initialize();
         try
         {
             CreateArtwork();

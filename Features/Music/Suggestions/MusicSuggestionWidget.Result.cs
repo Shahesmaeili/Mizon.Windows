@@ -43,7 +43,7 @@ public sealed partial class MusicSuggestionWidget
     internal bool HasSuggestionError { get; private set; }
     internal bool IsSuggestionPlaying => ActiveSuggestion is { } song &&
         _suggestionPlayer?.SuggestionPlaybackState(song.MusicPublicId) == AudioPlayerState.Playing;
-    internal bool HasSuggestionCover => TrackCover.Source is not null;
+    internal bool HasSuggestionCover => TrackCover?.Source is not null;
     internal bool HasSuggestionWaveform => ActiveSuggestion?.Waveform is { Length: > 0 and <= 48 };
     internal double SuggestionPosition => ActiveSuggestion is { } song && _suggestionPlayer is { } player
         ? player.SuggestionPlaybackState(song.MusicPublicId) == AudioPlayerState.Idle
@@ -60,6 +60,15 @@ public sealed partial class MusicSuggestionWidget
         _suggestionDownloader = downloader;
         _suggestionPlayer = player;
         _suggestionPlaylist = playlist;
+    }
+
+    private void EnsureResultView()
+    {
+        if (ResultParking is not null) return;
+        FindName(nameof(ResultParking));
+        ResultHeader.RenderTransform = _headerOffset;
+        TrackTitle.RenderTransform = _titleOffset;
+        TrackDetails.RenderTransform = _detailsOffset;
         _playbackTimer = DispatcherQueue.CreateTimer();
         _playbackTimer.Interval = TimeSpan.FromMilliseconds(250);
         _playbackTimer.Tick += (_, _) => UpdatePlaybackPresentation();
@@ -296,8 +305,8 @@ public sealed partial class MusicSuggestionWidget
 
     private void UpdatePlaybackTimer()
     {
-        UpdateLoadingIndicator();
         if (_playbackTimer is not { } timer) return;
+        UpdateLoadingIndicator();
         if (!IsSuggestionOpen || !CanInteract)
         {
             timer.Stop();

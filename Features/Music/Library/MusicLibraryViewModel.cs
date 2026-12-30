@@ -1,5 +1,6 @@
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shared.Imaging;
 using Mizon.Windows.Shared.Mvvm;
 using Microsoft.UI.Xaml;
 using Mizon.API;
@@ -135,7 +136,7 @@ public sealed partial class MusicLibraryViewModel(MizonApi mizonApi, MediaDownlo
                     var response = await mizonApi.SendRequestAsync(new MediaOperation(new() { MediaPublicId = group.Key }), token);
                     if (!IsCurrent(version, token) || !response.IsSuccess || response.Content is not { } media) return;
                     if (!Uri.TryCreate(media.StoragePath, UriKind.Absolute, out var uri)) return;
-                    var path = await mediaDownloader.DownloadToCacheAsync(media, uri, cancellationToken: token);
+                    var path = await mediaDownloader.GetPathOffThreadAsync(media, uri, token);
                     if (!IsCurrent(version, token)) return;
                     foreach (var item in group) item.SetCover(path);
                 }

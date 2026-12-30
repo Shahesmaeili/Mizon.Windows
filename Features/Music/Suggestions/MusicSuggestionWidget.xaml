@@ -12,7 +12,7 @@
         <Grid Width="116" Height="116" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Grid x:Name="SignalHost" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
             <controls2:FeatureButton x:Name="OpenButton" Width="116" Height="116" Padding="0" CornerRadius="18"
-                                    UseSystemFocusVisuals="True" Click="Open_Click" GotFocus="PrepareSuggestionSound"
+                                    UseSystemFocusVisuals="True" Click="Open_Click" GotFocus="PrepareSuggestion"
                                     AutomationProperties.AutomationId="music.home.suggestion.pull"
                                     AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/ShellSuggestionTitle', Localization.Revision), Mode=OneWay}"
                                     AutomationProperties.HelpText="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}">
@@ -23,11 +23,11 @@
                 </controls2:FeatureButton.Template>
             </controls2:FeatureButton>
             <suggestions:MusicCloudPointerSurface x:Name="PullTarget" Background="Transparent"
-                    AutomationProperties.AccessibilityView="Raw" PointerEntered="PrepareSuggestionSound" PointerPressed="Pull_Pressed" PointerMoved="Pull_Moved"
+                    AutomationProperties.AccessibilityView="Raw" PointerEntered="PrepareSuggestion" PointerPressed="Pull_Pressed" PointerMoved="Pull_Moved"
                     PointerReleased="Pull_Released" PointerCanceled="Pull_Canceled" PointerCaptureLost="Pull_Canceled"
                     ToolTipService.ToolTip="{x:Bind Localization.GetString('MusicHome/ShellSuggestionHint', Localization.Revision), Mode=OneWay}"/>
         </Grid>
-        <ContentControl x:Name="ResultParking" Visibility="Collapsed">
+        <ContentControl x:Name="ResultParking" x:Load="False" Visibility="Collapsed">
             <Grid x:Name="ResultLayer" Visibility="Collapsed" PreviewKeyDown="Result_KeyDown"
                   TabFocusNavigation="Cycle" XYFocusKeyboardNavigation="Enabled"
                   AutomationProperties.AutomationId="music.home.suggestion.result">

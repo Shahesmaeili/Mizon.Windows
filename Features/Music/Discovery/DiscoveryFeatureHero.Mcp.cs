@@ -18,7 +18,7 @@ public sealed partial class DiscoveryFeatureHero
         IsLoading = _sourceLoading || _media?.IsLoading == true,
         PositionSeconds = _selected?.IsVideo == true ? _media?.Position.TotalSeconds ?? 0 : _imagePosition,
         DurationSeconds = _selected?.IsVideo == true ? _media?.Duration.TotalSeconds ?? 0 : _selected?.DisplaySeconds ?? 0,
-        IsFullscreen = HeroVideo.IsFullWindow, CanSeek = PositionSlider.IsEnabled,
+        IsFullscreen = IsVideoFullWindow, CanSeek = PositionSlider.IsEnabled,
         IsLiked = _selected?.LikedByMe == true, CanLike = _selected is { IsLikeBusy: false },
         Actions = _selected is null ? [] : ["open", "play", "pause", "resume", "previous", "next", "seek", "like", "copy_link", "request_download"]
     };
@@ -76,7 +76,7 @@ public sealed partial class DiscoveryFeatureHero
             case "fullscreen":
                 if (request.Enabled == true && (!item.IsVideo || _media?.IsReady != true)) return MusicPage.Unavailable("Only a ready video supports full window playback.");
                 if (request.Enabled == true) Fullscreen_Click(this, new RoutedEventArgs());
-                else HeroVideo.IsFullWindow = false;
+                else HeroVideo?.IsFullWindow = false;
                 break;
             case "like":
                 if (item.IsLikeBusy) return new() { Code = "busy", Message = "A like request is already in progress." };

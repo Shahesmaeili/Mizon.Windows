@@ -21,7 +21,7 @@ public sealed partial class DiscoveryFeatureHero
     private int _mediaDirection = 1;
     private bool _videoFallback;
 
-    private bool AnimateMedia => CanPresent && _settings.AnimationsEnabled && !HeroVideo.IsFullWindow;
+    private bool AnimateMedia => CanPresent && _settings.AnimationsEnabled && !IsVideoFullWindow;
 
     internal FrameworkElement? SpectrumPointerRoot { get; set; }
 
@@ -85,7 +85,7 @@ public sealed partial class DiscoveryFeatureHero
     private void UpdateMediaMotion()
     {
         var animate = AnimateMedia;
-        _spectrum?.SetState(CanPresent && !HeroVideo.IsFullWindow, animate);
+        _spectrum?.SetState(CanPresent && !IsVideoFullWindow, animate);
         if (!animate)
         {
             _videoReveal.Finish();

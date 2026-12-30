@@ -204,8 +204,22 @@ public sealed partial class FeatureArtwork : UserControl
             var width = Math.Max(1, (int)Math.Round(decoder.PixelWidth * scale));
             stream.Seek(0);
             var image = new BitmapImage { DecodePixelWidth = width };
-            await image.SetSourceAsync(stream).AsTask(token);
-            var colors = await GetColorsAsync(source, file.Path, token);
+            // Win2D reads its own file handle. Join both paths before presenting so
+            // the new artwork, its edge shadow and the spectrum still change together.
+            var decode = image.SetSourceAsync(stream).AsTask(token);
+            var palette = GetColorsAsync(source, file.Path, token);
+            ArtworkColors colors;
+            if (palette.IsCompletedSuccessfully)
+            {
+                colors = palette.Result;
+                await decode;
+            }
+            else
+            {
+                var sampling = palette.AsTask();
+                await Task.WhenAll(decode, sampling);
+                colors = await sampling;
+            }
             if (!_loaded || token.IsCancellationRequested || version != _version || !Equals(Source, source)) return;
             _decodedSource = source;
             _edgeColor = colors.Edge;

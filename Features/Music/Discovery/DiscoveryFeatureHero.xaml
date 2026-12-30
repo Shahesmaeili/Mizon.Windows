@@ -178,7 +178,7 @@
       CornerRadius="12"
       Background="Transparent">
       <Grid x:Name="HeroVideoStage" Visibility="Collapsed" Background="#FF090C0F">
-        <MediaPlayerElement x:Name="HeroVideo" AreTransportControlsEnabled="False"
+        <MediaPlayerElement x:Name="HeroVideo" x:Load="False" AreTransportControlsEnabled="False"
           AutoPlay="False" Stretch="Uniform" IsHitTestVisible="False"
           AutomationProperties.Name="{x:Bind Localization.GetString('MusicHome/FeaturedVideo', Localization.Revision), Mode=OneWay}" />
       </Grid>

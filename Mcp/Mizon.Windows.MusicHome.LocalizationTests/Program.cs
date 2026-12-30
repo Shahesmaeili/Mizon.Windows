@@ -26,6 +26,24 @@ foreach (var (key, value) in fa)
 }
 
 var localization = LocalizationService.Current;
+var initialImages = ImageSourceFactory.Calls;
+var discovery = new MusicDiscoveryViewModel();
+Check(ImageSourceFactory.Calls == initialImages + 2, "Creating the three ranked rails requests only the shared portraits.");
+var shared = discovery.RecommendedMusics.Concat(discovery.RecentMusics).Concat(discovery.TrendingMusics)
+    .GroupBy(item => item.CoverImagePath).First(group => group.Count() > 1).ToArray();
+var firstCover = shared[0].CoverImage;
+Check(firstCover is not null && shared.All(item => ReferenceEquals(item.CoverImage, firstCover))
+    && ImageSourceFactory.Calls == initialImages + 3, "The same preview in multiple rails creates one cover on demand.");
+var originalTitle = shared[0].DisplayTitle;
+localization.SetLanguage("en-US");
+discovery.RefreshLocalization();
+Check(shared[0].DisplayTitle != originalTitle && ReferenceEquals(shared[0].CoverImage, firstCover)
+    && ImageSourceFactory.Calls == initialImages + 3, "Changing language does not recreate or eagerly decode preview images.");
+localization.SetLanguage("fa-IR");
+await discovery.LoadAsync(true, Guid.NewGuid(), shared[0].GenreTitle);
+Check(discovery.RecommendedMusics.Any(item => item.CoverImagePath == shared[0].CoverImagePath &&
+        ReferenceEquals(item.CoverImage, firstCover)) && ImageSourceFactory.Calls == initialImages + 3,
+    "Filtering and ranking reuse the preview artwork.");
 var cultureBefore = CultureInfo.CurrentCulture.Name;
 var rhythm = new WeeklyRhythmViewModel();
 var days = rhythm.Days.ToArray();

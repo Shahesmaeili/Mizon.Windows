@@ -82,9 +82,9 @@
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
-                    <local:MusicVideoPrint x:Name="PosterPrint"/>
+                    <local:MusicVideoPrint x:Name="PosterPrint" x:Load="False"/>
                 </Grid>
-                <MediaPlayerElement x:Name="PreviewVideo" Visibility="Collapsed" Stretch="UniformToFill"
+                <MediaPlayerElement x:Name="PreviewVideo" x:Load="False" Visibility="Collapsed" Stretch="UniformToFill"
                     AreTransportControlsEnabled="False" IsHitTestVisible="False" IsTabStop="False" AutomationProperties.AccessibilityView="Raw"/>
                 <Grid x:Name="PosterCaption" Margin="20,0,20,66" VerticalAlignment="Bottom"
                       HorizontalAlignment="Left" Background="{ThemeResource CoverBacking}" IsHitTestVisible="False">

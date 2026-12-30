@@ -1,5 +1,11 @@
 # Windows handoff
 
+## Music home first open — 2026-12-30
+
+Version 1.0.125 defers video surfaces, preview artwork and the suggestion
+result tree. The existing feed operations, interaction contracts and animation
+timelines remain in place. See [measurements and remaining checks](tasks/2026-12-30-music-first-open.md).
+
 ## Standalone desktop suggestions — 2026-12-28
 
 As of 1.0.114 the cloud runs locally in the panel. The separate MSIX

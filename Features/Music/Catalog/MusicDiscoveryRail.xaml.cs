@@ -80,7 +80,7 @@ public sealed partial class MusicDiscoveryRail : UserControl
     {
         if (_loaded) return;
         _loaded = true;
-        Bindings.Update();
+        Bindings.Initialize();
         RailScroll.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Rail_Wheel), true);
         UpdateCardWidth(RailScroll.ActualWidth);
         ResetInteraction();

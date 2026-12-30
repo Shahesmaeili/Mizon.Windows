@@ -43,7 +43,7 @@ public sealed partial class MusicPage : Page
     private bool _homeWidgetsActive;
     private bool _homeDataRequested;
     private bool _libraryNeedsRefresh;
-    private int _homeLanguageRevision = -1;
+    private int _homeLanguageRevision = LocalizationService.Current.Revision;
     private global::Mizon.Windows.Shared.Composition.WidgetPointerGlow? _sideWidgetGlow;
     private readonly Microsoft.UI.Xaml.Media.RectangleGeometry _pageViewportClip = new();
     private readonly global::Windows.UI.ViewManagement.UISettings _uiSettings = new();
@@ -77,6 +77,15 @@ public sealed partial class MusicPage : Page
         // Let the hero shadow cross column boundaries, while keeping scrolled content inside the page.
         LayoutRoot.Clip = _pageViewportClip;
         DataContext = ViewModel;
+        Loading += MusicPage_Loading;
+    }
+
+    private void MusicPage_Loading(FrameworkElement sender, object args)
+    {
+        // The frame usually has its final size before our first measure. Avoid
+        // sizing every card at full width and then measuring again with side rails.
+        // SizeChanged and Loaded still reconcile the page's actual width.
+        if (Frame is { ActualWidth: > 0 } frame) UpdateLayout(frame.ActualWidth);
     }
 
     private MusicVideoPage? OpenMusicVideoDemo(MusicVideoDemo clip)
@@ -119,13 +128,15 @@ public sealed partial class MusicPage : Page
             FollowingActivities = new(services.GetRequiredService<Mizon.API.MizonApi>(),
                 services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>(), "music", 4);
         }
-        Bindings.Update();
+        // Loading initializes x:Bind. Only a new session replaces sources after that pass.
         if (isNewSession)
         {
+            Bindings.Update();
             LibraryWidget.ResetPresentation();
             FeaturedMediaHost.ResetPresentation();
             FollowingActivitiesHost.ResetPresentation();
         }
+        else Bindings.Initialize();
         RestoreHomeScroll();
         // The signed-in shell owns the bounded feed. Let its initial request
         // finish once even if the user opens a detail before all widgets arrive.

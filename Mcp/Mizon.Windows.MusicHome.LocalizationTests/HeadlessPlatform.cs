@@ -5,6 +5,11 @@ using System.Xml.Linq;
 
 // Only platform/resource boundaries are doubled. The view models and response
 // contracts compiled by this executable are the production files.
+namespace Microsoft.UI.Xaml
+{
+    public enum Visibility { Visible, Collapsed }
+}
+
 namespace Microsoft.UI.Xaml.Media
 {
     public class ImageSource;
@@ -40,6 +45,7 @@ namespace Mizon.Windows.Shared.Imaging
         public static Microsoft.UI.Xaml.Media.ImageSource Create(string path, int width)
         {
             Calls++;
+            if (path.StartsWith("/Assets/", StringComparison.Ordinal)) path = "ms-appx://" + path;
             return new Microsoft.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = width, UriSource = new Uri(path) };
         }
     }

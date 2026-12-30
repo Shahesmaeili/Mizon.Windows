@@ -1149,10 +1149,7 @@ public partial class MusicPageViewModel : MainViewModel
         if (!response.IsSuccess || response.Content is null || !Uri.TryCreate(response.Content.StoragePath, UriKind.Absolute, out var storageUri))
             return;
 
-        var imagePath = await _mediaDownloader.DownloadToCacheAsync(
-            response.Content,
-            storageUri,
-            cancellationToken: cancellationToken);
+        var imagePath = await _mediaDownloader.GetPathOffThreadAsync(response.Content, storageUri, cancellationToken);
 
         await UpdateStoryImagesOnDispatcherAsync(() =>
         {

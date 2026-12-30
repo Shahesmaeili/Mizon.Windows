@@ -93,15 +93,29 @@ public sealed partial class MusicVideoShowcase : UserControl
         for (var index = 0; index < _buttons.Length; index++)
         {
             var clip = MusicVideoDemoCatalog.Items[index];
-            var poster = _posters[index] ??= new BitmapImage
-            {
-                DecodePixelWidth = 1280, UriSource = clip.PosterUri
-            };
-            _sleeves[index].Configure(poster, InkFor(clip.Id), clip.Seconds);
+            _sleeves[index].Configure(null, InkFor(clip.Id), clip.Seconds);
         }
         RenderSelection(animate: false);
         ApplyLayout(StageLayout.ActualWidth);
         QueueViewportRefresh();
+    }
+
+    // Keep the stage, focus targets and labels in layout. Only the image payload
+    // waits for proximity, independently of the stricter playback visibility gate.
+    private void EnsurePosters()
+    {
+        if (!_loaded || _posters[0] is not null) return;
+        for (var index = 0; index < _posters.Length; index++)
+        {
+            var poster = _posters[index] = new BitmapImage
+            {
+                DecodePixelWidth = 1280, UriSource = MusicVideoDemoCatalog.Items[index].PosterUri
+            };
+            _sleeves[index].SetPoster(poster);
+        }
+        HeroArt.ImageSource = _posters[SelectedIndex];
+        if (PosterPrint is null) FindName(nameof(PosterPrint));
+        PosterPrint.SetClip(Selected.Id);
     }
 
     private void Showcase_Unloaded(object sender, RoutedEventArgs args)
@@ -139,7 +153,7 @@ public sealed partial class MusicVideoShowcase : UserControl
         var ink = InkFor(Selected.Id);
         var palette = (ResourceDictionary)Resources.ThemeDictionaries["Default"];
         ((SolidColorBrush)palette["SpotInk"]).Color = ink;
-        PosterPrint.SetClip(Selected.Id);
+        PosterPrint?.SetClip(Selected.Id);
         UpdateLabels();
         UpdateTransport();
         for (var index = 0; index < _buttons.Length; index++)
@@ -244,7 +258,10 @@ public sealed partial class MusicVideoShowcase : UserControl
     private void Showcase_ViewportChanged(FrameworkElement sender, EffectiveViewportChangedEventArgs args)
     {
         var view = args.EffectiveViewport;
-        if (_loaded) SetViewportVisible(view.Width > 0 && view.Height > 0 &&
+        if (!_loaded) return;
+        if (view.Width > 0 && MusicVideoStageLayout.ShouldLoadPosters(-view.Top, ActualHeight, view.Height))
+            EnsurePosters();
+        SetViewportVisible(view.Width > 0 && view.Height > 0 &&
             view.Contains(new global::Windows.Foundation.Point(ActualWidth / 2, Math.Min(Stage.Height / 2 + 50, ActualHeight / 2))));
     }
 
@@ -257,6 +274,8 @@ public sealed partial class MusicVideoShowcase : UserControl
             if (!_loaded || PresentationViewport is not { IsLoaded: true, ViewportHeight: > 0, ViewportWidth: > 0 } viewport ||
                 XamlRoot is not { } root || !ReferenceEquals(root, viewport.XamlRoot) || Stage.ActualWidth <= 0) return;
             var center = Stage.TransformToVisual(viewport).TransformPoint(new(Stage.ActualWidth / 2, Stage.ActualHeight / 2));
+            if (MusicVideoStageLayout.ShouldLoadPosters(center.Y - Stage.ActualHeight / 2, Stage.ActualHeight, viewport.ViewportHeight))
+                EnsurePosters();
             SetViewportVisible(center.X >= 0 && center.X <= viewport.ViewportWidth && center.Y >= 0 && center.Y <= viewport.ViewportHeight);
         });
     }

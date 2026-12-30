@@ -65,15 +65,12 @@ public sealed partial class MusicSuggestionWidget : UserControl
     private double _burstStart = -1, _arrivalStart = -1;
     private int _grabbed = -1;
     private bool _loaded, _inViewport, _windowActive = true;
-    private bool _viewportRefreshQueued;
+    private bool _viewportRefreshQueued, _prepareQueued;
     private bool _reduced;
 
     public MusicSuggestionWidget()
     {
         InitializeComponent();
-        ResultHeader.RenderTransform = _headerOffset;
-        TrackTitle.RenderTransform = _titleOffset;
-        TrackDetails.RenderTransform = _detailsOffset;
         _renderFrame = RenderFrame;
         _reveal = DispatcherQueue.CreateTimer();
         _reveal.IsRepeating = false;
@@ -721,6 +718,8 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         if (!CanInteract || !_inViewport || _suggestionApi is null || OverlayHost is not { IsLoaded: true } host) return false;
         if (IsSuggestionOpen) return true;
+        // Direct actions (including MCP) need no preceding hover or keyboard focus.
+        EnsureResultView();
         if (_tracking) StopPull();
         _reveal.Stop();
         _resultLifetime = new CancellationTokenSource();
@@ -765,6 +764,11 @@ public sealed partial class MusicSuggestionWidget : UserControl
 
     private bool CloseResult(bool leavingPage)
     {
+        if (ResultParking is null)
+        {
+            if (leavingPage || !CanInteract || !_inViewport) StopPull();
+            return false;
+        }
         var lifetime = _resultLifetime;
         _resultLifetime = null;
         _suggestionRequest = null;
@@ -797,13 +801,13 @@ public sealed partial class MusicSuggestionWidget : UserControl
     {
         _arrivalStart = -1;
         _arrivalBounds = default;
-        RemoveSurface(ref _arrivalSurface, ArrivalHost, DrawArrival);
+        if (_arrivalSurface is not null) RemoveSurface(ref _arrivalSurface, ArrivalHost, DrawArrival);
     }
 
     private void FinishText()
     {
         _textStart = -1;
-        RevealText(1.12);
+        if (ResultParking is not null) RevealText(1.12);
     }
 
     private void Result_KeyDown(object sender, KeyRoutedEventArgs args)

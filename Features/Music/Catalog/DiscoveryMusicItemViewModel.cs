@@ -57,7 +57,14 @@ public sealed partial class DiscoveryMusicItemViewModel : ViewModelBase
     public string AutomationName => Localization.Format("MusicHome/MusicName", DisplayTitle, Artist, DisplayGenre, DurationText, LikesCountText);
     public string RankText => Rank.ToString("00", CultureInfo.InvariantCulture);
     public string RankChangeText => Rank % 3 == 0 ? Localization.GetString("MusicHome/NewEntry") : $"+{Rank + 2}";
-    public ImageSource? CoverImage { get; private set; }
+    // Building and sorting the preview catalog does not need any bitmaps.
+    // The first realized card creates one image shared by all ranks of that item.
+    public ImageSource? CoverImage
+    {
+        get => field ??= _rankSource is { } source && source._coverImagePath == _coverImagePath
+            ? source.CoverImage : ImageSourceFactory.Create(_coverImagePath, CoverDecodeWidth);
+        private set;
+    }
 
     public string CoverImagePath
     {
@@ -65,7 +72,7 @@ public sealed partial class DiscoveryMusicItemViewModel : ViewModelBase
         internal set
         {
             if (!SetField(ref _coverImagePath, value)) return;
-            CoverImage = ImageSourceFactory.Create(value, CoverDecodeWidth);
+            CoverImage = null;
             OnPropertyChanged(nameof(CoverImage));
         }
     }
@@ -95,8 +102,7 @@ public sealed partial class DiscoveryMusicItemViewModel : ViewModelBase
         CoverMediaPublicId = CoverMediaPublicId,
         CoverDecodeWidth = CoverDecodeWidth,
         Contributors = Contributors,
-        _coverImagePath = _coverImagePath,
-        CoverImage = CoverImage
+        _coverImagePath = _coverImagePath
     };
 }
 

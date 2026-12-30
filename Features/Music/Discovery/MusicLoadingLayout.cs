@@ -7,12 +7,6 @@ using Windows.Foundation;
 
 namespace Mizon.Windows.Features.Music.Discovery;
 
-public enum MusicLoadingLayoutKind
-{
-    None, FeatureHero, ArtistSpotlight, ArtistRail, Genres, DiscoverNext, Recent, Library, Friends, Trending,
-    PlaylistCards, PlaylistTracks
-}
-
 /// <summary>Passive, width-aware placeholders for the music surfaces that actually wait for data.</summary>
 public sealed partial class MusicLoadingLayout : Panel
 {
@@ -43,12 +37,16 @@ public sealed partial class MusicLoadingLayout : Panel
         Children.Clear();
         // Allocate once. Each layout describes the same slots at every width, including offscreen rail cards.
         _geometry.Calculate(Kind, 920);
-        foreach (var slot in _geometry.Slots)
+        var slots = _geometry.Slots;
+        if (slots.IsEmpty) return;
+        var resources = Application.Current.Resources;
+        var surface = (Style)resources["DiscoverySkeletonSurfaceStyle"];
+        var block = (Style)resources["DiscoverySkeletonBlockStyle"];
+        foreach (var slot in slots)
         {
             Children.Add(new Border
             {
-                Style = (Style)Application.Current.Resources[slot.Surface
-                    ? "DiscoverySkeletonSurfaceStyle" : "DiscoverySkeletonBlockStyle"],
+                Style = slot.Surface ? surface : block,
                 CornerRadius = new CornerRadius(slot.Radius),
                 IsHitTestVisible = false
             });
@@ -60,10 +58,13 @@ public sealed partial class MusicLoadingLayout : Panel
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : 380;
         var height = _geometry.Calculate(Kind, width);
-        for (var i = 0; i < Children.Count && i < _geometry.Slots.Count; i++)
+        var slots = _geometry.Slots;
+        var children = Children;
+        var count = Math.Min(children.Count, slots.Length);
+        for (var i = 0; i < count; i++)
         {
-            var bounds = _geometry.Slots[i].Bounds;
-            Children[i].Measure(new Size(bounds.Width, bounds.Height));
+            var bounds = slots[i].Bounds;
+            children[i].Measure(new Size(bounds.Width, bounds.Height));
         }
         return new Size(width, double.IsFinite(availableSize.Height) ? Math.Min(height, availableSize.Height) : height);
     }
@@ -73,8 +74,11 @@ public sealed partial class MusicLoadingLayout : Panel
         var bounds = new Rect(0, 0, finalSize.Width, finalSize.Height);
         if (_clip.Rect != bounds) _clip.Rect = bounds;
         _geometry.Calculate(Kind, finalSize.Width);
-        for (var i = 0; i < Children.Count && i < _geometry.Slots.Count; i++)
-            Children[i].Arrange(_geometry.Slots[i].Bounds);
+        var slots = _geometry.Slots;
+        var children = Children;
+        var count = Math.Min(children.Count, slots.Length);
+        for (var i = 0; i < count; i++)
+            children[i].Arrange(slots[i].Bounds);
         return finalSize;
     }
 }

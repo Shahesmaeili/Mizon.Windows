@@ -50,7 +50,7 @@ public sealed partial class MusicGenresPanel : UserControl
     {
         if (_loaded) return;
         _loaded = true;
-        Bindings.Update();
+        Bindings.Initialize();
         GenreScroll.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(Rail_Wheel), true);
         ResetCards();
     }

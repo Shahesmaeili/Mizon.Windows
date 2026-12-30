@@ -48,6 +48,7 @@ public sealed partial class MusicSuggestionWidget
 
     private void FinishScrim()
     {
+        if (ResultParking is null) return;
         _scrimStart = -1;
         if (IsSuggestionOpen)
         {

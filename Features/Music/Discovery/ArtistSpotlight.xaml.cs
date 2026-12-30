@@ -68,7 +68,7 @@ public sealed partial class ArtistSpotlight : UserControl
         if (_loaded || !IsLoaded) return;
         var previous = _current;
         _loaded = true;
-        Bindings.Update();
+        Bindings.Initialize();
         Localization.PropertyChanged -= SpotlightLocalizationChanged;
         Localization.PropertyChanged += SpotlightLocalizationChanged;
         UpdateLayout(ActualWidth, ActualHeight);

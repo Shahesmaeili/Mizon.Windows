@@ -1,3 +1,4 @@
+using Mizon.Windows.Features.Music.Discovery;
 using Mizon.Windows.Features.Music.Video;
 using Mizon.Windows.Integrations.Mcp;
 using Mizon.Windows.Mcp.Contracts;
@@ -10,8 +11,35 @@ internal static partial class Program
         MusicHome = new() { Section = section, Action = action, Enabled = enabled, Value = value }
     };
 
+    private static void MusicHomeLoading()
+    {
+        Assert(!MusicVideoStageLayout.ShouldLoadPosters(1500, 400, 780) &&
+            !MusicVideoStageLayout.ShouldLoadPosters(-950, 400, 780) &&
+            !MusicVideoStageLayout.ShouldLoadPosters(0, 400, 0),
+            "A distant or unmeasured video section does not request poster decodes");
+        Assert(MusicVideoStageLayout.ShouldLoadPosters(1100, 400, 780) &&
+            MusicVideoStageLayout.ShouldLoadPosters(-600, 400, 780) &&
+            MusicVideoStageLayout.ShouldLoadPosters(-25, 400, 780),
+            "Approach from either direction and restored scroll positions request the art before playback");
+
+        var layout = new MusicLoadingGeometry();
+        foreach (var kind in Enum.GetValues<MusicLoadingLayoutKind>())
+        {
+            foreach (var width in new double[] { 920, 280, 559, 560, 575, 576, 639, 640, 1112, 920 })
+            {
+                var reference = new MusicLoadingGeometry();
+                var height = reference.Calculate(kind, width);
+                var measured = layout.Calculate(kind, width);
+                var arranged = layout.Calculate(kind, width);
+                Assert(measured == height && arranged == height && reference.Slots.SequenceEqual(layout.Slots),
+                    $"Loading geometry matches a fresh layout after reuse, resize and section changes ({kind}, {width})");
+            }
+        }
+    }
+
     private static async Task MusicHomeScopesAndBehavior()
     {
+        MusicHomeLoading();
         var compactStage = MusicVideoStageLayout.ForWidth(280, 3);
         var wideStage = MusicVideoStageLayout.ForWidth(1120, 3);
         Assert(!compactStage.HasSideRail && compactStage.RailWidth == 0 && !compactStage.ShowTime &&

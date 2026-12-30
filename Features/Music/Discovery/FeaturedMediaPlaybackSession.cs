@@ -1,5 +1,6 @@
 using Mizon.Windows.Features.Music.Video;
 using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Shared.Imaging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using Mizon.API.Client.Operations.Media;
@@ -114,8 +115,7 @@ public sealed partial class FeaturedMediaPlaybackSession : IDisposable
         try
         {
             var progress = new DownloadProgressReporter(this, version, token);
-            var path = await _downloader.DownloadToCacheAsync(media, storageUri,
-                progress: progress, cancellationToken: token);
+            var path = await _downloader.GetPathOffThreadAsync(media, storageUri, token, progress);
             if (!IsCurrent(version, token)) return false;
 
             CachedPath = path;

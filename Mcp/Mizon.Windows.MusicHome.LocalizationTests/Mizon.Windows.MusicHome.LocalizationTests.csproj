@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\Shared\Mvvm\ViewModelBase.cs" Link="Production\ViewModelBase.cs" />
+    <Compile Include="..\..\Features\Music\Catalog\DiscoveryMusicItemViewModel.cs;..\..\Features\Music\Discovery\MusicDiscoveryViewModel.cs" Link="Production\%(Filename)%(Extension)" />
     <Compile Include="..\..\Features\Music\Discovery\WeeklyRhythmViewModel.cs" Link="Production\WeeklyRhythmViewModel.cs" />
     <Compile Include="..\..\Features\Music\Discovery\WeeklyRhythmDayItemViewModel.cs" Link="Production\WeeklyRhythmDayItemViewModel.cs" />
     <Compile Include="..\..\Features\Music\Discovery\MusicNewsItemViewModel.cs" Link="Production\MusicNewsItemViewModel.cs" />

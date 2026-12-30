@@ -1,6 +1,7 @@
 using Mizon.Windows.Features.Music.Discovery;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shared.Imaging;
 using Mizon.Windows.Shared.Mvvm;
 using Microsoft.UI.Xaml;
 using Mizon.API;
@@ -133,7 +134,7 @@ public sealed partial class FollowingActivitiesViewModel(MizonApi api, MediaDown
                     var result = await api.SendRequestAsync(new MediaOperation(new() { MediaPublicId = id }), token);
                     if (!IsCurrent(version, token) || !result.IsSuccess || result.Content is not { } media) return;
                     if (!Uri.TryCreate(media.StoragePath, UriKind.Absolute, out var uri)) return;
-                    var path = await downloader.DownloadToCacheAsync(media, uri, cancellationToken: token);
+                    var path = await downloader.GetPathOffThreadAsync(media, uri, token);
                     if (!IsCurrent(version, token)) return;
                     foreach (var item in items)
                     {

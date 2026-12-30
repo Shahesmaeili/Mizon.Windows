@@ -1,6 +1,7 @@
 using Mizon.Windows.Features.Music.Catalog;
 using Mizon.Windows.Infrastructure.Diagnostics;
 using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Shared.Imaging;
 using Mizon.Windows.Shared.Mvvm;
 using Mizon.API;
 using Mizon.API.Client.Operations.Media;
@@ -177,7 +178,7 @@ public sealed partial class FeaturedArtistsViewModel(MizonApi api, MediaDownload
                 || !Uri.TryCreate(media.StoragePath, UriKind.Absolute, out var uri)
                 || (!uri.IsFile && uri.Scheme is not ("https" or "http")))
                 throw new IOException("Featured artist media is unavailable or outside its size limit.");
-            return await downloader.DownloadToCacheAsync(media, uri, cancellationToken: token);
+            return await downloader.GetPathOffThreadAsync(media, uri, token);
         }
         finally { _mediaSlots.Release(); }
     }

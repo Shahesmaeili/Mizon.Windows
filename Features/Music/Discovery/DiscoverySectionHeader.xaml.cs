@@ -39,7 +39,7 @@ public sealed partial class DiscoverySectionHeader : UserControl
         TitleAccent.Color = IconInk.Color = DiscoveryAccentInk.ForTheme(AccentColor, ActualTheme);
     }
 
-    private void LocalizationLoaded(object sender, RoutedEventArgs args) => Bindings.Update();
+    private void LocalizationLoaded(object sender, RoutedEventArgs args) => Bindings.Initialize();
     private void LocalizationUnloaded(object sender, RoutedEventArgs args)
     {
         if (!IsLoaded) Bindings.StopTracking();

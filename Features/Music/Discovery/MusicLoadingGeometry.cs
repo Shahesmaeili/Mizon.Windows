@@ -1,17 +1,30 @@
+using System.Runtime.InteropServices;
 using Windows.Foundation;
 
 namespace Mizon.Windows.Features.Music.Discovery;
+
+public enum MusicLoadingLayoutKind
+{
+    None, FeatureHero, ArtistSpotlight, ArtistRail, Genres, DiscoverNext, Recent, Library, Friends, Trending,
+    PlaylistCards, PlaylistTracks
+}
 
 // Dimensions follow the music controls' actual card sizes, gutters and viewport breakpoints.
 internal sealed class MusicLoadingGeometry
 {
     internal readonly record struct Slot(Rect Bounds, double Radius, bool Surface);
-    internal List<Slot> Slots { get; } = [];
+    private readonly List<Slot> _slots = [];
+    internal ReadOnlySpan<Slot> Slots => CollectionsMarshal.AsSpan(_slots);
+    private MusicLoadingLayoutKind _kind;
+    private double _width = double.NaN, _height;
 
     internal double Calculate(MusicLoadingLayoutKind kind, double width)
     {
-        Slots.Clear();
-        return kind switch
+        // Measure and arrange usually receive the same width, including subsequent
+        // passes caused by neighboring widgets. Never reuse across a breakpoint.
+        if (_kind == kind && _width == width) return _height;
+        _slots.Clear();
+        _height = kind switch
         {
             MusicLoadingLayoutKind.FeatureHero => Hero(width),
             MusicLoadingLayoutKind.ArtistSpotlight => Spotlight(width),
@@ -26,10 +39,13 @@ internal sealed class MusicLoadingGeometry
             MusicLoadingLayoutKind.PlaylistTracks => PlaylistTracks(width),
             _ => 0
         };
+        _kind = kind;
+        _width = width;
+        return _height;
     }
 
     private void Block(double x, double y, double w, double h, double radius = 4, bool surface = false) =>
-        Slots.Add(new(new Rect(x, y, Math.Max(0, w), Math.Max(0, h)), radius, surface));
+        _slots.Add(new(new Rect(x, y, Math.Max(0, w), Math.Max(0, h)), radius, surface));
 
     private void Face(double x, double y, double w, double h, double radius) => Block(x, y, w, h, radius, surface: true);
 

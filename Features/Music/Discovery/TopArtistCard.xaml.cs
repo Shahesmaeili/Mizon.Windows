@@ -50,7 +50,7 @@ public sealed partial class TopArtistCard : UserControl
     {
         if (_loaded) return;
         _loaded = true;
-        Bindings.Update();
+        Bindings.Initialize();
         UpdateChart();
         RequestArtwork();
     }

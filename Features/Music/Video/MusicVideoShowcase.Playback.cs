@@ -36,15 +36,13 @@ public sealed partial class MusicVideoShowcase
         _downloader = downloader;
         _audio = audio;
         PresentationViewport = viewport;
-        _progressTimer = DispatcherQueue.CreateTimer();
-        _progressTimer.Interval = TimeSpan.FromMilliseconds(200);
-        _progressTimer.Tick += (_, _) => UpdateTimeline();
     }
 
     internal async Task<bool> PlayPreviewAsync(CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         if (!_loaded || !_windowActive || _downloader is null) return false;
+        EnsurePosters();
         if (!_viewportVisible)
         {
             Stage.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
@@ -53,6 +51,13 @@ public sealed partial class MusicVideoShowcase
 
         if (_playback is null)
         {
+            if (PreviewVideo is null) FindName(nameof(PreviewVideo));
+            if (_progressTimer is null)
+            {
+                _progressTimer = DispatcherQueue.CreateTimer();
+                _progressTimer.Interval = TimeSpan.FromMilliseconds(200);
+                _progressTimer.Tick += (_, _) => UpdateTimeline();
+            }
             _playback = new(PreviewVideo, _downloader) { IsMuted = _muted };
             _playback.Changed += Playback_Changed;
             _playback.SetActive(CanPresent);
@@ -123,7 +128,7 @@ public sealed partial class MusicVideoShowcase
     {
         var ready = _playback?.IsReady == true;
         var showingVideo = ready && CanPresent;
-        PreviewVideo.Visibility = showingVideo ? Visibility.Visible : Visibility.Collapsed;
+        if (PreviewVideo is { } video) video.Visibility = showingVideo ? Visibility.Visible : Visibility.Collapsed;
         ScreenTitleTag.Visibility = showingVideo ? Visibility.Visible : Visibility.Collapsed;
         PosterCaption.Visibility = showingVideo || HasPreviewError ? Visibility.Collapsed : Visibility.Visible;
         if (showingVideo && _transition is not null) StopTransition();
