@@ -1,5 +1,10 @@
 # Windows handoff
 
+## Direct Messenger — 2026-12-31
+
+Version 1.0.126 adds pinned conversations and one-to-one calls to the Windows
+taskbar companion. See [the Messenger handoff](tasks/2026-12-31-messenger.md).
+
 ## Music home first open — 2026-12-30
 
 Version 1.0.125 defers video surfaces, preview artwork and the suggestion

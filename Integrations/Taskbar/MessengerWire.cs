@@ -1,0 +1,51 @@
+using System;
+using System.IO;
+using System.IO.Pipes;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Buffers.Binary;
+
+namespace Mizon.Windows.Messenger;
+
+internal sealed record ChatPeer(Guid PeerId, string DisplayName, string? AvatarPath, bool Online, int Unread, bool Pinned,
+    long LastSequence, long ReadThrough, long PeerReadThrough);
+internal sealed record ChatLine(long Sequence, Guid MessageId, Guid SenderId, Guid RecipientId, string Text, DateTimeOffset SentAt);
+internal sealed record ChatCall(Guid PeerId, Guid CallId, string State, bool Video);
+internal sealed record ChatState(Guid AccountId, bool Connected, ChatPeer[] Peers, Guid SelectedPeerId, ChatLine[] Messages,
+    bool Typing, bool HasOlder, ChatCall? Call, string? Error, bool Loading);
+internal sealed record ChatCommand(string Action, Guid PeerId, string? Text = null, Guid MessageId = default,
+    long Sequence = 0, bool Enabled = false);
+
+[JsonSerializable(typeof(ChatState))]
+[JsonSerializable(typeof(ChatCommand))]
+internal sealed partial class MessengerJson : JsonSerializerContext;
+
+// A single reader and writer per direction. Only bounded snapshots cross the local pipe.
+// No session tokens, media packets or conversation history are written to disk.
+internal static class MessengerWire
+{
+    internal const int StateLimit = 8 * 1024 * 1024, CommandLimit = 32768;
+    internal static string Name(Guid accountId, int owner) => $"Mizon.Messenger.v1.{owner}.{accountId:N}";
+
+    internal static async Task WriteAsync(PipeStream pipe, byte[] value, int limit, CancellationToken token)
+    {
+        if (value.Length > limit) throw new InvalidDataException();
+        byte[] header = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(header, value.Length);
+        await pipe.WriteAsync(header, token).ConfigureAwait(false);
+        await pipe.WriteAsync(value, token).ConfigureAwait(false);
+    }
+
+    internal static async Task<byte[]> ReadAsync(PipeStream pipe, int limit, CancellationToken token)
+    {
+        byte[] header = new byte[4];
+        await pipe.ReadExactlyAsync(header, token).ConfigureAwait(false);
+        int length = BinaryPrimitives.ReadInt32LittleEndian(header);
+        if (length < 1 || length > limit) throw new InvalidDataException();
+        byte[] value = GC.AllocateUninitializedArray<byte>(length);
+        await pipe.ReadExactlyAsync(value, token).ConfigureAwait(false);
+        return value;
+    }
+}

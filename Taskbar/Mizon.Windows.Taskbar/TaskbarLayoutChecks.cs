@@ -25,11 +25,10 @@ internal static class TaskbarLayoutChecks
         Check(!TaskbarLayoutLocator.TryPlace(layout, 99, 45, 61, 10, out _), "host taller than the taskbar is hidden");
         Check(TaskbarLayoutLocator.TryPlace(layout, 99, 45, 45, 10, out var repeated) && repeated.Equals(avatar), "unchanged occupancy produces the same bounds without jitter");
         Check(TaskbarLayoutLocator.TryPlace(layout, 99, 100, 45, 10, out var resized) && resized.Right - resized.Left == 100, "resized host uses its complete current footprint");
-        // The profile and mood are one 80-DIP host, including their eight-DIP gap.
-        // An interval that fits only the old avatar must never clip the second action.
+        // The locator must accept different companion footprint sizes.
         Check(TaskbarLayoutLocator.TryPlace(layout, 99, 80, 36, 8, out var pair)
             && pair.Left == 467 && pair.Right == 547 && pair.Top == 1032 && pair.Bottom == 1068,
-            "adding mood repositions the complete pair instead of retaining avatar-only bounds");
+            "adding a second action repositions the complete pair");
         var avatarOnlyGap = new TaskbarLayout(1, root,
             (TaskbarLayoutItem[])[Item("left", Rect(0, 1020, 400, 60)), Item("right", Rect(460, 1020, 1460, 60))]);
         Check(TaskbarLayoutLocator.TryPlace(avatarOnlyGap, 99, 36, 36, 8, out _)
@@ -87,6 +86,40 @@ internal static class TaskbarLayoutChecks
             Check(avatar.Right + 10 <= item.Bounds.Left || avatar.Left - 10 >= item.Bounds.Right, "chosen host has required clearance from " + item.AutomationId);
         foreach (var item in layout.Items)
             Check(pair.Right + 8 <= item.Bounds.Left || pair.Left - 8 >= item.Bounds.Right, "complete pair has required clearance from " + item.AutomationId);
+        foreach (var scale in new[] { 1d, 1.25d, 1.5d, 2d })
+        {
+            int Px(int value) => (int)Math.Round(value * scale);
+            var (width, height) = QuickChatPlacement.Strip(2, false, scale);
+            Check(width == Px(84) && height == Px(40), $"two contacts at {scale}×");
+            Check(QuickChatPlacement.Strip(8, true, scale) == (Px(40), Px(348)), $"vertical eight contacts at {scale}×");
+            foreach (var x in new[] { 0, -Px(1920) })
+            {
+                var monitor = Rect(x, -Px(200), Px(1920), Px(1080));
+                var taskbar = Rect(x, monitor.Bottom - Px(48), Px(1920), Px(48));
+                var center = new global::Windows.Graphics.PointInt32(x + Px(800), taskbar.Top + Px(24));
+                Check(QuickChatPlacement.TryCreate(monitor, taskbar, center, scale, out var chat),
+                    $"bottom taskbar on monitor {x} at {scale}×");
+                Check(chat.Window.X + chat.Window.Width / 2 == center.X && chat.Window.Y + chat.Window.Height == taskbar.Top - Px(8),
+                    "chat centered directly above selected contact");
+                Check(chat.AnchorX == chat.Window.Width / 2 && chat.AnchorY == chat.Window.Height,
+                    "motion origin at bottom center");
+                foreach (var progress in new[] { 0d, .2d, .5d, 1d })
+                {
+                    var frame = chat.Reveal(progress);
+                    Check(frame.Width > 0 && frame.Height > 0 && Math.Abs(frame.X + frame.Width / 2 - chat.AnchorX) <= 1
+                        && frame.Y + frame.Height == chat.AnchorY, "reveal keeps center and bottom edge fixed");
+                }
+                var edge = new global::Windows.Graphics.PointInt32(monitor.Right - Px(35), center.Y);
+                Check(QuickChatPlacement.TryCreate(monitor, taskbar, edge, scale, out var constrained)
+                    && constrained.Window.X + constrained.Window.Width == monitor.Right - Px(8)
+                    && constrained.Window.X + constrained.AnchorX == edge.X, "clamping keeps motion anchored on the avatar");
+                Check(!QuickChatPlacement.TryCreate(monitor, taskbar, new(center.X, taskbar.Top - 1), scale, out _),
+                    "reject a stale anchor after taskbar movement");
+                var bar = Rect(x, monitor.Top, Px(48), Px(1080));
+                Check(QuickChatPlacement.TryCreate(monitor, bar, new(x + Px(24), monitor.Top + Px(700)), scale, out var side)
+                    && side.Window.X == bar.Right + Px(8) && side.AnchorX == 0, "left taskbar uses adjacent display space");
+            }
+        }
         return count;
     }
 }

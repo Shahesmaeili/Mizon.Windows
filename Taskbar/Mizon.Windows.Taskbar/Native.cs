@@ -160,7 +160,7 @@ internal static unsafe partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool DestroyWindow(nint window);
     [LibraryImport("gdi32.dll", SetLastError = true)]
-    internal static partial nint CreateEllipticRgn(int left, int top, int right, int bottom);
+    internal static partial nint CreateRoundRectRgn(int left, int top, int right, int bottom, int diameterX, int diameterY);
     [LibraryImport("gdi32.dll", SetLastError = true)]
     internal static partial int CombineRgn(nint destination, nint first, nint second, int mode);
     [LibraryImport("user32.dll", SetLastError = true)]

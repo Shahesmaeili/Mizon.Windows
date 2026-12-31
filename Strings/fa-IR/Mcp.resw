@@ -157,4 +157,12 @@
   <data name="PermissionExplorerMenuHint" xml:space="preserve"><value>خواندن منوی میزون و باز کردن یکی از مقصدهای موجود در فهرست.</value></data>
   <data name="PermissionMusicRecognition" xml:space="preserve"><value>تشخیص آهنگ</value></data>
   <data name="PermissionMusicRecognitionHint" xml:space="preserve"><value>دیدن نتیجه‌ها و توقف جستجوی فعال. شروع شنیدن از داخل برنامه انجام می‌شود.</value></data>
+  <data name="MessengerGroup" xml:space="preserve"><value>پیام‌رسان</value></data>
+  <data name="MessengerGroupHint" xml:space="preserve"><value>دسترسی‌های جداگانه برای گفت‌وگوی دونفره. پیام‌ها، نام‌ها، دوربین و میکروفون خصوصی می‌مانند.</value></data>
+  <data name="PermissionMessengerRead" xml:space="preserve"><value>مشاهدهٔ وضعیت گفت‌وگو و تماس</value></data>
+  <data name="PermissionMessengerReadHint" xml:space="preserve"><value>شناسهٔ مخاطبان، وضعیت آنلاین و سنجاق، شمار پیام‌های خوانده‌نشده، گفت‌وگوی انتخابی و وضعیت تایپ و تماس را ببیند.</value></data>
+  <data name="PermissionMessengerControl" xml:space="preserve"><value>باز و بسته کردن گفت‌وگوها</value></data>
+  <data name="PermissionMessengerControlHint" xml:space="preserve"><value>گفت‌وگویی را در فهرست باز کند یا ببندد. باز کردن ممکن است پیام‌ها را خوانده‌شده نشان دهد. امکان ارسال پیام، برقراری تماس یا پاسخ دادن ندارد.</value></data>
+  <data name="ReadMessenger" xml:space="preserve"><value>در حال دریافت وضعیت گفت‌وگو</value></data>
+  <data name="ChangeMessenger" xml:space="preserve"><value>در حال تغییر گفت‌وگوی باز</value></data>
 </root>

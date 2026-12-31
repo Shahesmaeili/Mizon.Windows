@@ -157,4 +157,12 @@
   <data name="PermissionExplorerMenuHint" xml:space="preserve"><value>Read the Mizon context menu and open one of its listed destinations.</value></data>
   <data name="PermissionMusicRecognition" xml:space="preserve"><value>Song recognition</value></data>
   <data name="PermissionMusicRecognitionHint" xml:space="preserve"><value>Read matches and stop an active search. Listening starts from the app.</value></data>
+  <data name="MessengerGroup" xml:space="preserve"><value>Messenger</value></data>
+  <data name="MessengerGroupHint" xml:space="preserve"><value>Separate permissions for one-to-one chats. Messages, names, camera and microphone stay private.</value></data>
+  <data name="PermissionMessengerRead" xml:space="preserve"><value>Read chat and call status</value></data>
+  <data name="PermissionMessengerReadHint" xml:space="preserve"><value>Read contact IDs, online and pinned status, unread counts, the selected chat, typing and call status.</value></data>
+  <data name="PermissionMessengerControl" xml:space="preserve"><value>Open and close chats</value></data>
+  <data name="PermissionMessengerControlHint" xml:space="preserve"><value>Show or dismiss a listed conversation. Opening may mark messages as read. Cannot send messages or place or answer calls.</value></data>
+  <data name="ReadMessenger" xml:space="preserve"><value>Reading chat status</value></data>
+  <data name="ChangeMessenger" xml:space="preserve"><value>Changing the open chat</value></data>
 </root>

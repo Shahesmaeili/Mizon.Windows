@@ -71,7 +71,10 @@ public partial class HomePageViewModel
         EmailVerification = account.EmailAddressIsVerified ? "ایمیل تأییدشده" : "ایمیل تأیید نشده";
         OnPropertyChanged(nameof(UsernameLabel));
         OnPropertyChanged(nameof(ProfileButtonLabel));
-        TaskbarProfileBridge.PublishProfile(_taskbarProfileSession, DisplayName, ProfileImagePath, fullName: fullName);
+        var accountId = MizonSocket.CurrentClientPublicId;
+        if (_taskbarProfileSession == TaskbarProfileBridge.CurrentSession && accountId is Guid id)
+            ((App)Application.Current).Messenger.Start(MizonSocket, id, _taskbarProfileSession);
+        TaskbarProfileBridge.PublishProfile(_taskbarProfileSession, DisplayName, ProfileImagePath, accountId, fullName);
         if (updateMood) ApplyMood(account.CurrentMood);
         TryStartNearbyDiscovery();
     }

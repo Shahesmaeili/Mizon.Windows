@@ -1,0 +1,357 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Mizon.Windows.Messenger;
+using VirtualKey = Windows.System.VirtualKey;
+using Windows.UI.Core;
+using WinRT;
+
+namespace Mizon.Windows.Taskbar;
+
+public sealed partial class QuickChatView : UserControl, IDisposable
+{
+    private readonly Action<ChatCommand?> _dispatch;
+    private readonly Action<int> _cycle;
+    private readonly QuickChatSession _session;
+    private readonly DispatcherQueueTimer _timer;
+    private ChatState _state = null!;
+    private ChatPeer _peer = null!;
+    private bool _english, _multiple, _active, _disposed;
+    private bool _pendingLayout, _jumpToLatest;
+    private int _layoutVersion;
+    private ChatLine[] _lines = [];
+    private readonly List<(long Sequence, TextBlock Label, string LocalTime)> _receipts = [];
+    private long _seen;
+    internal Guid PeerId { get; }
+
+    internal QuickChatView(QuickChatSession session, Action<ChatCommand?> dispatch, Action<int> cycle)
+    {
+        _session = session;
+        _dispatch = dispatch;
+        _cycle = cycle;
+        PeerId = session.Selected;
+        InitializeComponent();
+        SetupController();
+        Dismiss.Click += (_, _) => Invoke("close");
+        Pin.Click += (_, _) => Invoke("pin", !_peer.Pinned);
+        Audio.Click += (_, _) => Invoke("audio");
+        Video.Click += (_, _) => Invoke("video");
+        Answer.Click += (_, _) => Invoke("accept");
+        HangUp.Click += (_, _) => Invoke(Incoming ? "decline" : "end");
+        Older.Click += (_, _) => Invoke("older");
+        Send.Click += (_, _) => Submit();
+        Retry.Click += (_, _) => { if (_session.Failed) Submit(); else Invoke("refresh"); };
+        Latest.Click += (_, _) =>
+        {
+            if (!QuickChatSession.BehindLatest(_peer, _lines)) { Bottom(); return; }
+            _jumpToLatest = true;
+            Invoke("refresh");
+        };
+        Composer.TextChanged += ComposerChanged;
+        AddHandler(PointerPressedEvent, new PointerEventHandler(Interacted), true);
+        PreviewKeyDown += KeyPressed;
+        History.ViewChanged += (_, e) => { if (!e.IsIntermediate) CheckRead(); };
+        _timer = DispatcherQueue.CreateTimer();
+        _timer.Interval = TimeSpan.FromSeconds(1);
+        _timer.Tick += Tick;
+        Loaded += OnLoaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs args)
+    {
+        if (_disposed) return;
+        if (_active) FocusComposer();
+        Bottom();
+    }
+
+    private void Tick(DispatcherQueueTimer sender, object args)
+    {
+        if (_disposed || !_active || _session.Selected != PeerId) return;
+        var pending = _session.Pending;
+        _dispatch(_session.Tick(Environment.TickCount64));
+        if (pending != _session.Pending) UpdateComposer();
+        CheckRead();
+    }
+
+    private bool Incoming => _state.Call is { State: "incoming" } call && call.PeerId == PeerId;
+    private string T(string english, string persian) => _english ? english : persian;
+    private static Visibility Show(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
+    private static void Label(Button button, string text)
+    {
+        ToolTipService.SetToolTip(button, text);
+        AutomationProperties.SetName(button, text);
+    }
+
+    internal void Update(ChatState state, TaskbarContact contact, bool english, bool multiple)
+    {
+        if (_disposed || _session.Selected != PeerId || contact.Peer is not { } peer) return;
+        var localize = _state is null || english != _english;
+        var pinChanged = localize || _peer.Pinned != peer.Pinned;
+        _state = state;
+        _peer = peer;
+        _english = english;
+        _multiple = multiple;
+        if (localize)
+        {
+            Language = T("en-US", "fa-IR");
+            FontFamily = new FontFamily(T("Segoe UI Variable", "ms-appx:///Assets/Fonts/IRANSANS.TTF#IRANSans"));
+            Composer.FlowDirection = Info.FlowDirection = Hints.FlowDirection =
+                english ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
+            Label(Dismiss, T("Close chat", "بستن گفتگو"));
+            Label(Video, T("Video call", "تماس تصویری"));
+            Label(Audio, T("Voice call", "تماس صوتی"));
+            Label(Send, T("Send message", "ارسال پیام"));
+            Composer.PlaceholderText = T("Write a message…", "پیامی بنویسید…");
+            AutomationProperties.SetName(Composer, Composer.PlaceholderText);
+            AutomationProperties.SetName(History, T("Conversation", "گفتگو"));
+            AutomationProperties.SetName(Busy, T("Loading messages", "در حال دریافت پیام‌ها"));
+            Older.Content = T("Earlier messages", "پیام‌های قبلی");
+            Answer.Content = T("Answer", "پاسخ");
+            Retry.Content = T("Retry", "تلاش دوباره");
+            Latest.Content = T("↓  Latest", "↓  آخرین پیام");
+        }
+        if (pinChanged)
+        {
+            PinIcon.Glyph = peer.Pinned ? "\uE77A" : "\uE718";
+            Label(Pin, peer.Pinned ? T("Unpin from taskbar", "برداشتن از نوار وظیفه") : T("Pin to taskbar", "سنجاق به نوار وظیفه"));
+        }
+        PeerName.Text = Avatar.DisplayName = peer.DisplayName;
+        Avatar.Source = contact.Source;
+        Avatar.IsOnline = peer.Online;
+        Avatar.StatusText = peer.Online ? T("Online", "آنلاین") : T("Offline", "آفلاین");
+        var status = state.Typing ? T("Typing…", "در حال نوشتن…") : Avatar.StatusText;
+        if (Status.Text != status)
+        {
+            Status.Text = status;
+            if (IsLoaded) QuickChatMotion.Reveal(Status);
+        }
+        Audio.IsEnabled = Video.IsEnabled = state.Connected && state.Call is null;
+        Pin.IsEnabled = state.Connected;
+        Older.Visibility = Show(state.HasOlder);
+        Older.IsEnabled = state.Connected && !state.Loading;
+        Busy.IsActive = state.Loading && state.Messages.Length == 0;
+        Empty.Text = !state.Loading && state.Messages.Length == 0 && state.Error is null ?
+            T("Start the conversation", "گفتگو را آغاز کنید") : "";
+        UpdateComposer();
+        UpdateLines(localize);
+        CheckRead();
+    }
+
+    private void UpdateComposer()
+    {
+        if (Composer.Text != _session.Text)
+        {
+            Composer.Text = _session.Text;
+            Composer.SelectionStart = Composer.Text.Length;
+        }
+        Composer.IsReadOnly = _session.Pending;
+        Send.IsEnabled = _session.CanSend(_state.Connected);
+        var call = _state.Call?.PeerId == PeerId ? _state.Call : null;
+        var error = _session.Failed ? "send" : _state.Connected ? _state.Error : "offline";
+        Info.Text = call?.State switch
+        {
+            "incoming" => call.Video ? T("Incoming video call", "تماس تصویری ورودی") : T("Incoming voice call", "تماس صوتی ورودی"),
+            "outgoing" => T("Calling…", "در حال تماس…"),
+            "accepted" => T("In call", "در حال مکالمه"),
+            _ when _session.Pending => T("Sending…", "در حال ارسال…"),
+            _ => error switch
+            {
+                "offline" => T("Disconnected", "اتصال قطع شد"),
+                "declined" => T("Call declined", "تماس رد شد"),
+                "busy" => T("Line busy", "خط مشغول است"),
+                "missed" => T("Missed call", "تماس بی‌پاسخ"),
+                "media" => T("Audio or video unavailable", "صدا یا تصویر در دسترس نیست"),
+                "send" when _session.Failed => T("Message not sent", "پیام ارسال نشد"),
+                "failed" => T("Couldn’t load messages", "دریافت پیام‌ها ناموفق بود"),
+                _ => ""
+            }
+        };
+        Notice.Visibility = Show(Info.Text.Length > 0);
+        Answer.Visibility = Show(Incoming);
+        HangUp.Visibility = Show(call is not null);
+        HangUp.Content = Incoming ? T("Decline", "رد تماس") : T("Hang up", "پایان تماس");
+        Retry.Visibility = Show(call is null && !_session.Pending && (error is "failed" or "offline" || _session.Failed));
+        Retry.IsEnabled = !_session.Failed || _state.Connected;
+    }
+
+    private void UpdateLines(bool force)
+    {
+        // Preserve message selection and scroll position when only receipts change.
+        if (!force && _seen != _peer.PeerReadThrough)
+        {
+            foreach (var (sequence, label, time) in _receipts)
+                if ((sequence <= _seen) != (sequence <= _peer.PeerReadThrough))
+                    label.Text = time + (sequence <= _peer.PeerReadThrough ? "  ✓✓" : "  ✓");
+            _seen = _peer.PeerReadThrough;
+        }
+        if (!force && _lines.SequenceEqual(_state.Messages)) return;
+        var addedEarlier = _lines.Length > 0 && _state.Messages.Length > 0 && _state.Messages[0].Sequence < _lines[0].Sequence;
+        var follow = _lines.Length == 0 || AtBottom || (_state.Messages.Length > 0 &&
+            _state.Messages[^1].SenderId == _state.AccountId && _state.Messages[^1].Sequence > _lines[^1].Sequence);
+        var firstId = addedEarlier ? _lines[0].MessageId : Guid.Empty;
+        var oldTop = addedEarlier ? BubbleTop(firstId) : null;
+        var oldOffset = History.VerticalOffset;
+        var append = !force && _seen == _peer.PeerReadThrough && _state.Messages.AsSpan().StartsWith(_lines);
+        var start = append ? _lines.Length : 0;
+        if (!append) { Lines.Children.Clear(); _receipts.Clear(); }
+        _lines = _state.Messages;
+        _seen = _peer.PeerReadThrough;
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(Language);
+        for (var index = start; index < _lines.Length; index++)
+        {
+            var line = _lines[index];
+            var outgoing = line.SenderId == _state.AccountId && line.RecipientId == PeerId;
+            if (!outgoing && (line.SenderId != PeerId || line.RecipientId != _state.AccountId)) continue;
+            var date = line.SentAt.LocalDateTime;
+            if (index == 0 || date.Date != _lines[index - 1].SentAt.LocalDateTime.Date)
+                Lines.Children.Add(new TextBlock
+                {
+                    Text = date.Date == DateTime.Today ? T("Today", "امروز") : date.ToString("d", culture),
+                    TextAlignment = TextAlignment.Center, FontSize = 11, Opacity = .72, Margin = new(0, 5, 0, 4)
+                });
+            var body = new TextBlock
+            {
+                Text = line.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true,
+                TextReadingOrder = TextReadingOrder.DetectFromContent, TextAlignment = TextAlignment.DetectFromContent
+            };
+            var localTime = date.ToString("t", culture);
+            var stamp = new TextBlock
+            {
+                FontSize = 11, Opacity = .8, HorizontalAlignment = HorizontalAlignment.Right,
+                Text = localTime + (outgoing ? line.Sequence <= _seen ? "  ✓✓" : "  ✓" : "")
+            };
+            if (outgoing) _receipts.Add((line.Sequence, stamp, localTime));
+            if (outgoing) body.Style = stamp.Style = Resources["SentText"].As<Style>();
+            AutomationProperties.SetName(body, (outgoing ? T("You", "شما") : _peer.DisplayName) + ", " + line.Text);
+            var bubble = new Border
+            {
+                Tag = line.MessageId, Padding = new(12, 7, 12, 6), Style = Resources[outgoing ? "Sent" : "Received"].As<Style>(),
+                Margin = outgoing ? new(42, 0, 0, 0) : new(0, 0, 42, 0),
+                Child = new StackPanel { Spacing = 1, Children = { body, stamp } }
+            };
+            Lines.Children.Add(bubble);
+            if (append && index == _lines.Length - 1) QuickChatMotion.Reveal(bubble);
+        }
+        _pendingLayout = true;
+        var revision = ++_layoutVersion;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (_disposed || revision != _layoutVersion) return;
+            History.UpdateLayout();
+            _pendingLayout = false;
+            if (addedEarlier && oldTop is double before && BubbleTop(firstId) is double after)
+                History.ChangeView(null, oldOffset + after - before, null, true);
+            else if (_jumpToLatest || follow) Bottom();
+            _jumpToLatest = false;
+            CheckRead();
+        });
+    }
+
+    // A full history window can lose rows at the other end. Its total height
+    // does not tell us how far the same message moved in the conversation.
+    private double? BubbleTop(Guid id) => Lines.Children.OfType<Border>()
+        .FirstOrDefault(b => b.Tag is Guid tag && tag == id)?.TransformToVisual(Lines).TransformPoint(default).Y;
+
+    private bool AtBottom => History.ScrollableHeight - History.VerticalOffset <= 6;
+    private void Bottom() => History.ChangeView(null, History.ScrollableHeight, null, true);
+    private void CheckRead()
+    {
+        if (_disposed || _pendingLayout || !IsLoaded || _state is null || _session.Selected != PeerId) return;
+        var behind = QuickChatSession.BehindLatest(_peer, _lines);
+        Latest.Visibility = Show(!AtBottom || behind);
+        Latest.IsEnabled = !behind || _state.Connected && !_state.Loading;
+        _dispatch(_session.Read(_state, _active && History.ViewportHeight > 0 && Keyboard.Visibility != Visibility.Visible,
+            AtBottom, Environment.TickCount64));
+    }
+
+    private void ComposerChanged(object sender, TextChangedEventArgs args)
+    {
+        if (_disposed || PeerId != _session.Selected || Composer.Text == _session.Text) return;
+        _dispatch(_session.Edit(Composer.Text, _active && _state.Connected, Environment.TickCount64));
+        UpdateComposer();
+    }
+
+    private void Submit()
+    {
+        if (_disposed || !_active || PeerId != _session.Selected) return;
+        _dispatch(_session.StopTyping());
+        _dispatch(_session.Send(_state.Connected, Environment.TickCount64));
+        UpdateComposer();
+        FocusComposer();
+    }
+
+    private void Interacted(object sender, PointerRoutedEventArgs args)
+    {
+        if (!_disposed && _active) _session.Interact(PeerId);
+    }
+
+    private void Invoke(string action, bool enabled = false)
+    {
+        if (_disposed || !_active || _session.Selected != PeerId) return;
+        _session.Interact(PeerId);
+        _dispatch(action is "accept" or "decline" or "end"
+            ? _session.CallAction(_state, action) : new(action, PeerId, Enabled: enabled));
+    }
+
+    private void KeyPressed(object sender, KeyRoutedEventArgs args)
+    {
+        if (_disposed || args.Handled || !_active) return;
+        _session.Interact(PeerId);
+        static bool Down(VirtualKey key) => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+        if (args.Key is VirtualKey.Escape or VirtualKey.GamepadB)
+        {
+            args.Handled = true;
+            if (!args.KeyStatus.WasKeyDown) Back();
+        }
+        else if (args.Key == VirtualKey.Enter && Composer.FocusState != FocusState.Unfocused && !Down(VirtualKey.Shift))
+        {
+            args.Handled = true;
+            if (!args.KeyStatus.WasKeyDown) Submit();
+        }
+        else if (args.Key == VirtualKey.Tab && Down(VirtualKey.Control) && _multiple)
+        {
+            args.Handled = true;
+            if (!args.KeyStatus.WasKeyDown) _cycle(Down(VirtualKey.Shift) ? -1 : 1);
+        }
+    }
+
+    internal void FocusComposer()
+    {
+        if (!_disposed && _active && IsLoaded) Composer.Focus(FocusState.Programmatic);
+    }
+
+    internal void SetActive(bool active)
+    {
+        if (_disposed || _active == active) return;
+        _active = active;
+        _controller.SetActive(active);
+        if (active) { _timer.Start(); CheckRead(); }
+        else
+        {
+            if (PeerId == _session.Selected) _dispatch(_session.StopTyping());
+            _timer.Stop();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        SetActive(false);
+        _disposed = true;
+        _controller.StateChanged -= InputChanged;
+        _controller.Dispose();
+        Loaded -= OnLoaded;
+        PreviewKeyDown -= KeyPressed;
+        RemoveHandler(PointerPressedEvent, new PointerEventHandler(Interacted));
+        Composer.TextChanged -= ComposerChanged;
+        _timer.Tick -= Tick;
+        Busy.IsActive = false;
+        Avatar.Source = null;
+        Lines.Children.Clear();
+    }
+}

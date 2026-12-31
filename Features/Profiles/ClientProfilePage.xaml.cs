@@ -1,4 +1,6 @@
 using Mizon.Windows.Infrastructure.Diagnostics;
+using Mizon.Windows.Infrastructure.Localization;
+using Mizon.Windows.Messenger;
 using Mizon.Windows.Shared.Imaging;
 using Mizon.Windows.Shell.Navigation;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +28,12 @@ public sealed partial class ClientProfilePage : Page
     private readonly TextBlock _nickname = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right };
     private readonly ProgressRing _loading = new() { Width = 28, Height = 28, IsActive = true };
     private readonly InfoBar _status = new() { IsClosable = false };
+    private readonly global::Mizon.Windows.Shared.Controls.AuthActionButton _pinChat = new()
+    {
+        Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 10, 18, 10)
+    };
+    private bool _changingPin;
+    private static MessengerHost Chat => ((App)Application.Current).Messenger;
     private readonly global::Mizon.Windows.Shared.Controls.AuthActionButton _retry = new() { Content = "تلاش دوباره", Visibility = Visibility.Collapsed };
     private readonly global::Mizon.Windows.Shared.Controls.AuthActionButton _copy = new() { Content = "کپی لینک پروفایل", IsEnabled = false, CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 10, 18, 10) };
     private readonly StackPanel _identity = new() { Orientation = Orientation.Horizontal, Spacing = 24 };
@@ -60,6 +68,7 @@ public sealed partial class ClientProfilePage : Page
         details.Children.Add(_fullName); details.Children.Add(_nickname);
         var card = new StackPanel { Spacing = 12, Padding = new Thickness(28) };
         card.Children.Add(_identity); card.Children.Add(details); card.Children.Add(_copy);
+        card.Children.Add(_pinChat);
         var layout = new StackPanel { Spacing = 16, MaxWidth = 820, Margin = new Thickness(28), HorizontalAlignment = HorizontalAlignment.Stretch };
         layout.Children.Add(_loading);
         layout.Children.Add(new Border
@@ -74,6 +83,7 @@ public sealed partial class ClientProfilePage : Page
         SizeChanged += PageSizeChanged;
         _retry.Click += RetryClick;
         _copy.Click += CopyClick;
+        _pinChat.Click += PinChatClick;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs args)
@@ -87,7 +97,54 @@ public sealed partial class ClientProfilePage : Page
             ClientPublicId = id;
     }
 
-    private async void PageLoaded(object sender, RoutedEventArgs args) => await LoadProfileAsync();
+    private async void PageLoaded(object sender, RoutedEventArgs args)
+    {
+        Chat.ContactsChanged -= UpdatePin;
+        Chat.ContactsChanged += UpdatePin;
+        await LoadProfileAsync();
+    }
+
+    private bool Pinned => Chat.State?.Peers.Any(p => p.PeerId == ClientPublicId && p.Pinned) == true;
+
+    private void UpdatePin()
+    {
+        var state = Chat.State;
+        if (!_copy.IsEnabled || state is null || state.AccountId == ClientPublicId)
+        {
+            _pinChat.Visibility = Visibility.Collapsed;
+            return;
+        }
+        bool fa = LocalizationService.Current.IsPersian;
+        var label = _changingPin ? (fa ? "در حال ذخیره…" : "Saving…")
+            : Pinned ? (fa ? "برداشتن گفتگو از تسک‌بار" : "Unpin chat from taskbar")
+                     : (fa ? "پین کردن گفتگو در تسک‌بار" : "Pin chat to taskbar");
+        _pinChat.Content = label;
+        AutomationProperties.SetName(_pinChat, label);
+        _pinChat.Visibility = Visibility.Visible;
+        _pinChat.IsEnabled = !_changingPin && state.Connected;
+    }
+
+    private async void PinChatClick(object sender, RoutedEventArgs args)
+    {
+        if (_changingPin || !_pinChat.IsEnabled) return;
+        var peerId = ClientPublicId;
+        _changingPin = true;
+        UpdatePin();
+        _status.IsOpen = false;
+        try
+        {
+            if (await Chat.PinAsync(peerId, !Pinned) || !IsLoaded || peerId != ClientPublicId) return;
+            _status.Title = LocalizationService.Current.IsPersian ? "تغییر پین گفتگو انجام نشد" : "Could not change the chat pin";
+            _status.Message = string.Empty;
+            _status.Severity = InfoBarSeverity.Warning;
+            _status.IsOpen = true;
+        }
+        finally
+        {
+            _changingPin = false;
+            if (IsLoaded) UpdatePin();
+        }
+    }
     private async void RetryClick(object sender, RoutedEventArgs args)
     {
         _profileReady.TrySetResult(false);
@@ -105,6 +162,7 @@ public sealed partial class ClientProfilePage : Page
         var token = request.Token;
         _loading.IsActive = true; _loading.Visibility = Visibility.Visible;
         _status.IsOpen = false; _retry.Visibility = Visibility.Collapsed; _copy.IsEnabled = false;
+        UpdatePin();
         _avatar.ProfilePicture = null;
         try
         {
@@ -126,6 +184,7 @@ public sealed partial class ClientProfilePage : Page
             _fullName.Text = string.IsNullOrWhiteSpace(fullName) ? string.Empty : "نام: " + fullName;
             _nickname.Text = string.IsNullOrWhiteSpace(profile.NickName) ? string.Empty : "نام نمایشی: " + profile.NickName;
             _copy.IsEnabled = true;
+            UpdatePin();
             if (profile.ProfileMediaPublicId is { } mediaId)
             {
                 var image = await ProfileImageLoader.LoadAsync(api, services.GetRequiredService<MediaDownloader>(), mediaId, token);
@@ -193,6 +252,7 @@ public sealed partial class ClientProfilePage : Page
     private void PageUnloaded(object sender, RoutedEventArgs args)
     {
         if (IsLoaded) return;
+        Chat.ContactsChanged -= UpdatePin;
         _profileReady.TrySetResult(false);
         CancelRequest(); _avatar.ProfilePicture = null;
         _name.Text = _username.Text = _fullName.Text = _nickname.Text = string.Empty;

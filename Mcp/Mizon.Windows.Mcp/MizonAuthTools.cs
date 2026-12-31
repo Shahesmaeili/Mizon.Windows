@@ -43,6 +43,9 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
         Define("mizon_load_person_tracks", "Load more artist tracks", "Load the next track page or retry a failed load on the active artist profile. Requires Artist profile control consent.", EmptySchema, idempotent: false),
         Define("mizon_open_person_track", "Open an artist track", "Open details for a track already loaded on the active artist profile. Requires Artist profile control consent.",
             """{"type":"object","properties":{"musicPublicId":{"type":"string","format":"uuid"}},"required":["musicPublicId"],"additionalProperties":false}""", openWorld: true),
+        Define("mizon_get_messenger_state", "Chat and call status", "Read up to 100 peer IDs, online and pinned status, unread counts, the current chat selection, typing and call status. Requires Messenger read access. Excludes names, message content, call IDs and media.", EmptySchema, readOnly: true),
+        Define("mizon_set_messenger_chat", "Open or close a chat", "Open a listed chat or close that exact chat if selected. Opening a conversation may mark messages as read. Requires Messenger control. Only Messenger read allows status readback. Cannot send messages or operate calls.",
+            """{"type":"object","properties":{"peerId":{"type":"string","format":"uuid","description":"Public peer ID listed by mizon_get_messenger_state."},"open":{"type":"boolean","description":"True to open the listed conversation. False to close that same conversation."}},"required":["peerId","open"],"additionalProperties":false}""", idempotent: false, openWorld: true),
         Define("mizon_get_vpn_state", "VPN page status", "Read the active signed-in VPN page: configuration, connection status, network availability, busy state, globe animation preference and selected country code. Requires independent VPN read consent. Does not navigate, start a tunnel, expose IP addresses or credentials, or query other applications. This implementation has no configured tunnel.", EmptySchema, readOnly: true),
         Define("mizon_set_vpn_particles", "Set VPN page animation", "Set Earth globe animation on the active VPN page. The map stays visible. Requires independent VPN control consent. Windows reduced-motion preference still applies. Does not change network or VPN settings. Success with code=applied_not_saved means the live preference changed but persistence failed; do not claim it will survive restart. Readback requires VPN read consent.",
             """{"type":"object","properties":{"enabled":{"type":"boolean","description":"Desired Earth globe animation preference on the active VPN page. Explicit true or false, not a toggle."}},"required":["enabled"],"additionalProperties":false}"""),
@@ -343,6 +346,15 @@ internal sealed partial class MizonAuthTools(MizonAuthPipeClient bridge)
                 CheckKeys(args, "musicPublicId");
                 if (args is null) throw new ArgumentException();
                 return new() { Operation = "open_person_track", PersonProfile = new() { MusicPublicId = Identifier(args, "musicPublicId") } };
+            case "mizon_get_messenger_state":
+                CheckKeys(args);
+                return new() { Operation = "get_messenger_state" };
+            case "mizon_set_messenger_chat":
+                CheckKeys(args, "peerId", "open");
+                if (args is null || !args.TryGetValue("open", out var chatOpen) ||
+                    chatOpen.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    throw new ArgumentException();
+                return new() { Operation = "set_messenger_chat", Messenger = new(Identifier(args, "peerId"), chatOpen.GetBoolean()) };
             case "mizon_get_vpn_state":
                 CheckKeys(args);
                 return new() { Operation = "get_vpn_state" };

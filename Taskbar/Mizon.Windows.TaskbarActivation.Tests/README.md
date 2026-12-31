@@ -1,9 +1,6 @@
-# Taskbar profile activation checks
+# Taskbar conversation activation checks
 
-Production-linked .NET 11 / NativeAOT checks for the companion's single-request
-coordinator, shared result validation, deadline, sign-out/account/island/disposal
-cancellation, late replies, localized statuses and optional IPC package identity.
-All transport responses are synthetic; no native windows or applications launch.
+The production-linked .NET 11 suite covers peer selection and identity, call invitations, draft isolation, send retries, read and typing rules, paged history, generated JSON and the shared controller input and Unicode editing code. The fixtures use synthetic contacts and messages. Running them creates no windows, real accounts, media sessions or external messages.
 
 ```powershell
 dotnet run --project Taskbar/Mizon.Windows.TaskbarActivation.Tests -c Release
@@ -11,6 +8,4 @@ dotnet publish Taskbar/Mizon.Windows.TaskbarActivation.Tests -c Release -r win-x
 Taskbar/Mizon.Windows.TaskbarActivation.Tests/bin/Release/net11.0/win-x64/publish/Mizon.Windows.TaskbarActivation.Tests.exe
 ```
 
-This suite depends on the shared `Shell/Navigation/AppDeepLinkResult.cs` contract. A passing
-headless run does not establish actual Windows launch-for-results, taskbar ring
-layout/animation, focus handoff, DPI behavior or Narrator speech.
+The companion's separate `--test-layout` entry covers shell occupancy, portrait placement, monitor edges and the origin of the reveal. See [the companion guide](../Mizon.Windows.Taskbar/README.md). Actual WinUI rendering, input hardware, Narrator and multi-process operation need separate verification.

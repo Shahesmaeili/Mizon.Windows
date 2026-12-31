@@ -43,6 +43,7 @@ internal static partial class Program
             await PersonProfileScopesAndLifetime();
             await MusicDetailsScopesAndLifetime();
             await MusicDiscussionScopesAndLifetime();
+            await MessengerScopesAndState();
             await VpnScopesAndState();
             await VpnLifetimeAndRestoration();
             await WindowScopesAndState();
@@ -217,6 +218,7 @@ internal static partial class Program
             static (_, _) => Task.FromResult(new AppNavigationOutcome(false, "unavailable", ""));
         public SyntheticWindow WindowBackend { get; } = new();
         public McpWindowPresentationService Window { get; }
+        public Mizon.Windows.Messenger.MessengerHost Messenger { get; } = new();
         public SyntheticVpnPage VpnPage { get; } = new();
         public bool VpnSession { get; set; } = true;
         public McpVpnService Vpn { get; }
@@ -244,7 +246,8 @@ internal static partial class Program
         {
             var host = new Host(path);
             await host.Ui(() => host.Service.Start(host._ui, host.Auth, host.Appearance, host.Navigation, host.Taskbar, host.MusicHome, host.Presence, host.Window, host.Vpn, host.PersonProfile, host.MusicDetails, new McpNearbyDevicesService(() => host.ReadNearby(), static () => new(true, 262144, 524288)),
-                explorerMenu: new McpExplorerMenuService(() => host.ReadExplorerMenu(), (request, token) => host.OpenExplorerMenu(request, token))));
+                explorerMenu: new McpExplorerMenuService(() => host.ReadExplorerMenu(), (request, token) => host.OpenExplorerMenu(request, token)),
+                messenger: new McpMessengerService(host.Messenger)));
             return host;
         }
         public McpConnectionItemViewModel Item(string id) => Service.Connections.Single(item => item.Id == id);
@@ -254,7 +257,8 @@ internal static partial class Program
             bool windowRead = false, bool windowControl = false, bool vpnRead = false, bool vpnControl = false,
             bool personRead = false, bool personControl = false, bool detailsRead = false, bool detailsControl = false,
             bool discussionRead = false, bool discussionControl = false, bool nearbyRead = false, bool headsetControl = false,
-            bool spatialAudioControl = false, bool explorerMenu = false, bool musicRecognition = false) => Ui(async () =>
+            bool spatialAudioControl = false, bool explorerMenu = false, bool musicRecognition = false,
+            bool messengerRead = false, bool messengerControl = false) => Ui(async () =>
         {
             var item = Item(id); item.AllowRead = read; item.AllowControl = control; item.AllowSubmit = submit;
             item.AllowAppearanceRead = appearanceRead; item.AllowAppearanceControl = appearanceControl;
@@ -265,6 +269,8 @@ internal static partial class Program
             item.AllowNearbyDevicesRead = nearbyRead;
             item.AllowExplorerMenu = explorerMenu;
             item.AllowMusicRecognition = musicRecognition;
+            item.AllowMessengerRead = messengerRead;
+            item.AllowMessengerControl = messengerControl;
             item.AllowHeadsetControl = headsetControl;
             item.AllowSpatialAudioControl = spatialAudioControl;
             item.AllowWindowRead = windowRead; item.AllowWindowControl = windowControl;

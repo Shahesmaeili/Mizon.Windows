@@ -63,6 +63,9 @@ internal static class MizonAuthSchemas
                 {
                     var description = Description(property.Name);
                     if (description is not null) definition["description"] = description;
+                    if (property.Name == "callStatus") definition["enum"] = new JsonArray(null, "incoming", "outgoing", "accepted");
+                    if (property.Name == "peers" && context.PropertyInfo.DeclaringType == typeof(McpMessengerState))
+                        definition["maxItems"] = McpMessengerState.MaxPeers;
                     if (property.Name == "discoveryStatus") definition["enum"] = new JsonArray("off", "starting", "searching", "unavailable");
                     if (property.Name == "completionStage") definition["enum"] = new JsonArray("opened", "completed");
                     if (property.Name == "lastErrorCode") definition["enum"] = new JsonArray(null,
@@ -72,7 +75,7 @@ internal static class MizonAuthSchemas
                 return definition;
             }
         }).AsObject();
-        schema["description"] = "Result of a scoped Mizon tool. Always inspect success and code. connection describes only this MCP connection. Authentication, appearance, navigation, taskbar, music-home, track details, track discussion, presence, VPN, artist profile and main-window state each require their own read permission. Passwords, tokens and cookies are never included. A pending, denied or revoked connection cannot bypass consent using another tool.";
+        schema["description"] = "Result of a scoped Mizon tool. Always inspect success and code. connection describes only this MCP connection. Authentication, appearance, navigation, taskbar, music-home, track details, track discussion, presence, Messenger, VPN, artist profile and main-window state each require their own read permission. Passwords, tokens and cookies are never included. A pending, denied or revoked connection cannot bypass consent using another tool.";
         schema["required"] = new JsonArray("success", "code", "message");
         return ToElement(schema);
     }
@@ -156,6 +159,15 @@ internal static class MizonAuthSchemas
             "earbudSpatialAudioPending" => "The playback picker is waiting for its first valid head-motion sample.",
             "deviceSessions" => "Aggregate active and online session counts with the inactivity setting. Contains no account IDs, device identities or IP addresses.",
             "allowPresenceRead" => "Independent user-approved permission to read your current online presence only. It cannot change presence or activate the app window.",
+            "allowMessengerRead" => "Permission to read chat and call metadata for the signed-in account. Message content and display names are excluded.",
+            "allowMessengerControl" => "Independent permission to open or close a listed chat. Opening can mark messages as read. This cannot send messages, initiate calls or enable devices.",
+            "messenger" => "Bounded metadata for direct conversations. Returned only with Messenger read permission.",
+            "peerId" => "Public ID of a loaded contact, accepted by set_messenger_chat.",
+            "selectedPeerId" => "ID of the open conversation, if any.",
+            "typing" => "Whether the contact in the selected conversation is currently typing.",
+            "callStatus" => "Incoming, outgoing or accepted call, absent when idle.",
+            "callPeerId" => "Public ID of the other participant during a call.",
+            "videoCall" => "Whether the current call includes video. Absent when idle.",
             "allowVpnRead" => "Independent permission to read bounded state from the active VPN page. Existing authentication, navigation and other grants do not authorize it.",
             "allowVpnControl" => "Independent permission to change VPN-page decorative particles and open Windows VPN settings. No tunnel connection, OS configuration or arbitrary URI operations.",
             "vpn" => "Optional active VPN page snapshot. Returned only with independent VPN read permission, including after control operations. No IP addresses, server identifiers or credentials.",

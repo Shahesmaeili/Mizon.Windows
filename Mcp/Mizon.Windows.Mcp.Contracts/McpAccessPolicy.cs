@@ -28,6 +28,8 @@ public sealed class McpAccessPolicy
     public bool AllowWindowRead { get; private set; }
     public bool AllowWindowControl { get; private set; }
 
+    public bool AllowMessengerRead { get; private set; }
+    public bool AllowMessengerControl { get; private set; }
     public bool AllowVpnRead { get; private set; }
     public bool AllowVpnControl { get; private set; }
     public bool AllowPersonProfileRead { get; private set; }
@@ -45,7 +47,7 @@ public sealed class McpAccessPolicy
         bool musicDetailsRead = false, bool musicDetailsControl = false,
         bool musicDiscussionRead = false, bool musicDiscussionControl = false, bool nearbyDevicesRead = false,
         bool deviceSessionsRead = false, bool headsetControl = false, bool spatialAudioControl = false, bool explorerMenu = false,
-        bool musicRecognition = false)
+        bool musicRecognition = false, bool messengerRead = false, bool messengerControl = false)
     {
         if (Status == "disconnected") return;
         AllowRead = read;
@@ -69,6 +71,8 @@ public sealed class McpAccessPolicy
         AllowSpatialAudioControl = spatialAudioControl;
         AllowWindowRead = windowRead;
         AllowWindowControl = windowControl;
+        AllowMessengerRead = messengerRead;
+        AllowMessengerControl = messengerControl;
         AllowVpnRead = vpnRead;
         AllowVpnControl = vpnControl;
         AllowPersonProfileRead = personProfileRead;
@@ -111,6 +115,8 @@ public sealed class McpAccessPolicy
         "manage_music_discussion" => Status == "approved" && AllowMusicDiscussionControl,
         "get_person_profile" => Status == "approved" && AllowPersonProfileRead,
         "set_person_following" or "load_person_tracks" or "open_person_track" => Status == "approved" && AllowPersonProfileControl,
+        "get_messenger_state" => Status == "approved" && AllowMessengerRead,
+        "set_messenger_chat" => Status == "approved" && AllowMessengerControl,
         "get_vpn_state" => Status == "approved" && AllowVpnRead,
         "set_vpn_particles" or "open_vpn_settings" => Status == "approved" && AllowVpnControl,
         "get_window_state" => Status == "approved" && AllowWindowRead,
@@ -136,6 +142,7 @@ public sealed class McpAccessPolicy
         AllowHeadsetControl = false;
         AllowSpatialAudioControl = false;
         AllowWindowRead = AllowWindowControl = false;
+        AllowMessengerRead = AllowMessengerControl = false;
         AllowVpnRead = AllowVpnControl = false;
         AllowPersonProfileRead = AllowPersonProfileControl = false;
         AllowMusicDetailsRead = AllowMusicDetailsControl = false;

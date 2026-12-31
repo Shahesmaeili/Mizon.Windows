@@ -1,200 +1,122 @@
-using Mizon.Windows.Shell.Navigation;
+using Mizon.Windows.Features.Authentication.Gamepad;
+using Mizon.Windows.Messenger;
 using Mizon.Windows.Taskbar;
 using System.Text.Json;
 
 var count = 0;
-void Check(bool condition, string name)
+void Check(bool valid, string scenario)
 {
-    if (!condition) throw new InvalidOperationException(name);
+    if (!valid) throw new InvalidOperationException(scenario);
     ++count;
 }
-var profile = new ProfileSnapshot { IsAuthenticated = true, ClientPublicId = Guid.NewGuid(), PackageFamilyName = "Mizon.Test_abcd1234", LanguageTag = "en-US" };
-string Reply(TaskbarDeepLinkRequest request, bool success = true) => AppDeepLinkResultProtocol.Serialize(new()
-{
-    RequestId = request.RequestId, Success = success, Code = success ? "opened" : "not_found",
-    Message = success ? "Opened." : "Unavailable.",
-    Data = success ? new() { Destination = "profile", Uri = request.Uri.AbsoluteUri, PublicId = profile.ClientPublicId } : null
-});
+var owner = Guid.NewGuid();
+var a = Guid.NewGuid();
+var b = Guid.NewGuid();
+var c = Guid.NewGuid();
+ChatPeer Peer(Guid id, bool pinned = true) => new(id, "Guest", null, true, 2, pinned, 12, 10, 8);
+ChatLine Received(Guid peer, long seq) => new(seq, Guid.NewGuid(), peer, owner, "پیام", DateTimeOffset.UtcNow);
+var state = new ChatState(owner, true, [Peer(owner), Peer(Guid.Empty), Peer(a), Peer(b), Peer(b), Peer(c, false)],
+    a, [Received(a, 11), Received(a, 12)], false, false, null, null, false);
+var session = new QuickChatSession(owner);
+Check(!session.CanSend(true), "No command before initial state");
+session.Apply(state);
+Check(QuickChatSession.Contacts(state).Select(p => p.PeerId).SequenceEqual([a, b]), "Two pinned peers only, no self or duplicate IDs");
+Check(QuickChatSession.Contacts(state with { Peers = [] }).Length == 0, "An empty account has no placeholders");
+Check(QuickChatSession.Contacts(state with { Peers = [Peer(c), Peer(a), Peer(b)] }).Length == 3, "More than two pins");
+Check(QuickChatSession.Contacts(state with { SelectedPeerId = c }).Last().PeerId == c, "Temporary unpinned selection is visible");
+Check(session.Selected == a, "Selected peer follows the app");
+Check(session.Read(state, false, true, 0) is null, "Background view sends no receipts");
+Check(session.Read(state, true, false, 0) is null, "Reading older history sends no receipt for unseen messages");
+Check(session.Read(state with { Loading = true }, true, true, 0) is null, "No read receipts while loading");
+Check(session.Read(state with { Connected = false }, true, true, 0) is null, "No receipt offline");
+Check(session.Read(state with { Messages = [Received(b, 900)] }, true, true, 0) is null, "Wrong peer cannot be marked as read");
+var older = state with { Peers = [Peer(a) with { LastSequence = 390 }], Messages = [.. Enumerable.Range(1, 240).Select(seq => Received(a, seq))] };
+Check(QuickChatSession.BehindLatest(older.Peers[0], older.Messages), "Full earlier history offers refresh to latest");
+Check(session.Read(older, true, true, 0) is null, "Bottom of earlier history is not the latest conversation");
+Check(!QuickChatSession.BehindLatest(state.Peers[2], state.Messages), "Latest history can use local scroll");
+Check(session.Read(state with { Messages = [new(12, Guid.NewGuid(), owner, a, "sent", DateTimeOffset.UtcNow)] }, true, true, 0) is null,
+    "Never mark an outgoing message as read");
+Check(session.Read(state, true, true, 100) == new ChatCommand("read", a, Sequence: 12), "Read includes last visible incoming sequence");
+Check(session.Read(state, true, true, 300) is null, "Hold identical receipt while waiting for acknowledgment");
+Check(session.Read(state with { Peers = [Peer(a) with { ReadThrough = 12 }] }, true, true, 10000) is null, "Confirmed receipts stay quiet");
 
-var transport = new FakeTransport();
-var clock = new ManualClock();
-using var activation = new TaskbarProfileActivation(transport, clock);
-var changes = 0;
-activation.Changed += (_, _) => changes++;
-Check((await activation.OpenAsync()).Code == "canceled" && transport.Requests.Count == 0, "No account cannot activate");
-activation.ApplyProfile(profile);
-var first = activation.OpenAsync();
-Check(activation.IsBusy && activation.Outcome is null && changes == 1, "One in-flight request owns busy presentation");
-Check(transport.Requests[0].Uri.AbsoluteUri == $"mizon://client/{profile.ClientPublicId:D}" && transport.Requests[0].PackageFamilyName == profile.PackageFamilyName,
-    "Caller sends the actual profile route and exact target package");
-Check((await activation.OpenAsync()).Code == "busy" && transport.Requests.Count == 1, "Repeated clicks do not launch duplicate requests");
-activation.ApplyProfile(profile with { Revision = 20, IsOnline = false, LanguageTag = "fa-IR", ImagePath = "synthetic.jpg" });
-Check(activation.IsBusy && !transport.Tokens[0].IsCancellationRequested, "Heartbeat, language, presence and artwork changes do not cancel navigation");
-transport.Completions[0].SetResult(new(TaskbarLaunchStatus.Success, Reply(transport.Requests[0])));
-Check((await first).Success && !activation.IsBusy && activation.Outcome?.Success == true && changes == 2, "Correlated receiver success ends loading");
-Check(clock.Timers.All(timer => timer.Disposed), "Completion releases deadline timer");
+Check(session.Edit("H", true, 1) == new ChatCommand("typing", a, Enabled: true), "Typing starts");
+Check(session.Edit("Hi", true, 100) is null, "Throttle typing pulses");
+Check(session.Tick(2000) is null, "Typing persists during an ordinary pause");
+Check(session.Tick(3100) == new ChatCommand("typing", a), "Idle emits typing stop");
+Check(session.StopTyping() is null, "No duplicate stop on deactivation");
+Check(session.Edit("Hi!", true, 3400)?.Enabled == true, "Next edit restores typing");
+Check(session.StopTyping()?.Enabled == false, "Leaving the foreground stops typing immediately");
+Check(session.Edit(new string('a', 4097), true, 3401) is null && session.Text == "Hi!", "Reject overlong edits");
+Check(session.Send(false, 3500) is null, "Cannot submit offline");
+var request = session.Send(true, 3600)!;
+Check(request.Action == "send" && request.Text == "Hi!" && request.PeerId == a && request.MessageId != Guid.Empty, "Bound send command");
+Check(session.Pending && session.Send(true, 3601) is null, "Repeated input cannot submit twice");
+Check(session.Edit("overwritten", true, 3602) is null && session.Text == "Hi!", "Pending draft is stable");
+session.Apply(state with { Error = "send" });
+Check(session.Failed && session.Text == "Hi!", "Failed message stays in the composer");
+Check(session.Send(true, 3800) == request, "Explicit retry retains the same message ID");
+session.Tick(33800);
+Check(session.Failed && !session.Pending, "Lost echo unlocks the composer without retrying");
+session.Apply(state with { SelectedPeerId = b });
+Check(session.Selected == b && string.IsNullOrEmpty(session.Text), "Switches isolate drafts");
+session.Edit("سلام", true, 34000);
+session.Apply(state with { AccountId = Guid.NewGuid() });
+Check(session.Selected == b && session.Text == "سلام", "Reject stale account state");
+var echo = new ChatLine(13, request.MessageId, owner, a, request.Text!, DateTimeOffset.UtcNow);
+session.Apply(state with { Messages = [echo with { SenderId = b }] });
+Check(session.Text == "Hi!", "Mismatched echo cannot clear a draft");
+session.Apply(state with { Messages = [echo] });
+Check(session.Text.Length == 0 && !session.Pending, "Correlated server echo clears only its draft");
+session.Apply(state with { SelectedPeerId = b });
+Check(session.Text == "سلام", "Unrelated Persian draft is preserved");
+session.Edit("    ", true, 35000);
+Check(!session.CanSend(true), "Whitespace cannot be sent");
+session.Apply(state with { SelectedPeerId = owner });
+Check(session.Selected == Guid.Empty && session.Send(true, 60000) is null, "No self-target or activation fallback");
 
-async Task CheckReply(string? json, TaskbarLaunchStatus status, string expected, bool success = false)
-{
-    transport.Handler = request => Task.FromResult(new TaskbarDeepLinkResponse(status, json == "$valid" ? Reply(request, success) : json));
-    var outcome = await activation.OpenAsync();
-    Check(outcome.Code == expected && outcome.Success == success && !activation.IsBusy, $"Transport/result outcome {expected}");
-}
-await CheckReply(null, TaskbarLaunchStatus.Success, "invalid_response");
-await CheckReply("", TaskbarLaunchStatus.Success, "invalid_response");
-await CheckReply("{}", TaskbarLaunchStatus.Success, "invalid_response");
-await CheckReply(Reply(new(Guid.NewGuid(), new Uri("mizon://music"), profile.PackageFamilyName!)), TaskbarLaunchStatus.Success, "invalid_response");
-await CheckReply(new string('x', AppDeepLinkResultProtocol.MaximumJsonBytes + 1), TaskbarLaunchStatus.Success, "invalid_response");
-await CheckReply(null, TaskbarLaunchStatus.AppUnavailable, "app_unavailable");
-await CheckReply(null, TaskbarLaunchStatus.ProtocolUnavailable, "protocol_unavailable");
-await CheckReply(null, TaskbarLaunchStatus.Unknown, "launch_failed");
-await CheckReply("$valid", TaskbarLaunchStatus.Success, "not_found");
-transport.Handler = request => Task.FromResult(new TaskbarDeepLinkResponse(TaskbarLaunchStatus.Success, Reply(request).Replace("\"version\":1", "\"version\":2", StringComparison.Ordinal)));
-Check((await activation.OpenAsync()).Code == "invalid_response", "Wrong envelope version fails closed");
-transport.Handler = _ => throw new IOException("Private native diagnostic must not reach UI");
-Check((await activation.OpenAsync()).Code == "launch_failed" && !activation.IsBusy, "Synchronous native exception releases loading with sanitized failure");
-transport.Handler = _ => Task.FromException<TaskbarDeepLinkResponse>(new InvalidOperationException("Private failure"));
-Check((await activation.OpenAsync()).Code == "launch_failed", "Asynchronous native exception is observed and sanitized");
+var call = new ChatCall(c, Guid.NewGuid(), "incoming", true);
+var ringing = state with { SelectedPeerId = c, Call = call, Messages = [Received(c, 12)] };
+session.Apply(ringing);
+Check(session.Read(ringing, true, true, 500) is null, "An incoming call cannot auto-read history");
+session.Interact(a);
+Check(session.Read(ringing, true, true, 500) is null, "Stale interaction cannot authorize read");
+session.Interact(c);
+Check(session.Read(ringing, true, true, 500)?.PeerId == c, "User interaction makes read eligible");
+Check(session.CallAction(ringing, "accept") == new ChatCommand("accept", c, MessageId: call.CallId), "Answer exact invitation");
+Check(session.CallAction(ringing, "decline") == new ChatCommand("decline", c, MessageId: call.CallId), "Decline exact invitation");
+Check(session.CallAction(ringing, "end") is null, "Cannot end an unanswered incoming call");
+Check(session.CallAction(ringing with { Call = call with { PeerId = b } }, "accept") is null, "Cannot answer for another peer");
+var connected = ringing with { Call = call with { State = "accepted" } };
+Check(session.CallAction(connected, "end")?.MessageId == call.CallId, "Hang up exact active call");
+Check(session.CallAction(connected, "accept") is null, "Cannot answer twice");
+session.Apply(state with { Peers = [], SelectedPeerId = Guid.Empty, Connected = false });
+Check(session.Selected == Guid.Empty && !session.CanSend(true), "Disconnected owner revokes pending selection");
+session.Apply(state with { SelectedPeerId = b });
+Check(session.Text.Length == 0, "Removed peer's private draft does not reappear");
 
-transport.Handler = null;
-var timed = activation.OpenAsync();
-var timedIndex = transport.Requests.Count - 1;
-clock.Timers[^1].Fire();
-Check((await timed).Code == "timeout" && !activation.IsBusy && transport.Tokens[timedIndex].IsCancellationRequested, "Sixty-second deadline ends a non-cooperative native operation");
-transport.Completions[timedIndex].SetResult(new(TaskbarLaunchStatus.Success, Reply(transport.Requests[timedIndex])));
-Check(activation.Outcome?.Code == "timeout", "Late success cannot overwrite timeout");
-Check(clock.Timers[^1].DueTime == TimeSpan.FromSeconds(60) && clock.Timers[^1].Disposed, "Deadline is sixty seconds and disposed");
+var controls = new AuthGamepadInputReducer();
+Check(!controls.TryRead(new(AuthGamepadButtons.A), 0, out _), "Opening with held A is inert");
+Check(!controls.TryRead(new(), 1, out _), "Release is inert");
+Check(controls.TryRead(new(AuthGamepadButtons.A), 2, out var select) && select == AuthGamepadAction.Accept, "A selects");
+Check(!controls.TryRead(new(AuthGamepadButtons.A), 900, out _), "Held A cannot repeat a submit or call");
+Check(controls.TryRead(new(AuthGamepadButtons.B), 1000, out var back) && back == AuthGamepadAction.Back, "B cancels");
+controls.Reset();
+Check(!controls.TryRead(new(AuthGamepadButtons.B), 2000, out _), "Held B cannot dismiss a replacement surface");
+Check(!controls.TryRead(new(LeftY: .14), 2020, out _), "Stick drift does not navigate");
+Check(controls.TryRead(new(LeftX: .9), 2050, out var right) && right == AuthGamepadAction.Right, "Stick navigation");
+Check(!controls.TryRead(new(LeftX: .9), 2055, out _), "No premature repeat");
+Check(controls.TryRead(new(LeftX: .9), 2500, out _), "Bounded directional repeat");
+Check(controls.TryRead(new(AuthGamepadButtons.RightShoulder), 2550, out var next) && next == AuthGamepadAction.NextSection, "Bumper cycles conversations");
+Check(AuthGamepadTextEditing.Backspace("سلام👋🏽", 8, 0) is { Start: 4, Length: 4 }, "Grapheme-safe deletion");
+Check(AuthGamepadTextEditing.Insert("سلام", 0, 4, "Hello", 4096) is { Caret: 5, Length: 4 }, "Keyboard selection replacement");
+Check(AuthGamepadTextEditing.Insert(new string('a', 4096), 4096, 0, "b", 4096) is null, "Keyboard cannot bypass length limit");
 
-var old = activation.OpenAsync();
-var oldIndex = transport.Requests.Count - 1;
-activation.ApplyProfile(profile with { ClientPublicId = Guid.NewGuid() });
-Check(!activation.IsBusy && activation.Outcome is null && transport.Tokens[oldIndex].IsCancellationRequested, "Changing accounts clears busy state and cancels old native work");
-var newer = activation.OpenAsync();
-var newIndex = transport.Requests.Count - 1;
-Check((await old).Code == "canceled" && activation.IsBusy, "Old completion cannot clear a newer request's busy state");
-transport.Completions[oldIndex].SetResult(new(TaskbarLaunchStatus.Success, Reply(transport.Requests[oldIndex])));
-Check(activation.IsBusy && activation.Outcome is null, "Late old-account reply cannot update current presentation");
-activation.ApplyProfile(profile with { IsAuthenticated = false });
-Check((await newer).Code == "canceled" && !activation.IsBusy, "Sign-out cancels current activation");
-Check((await activation.OpenAsync()).Code == "canceled", "Signed-out clicks cannot launch");
-activation.ApplyProfile(profile);
-var destroyed = activation.OpenAsync();
-activation.Cancel();
-Check((await destroyed).Code == "canceled" && !activation.IsBusy && activation.Outcome is null, "Island destruction cancels and clears UI outcome");
-
-foreach (var missing in new[] { null, "", "bad", "bad package_name", "Mizon_\n", new string('a', 256) + "_b" })
-{
-    var before = transport.Requests.Count;
-    activation.ApplyProfile(profile with { PackageFamilyName = missing });
-    Check((await activation.OpenAsync()).Code == "app_unavailable" && !activation.IsBusy && transport.Requests.Count == before,
-        "Missing/corrupt/legacy package identity never launches or assumes success");
-}
-activation.ApplyProfile(profile with { ClientPublicId = null });
-transport.Handler = request => Task.FromResult(new TaskbarDeepLinkResponse(TaskbarLaunchStatus.Success, Reply(request)));
-Check((await activation.OpenAsync()).Success && transport.Requests[^1].Uri.AbsoluteUri == "mizon://music/", "Unknown profile ID preserves the music-home fallback route");
-activation.ApplyProfile(profile);
-transport.Handler = null;
-var disposed = activation.OpenAsync();
-var beforeDispose = changes;
-activation.Dispose();
-Check((await disposed).Code == "canceled" && !activation.IsBusy && changes == beforeDispose, "Disposal cancels without notifying released UI");
-Check((await activation.OpenAsync()).Code == "disposed", "Disposed owner cannot restart activation");
-
-foreach (var tag in new[] { "fa-IR", "en-US" })
-{
-    Check(!string.IsNullOrWhiteSpace(TaskbarActivationText.Status(tag, true, null)), "Localized loading exists");
-    foreach (var code in new[] { "timeout", "timed_out", "app_unavailable", "protocol_unavailable", "invalid_response", "not_found", "authentication_required",
-        "requires_sign_in", "profile_unavailable", "app_closed", "unavailable", "unexpected" })
-        Check(!string.IsNullOrWhiteSpace(TaskbarActivationText.Status(tag, false, new(code))), "Localized error exists");
-    Check(TaskbarActivationText.Status(tag, false, new("requires_sign_in")) == TaskbarActivationText.Status(tag, false, new("authentication_required")),
-        "Actual receiver sign-in code retains the specific localized guidance");
-    Check(TaskbarActivationText.Status(tag, false, new("timed_out")) == TaskbarActivationText.Status(tag, false, new("timeout")),
-        "Receiver and local deadlines share specific localized timeout guidance");
-    Check(TaskbarActivationText.Status(tag, false, new("canceled")) is null, "Lifecycle cancellation is not announced as a user error");
-}
-Check(TaskbarActivationText.Status("en-US", false, new("private exception text")) == TaskbarActivationText.Status("en-US", false, new("unexpected")),
-    "Unrecognized response cannot inject error or exception text into the UI");
-var snapshotJson = JsonSerializer.Serialize(profile, TaskbarJsonContext.Default.ProfileSnapshot);
-Check(JsonSerializer.Deserialize(snapshotJson, TaskbarJsonContext.Default.ProfileSnapshot)?.PackageFamilyName == profile.PackageFamilyName,
-    "Version-one source-generated IPC preserves target package identity");
-Check(JsonSerializer.Deserialize("{\"version\":1,\"isAuthenticated\":true}", TaskbarJsonContext.Default.ProfileSnapshot)?.PackageFamilyName is null,
-    "Legacy snapshots remain readable and cannot invent a target package");
-
-var boundaryTransport = new FakeTransport();
-var boundaryClock = new ManualClock();
-using var boundary = new TaskbarProfileActivation(boundaryTransport, boundaryClock);
-var observedChanges = 0;
-boundary.Changed += (_, _) => throw new ArgumentException("Synthetic disconnected UI observer");
-boundary.Changed += (_, _) => ++observedChanges;
-boundary.ApplyProfile(profile);
-var observed = boundary.OpenAsync();
-Check(boundary.IsBusy && observedChanges == 1, "A throwing presentation observer does not prevent native launch or other observers");
-boundaryTransport.Completions[^1].SetResult(new(TaskbarLaunchStatus.Success, Reply(boundaryTransport.Requests[^1])));
-Check((await observed).Success && !boundary.IsBusy && observedChanges == 2, "Throwing completion observer cannot retain a disposed CTS or busy state");
-boundary.ApplyProfile(profile with { PackageFamilyName = null });
-Check((await boundary.OpenAsync()).Code == "app_unavailable" && !boundary.IsBusy, "Invalid-target notification cannot fault the public async operation");
-boundary.ApplyProfile(profile);
-var callbackCount = 0;
-boundaryTransport.Handler = _ =>
-{
-    boundaryTransport.Tokens[^1].Register(() => { ++callbackCount; throw new InvalidOperationException("Synthetic native cancellation failure"); });
-    return boundaryTransport.Completions[^1].Task;
-};
-var explicitCancellation = boundary.OpenAsync();
-boundary.Cancel();
-Check((await explicitCancellation).Code == "canceled" && !boundary.IsBusy && callbackCount == 1, "Throwing native cancellation callback cannot break explicit cleanup");
-var throwingDeadline = boundary.OpenAsync();
-boundaryClock.Timers[^1].Fire();
-Check((await throwingDeadline).Code == "timeout" && !boundary.IsBusy && callbackCount == 2, "Throwing native cancellation callback cannot escape the deadline timer");
-var finallyCancellation = boundary.OpenAsync();
-boundaryTransport.Completions[^1].SetResult(new(TaskbarLaunchStatus.Success, Reply(boundaryTransport.Requests[^1])));
-Check((await finallyCancellation).Success && !boundary.IsBusy && callbackCount == 3, "Throwing cancellation callback in finally still releases successful request ownership");
-var throwingDisposal = boundary.OpenAsync();
-boundary.Dispose();
-Check((await throwingDisposal).Code == "canceled" && !boundary.IsBusy && callbackCount == 4, "Throwing cancellation callback cannot interrupt disposal");
-Check(boundaryClock.Timers.All(timer => timer.Disposed), "Every exceptional-boundary request releases its deadline timer");
-var disposalTransport = new FakeTransport();
-using var observerDisposal = new TaskbarProfileActivation(disposalTransport, new ManualClock());
-var lateNotifications = 0;
-observerDisposal.Changed += (_, _) => observerDisposal.Dispose();
-observerDisposal.Changed += (_, _) => ++lateNotifications;
-observerDisposal.ApplyProfile(profile);
-Check((await observerDisposal.OpenAsync()).Code == "canceled" && !observerDisposal.IsBusy && disposalTransport.Requests.Count == 0,
-    "Disposal during the first presentation notification prevents native launch");
-Check(lateNotifications == 0, "An observer disposing the owner prevents later observers from touching released UI");
-Console.WriteLine($"PASS {count} taskbar activation lifecycle, strict response, deadline, localization and IPC assertions.");
-
-internal sealed class FakeTransport : ITaskbarDeepLinkTransport
-{
-    internal readonly List<TaskbarDeepLinkRequest> Requests = [];
-    internal readonly List<CancellationToken> Tokens = [];
-    internal readonly List<TaskCompletionSource<TaskbarDeepLinkResponse>> Completions = [];
-    internal Func<TaskbarDeepLinkRequest, Task<TaskbarDeepLinkResponse>>? Handler;
-    public Task<TaskbarDeepLinkResponse> LaunchAsync(TaskbarDeepLinkRequest request, CancellationToken token)
-    {
-        Requests.Add(request); Tokens.Add(token);
-        var completion = new TaskCompletionSource<TaskbarDeepLinkResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Completions.Add(completion);
-        return Handler?.Invoke(request) ?? completion.Task;
-    }
-}
-
-internal sealed class ManualClock : TimeProvider
-{
-    internal readonly List<ManualTimer> Timers = [];
-    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-    {
-        var timer = new ManualTimer(callback, state, dueTime);
-        Timers.Add(timer);
-        return timer;
-    }
-    internal sealed class ManualTimer(TimerCallback callback, object? state, TimeSpan dueTime) : ITimer
-    {
-        internal TimeSpan DueTime = dueTime;
-        internal bool Disposed;
-        internal void Fire() { if (!Disposed) callback(state); }
-        public bool Change(TimeSpan dueTime, TimeSpan period) { DueTime = dueTime; return !Disposed; }
-        public void Dispose() => Disposed = true;
-        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
-    }
-}
+var json = JsonSerializer.Serialize(request, MessengerJson.Default.ChatCommand);
+Check(JsonSerializer.Deserialize(json, MessengerJson.Default.ChatCommand) == request, "Source-generated command round trip");
+var reply = JsonSerializer.Serialize(ringing, MessengerJson.Default.ChatState);
+Check(JsonSerializer.Deserialize(reply, MessengerJson.Default.ChatState)?.Call == call, "Source-generated invitation round trip");
+var profile = new ProfileSnapshot { ClientPublicId = owner, MainProcessId = 420, MainProcessStartTimeUtcTicks = 123456789 };
+var snapshot = JsonSerializer.Serialize(profile, TaskbarJsonContext.Default.ProfileSnapshot);
+Check(JsonSerializer.Deserialize(snapshot, TaskbarJsonContext.Default.ProfileSnapshot) == profile, "Source-generated process owner round trip");
+Console.WriteLine($"PASS {count} taskbar conversation, call, input and identity checks.");

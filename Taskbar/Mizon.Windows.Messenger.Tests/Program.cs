@@ -1,0 +1,133 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Mizon.API;
+using Mizon.API.Client.Operations.Media;
+using Mizon.Windows.Features.Messenger.Media;
+using Mizon.Windows.Messenger;
+using System.Collections.Concurrent;
+using System.Text;
+using System.Threading.Channels;
+
+var loop = new UiLoop();
+SynchronizationContext.SetSynchronizationContext(loop);
+var test = RunAsync();
+while (!test.IsCompleted) loop.Step();
+test.GetAwaiter().GetResult();
+
+static async Task RunAsync()
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+    var token = timeout.Token;
+    var builder = WebApplication.CreateSlimBuilder();
+    builder.WebHost.UseUrls("http://127.0.0.1:0");
+    builder.Logging.ClearProviders();
+    builder.Services.AddSignalR();
+    await using var server = builder.Build();
+    server.MapHub<ChatHub>("/socket");
+    await server.StartAsync(token);
+    using var http = new HttpClient();
+    using var cache = new MemoryCache(new MemoryCacheOptions());
+    using var api = new MizonApi(http, cache, ownsHttpClient: false, () => "fa-IR");
+    api.SetToken("e30." + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{{\"sub\":\"{ChatHub.Owner}\"}}")).TrimEnd('=') + ".test");
+    await using var socket = new MizonSocket(api, server.Urls.Single() + "/socket");
+    var dispatcher = new Microsoft.UI.Dispatching.DispatcherQueue(SynchronizationContext.Current!);
+    var host = new MessengerHost(dispatcher, api, new MediaDownloader(http, Path.GetTempPath()));
+    var events = Channel.CreateUnbounded<ChatState>();
+    var peer = ChatHub.Peer;
+    using var client = new MessengerClient(dispatcher, ChatHub.Owner, Environment.ProcessId);
+    client.Changed += state => events.Writer.TryWrite(state);
+    async Task<ChatState> Until(string phase, Func<ChatState, bool> predicate)
+    {
+        while (true)
+        {
+            var snapshot = await events.Reader.ReadAsync(token);
+            if (!predicate(snapshot)) continue;
+            Console.WriteLine("PASS " + phase);
+            return snapshot;
+        }
+    }
+
+    host.Start(socket, ChatHub.Owner, 1);
+    client.Start();
+    try
+    {
+        await socket.StartAsync(token);
+        await Until("signed-in owner excluded, two distinct pins", s => s.Connected && s.Peers.Length == 2 &&
+            s.Peers.All(p => p.Pinned && p.PeerId != s.AccountId) && s.Peers[0].PeerId != s.Peers[1].PeerId);
+        client.Send(new("open", peer));
+        await Until("open via companion and load", s => s.SelectedPeerId == peer && !s.Loading && s.Messages.Length == 1);
+        var hub = server.Services.GetRequiredService<IHubContext<ChatHub>>().Clients.All;
+        await hub.SendAsync("MessengerTyping", peer, true, token);
+        await Until("typing", s => s.Typing);
+        await hub.SendAsync("MessengerMessage", new DirectMessage(2, Guid.NewGuid(), peer, ChatHub.Owner, "سلام", DateTimeOffset.UtcNow), token);
+        await Until("live incoming and badge", s => !s.Typing && s.Messages.Length == 2 && s.Peers[0].Unread == 1);
+        client.Send(new("read", peer, Sequence: 2));
+        await Until("read acknowledgement", s => s.Peers[0].ReadThrough == 2 && s.Peers[0].Unread == 0);
+        var key = Guid.NewGuid();
+        client.Send(new("send", peer, "سلام!", key));
+        await Until("echo + invocation result are a single message", s => s.Messages.Length == 3 && s.Messages[2].MessageId == key);
+        var call = Guid.NewGuid();
+        await hub.SendAsync("MessengerCall", peer, call, "incoming", true, token);
+        await Until("incoming invitation", s => s.Call?.State == "incoming");
+        client.Send(new("accept", peer, MessageId: Guid.NewGuid()));
+        await hub.SendAsync("MessengerTyping", peer, false, token);
+        await Until("stale accept ignored", s => s.Call?.State == "incoming" && MessengerCallWindow.Live == 0);
+        client.Send(new("accept", peer, MessageId: call));
+        await Until("explicit accept opens media", s => s.Call?.State == "accepted" && MessengerCallWindow.Live == 1);
+        await hub.SendAsync("MessengerCall", peer, call, "ended", true, token);
+        await Until("remote hangup disposes media", s => s.Call == null && MessengerCallWindow.Live == 0);
+        client.Send(new("close", peer));
+        await Until("close clears timeline", s => s.SelectedPeerId == Guid.Empty && s.Messages.Length == 0);
+        if (!host.Select(peer, true)) throw new InvalidOperationException("Host select failed.");
+        await Until("select via host", s => s.SelectedPeerId == peer);
+    }
+    finally
+    {
+        host.Stop();
+        client.Dispose();
+        await socket.StopAsync(CancellationToken.None);
+        await server.StopAsync(CancellationToken.None);
+    }
+    if (host.State != null || host.Select(peer, true)) throw new InvalidOperationException("Stale session.");
+    Console.WriteLine("PASS sign-out");
+}
+
+sealed class UiLoop : SynchronizationContext
+{
+    private readonly BlockingCollection<Action> _jobs = new();
+    public override void Post(SendOrPostCallback callback, object? state) => _jobs.Add(() => callback(state));
+    public void Step() { if (_jobs.TryTake(out var job, 500)) job(); }
+}
+
+public sealed class ChatHub : Hub
+{
+    internal static readonly Guid Owner = Guid.NewGuid(), Peer = Guid.NewGuid(), Second = Guid.NewGuid();
+    private static long _read;
+    public OnlineClientCount GetOnlineClientCount() => new(2, 1);
+    public MessengerPeer[] MessengerInbox(bool seed) => new[] { Owner, Peer, Second }
+        .Select(id => new MessengerPeer(id, "fixture", null, true, 0, true, Math.Max(1, _read), _read, 0)).ToArray();
+    public DirectMessage[] MessengerHistory(Guid peer, long before, int limit) =>
+        [new(1, Guid.NewGuid(), Owner, peer, "fixture", DateTimeOffset.UtcNow)];
+    public async Task<DirectMessage> MessengerSend(Guid peer, Guid key, string text)
+    {
+        var row = new DirectMessage(3, key, Owner, peer, text, DateTimeOffset.UtcNow);
+        await Clients.Caller.SendAsync("MessengerMessage", row);
+        return row;
+    }
+    public async Task<bool> MessengerRead(Guid peer, long position)
+    {
+        _read = position;
+        await Clients.Caller.SendAsync("MessengerChanged", peer);
+        return true;
+    }
+    public async Task<bool> MessengerCall(Guid peer, Guid id, string action, bool video)
+    {
+        if (action != "accept") return false;
+        await Clients.Caller.SendAsync("MessengerCall", peer, id, "accepted", video);
+        return true;
+    }
+}

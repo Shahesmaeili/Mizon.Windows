@@ -32,6 +32,8 @@ public sealed record McpRememberedGrant
     public bool AllowSpatialAudioControl { get; init; }
     public bool AllowWindowRead { get; init; }
     public bool AllowWindowControl { get; init; }
+    public bool AllowMessengerRead { get; init; }
+    public bool AllowMessengerControl { get; init; }
     public bool AllowVpnRead { get; init; }
     public bool AllowVpnControl { get; init; }
     public bool AllowPersonProfileRead { get; init; }

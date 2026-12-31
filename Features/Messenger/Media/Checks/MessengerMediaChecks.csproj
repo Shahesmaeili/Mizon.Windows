@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\..\..\Build\MizonArchitecture.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <MessengerMediaTest>true</MessengerMediaTest>
+    <DefineConstants>$(DefineConstants);MESSENGER_MEDIA_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\..\GlobalUsings.cs;..\..\..\Authentication\Gamepad\AuthGamepadAction.cs;..\..\..\Authentication\Gamepad\AuthGamepadInputReducer.cs" />
+    <Compile Include="..\*.cs" Exclude="..\MessengerCallWindow.cs" />
+  </ItemGroup>
+  <Import Project="..\..\..\..\Build\MessengerMedia.targets" />
+</Project>

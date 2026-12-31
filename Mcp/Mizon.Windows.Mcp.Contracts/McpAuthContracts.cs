@@ -18,6 +18,7 @@ public sealed record McpRequest
     public McpNavigationRequest? Navigation { get; init; }
     public McpMusicHomeRequest? MusicHome { get; init; }
     public bool? FullScreen { get; init; }
+    public McpMessengerRequest? Messenger { get; init; }
     public McpVpnRequest? Vpn { get; init; }
     public McpPersonProfileRequest? PersonProfile { get; init; }
     public McpMusicDetailsRequest? MusicDetails { get; init; }
@@ -54,6 +55,7 @@ public sealed record McpResponse
     public McpExplorerMenuState? ExplorerMenu { get; init; }
     public McpMusicRecognitionState? MusicRecognition { get; init; }
     public McpWindowPresentationState? Window { get; init; }
+    public McpMessengerState? Messenger { get; init; }
     public McpVpnState? Vpn { get; init; }
     public McpPersonProfileState? PersonProfile { get; init; }
     public McpMusicDetailsState? MusicDetails { get; init; }
@@ -96,6 +98,8 @@ public sealed record McpConnectionStatus
     public bool AllowSpatialAudioControl { get; init; }
     public bool AllowWindowRead { get; init; }
     public bool AllowWindowControl { get; init; }
+    public bool AllowMessengerRead { get; init; }
+    public bool AllowMessengerControl { get; init; }
     public bool AllowVpnRead { get; init; }
     public bool AllowVpnControl { get; init; }
     public bool AllowPersonProfileRead { get; init; }

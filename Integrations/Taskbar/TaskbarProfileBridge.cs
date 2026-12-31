@@ -20,6 +20,7 @@ internal static class TaskbarProfileBridge
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".mizon", "TaskbarProfile"),
         Path.Combine(AppContext.BaseDirectory, "Taskbar", "Payload"));
     internal static long CurrentSession => Publisher.CurrentSession;
+    internal static string? CompanionExecutable => Publisher.CompanionExecutable;
     internal static void SetPackageFamilyName(string? packageFamilyName) => Publisher.SetPackageFamilyName(packageFamilyName);
     internal static void SynchronizeAuthentication(string? token) => Publisher.SynchronizeAuthentication(token);
     internal static void PublishProfile(long session, string displayName, string? imagePath, Guid? clientPublicId = null, string? fullName = null)
@@ -46,6 +47,8 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
     private string _languageTag = "fa-IR", _onlinePresenceLabel = "آنلاین", _offlinePresenceLabel = "آفلاین";
 
     internal long CurrentSession { get { lock (Gate) return _session; } }
+    internal string? CompanionExecutable => System.Threading.Volatile.Read(ref _companionExecutable);
+    private string? _companionExecutable;
 
     internal void SetPackageFamilyName(string? value)
     {
@@ -266,6 +269,7 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
                 try
                 {
                     var (executable, fingerprint) = PrepareRuntime();
+                    System.Threading.Volatile.Write(ref _companionExecutable, executable);
                     var activePath = Path.Combine(directoryPath, "active-runtime.txt");
                     var previous = File.Exists(activePath) ? File.ReadAllText(activePath).Trim() : null;
                     lock (Gate)

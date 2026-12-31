@@ -1,5 +1,10 @@
 # MCP is part of feature development
 
+Messenger uses independent read and control grants. The read tool returns
+bounded conversation metadata, never transcripts, profile names or media.
+Control opens or closes a peer in the signed-in inbox. No tool sends a message,
+starts or accepts a call, or grants itself access.
+
 The separate Song recognition consent grants `mizon_get_music_recognition`
 and `mizon_cancel_music_recognition`. These tools read the open search status
 and ranked public song IDs or stop its current scan. Starting microphone

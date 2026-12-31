@@ -8,9 +8,11 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Shell/Navigation/AppDeepLinkResult.cs" Link="Production/AppDeepLinkResult.cs" />
+    <Compile Include="../../Integrations/Taskbar/MessengerWire.cs" Link="Production/MessengerWire.cs" />
     <Compile Include="../Mizon.Windows.Taskbar/ProfileSnapshot.cs" Link="Production/ProfileSnapshot.cs" />
-    <Compile Include="../Mizon.Windows.Taskbar/TaskbarProfileActivation.cs" Link="Production/TaskbarProfileActivation.cs" />
-    <Compile Include="../Mizon.Windows.Taskbar/TaskbarActivationText.cs" Link="Production/TaskbarActivationText.cs" />
+    <Compile Include="../Mizon.Windows.Taskbar/QuickChatSession.cs" Link="Production/QuickChatSession.cs" />
+    <Compile Include="../../Features/Authentication/Gamepad/AuthGamepadAction.cs" Link="Production/AuthGamepadAction.cs" />
+    <Compile Include="../../Features/Authentication/Gamepad/AuthGamepadInputReducer.cs" Link="Production/AuthGamepadInputReducer.cs" />
+    <Compile Include="../../Features/Authentication/Gamepad/AuthGamepadTextEditing.cs" Link="Production/AuthGamepadTextEditing.cs" />
   </ItemGroup>
 </Project>

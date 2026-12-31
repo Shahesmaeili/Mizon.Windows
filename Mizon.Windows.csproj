@@ -331,6 +331,7 @@
       <ProjectReference Include="$(MizonApiClientProject)" Condition="'$(MizonApiClientProject)' != ''" />
 	</ItemGroup>
   <Import Project="Build\TaskbarPreviewXaml.targets" />
+  <Import Project="Build\MessengerMedia.targets" />
   <Import Project="Build\AppMetadata.targets" />
   <!-- Separate process with the same XAML resources, runtime and package identity. -->
   <Target Name="PackageSuggestionHost" BeforeTargets="AssignTargetPaths"

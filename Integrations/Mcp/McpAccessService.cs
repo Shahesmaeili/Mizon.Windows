@@ -46,6 +46,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
     private McpExplorerMenuService? _explorerMenu;
     private IMcpWindowPresentationService? _windowPresentation;
     private IMcpVpnService? _vpn;
+    private IMcpMessengerService? _messenger;
     private McpPersonProfileService? _personProfile;
     private McpMusicDetailsService? _musicDetails;
     private volatile bool _enabled = true;
@@ -93,7 +94,8 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
         IMcpWindowPresentationService? windowPresentation = null, IMcpVpnService? vpn = null,
         McpPersonProfileService? personProfile = null, McpMusicDetailsService? musicDetails = null,
         Discovery.McpNearbyDevicesService? nearbyDevices = null,
-        Func<CancellationToken, Task<McpResponse>>? readDeviceSessions = null, McpExplorerMenuService? explorerMenu = null)
+        Func<CancellationToken, Task<McpResponse>>? readDeviceSessions = null, McpExplorerMenuService? explorerMenu = null,
+        IMcpMessengerService? messenger = null)
     {
         if (_dispatcher is not null || _disposed) return;
         _dispatcher = dispatcher;
@@ -108,6 +110,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
         _explorerMenu = explorerMenu;
         _windowPresentation = windowPresentation;
         _vpn = vpn;
+        _messenger = messenger;
         _personProfile = personProfile;
         _musicDetails = musicDetails;
         try
@@ -157,6 +160,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
             AllowHeadsetControl = item.AllowHeadsetControl,
             AllowSpatialAudioControl = item.AllowSpatialAudioControl,
             AllowWindowRead = item.AllowWindowRead, AllowWindowControl = item.AllowWindowControl,
+            AllowMessengerRead = item.AllowMessengerRead, AllowMessengerControl = item.AllowMessengerControl,
             AllowVpnRead = item.AllowVpnRead, AllowVpnControl = item.AllowVpnControl,
             AllowPersonProfileRead = item.AllowPersonProfileRead, AllowPersonProfileControl = item.AllowPersonProfileControl,
             AllowMusicDetailsRead = item.AllowMusicDetailsRead, AllowMusicDetailsControl = item.AllowMusicDetailsControl,
@@ -452,10 +456,12 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
                 return new() { Code = "invalid_arguments", Message = "Unexpected track details arguments.", Connection = connection.Snapshot() };
             if (request.MusicDiscussion is not null && request.Operation != "manage_music_discussion")
                 return new() { Code = "invalid_arguments", Message = "Unexpected track discussion arguments.", Connection = connection.Snapshot() };
+            if (request.Messenger is not null && request.Operation != "set_messenger_chat")
+                return new() { Code = "invalid_arguments", Message = "Unexpected chat arguments.", Connection = connection.Snapshot() };
             if (request.ExplorerMenuItemKey is not null && request.Operation != "open_explorer_menu_item")
                 return new() { Code = "invalid_arguments", Message = "Unexpected Explorer menu item key.", Connection = connection.Snapshot() };
             using var authorized = CancellationTokenSource.CreateLinkedTokenSource(token, connection.AuthorizationToken);
-            var mutation = request.Operation is not ("get_state" or "get_appearance" or "get_navigation" or "get_taskbar_pin_state" or "get_music_home" or "get_presence_state" or "get_nearby_devices" or "get_device_sessions" or "get_explorer_menu" or "get_window_state" or "get_vpn_state" or "get_person_profile" or "get_music_details" or "get_music_discussion" or "get_music_recognition");
+            var mutation = request.Operation is not ("get_state" or "get_appearance" or "get_navigation" or "get_taskbar_pin_state" or "get_music_home" or "get_presence_state" or "get_nearby_devices" or "get_device_sessions" or "get_explorer_menu" or "get_window_state" or "get_messenger_state" or "get_vpn_state" or "get_person_profile" or "get_music_details" or "get_music_discussion" or "get_music_recognition");
             var enteredGate = false;
             var started = false;
             try
@@ -503,6 +509,8 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
                     "get_person_profile" or "set_person_following" or "load_person_tracks" or "open_person_track" => _personProfile is not null
                         ? await _personProfile.ExecuteAsync(request, authorized.Token)
                         : new McpResponse { Code = "page_unavailable", Message = "The artist profile service is unavailable." },
+                    "get_messenger_state" or "set_messenger_chat" => _messenger?.Execute(request, authorized.Token)
+                        ?? new() { Code = "unavailable", Message = "Messenger is unavailable." },
                     "get_vpn_state" or "set_vpn_particles" or "open_vpn_settings" => _vpn is not null
                         ? await _vpn.ExecuteAsync(request, authorized.Token)
                         : new McpResponse { Code = "page_unavailable", Message = "The VPN page service is unavailable." },
@@ -532,6 +540,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
                     ExplorerMenu = connection.CanExecute("get_explorer_menu") ? result.ExplorerMenu : null,
                     MusicRecognition = connection.CanExecute("get_music_recognition") ? result.MusicRecognition : null,
                     Window = connection.CanExecute("get_window_state") ? result.Window : null,
+                    Messenger = connection.CanExecute("get_messenger_state") ? result.Messenger : null,
                     Vpn = connection.CanExecute("get_vpn_state") ? result.Vpn : null,
                     MusicDetails = connection.CanExecute("get_music_details") ? result.MusicDetails : null,
                     MusicDiscussion = connection.CanExecute("get_music_discussion") ? result.MusicDiscussion : null,
@@ -666,6 +675,7 @@ public sealed class McpAccessService : INotifyPropertyChanged, IDisposable, IAsy
         _nearbyDevices = null;
         _readDeviceSessions = null;
         _explorerMenu = null;
+        _messenger = null;
         (_windowPresentation as IDisposable)?.Dispose();
         (_vpn as IDisposable)?.Dispose();
         _personProfile?.Dispose();

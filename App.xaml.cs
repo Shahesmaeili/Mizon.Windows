@@ -16,6 +16,7 @@ using Mizon.Windows.Integrations.Discovery;
 using Mizon.Windows.Integrations.Explorer;
 using Mizon.Windows.Integrations.Mcp;
 using Mizon.Windows.Integrations.Taskbar;
+using Mizon.Windows.Messenger;
 using Mizon.Windows.Shell;
 using Mizon.Windows.Shell.Navigation;
 using Microsoft.Extensions.DependencyInjection;
@@ -127,6 +128,7 @@ public partial class App : Application
     private AppActionsService? _appActions;
     private JumpListService? _jumpList;
     private ExplorerMenuService? _explorerMenu;
+    internal MessengerHost Messenger { get; private set; } = null!;
     private NearbyDeviceDiscoveryService? _discoveryService;
     private AppDeepLinkResultDispatcher? _deepLinkResults;
     private AppActivationEnvelope? _pendingResultActivation;
@@ -269,6 +271,8 @@ public partial class App : Application
         // The first activation is queued before initialization. Restore the session
         // before honoring its page, and do not briefly load a different page first.
         _explorerMenu = new ExplorerMenuService(mizonApi, navigationService, localStorageService, MainMizonWindow!.DispatcherQueue);
+        Messenger = new(MainMizonWindow.DispatcherQueue, mizonApi,
+            Services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>());
         var authentication = new McpAuthenticationService(navigationService, localStorageService);
         var deepLinkNavigation = new AppDeepLinkNavigation(navigationService, localStorageService, authentication);
         _deepLinkResults = new AppDeepLinkResultDispatcher(deepLinkNavigation);
@@ -291,6 +295,7 @@ public partial class App : Application
             presence: new McpPresenceService(Services.GetRequiredService<ProfilePresenceService>(),
                 () => (MainMizonWindow as MainWindow)?.ReadTaskbarOnlineStatus()),
             windowPresentation: new McpWindowPresentationService(() => MainMizonWindow as IWindowPresentationHost),
+            messenger: new McpMessengerService(Messenger),
             vpn: new McpVpnService(
                 () => navigationService.CurrentMainPage is global::Mizon.Windows.Shell.HomePage { ViewModel.IsSigningOut: false }
                     ? navigationService.CurrentInternalPage as IMcpVpnPage : null,
@@ -335,6 +340,7 @@ public partial class App : Application
         _jumpList?.Dispose();
         _jumpList = null;
         _explorerMenu?.Dispose();
+        Messenger?.Stop();
         _explorerMenu = null;
         _discoveryService?.Dispose();
         _discoveryService = null;

@@ -1,0 +1,24 @@
+<Project>
+  <!-- Compile the bridge for the app's target, even when the build host has a
+       different CPU. Keep it beside the executable in both MSIX and publish. -->
+  <PropertyGroup>
+    <_MessengerBridge>$(MSBuildThisFileDirectory)..\Features\Messenger\Media\MediaBridge.cpp</_MessengerBridge>
+    <_MessengerOutput>$(MSBuildProjectDirectory)\obj\MessengerMedia\$(Configuration)\$(MizonCompanionRid)</_MessengerOutput>
+    <_MessengerDll>$(_MessengerOutput)\Mizon.MediaBridge.dll</_MessengerDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Features\Messenger\Media\Checks\**\*.cs" />
+    <UpToDateCheckInput Include="$(_MessengerBridge);$(MSBuildThisFileDirectory)MessengerMedia.cmd" />
+    <AdditionalReRegisterAppIfChangedTargetPaths Include="Mizon.MediaBridge.dll" />
+    <Content Include="$(_MessengerDll)" Link="Mizon.MediaBridge.dll"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildMessengerMedia" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(_MessengerBridge);$(MSBuildThisFileDirectory)MessengerMedia.cmd;$(MSBuildThisFileFullPath)"
+          Outputs="$(_MessengerDll)">
+    <MakeDir Directories="$(_MessengerOutput)" />
+    <Exec WorkingDirectory="$(_MessengerOutput)"
+          Command="call &quot;$(MSBuildThisFileDirectory)MessengerMedia.cmd&quot; $(MizonCompanionPlatform) &quot;$(_MessengerBridge)&quot; $(MessengerMediaTest)" />
+  </Target>
+</Project>

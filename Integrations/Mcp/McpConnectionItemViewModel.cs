@@ -33,6 +33,8 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
     private bool _allowSpatialAudioControl;
     private bool _allowWindowRead;
     private bool _allowWindowControl;
+    private bool _allowMessengerRead;
+    private bool _allowMessengerControl;
     private bool _allowVpnRead;
     private bool _allowVpnControl;
     private bool _allowPersonProfileRead;
@@ -102,6 +104,8 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         "get_person_profile" => Text("ReadPersonProfile"),
         "set_person_following" => Text("ChangePersonFollow"),
         "load_person_tracks" or "open_person_track" => Text("BrowsePersonTracks"),
+        "get_messenger_state" => Text("ReadMessenger"),
+        "set_messenger_chat" => Text("ChangeMessenger"),
         "get_vpn_state" => Text("ReadVpn"),
         "set_vpn_particles" => Text("ChangeVpnParticles"),
         "open_vpn_settings" => Text("OpenVpnSettings"),
@@ -140,6 +144,8 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
     public bool AllowSpatialAudioControl { get => _allowSpatialAudioControl; set { if (CanApprove) SetField(ref _allowSpatialAudioControl, value); } }
     public bool AllowWindowRead { get => _allowWindowRead; set { if (CanApprove) SetField(ref _allowWindowRead, value); } }
     public bool AllowWindowControl { get => _allowWindowControl; set { if (CanApprove) SetField(ref _allowWindowControl, value); } }
+    public bool AllowMessengerRead { get => _allowMessengerRead; set { if (CanApprove) SetField(ref _allowMessengerRead, value); } }
+    public bool AllowMessengerControl { get => _allowMessengerControl; set { if (CanApprove) SetField(ref _allowMessengerControl, value); } }
     public bool AllowVpnRead { get => _allowVpnRead; set { if (CanApprove) SetField(ref _allowVpnRead, value); } }
     public bool AllowVpnControl { get => _allowVpnControl; set { if (CanApprove) SetField(ref _allowVpnControl, value); } }
     public bool AllowMusicDetailsRead { get => _allowMusicDetailsRead; set { if (CanApprove) SetField(ref _allowMusicDetailsRead, value); } }
@@ -197,7 +203,8 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
             AllowNavigationRead, AllowNavigationControl, AllowTaskbarRead, AllowTaskbarControl,
             AllowMusicHomeRead, AllowMusicHomeControl, AllowMusicHomeSubmit, AllowPresenceRead, AllowWindowRead, AllowWindowControl, AllowVpnRead, AllowVpnControl,
             AllowPersonProfileRead, AllowPersonProfileControl, AllowMusicDetailsRead, AllowMusicDetailsControl,
-            AllowMusicDiscussionRead, AllowMusicDiscussionControl, AllowNearbyDevicesRead, AllowDeviceSessionsRead, AllowHeadsetControl, AllowSpatialAudioControl, AllowExplorerMenu, AllowMusicRecognition);
+            AllowMusicDiscussionRead, AllowMusicDiscussionControl, AllowNearbyDevicesRead, AllowDeviceSessionsRead, AllowHeadsetControl, AllowSpatialAudioControl, AllowExplorerMenu, AllowMusicRecognition,
+            AllowMessengerRead, AllowMessengerControl);
         NotifyStatus();
     }
 
@@ -223,6 +230,8 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         SetField(ref _allowSpatialAudioControl, grant.AllowSpatialAudioControl, nameof(AllowSpatialAudioControl));
         SetField(ref _allowWindowRead, grant.AllowWindowRead, nameof(AllowWindowRead));
         SetField(ref _allowWindowControl, grant.AllowWindowControl, nameof(AllowWindowControl));
+        SetField(ref _allowMessengerRead, grant.AllowMessengerRead, nameof(AllowMessengerRead));
+        SetField(ref _allowMessengerControl, grant.AllowMessengerControl, nameof(AllowMessengerControl));
         SetField(ref _allowVpnRead, grant.AllowVpnRead, nameof(AllowVpnRead));
         SetField(ref _allowVpnControl, grant.AllowVpnControl, nameof(AllowVpnControl));
         SetField(ref _allowPersonProfileRead, grant.AllowPersonProfileRead, nameof(AllowPersonProfileRead));
@@ -288,6 +297,7 @@ public sealed class McpConnectionItemViewModel : ViewModelBase, IDisposable
         AllowHeadsetControl = _policy.AllowHeadsetControl,
         AllowSpatialAudioControl = _policy.AllowSpatialAudioControl,
         AllowWindowRead = _policy.AllowWindowRead, AllowWindowControl = _policy.AllowWindowControl,
+        AllowMessengerRead = _policy.AllowMessengerRead, AllowMessengerControl = _policy.AllowMessengerControl,
         AllowVpnRead = _policy.AllowVpnRead, AllowVpnControl = _policy.AllowVpnControl,
         AllowPersonProfileRead = _policy.AllowPersonProfileRead, AllowPersonProfileControl = _policy.AllowPersonProfileControl,
         AllowMusicDetailsRead = _policy.AllowMusicDetailsRead, AllowMusicDetailsControl = _policy.AllowMusicDetailsControl,
