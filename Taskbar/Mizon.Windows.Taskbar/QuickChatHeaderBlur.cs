@@ -11,18 +11,21 @@ namespace Mizon.Windows.Taskbar;
 // behind the header so the history blurs without a second opaque acrylic tint.
 internal sealed class QuickChatHeaderBlur : IDisposable
 {
-    private readonly FrameworkElement _host, _fallback;
+    private readonly FrameworkElement _host, _fallback, _history;
     private readonly AccessibilitySettings _accessibility = new();
     private readonly Microsoft.UI.Dispatching.DispatcherQueue _queue;
-    private CompositionBackdropBrush? _source;
+    private CompositionVisualSurface? _surface;
+    private CompositionSurfaceBrush? _source;
     private CompositionEffectBrush? _blur;
     private SpriteVisual? _visual;
     private bool _disposed;
 
-    internal QuickChatHeaderBlur(FrameworkElement host, FrameworkElement fallback)
+    internal QuickChatHeaderBlur(FrameworkElement host, FrameworkElement fallback, FrameworkElement history)
     {
         _host = host;
         _fallback = fallback;
+        _history = history;
+        _host.SizeChanged += Resize;
         _queue = host.DispatcherQueue;
         try { QuickChatMotion.Settings.AdvancedEffectsEnabledChanged += SettingsChanged; }
         catch (Exception e) { TaskbarPaths.Log($"Chat transparency notifications unavailable ({e.HResult:X8})."); }
@@ -34,26 +37,38 @@ internal sealed class QuickChatHeaderBlur : IDisposable
     private void SettingsChanged(UISettings sender, object args) => _queue.TryEnqueue(Update);
     private void ContrastChanged(AccessibilitySettings sender, object args) => _queue.TryEnqueue(Update);
 
+    private void Resize(object sender, SizeChangedEventArgs args) => Update();
+
     private void Update()
     {
         if (_disposed) return;
         try
         {
-            if (!QuickChatMotion.Settings.AdvancedEffectsEnabled || _accessibility.HighContrast)
+            var size = _host.ActualSize;
+            if (size.X <= 0 || size.Y <= 0 || !QuickChatMotion.Settings.AdvancedEffectsEnabled || _accessibility.HighContrast)
             {
                 Release();
                 return;
             }
-            if (_visual is not null) return;
+            if (_surface is not null)
+            {
+                _surface.SourceSize = size;
+                return;
+            }
             var compositor = ElementCompositionPreview.GetElementVisual(_host).Compositor;
             using var effect = new GaussianBlurEffect
             {
                 Source = new CompositionEffectSourceParameter("history"),
-                BlurAmount = 9f,
+                BlurAmount = 7f,
                 BorderMode = EffectBorderMode.Hard
             };
             using var factory = compositor.CreateEffectFactory(effect);
-            _source = compositor.CreateBackdropBrush();
+            // Never sample the header's output. Composition tracks the scrolling
+            // child directly, including inertial scrolling between UI frames.
+            _surface = compositor.CreateVisualSurface();
+            _surface.SourceSize = size;
+            _surface.SourceVisual = ElementCompositionPreview.GetElementVisual(_history);
+            _source = compositor.CreateSurfaceBrush(_surface);
             _blur = factory.CreateBrush();
             _blur.SetSourceParameter("history", _source);
             _visual = compositor.CreateSpriteVisual();
@@ -79,12 +94,16 @@ internal sealed class QuickChatHeaderBlur : IDisposable
         _blur = null;
         _source?.Dispose();
         _source = null;
+        if (_surface is not null) _surface.SourceVisual = null;
+        _surface?.Dispose();
+        _surface = null;
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        _host.SizeChanged -= Resize;
         try { QuickChatMotion.Settings.AdvancedEffectsEnabledChanged -= SettingsChanged; }
         catch (Exception e) { TaskbarPaths.Log($"Chat transparency cleanup ({e.HResult:X8})."); }
         try { _accessibility.HighContrastChanged -= ContrastChanged; }

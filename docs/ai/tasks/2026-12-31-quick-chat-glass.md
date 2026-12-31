@@ -36,3 +36,12 @@ clients on the next build. No UI automation or live invitations were used.
 ## Publication
 
 Target main. No SDK, server route or database change.
+
+## 1.0.132 follow-up
+
+The 1.0.131 screenshot still showed a white frame without focus and sharp
+bubbles beneath the blur. The chat HWND now handles non-client calculation
+and painting locally. A live CompositionVisualSurface samples the ScrollViewer
+before its parent clips the sharp layer below the header. Roslyn scoped checks
+with the additional viewport declaration and XML parsing passed. No build or
+visual run. Verify both focus states and repeated scrolling on the next launch.

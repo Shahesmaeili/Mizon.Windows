@@ -37,7 +37,12 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         _cycle = cycle;
         PeerId = session.Selected;
         InitializeComponent();
-        Header.SizeChanged += (_, args) => HistoryContent.Padding = new Thickness(13, args.NewSize.Height + 10, 13, 8);
+        Header.SizeChanged += (_, args) =>
+        {
+            HistoryContent.Padding = new Thickness(13, args.NewSize.Height + 10, 13, 8);
+            UpdateHistoryViewport();
+        };
+        HistoryViewport.SizeChanged += (_, _) => UpdateHistoryViewport();
         SetupController();
         Dismiss.Click += (_, _) => Invoke("close");
         Pin.Click += (_, _) => Invoke("pin", !_peer.Pinned);
@@ -67,9 +72,21 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         if (_disposed) return;
-        _headerGlass ??= new(HeaderBlur, HeaderFallback);
+        _headerGlass ??= new(HeaderBlur, HeaderFallback, History);
+        UpdateHistoryViewport();
         if (_active) FocusComposer();
         Bottom();
+    }
+
+    private void UpdateHistoryViewport()
+    {
+        // Clip the parent only. The live history visual still contains the header slice.
+        var top = Header.ActualHeight;
+        HistoryViewport.Clip = new RectangleGeometry
+        {
+            Rect = new global::Windows.Foundation.Rect(0, top, HistoryViewport.ActualWidth,
+                Math.Max(0, HistoryViewport.ActualHeight - top))
+        };
     }
 
     private void Tick(DispatcherQueueTimer sender, object args)

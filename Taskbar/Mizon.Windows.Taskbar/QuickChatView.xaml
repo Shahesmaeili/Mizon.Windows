@@ -36,12 +36,14 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ScrollViewer x:Name="History" Grid.RowSpan="2" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" ZoomMode="Disabled">
-            <StackPanel x:Name="HistoryContent" Padding="13,10,13,8" Spacing="6">
-                <local:ChatButton x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
-                <StackPanel x:Name="Lines" Spacing="6"/>
-            </StackPanel>
-        </ScrollViewer>
+        <Grid x:Name="HistoryViewport" Grid.RowSpan="2">
+            <ScrollViewer x:Name="History" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" ZoomMode="Disabled">
+                <StackPanel x:Name="HistoryContent" Padding="13,10,13,8" Spacing="6">
+                    <local:ChatButton x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
+                    <StackPanel x:Name="Lines" Spacing="6"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
         <Border x:Name="HeaderFallback" IsHitTestVisible="False" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"/>
         <Border x:Name="HeaderBlur" IsHitTestVisible="False"/>
         <Grid x:Name="Header" Canvas.ZIndex="1" Background="#20000000" Padding="9,12,9,10" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">

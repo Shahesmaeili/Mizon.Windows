@@ -53,6 +53,7 @@ internal sealed class QuickChatWindow : IDisposable
         presenter.SetBorderAndTitleBar(false, false);
         presenter.IsAlwaysOnTop = true;
         _window.AppWindow.SetPresenter(presenter);
+        QuickChatFrame.Attach(_handle);
         if (DesktopAcrylicController.IsSupported())
             _window.SystemBackdrop = new AppearanceAcrylicBackdrop(DesktopAcrylicKind.Default, keepInputActive: true);
         ApplyFrame();
@@ -220,6 +221,7 @@ internal sealed class QuickChatWindow : IDisposable
         _window.AppWindow.Closing -= Closing;
         Hide(immediate: true);
         _window.SystemBackdrop = null;
+        QuickChatFrame.Detach(_handle);
         _window.Close();
     }
 }
