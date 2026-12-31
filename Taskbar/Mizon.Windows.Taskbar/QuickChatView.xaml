@@ -35,7 +35,14 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Grid Background="#30000000" Padding="9,12,9,10" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                    <ScrollViewer x:Name="History" Grid.RowSpan="2" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" ZoomMode="Disabled">
+                <StackPanel x:Name="HistoryContent" Padding="13,10,13,8" Spacing="6">
+                    <local:ChatButton x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
+                    <StackPanel x:Name="Lines" Spacing="6"/>
+                </StackPanel>
+            </ScrollViewer>
+        <Grid x:Name="Header" Canvas.ZIndex="1" Padding="9,12,9,10" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <Grid.Background><AcrylicBrush TintColor="#202020" TintOpacity="0.72" TintLuminosityOpacity="0.58" FallbackColor="#262626"/></Grid.Background>
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Orientation="Horizontal">
                 <local:ChatButton x:Name="Dismiss" Style="{StaticResource ChatAction}"><icon:SymbolIcon Symbol="Dismiss" FontSize="15"/></local:ChatButton>
                 <local:ChatButton x:Name="Pin" Style="{StaticResource ChatAction}"><icon:SymbolIcon x:Name="PinIcon" Symbol="Pin" FontSize="15"/></local:ChatButton>
@@ -51,12 +58,6 @@
             </StackPanel>
         </Grid>
         <Grid Grid.Row="1">
-            <ScrollViewer x:Name="History" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" ZoomMode="Disabled">
-                <StackPanel Padding="13,10,13,8" Spacing="6">
-                    <local:ChatButton x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
-                    <StackPanel x:Name="Lines" Spacing="6"/>
-                </StackPanel>
-            </ScrollViewer>
             <ProgressRing x:Name="Busy" IsActive="False" Width="30" Height="30" VerticalAlignment="Center" HorizontalAlignment="Center"/>
             <TextBlock x:Name="Empty" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Opacity=".7" Margin="20"/>
             <local:ChatButton x:Name="Latest" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="8" MinHeight="40" CornerRadius="20" Visibility="Collapsed"/>

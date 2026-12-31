@@ -36,6 +36,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         _cycle = cycle;
         PeerId = session.Selected;
         InitializeComponent();
+        Header.SizeChanged += (_, args) => HistoryContent.Padding = new Thickness(13, args.NewSize.Height + 10, 13, 8);
         SetupController();
         Dismiss.Click += (_, _) => Invoke("close");
         Pin.Click += (_, _) => Invoke("pin", !_peer.Pinned);
