@@ -263,7 +263,8 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     {
         if (_disposed || _pendingLayout || !IsLoaded || _state is null || _session.Selected != PeerId) return;
         var behind = QuickChatSession.BehindLatest(_peer, _lines);
-        Latest.Visibility = Show(!AtBottom || behind);
+        const double LatestButtonThreshold = 96;
+        Latest.Visibility = Show(behind || History.ScrollableHeight - History.VerticalOffset >= LatestButtonThreshold);
         Latest.IsEnabled = !behind || _state.Connected && !_state.Loading;
         _dispatch(_session.Read(_state, _active && History.ViewportHeight > 0 && Keyboard.Visibility != Visibility.Visible,
             AtBottom, Environment.TickCount64));

@@ -142,7 +142,7 @@ internal sealed partial class TaskbarProfileHost
         if (_session?.Selected == id && _dismissed != id)
         {
             _session.Interact(id);
-            _chat?.Activate();
+            Dispatch(new("close", id));
             return;
         }
         _dismissed = Guid.Empty;

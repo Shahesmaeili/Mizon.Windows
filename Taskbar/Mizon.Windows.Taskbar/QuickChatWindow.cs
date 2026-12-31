@@ -50,8 +50,7 @@ internal sealed class QuickChatWindow : IDisposable
         presenter.SetBorderAndTitleBar(false, false);
         presenter.IsAlwaysOnTop = true;
         _window.AppWindow.SetPresenter(presenter);
-        uint noBorder = DwmColorNone;
-        _ = DwmSetWindowAttribute(_handle, DwmBorderColor, ref noBorder, sizeof(uint));
+        SuppressBorder();
         if (DesktopAcrylicController.IsSupported()) _window.SystemBackdrop = new DesktopAcrylicBackdrop();
         _window.Activated += Activated;
         _window.AppWindow.Closing += Closing;
@@ -100,6 +99,7 @@ internal sealed class QuickChatWindow : IDisposable
 
     private void Activated(object sender, WindowActivatedEventArgs args)
     {
+        SuppressBorder();
         _active = args.WindowActivationState != WindowActivationState.Deactivated;
         _view?.SetActive(_visible && _active);
     }
@@ -142,10 +142,23 @@ internal sealed class QuickChatWindow : IDisposable
     {
         var rect = _placement.Reveal(_progress);
         var diameter = 2 * _placement.Radius;
-        var region = Native.CreateRoundRectRgn(rect.X, rect.Y, rect.X + rect.Width + 1,
-            rect.Y + rect.Height + 1, diameter, diameter);
+        // Clip the remaining acrylic outline at the HWND edge while retaining
+        // the keyboard focus indicators on the controls inside the chat.
+        const int edge = 2;
+        int left = Math.Max(edge, rect.X);
+        int top = Math.Max(edge, rect.Y);
+        int right = Math.Min(_placement.Window.Width - edge, rect.X + rect.Width);
+        int bottom = Math.Min(_placement.Window.Height - edge, rect.Y + rect.Height);
+        var region = Native.CreateRoundRectRgn(left, top, Math.Max(left, right),
+            Math.Max(top, bottom), diameter, diameter);
         if (region != 0 && Native.SetWindowRgn(_handle, region, true) == 0) Native.DeleteObject(region);
         if (_view is not null) _view.Opacity = Math.Clamp(_progress * 1.45 - .35, 0, 1);
+    }
+
+    private void SuppressBorder()
+    {
+        uint noBorder = DwmColorNone;
+        _ = DwmSetWindowAttribute(_handle, DwmBorderColor, ref noBorder, sizeof(uint));
     }
 
     private void Finish()
