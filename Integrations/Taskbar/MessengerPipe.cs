@@ -68,7 +68,7 @@ internal sealed partial class MessengerPipe(Guid owner, DispatcherQueue dispatch
                 if (Attached)
                 {
                     Volatile.Write(ref _attached, false);
-                    dispatcher.TryEnqueue(detached);
+                    dispatcher.TryEnqueue(() => detached());
                 }
             }
             await Task.Delay(400, stop).ConfigureAwait(false);
