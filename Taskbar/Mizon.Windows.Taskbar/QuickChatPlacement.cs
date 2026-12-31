@@ -47,7 +47,7 @@ internal readonly record struct QuickChatPlacement(RectInt32 Window, int AnchorX
         var x = horizontal ? Math.Clamp(center.X - width / 2, left, right - width) : before ? right - width : left;
         var y = horizontal ? above ? bottom - height : top : Math.Clamp(center.Y - height / 2, top, bottom - height);
         result = new(new(x, y, width, height), Math.Clamp(center.X - x, 0, width),
-            Math.Clamp(center.Y - y, 0, height), Pixels(18));
+            Math.Clamp(center.Y - y, 0, height), Pixels(8));
         return true;
     }
 

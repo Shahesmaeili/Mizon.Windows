@@ -10,6 +10,8 @@ Selecting a portrait opens a companion-owned acrylic chat window. Its origin fol
 - Enter sends a message and Shift+Enter adds a line. Ctrl+Tab cycles contacts. Escape closes the controller keyboard first, then the conversation. Earlier messages load above the current reading position. Latest returns to the newest page when the older history window is full.
 - In an active chat, Xbox directional input navigates, A selects or opens text entry, B goes back, the bumpers switch peers and the right stick scrolls. The English and Persian keyboard supports X for deletion and the triggers for caret movement.
 - Incoming calls open without requesting foreground activation. Answer, decline and end commands identify the invitation. Mizon owns the call window, media devices and network connection.
+- Calling requires an eligible recipient with a connected Messenger session. An undeliverable invitation leaves messaging connected. The call outcome belongs to that peer and clears on the next call, changing chats, disconnect or after six seconds. A new call requires an explicit press of the voice or video button.
+- Desktop acrylic stays active when focus moves elsewhere. The header blurs the scrolling history independently. Windows transparency and contrast settings still take precedence.
 
 ## Ownership and cleanup
 

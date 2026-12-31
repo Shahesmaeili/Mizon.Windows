@@ -64,6 +64,8 @@ internal static class MizonAuthSchemas
                     var description = Description(property.Name);
                     if (description is not null) definition["description"] = description;
                     if (property.Name == "callStatus") definition["enum"] = new JsonArray(null, "incoming", "outgoing", "accepted");
+                    if (property.Name == "callIssue") definition["enum"] = new JsonArray(null,
+                        "unavailable", "failed", "expired", "busy", "declined", "missed", "media");
                     if (property.Name == "peers" && context.PropertyInfo.DeclaringType == typeof(McpMessengerState))
                         definition["maxItems"] = McpMessengerState.MaxPeers;
                     if (property.Name == "discoveryStatus") definition["enum"] = new JsonArray("off", "starting", "searching", "unavailable");
@@ -166,6 +168,7 @@ internal static class MizonAuthSchemas
             "selectedPeerId" => "ID of the open conversation, if any.",
             "typing" => "Whether the contact in the selected conversation is currently typing.",
             "callStatus" => "Incoming, outgoing or accepted call, absent when idle.",
+            "callIssue" => "Temporary call outcome in the selected conversation. Unavailable means the invitation could not be delivered. Check connected separately for Messenger connectivity.",
             "callPeerId" => "Public ID of the other participant during a call.",
             "videoCall" => "Whether the current call includes video. Absent when idle.",
             "allowVpnRead" => "Independent permission to read bounded state from the active VPN page. Existing authentication, navigation and other grants do not authorize it.",

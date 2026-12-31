@@ -31,13 +31,18 @@ internal sealed partial class MessengerSession
         }
         try
         {
-            if (!await _socket.MessengerCallAsync(call.PeerId, call.CallId, action, call.Video, _token))
-                EndLocal(call.CallId, action == "invite" ? "offline" : "failed");
+            // A rejected invitation can simply mean there is no subscribed device
+            // at the other end. Only the socket lifecycle can disconnect Messenger.
+            if (!await _socket.MessengerCallAsync(call.PeerId, call.CallId, action, call.Video, _token)
+                && Connected && State.Call == call)
+                EndLocal(call.CallId, action == "invite" ? "unavailable" : "expired");
         }
-        catch
+        catch (OperationCanceledException) when (_token.IsCancellationRequested) { }
+        catch (Exception error)
         {
-            EndLocal(call.CallId, "failed");
-            throw;
+            if (!Active) return;
+            AppLog.Information($"Messenger call {action} failed ({error.GetType().Name}).");
+            if (Connected && State.Call == call) EndLocal(call.CallId, "failed");
         }
     }
 
@@ -49,6 +54,13 @@ internal sealed partial class MessengerSession
             if (State.Call is not null) return;
             Publish(State with { Call = new(signal.PeerId, signal.CallId, "incoming", signal.Video), Error = null });
             if (!Open(signal.PeerId)) Refresh();
+            return;
+        }
+        // SignalR can complete the invite before dispatching its more specific busy notice.
+        if (signal.State == "busy" && State.CallIssue is { State: "unavailable" } issue &&
+            issue.CallId == signal.CallId && issue.PeerId == signal.PeerId)
+        {
+            Publish(State with { CallIssue = issue with { State = "busy" } });
             return;
         }
         if (State.Call is not { } current || current.PeerId != signal.PeerId || current.CallId != signal.CallId) return;
@@ -101,11 +113,20 @@ internal sealed partial class MessengerSession
 
     private void EndLocal(Guid id, string? error)
     {
-        if (State.Call?.CallId != id) return;
+        if (State.Call is not { } current || current.CallId != id) return;
         StopMedia();
-        var temporary = State.Peers.Any(p => p.PeerId == State.Call.PeerId && !p.Pinned && p.LastSequence == 0);
-        Publish(State with { Call = null, Error = error });
+        var temporary = State.Peers.Any(p => p.PeerId == current.PeerId && !p.Pinned && p.LastSequence == 0);
+        var issue = error is null ? null : current with { State = error };
+        Publish(State with { Call = null, CallIssue = issue });
+        if (State.CallIssue?.CallId == id) _ = ClearCallIssueAsync(id);
         if (temporary && Connected) Refresh();
+    }
+
+    private async Task ClearCallIssueAsync(Guid id)
+    {
+        try { await Task.Delay(TimeSpan.FromSeconds(6), _token); }
+        catch (OperationCanceledException) { return; }
+        if (Active && State.CallIssue?.CallId == id) Publish(State with { CallIssue = null });
     }
 
     private void StopMedia()

@@ -99,6 +99,7 @@ internal static class TaskbarLayoutChecks
                 var center = new global::Windows.Graphics.PointInt32(x + Px(800), taskbar.Top + Px(24));
                 Check(QuickChatPlacement.TryCreate(monitor, taskbar, center, scale, out var chat),
                     $"bottom taskbar on monitor {x} at {scale}×");
+                Check(chat.Radius == Px(8), $"reveal matches the standard window radius at {scale}×");
                 Check(chat.Window.X + chat.Window.Width / 2 == center.X && chat.Window.Y + chat.Window.Height == taskbar.Top - Px(8),
                     "chat centered directly above selected contact");
                 Check(chat.AnchorX == chat.Window.Width / 2 && chat.AnchorY == chat.Window.Height,

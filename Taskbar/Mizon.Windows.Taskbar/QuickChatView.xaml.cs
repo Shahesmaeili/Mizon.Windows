@@ -19,6 +19,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     private readonly Action<int> _cycle;
     private readonly QuickChatSession _session;
     private readonly DispatcherQueueTimer _timer;
+    private QuickChatHeaderBlur? _headerGlass;
     private ChatState _state = null!;
     private ChatPeer _peer = null!;
     private bool _english, _multiple, _active, _disposed;
@@ -66,6 +67,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         if (_disposed) return;
+        _headerGlass ??= new(HeaderBlur, HeaderFallback);
         if (_active) FocusComposer();
         Bottom();
     }
@@ -154,6 +156,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         Send.IsEnabled = _session.CanSend(_state.Connected);
         var call = _state.Call?.PeerId == PeerId ? _state.Call : null;
         var error = _session.Failed ? "send" : _state.Connected ? _state.Error : "offline";
+        var callIssue = _state.CallIssue is { } issue && issue.PeerId == PeerId ? issue.State : null;
         Info.Text = call?.State switch
         {
             "incoming" => call.Video ? T("Incoming video call", "تماس تصویری ورودی") : T("Incoming voice call", "تماس صوتی ورودی"),
@@ -163,13 +166,19 @@ public sealed partial class QuickChatView : UserControl, IDisposable
             _ => error switch
             {
                 "offline" => T("Disconnected", "اتصال قطع شد"),
-                "declined" => T("Call declined", "تماس رد شد"),
-                "busy" => T("Line busy", "خط مشغول است"),
-                "missed" => T("Missed call", "تماس بی‌پاسخ"),
-                "media" => T("Audio or video unavailable", "صدا یا تصویر در دسترس نیست"),
                 "send" when _session.Failed => T("Message not sent", "پیام ارسال نشد"),
                 "failed" => T("Couldn’t load messages", "دریافت پیام‌ها ناموفق بود"),
-                _ => ""
+                _ => callIssue switch
+                {
+                    "unavailable" => T("This contact is unavailable for calls right now.", "مخاطب فعلاً برای تماس در دسترس نیست."),
+                    "expired" => T("This call is no longer available.", "فرصت پاسخ به این تماس تمام شده است."),
+                    "failed" => T("Couldn’t connect the call.", "برقراری تماس ناموفق بود."),
+                    "declined" => T("Call declined", "تماس رد شد"),
+                    "busy" => T("Line busy", "خط مشغول است"),
+                    "missed" => T("Missed call", "تماس بی‌پاسخ"),
+                    "media" => T("Audio or video unavailable", "صدا یا تصویر در دسترس نیست"),
+                    _ => ""
+                }
             }
         };
         Notice.Visibility = Show(Info.Text.Length > 0);
@@ -352,6 +361,8 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         RemoveHandler(PointerPressedEvent, new PointerEventHandler(Interacted));
         Composer.TextChanged -= ComposerChanged;
         _timer.Tick -= Tick;
+        _headerGlass?.Dispose();
+        _headerGlass = null;
         Busy.IsActive = false;
         Avatar.Source = null;
         Lines.Children.Clear();

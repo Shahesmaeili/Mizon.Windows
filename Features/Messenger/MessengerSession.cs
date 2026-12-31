@@ -68,6 +68,9 @@ internal sealed partial class MessengerSession : IDisposable
     private void Publish(ChatState snapshot)
     {
         if (!Active) return;
+        if (snapshot.CallIssue is { } issue && (!snapshot.Connected || snapshot.Call is not null ||
+            snapshot.SelectedPeerId != issue.PeerId))
+            snapshot = snapshot with { CallIssue = null };
         var notify = State.Connected != snapshot.Connected || State.Peers != snapshot.Peers;
         State = snapshot;
         _pipe.Publish(snapshot);

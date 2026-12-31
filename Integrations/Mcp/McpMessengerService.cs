@@ -52,13 +52,16 @@ internal sealed class McpMessengerService(MessengerHost host) : IMcpMessengerSer
                 .ToArray();
             var call = state.Call is { State: "incoming" or "outgoing" or "accepted" } known ? known : null;
             Guid? selected = state.SelectedPeerId == Guid.Empty ? null : state.SelectedPeerId;
+            var issue = state.Connected && state.Call is null && state.CallIssue is
+                { State: "unavailable" or "failed" or "expired" or "busy" or "declined" or "missed" or "media" } notice
+                && notice.PeerId == selected ? notice.State : null;
             token.ThrowIfCancellationRequested();
             return new()
             {
                 Success = true, Code = "ok",
                 Message = openOrClose ? "Chat selection applied." : "Messenger status available.",
                 Messenger = new(state.Connected, state.Loading, peers, selected, selected.HasValue && state.Typing,
-                    call?.State, call?.PeerId, call?.Video)
+                    call?.State, call?.PeerId, call?.Video, issue)
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }

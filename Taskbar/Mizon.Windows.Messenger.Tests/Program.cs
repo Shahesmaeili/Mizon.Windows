@@ -67,6 +67,33 @@ static async Task RunAsync()
         await Until("live incoming and badge", s => !s.Typing && s.Messages.Length == 2 && s.Peers[0].Unread == 1);
         client.Send(new("read", peer, Sequence: 2));
         await Until("read acknowledgement", s => s.Peers[0].ReadThrough == 2 && s.Peers[0].Unread == 0);
+        foreach (var video in new[] { false, true })
+        {
+            client.Send(new(video ? "video" : "audio", peer));
+            var rejected = await Until("unreachable invite preserves chat", s => s.Connected && s.Error is null &&
+                s.Call is null && s.CallIssue is { State: "unavailable" } issue && issue.Video == video &&
+                issue.PeerId == peer && s.Messages.Length == 2 && MessengerCallWindow.Live == 0);
+            if (video)
+            {
+                await hub.SendAsync("MessengerCall", peer, rejected.CallIssue!.CallId, "busy", video, token);
+                await Until("late busy notice wins", s => s.CallIssue?.State == "busy" && s.Connected);
+            }
+        }
+        ChatHub.InviteResult = "error";
+        client.Send(new("audio", peer));
+        await Until("signaling error is not a history error", s => s.Connected && s.Error is null &&
+            s.Call is null && s.CallIssue?.State == "failed" && s.Messages.Length == 2);
+        ChatHub.InviteResult = "accept";
+        foreach (var video in new[] { false, true })
+        {
+            client.Send(new(video ? "video" : "audio", peer));
+            var accepted = await Until("outgoing call after failure", s => s.Connected && s.Error is null &&
+                s.CallIssue is null && s.Call is { State: "accepted" } active && active.Video == video &&
+                MessengerCallWindow.Live == 1);
+            client.Send(new("end", peer, MessageId: accepted.Call!.CallId));
+            await Until("hangup keeps chat usable", s => s.Connected && s.Call is null && s.CallIssue is null &&
+                s.Messages.Length == 2 && MessengerCallWindow.Live == 0);
+        }
         var key = Guid.NewGuid();
         client.Send(new("send", peer, "سلام!", key));
         await Until("echo + invocation result are a single message", s => s.Messages.Length == 3 && s.Messages[2].MessageId == key);
@@ -106,6 +133,7 @@ sealed class UiLoop : SynchronizationContext
 public sealed class ChatHub : Hub
 {
     internal static readonly Guid Owner = Guid.NewGuid(), Peer = Guid.NewGuid(), Second = Guid.NewGuid();
+    internal static volatile string InviteResult = "unavailable";
     private static long _read;
     public OnlineClientCount GetOnlineClientCount() => new(2, 1);
     public MessengerPeer[] MessengerInbox(bool seed) => new[] { Owner, Peer, Second }
@@ -126,7 +154,12 @@ public sealed class ChatHub : Hub
     }
     public async Task<bool> MessengerCall(Guid peer, Guid id, string action, bool video)
     {
-        if (action != "accept") return false;
+        if (action == "invite")
+        {
+            if (InviteResult == "error") throw new HubException("synthetic invitation failure");
+            if (InviteResult != "accept") return false;
+        }
+        else if (action != "accept") return action == "end";
         await Clients.Caller.SendAsync("MessengerCall", peer, id, "accepted", video);
         return true;
     }

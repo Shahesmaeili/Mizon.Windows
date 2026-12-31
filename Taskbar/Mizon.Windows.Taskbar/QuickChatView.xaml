@@ -2,7 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:icon="using:FluentIcons.WinUI" xmlns:local="using:Mizon.Windows.Taskbar" xmlns:profiles="using:Mizon.Windows.Features.Profiles"
-    FlowDirection="LeftToRight" TabFocusNavigation="Cycle" XYFocusKeyboardNavigation="Enabled" IsTabStop="False">
+    FlowDirection="LeftToRight" TabFocusNavigation="Cycle" XYFocusKeyboardNavigation="Enabled"
+    IsTabStop="False" UseSystemFocusVisuals="False" BorderThickness="0" BorderBrush="Transparent">
     <UserControl.Resources>
         <Style x:Key="ChatAction" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
             <Setter Property="Width" Value="40"/>
@@ -27,7 +28,7 @@
             <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
         </Style>
     </UserControl.Resources>
-    <Grid x:Name="Surface" CornerRadius="18">
+    <Grid x:Name="Surface">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -35,14 +36,15 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-                    <ScrollViewer x:Name="History" Grid.RowSpan="2" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" ZoomMode="Disabled">
-                <StackPanel x:Name="HistoryContent" Padding="13,10,13,8" Spacing="6">
-                    <local:ChatButton x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
-                    <StackPanel x:Name="Lines" Spacing="6"/>
-                </StackPanel>
-            </ScrollViewer>
-        <Grid x:Name="Header" Canvas.ZIndex="1" Padding="9,12,9,10" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-            <Grid.Background><AcrylicBrush TintColor="#202020" TintOpacity="0.72" TintLuminosityOpacity="0.58" FallbackColor="#262626"/></Grid.Background>
+        <ScrollViewer x:Name="History" Grid.RowSpan="2" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" ZoomMode="Disabled">
+            <StackPanel x:Name="HistoryContent" Padding="13,10,13,8" Spacing="6">
+                <local:ChatButton x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
+                <StackPanel x:Name="Lines" Spacing="6"/>
+            </StackPanel>
+        </ScrollViewer>
+        <Border x:Name="HeaderFallback" IsHitTestVisible="False" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"/>
+        <Border x:Name="HeaderBlur" IsHitTestVisible="False"/>
+        <Grid x:Name="Header" Canvas.ZIndex="1" Background="#20000000" Padding="9,12,9,10" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Orientation="Horizontal">
                 <local:ChatButton x:Name="Dismiss" Style="{StaticResource ChatAction}"><icon:SymbolIcon Symbol="Dismiss" FontSize="15"/></local:ChatButton>
                 <local:ChatButton x:Name="Pin" Style="{StaticResource ChatAction}"><icon:SymbolIcon x:Name="PinIcon" Symbol="Pin" FontSize="15"/></local:ChatButton>

@@ -1,5 +1,11 @@
 # Windows handoff
 
+## Quick Chat frame and call outcomes — 2026-12-31
+
+Version 1.0.131 uses the floating player's persistent acrylic, an independent
+header blur and native resting corners. Messenger reports failed invitations
+separately from connectivity. See [scope and verification](tasks/2026-12-31-quick-chat-glass.md).
+
 ## Direct Messenger — 2026-12-31
 
 Version 1.0.126 adds pinned conversations and one-to-one calls to the Windows

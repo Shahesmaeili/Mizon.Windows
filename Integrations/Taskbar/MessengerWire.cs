@@ -14,7 +14,7 @@ internal sealed record ChatPeer(Guid PeerId, string DisplayName, string? AvatarP
 internal sealed record ChatLine(long Sequence, Guid MessageId, Guid SenderId, Guid RecipientId, string Text, DateTimeOffset SentAt);
 internal sealed record ChatCall(Guid PeerId, Guid CallId, string State, bool Video);
 internal sealed record ChatState(Guid AccountId, bool Connected, ChatPeer[] Peers, Guid SelectedPeerId, ChatLine[] Messages,
-    bool Typing, bool HasOlder, ChatCall? Call, string? Error, bool Loading);
+    bool Typing, bool HasOlder, ChatCall? Call, string? Error, bool Loading, ChatCall? CallIssue = null);
 internal sealed record ChatCommand(string Action, Guid PeerId, string? Text = null, Guid MessageId = default,
     long Sequence = 0, bool Enabled = false);
 

@@ -12,7 +12,8 @@ public sealed record McpMessengerState(
     bool Typing,
     string? CallStatus,
     Guid? CallPeerId,
-    bool? VideoCall)
+    bool? VideoCall,
+    string? CallIssue = null)
 {
     public const int MaxPeers = 100;
 }

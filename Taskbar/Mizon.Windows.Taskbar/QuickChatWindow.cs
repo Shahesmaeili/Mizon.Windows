@@ -3,6 +3,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
+using Mizon.Windows.Features.Settings;
 using Mizon.Windows.Messenger;
 using Windows.UI.ViewManagement;
 
@@ -27,6 +28,8 @@ internal static class QuickChatMotion
 // A focusable companion-owned window. The avatar island itself never activates Explorer.
 internal sealed class QuickChatWindow : IDisposable
 {
+    private const uint DwmCornerPreference = 33;
+    private const uint DwmRound = 2;
     private const uint DwmBorderColor = 34;
     private const uint DwmColorNone = 0xFFFFFFFE;
     private readonly Window _window = new();
@@ -35,7 +38,7 @@ internal sealed class QuickChatWindow : IDisposable
     private readonly nint _handle;
     private QuickChatView? _view;
     private QuickChatPlacement _placement;
-    private bool _active, _visible, _animating;
+    private bool _active, _visible, _animating, _hasRevealRegion, _reportedFrameFailure;
     private double _progress, _from;
     private long _start;
 
@@ -50,8 +53,9 @@ internal sealed class QuickChatWindow : IDisposable
         presenter.SetBorderAndTitleBar(false, false);
         presenter.IsAlwaysOnTop = true;
         _window.AppWindow.SetPresenter(presenter);
-        SuppressBorder();
-        if (DesktopAcrylicController.IsSupported()) _window.SystemBackdrop = new DesktopAcrylicBackdrop();
+        if (DesktopAcrylicController.IsSupported())
+            _window.SystemBackdrop = new AppearanceAcrylicBackdrop(DesktopAcrylicKind.Default, keepInputActive: true);
+        ApplyFrame();
         _window.Activated += Activated;
         _window.AppWindow.Closing += Closing;
     }
@@ -68,7 +72,7 @@ internal sealed class QuickChatWindow : IDisposable
         {
             _placement = placement;
             _window.AppWindow.MoveAndResize(placement.Window);
-            ApplyClip();
+            if (_animating && !opening) ApplyReveal();
         }
         if (changed || opening)
         {
@@ -80,7 +84,11 @@ internal sealed class QuickChatWindow : IDisposable
         _view!.Update(state, contact, english, multiple);
         if (!opening && !changed) return;
         _visible = true;
-        if (opening) _send(new("visibility", contact.Id, Enabled: true));
+        if (opening)
+        {
+            if (QuickChatMotion.Settings.AnimationsEnabled) ApplyReveal();
+            _send(new("visibility", contact.Id, Enabled: true));
+        }
         if (state.Call is { State: "incoming" })
         {
             if (opening) _window.AppWindow.Show(false);
@@ -100,7 +108,7 @@ internal sealed class QuickChatWindow : IDisposable
 
     private void Activated(object sender, WindowActivatedEventArgs args)
     {
-        SuppressBorder();
+        ApplyFrame();
         _active = args.WindowActivationState != WindowActivationState.Deactivated;
         _view?.SetActive(_visible && _active);
     }
@@ -137,23 +145,48 @@ internal sealed class QuickChatWindow : IDisposable
         if (elapsed >= 1 || !QuickChatMotion.Settings.AnimationsEnabled) { Finish(); return; }
         var eased = 1 - Math.Pow(1 - elapsed, 3);
         _progress = _from + ((_visible ? 1 : 0) - _from) * eased;
-        ApplyClip();
+        ApplyReveal();
     }
 
-    private void ApplyClip()
+    private void ApplyReveal()
     {
         var rect = _placement.Reveal(_progress);
         var diameter = 2 * _placement.Radius;
         var region = Native.CreateRoundRectRgn(rect.X, rect.Y, rect.X + rect.Width + 1,
             rect.Y + rect.Height + 1, diameter, diameter);
-        if (region != 0 && Native.SetWindowRgn(_handle, region, true) == 0) Native.DeleteObject(region);
+        if (region != 0)
+        {
+            if (Native.SetWindowRgn(_handle, region, true) == 0) Native.DeleteObject(region);
+            else _hasRevealRegion = true;
+        }
         if (_view is not null) _view.Opacity = Math.Clamp(_progress * 1.45 - .35, 0, 1);
     }
 
-    private void SuppressBorder()
+    private void ApplyFrame()
     {
+        // The presenter can leave a classic non-client edge. DWM's border color
+        // only controls the compositor outline, not those Win32 styles.
+        const int style = -16, extended = -20;
+        const int frame = 0x00C00000 | 0x00040000; // WS_CAPTION (includes WS_BORDER), WS_THICKFRAME
+        const int edges = 0x00000001 | 0x00000100 | 0x00000200 | 0x00020000; // dialog, window, client, static
+        var previousStyle = Native.GetWindowLongPtr(_handle, style);
+        var previousExtended = Native.GetWindowLongPtr(_handle, extended);
+        if ((previousStyle & frame) != 0 || (previousExtended & edges) != 0)
+        {
+            Native.SetWindowLongPtr(_handle, style, previousStyle & ~frame);
+            Native.SetWindowLongPtr(_handle, extended, previousExtended & ~edges);
+            const uint refreshFrame = 0x0020 | 0x0010 | 0x0004 | 0x0002 | 0x0001; // no move, size, activation or Z change
+            Native.SetWindowPos(_handle, 0, 0, 0, 0, 0, refreshFrame);
+        }
+        uint round = DwmRound;
         uint noBorder = DwmColorNone;
-        _ = DwmSetWindowAttribute(_handle, DwmBorderColor, ref noBorder, sizeof(uint));
+        var cornerResult = DwmSetWindowAttribute(_handle, DwmCornerPreference, ref round, sizeof(uint));
+        var borderResult = DwmSetWindowAttribute(_handle, DwmBorderColor, ref noBorder, sizeof(uint));
+        if (!_reportedFrameFailure && (cornerResult < 0 || borderResult < 0))
+        {
+            _reportedFrameFailure = true;
+            TaskbarPaths.Log($"Chat frame unavailable (corner {cornerResult:X8}, border {borderResult:X8}).");
+        }
     }
 
     private void Finish()
@@ -167,7 +200,11 @@ internal sealed class QuickChatWindow : IDisposable
             ClearView();
             _window.Title = "Mizon";
         }
-        ApplyClip();
+        // A persistent GDI window region disables native Windows 11 corners.
+        // Leave no region, inset or second XAML outline on the resting window.
+        if (_hasRevealRegion && Native.SetWindowRgn(_handle, 0, true) != 0) _hasRevealRegion = false;
+        if (_view is not null) _view.Opacity = 1;
+        if (_visible) ApplyFrame();
     }
 
     private void ClearView()

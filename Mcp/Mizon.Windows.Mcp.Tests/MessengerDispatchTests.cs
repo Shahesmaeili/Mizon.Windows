@@ -22,6 +22,7 @@ internal static partial class ConnectionLifecycleTests
             input.GetProperty("open").GetProperty("type").GetString() == "boolean" &&
             state.GetProperty("peers").GetProperty("maxItems").GetInt32() == 100 &&
             state.GetProperty("callStatus").GetProperty("enum").GetArrayLength() == 4 &&
+            state.GetProperty("callIssue").GetProperty("enum").EnumerateArray().Any(v => v.GetString() == "unavailable") &&
             !state.GetRawText().Contains("displayName") && !state.TryGetProperty("messages", out _),
             "Discovery must describe the limited metadata and selection surface.");
         var contact = Guid.NewGuid();

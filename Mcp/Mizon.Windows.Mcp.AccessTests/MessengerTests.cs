@@ -61,6 +61,19 @@ internal static partial class Program
                 && snapshot.Messenger.Peers[0].PeerId == contact && snapshot.Messenger.CallPeerId == contact &&
                 !snapshot.ToString().Contains("private sentinel"), "Read returns only chat metadata");
             Assert(!(await peer.Call(open)).Success && host.Messenger.Changes == 0, "Read cannot change chat");
+            var issue = new ChatCall(contact, Guid.NewGuid(), "unavailable", false);
+            var unavailable = state with { SelectedPeerId = contact, Call = null, CallIssue = issue };
+            host.Messenger.State = unavailable;
+            Assert((await peer.Call(read)).Messenger is { Connected: true, CallStatus: null, CallIssue: "unavailable",
+                CallPeerId: null, VideoCall: null }, "A failed invitation is not a disconnected or active call");
+            foreach (var invalid in new[] { unavailable with { Connected = false },
+                unavailable with { SelectedPeerId = Guid.NewGuid() },
+                unavailable with { CallIssue = issue with { State = "private sentinel" } } })
+            {
+                host.Messenger.State = invalid;
+                Assert((await peer.Call(read)).Messenger is { CallIssue: null }, "No stale or unrecognized call issue is exposed");
+            }
+            host.Messenger.State = state;
 
             await host.Ui(() => host.Service.RevokeAsync(host.Item(id)));
             await host.Approve(id, false, false, false, messengerControl: true);
