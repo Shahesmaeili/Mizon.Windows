@@ -18,6 +18,7 @@ internal sealed partial class MessengerSession : IDisposable
     private readonly Guid _owner;
     private readonly long _session;
     private readonly MessengerPipe _pipe;
+    private readonly Action<bool>? _quickChatOpen;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _token;
     private readonly Dictionary<Guid, string> _avatars = [];
@@ -31,7 +32,7 @@ internal sealed partial class MessengerSession : IDisposable
     internal event Action? ContactsChanged;
 
     internal MessengerSession(DispatcherQueue dispatcher, MizonApi api, MediaDownloader downloader,
-        MizonSocket socket, Guid owner, long session)
+        MizonSocket socket, Guid owner, long session, Action<bool>? quickChatOpen = null)
     {
         _dispatcher = dispatcher;
         _api = api;
@@ -40,7 +41,8 @@ internal sealed partial class MessengerSession : IDisposable
         _owner = owner;
         _session = session;
         _token = _lifetime.Token;
-        _pipe = new(owner, dispatcher, OnCommand);
+        _quickChatOpen = quickChatOpen;
+        _pipe = new(owner, dispatcher, OnCommand, () => { if (Active) _quickChatOpen?.Invoke(false); });
         State = new(owner, false, [], Guid.Empty, [], false, false, null, null, false);
     }
 
@@ -201,6 +203,7 @@ internal sealed partial class MessengerSession : IDisposable
 
     public void Dispose()
     {
+        _quickChatOpen?.Invoke(false);
         _socket.HubConnectionStateChanged -= ConnectionChanged;
         _socket.MessengerMessage -= OnMessage;
         _socket.MessengerChanged -= OnChanged;

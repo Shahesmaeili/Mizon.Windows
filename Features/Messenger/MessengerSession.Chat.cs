@@ -156,6 +156,12 @@ internal sealed partial class MessengerSession
         var peer = command.PeerId;
         try
         {
+            if (command.Action == "visibility")
+            {
+                if (!command.Enabled || (peer != Guid.Empty && peer == State.SelectedPeerId))
+                    _quickChatOpen?.Invoke(command.Enabled);
+                return;
+            }
             if (command.Action == "refresh") { Refresh(); LoadHistory(false); return; }
             if (peer == Guid.Empty || peer == _owner) return;
             if (command.Action is "open" or "close") { Select(peer, command.Action == "open"); return; }

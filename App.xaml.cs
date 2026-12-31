@@ -272,7 +272,8 @@ public partial class App : Application
         // before honoring its page, and do not briefly load a different page first.
         _explorerMenu = new ExplorerMenuService(mizonApi, navigationService, localStorageService, MainMizonWindow!.DispatcherQueue);
         Messenger = new(MainMizonWindow.DispatcherQueue, mizonApi,
-            Services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>());
+            Services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>(),
+            Services.GetRequiredService<ProfilePresenceService>().SetQuickChatOpen);
         var authentication = new McpAuthenticationService(navigationService, localStorageService);
         var deepLinkNavigation = new AppDeepLinkNavigation(navigationService, localStorageService, authentication);
         _deepLinkResults = new AppDeepLinkResultDispatcher(deepLinkNavigation);

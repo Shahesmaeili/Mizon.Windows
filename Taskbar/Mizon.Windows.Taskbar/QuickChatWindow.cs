@@ -80,6 +80,7 @@ internal sealed class QuickChatWindow : IDisposable
         _view!.Update(state, contact, english, multiple);
         if (!opening && !changed) return;
         _visible = true;
+        if (opening) _send(new("visibility", contact.Id, Enabled: true));
         if (state.Call is { State: "incoming" })
         {
             if (opening) _window.AppWindow.Show(false);
@@ -114,6 +115,7 @@ internal sealed class QuickChatWindow : IDisposable
     {
         if (!_visible && (!immediate || !_animating)) return;
         _visible = false;
+        if (_view is { } view) _send(new("visibility", view.PeerId, Enabled: false));
         _view?.SetActive(false);
         if (immediate) Finish();
         else Animate();
@@ -142,15 +144,8 @@ internal sealed class QuickChatWindow : IDisposable
     {
         var rect = _placement.Reveal(_progress);
         var diameter = 2 * _placement.Radius;
-        // Clip the remaining acrylic outline at the HWND edge while retaining
-        // the keyboard focus indicators on the controls inside the chat.
-        const int edge = 2;
-        int left = Math.Max(edge, rect.X);
-        int top = Math.Max(edge, rect.Y);
-        int right = Math.Min(_placement.Window.Width - edge, rect.X + rect.Width);
-        int bottom = Math.Min(_placement.Window.Height - edge, rect.Y + rect.Height);
-        var region = Native.CreateRoundRectRgn(left, top, Math.Max(left, right),
-            Math.Max(top, bottom), diameter, diameter);
+        var region = Native.CreateRoundRectRgn(rect.X, rect.Y, rect.X + rect.Width + 1,
+            rect.Y + rect.Height + 1, diameter, diameter);
         if (region != 0 && Native.SetWindowRgn(_handle, region, true) == 0) Native.DeleteObject(region);
         if (_view is not null) _view.Opacity = Math.Clamp(_progress * 1.45 - .35, 0, 1);
     }

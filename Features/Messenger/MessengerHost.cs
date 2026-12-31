@@ -6,7 +6,7 @@ using Mizon.Windows.Integrations.Taskbar;
 namespace Mizon.Windows.Messenger;
 
 // Created once per app. A shell login owns one session, regardless of which page is visible.
-internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, MediaDownloader downloader)
+internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, MediaDownloader downloader, Action<bool>? quickChatOpen = null)
 {
     private MessengerSession? _session;
     internal event Action? ContactsChanged;
@@ -20,7 +20,7 @@ internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, Me
         if (owner == Guid.Empty || TaskbarProfileBridge.CurrentSession != session) return;
         if (_session?.Owns(owner, session) == true) return;
         Stop();
-        _session = new(dispatcher, api, downloader, socket, owner, session);
+        _session = new(dispatcher, api, downloader, socket, owner, session, quickChatOpen);
         _session.ContactsChanged += NotifyContacts;
         _session.Start();
     }

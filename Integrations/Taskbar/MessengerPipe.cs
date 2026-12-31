@@ -13,7 +13,7 @@ namespace Mizon.Windows.Messenger;
 
 // The companion has no API credential. Bind the pipe to the signed-in shell lifetime,
 // verify the process on both ends and never replay an old command on reconnect.
-internal sealed partial class MessengerPipe(Guid owner, DispatcherQueue dispatcher, Action<ChatCommand> dispatch)
+internal sealed partial class MessengerPipe(Guid owner, DispatcherQueue dispatcher, Action<ChatCommand> dispatch, Action detached)
 {
     [LibraryImport("kernel32.dll")]
     private static partial int GetNamedPipeClientProcessId(SafePipeHandle pipe, out int processId);
@@ -63,7 +63,14 @@ internal sealed partial class MessengerPipe(Guid owner, DispatcherQueue dispatch
                 if (error is not (EndOfStreamException or OperationCanceledException))
                     AppLog.Information($"Quick chat IPC closed ({error.GetType().Name}).");
             }
-            finally { Volatile.Write(ref _attached, false); }
+            finally
+            {
+                if (Attached)
+                {
+                    Volatile.Write(ref _attached, false);
+                    dispatcher.TryEnqueue(detached);
+                }
+            }
             await Task.Delay(400, stop).ConfigureAwait(false);
         }
     }

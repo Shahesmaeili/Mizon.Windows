@@ -27,8 +27,9 @@ public sealed class ProfilePresenceService : IProfilePresenceService, IDisposabl
     private int _retryCount;
     private bool _disposed;
     private bool _pictureInPictureOpen;
+    private bool _quickChatOpen;
 
-    private bool WantsOnline => _state.HasSession && (_state.IsWindowActive || _pictureInPictureOpen);
+    private bool WantsOnline => _state.HasSession && (_state.IsWindowActive || _pictureInPictureOpen || _quickChatOpen);
 
     internal ProfilePresenceService(Func<IProfilePresenceTransport> createTransport,
         Action<long, ProfilePresenceState> publish, Action<Exception> reportError, TimeProvider? timeProvider = null)
@@ -99,6 +100,19 @@ public sealed class ProfilePresenceService : IProfilePresenceService, IDisposabl
         lock (_gate)
         {
             if (_disposed) return;
+            SynchronizeLocked();
+            RefreshLocked();
+        }
+    }
+
+    internal void SetQuickChatOpen(bool open)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _quickChatOpen == open) return;
+            var wasOnline = WantsOnline;
+            _quickChatOpen = open;
+            if (wasOnline == WantsOnline) return;
             SynchronizeLocked();
             RefreshLocked();
         }
