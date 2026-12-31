@@ -1,7 +1,7 @@
 <UserControl x:Class="Mizon.Windows.Taskbar.QuickChatView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:profiles="using:Mizon.Windows.Features.Profiles"
+    xmlns:icon="using:FluentIcons.WinUI" xmlns:local="using:Mizon.Windows.Taskbar" xmlns:profiles="using:Mizon.Windows.Features.Profiles"
     FlowDirection="LeftToRight" TabFocusNavigation="Cycle" XYFocusKeyboardNavigation="Enabled" IsTabStop="False">
     <UserControl.Resources>
         <Style x:Key="ChatAction" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
@@ -27,8 +27,7 @@
             <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
         </Style>
     </UserControl.Resources>
-    <Grid x:Name="Surface" CornerRadius="18" BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1"
-          Background="{ThemeResource LayerFillColorDefaultBrush}">
+    <Grid x:Name="Surface" CornerRadius="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -36,14 +35,14 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Grid Padding="9,12,9,10" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+        <Grid Background="#30000000" Padding="9,12,9,10" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Orientation="Horizontal">
-                <Button x:Name="Dismiss" Style="{StaticResource ChatAction}"><FontIcon Glyph="&#xE711;" FontSize="15"/></Button>
-                <Button x:Name="Pin" Style="{StaticResource ChatAction}"><FontIcon x:Name="PinIcon" Glyph="&#xE718;" FontSize="15"/></Button>
+                <local:ChatButton x:Name="Dismiss" Style="{StaticResource ChatAction}"><icon:SymbolIcon Symbol="Dismiss" FontSize="15"/></local:ChatButton>
+                <local:ChatButton x:Name="Pin" Style="{StaticResource ChatAction}"><icon:SymbolIcon x:Name="PinIcon" Symbol="Pin" FontSize="15"/></local:ChatButton>
             </StackPanel>
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
-                <Button x:Name="Audio" Style="{StaticResource ChatAction}"><FontIcon Glyph="&#xE717;" FontSize="17"/></Button>
-                <Button x:Name="Video" Style="{StaticResource ChatAction}"><FontIcon Glyph="&#xE714;" FontSize="17"/></Button>
+                <local:ChatButton x:Name="Audio" Style="{StaticResource ChatAction}"><icon:SymbolIcon Symbol="Call" FontSize="17"/></local:ChatButton>
+                <local:ChatButton x:Name="Video" Style="{StaticResource ChatAction}"><icon:SymbolIcon Symbol="Video" FontSize="17"/></local:ChatButton>
             </StackPanel>
             <StackPanel IsHitTestVisible="False">
                 <profiles:PresenceAvatar x:Name="Avatar" Width="48" Height="48" HorizontalAlignment="Center"/>
@@ -54,13 +53,13 @@
         <Grid Grid.Row="1">
             <ScrollViewer x:Name="History" HorizontalScrollMode="Disabled" HorizontalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" ZoomMode="Disabled">
                 <StackPanel Padding="13,10,13,8" Spacing="6">
-                    <Button x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
+                    <local:ChatButton x:Name="Older" HorizontalAlignment="Center" Style="{StaticResource SubtleButtonStyle}" MinHeight="40" Visibility="Collapsed"/>
                     <StackPanel x:Name="Lines" Spacing="6"/>
                 </StackPanel>
             </ScrollViewer>
             <ProgressRing x:Name="Busy" IsActive="False" Width="30" Height="30" VerticalAlignment="Center" HorizontalAlignment="Center"/>
             <TextBlock x:Name="Empty" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Opacity=".7" Margin="20"/>
-            <Button x:Name="Latest" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="8" MinHeight="40" CornerRadius="20" Visibility="Collapsed"/>
+            <local:ChatButton x:Name="Latest" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="8" MinHeight="40" CornerRadius="20" Visibility="Collapsed"/>
             <ScrollViewer x:Name="Keyboard" Visibility="Collapsed" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" HorizontalContentAlignment="Stretch"/>
         </Grid>
         <Grid x:Name="Notice" Grid.Row="2" Padding="14,2" Visibility="Collapsed" ColumnSpacing="6">
@@ -71,19 +70,19 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="Info" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" AutomationProperties.LiveSetting="Assertive"/>
-            <Button x:Name="Retry" Grid.Column="1" MinHeight="40" CornerRadius="20"/>
-            <Button x:Name="Answer" Grid.Column="2" Style="{StaticResource AccentButtonStyle}" MinHeight="40" CornerRadius="20"/>
-            <Button x:Name="HangUp" Grid.Column="3" Background="{ThemeResource SystemFillColorCriticalBrush}" Foreground="White" MinHeight="40" CornerRadius="20"/>
+            <local:ChatButton x:Name="Retry" Grid.Column="1" MinHeight="40" CornerRadius="20"/>
+            <local:ChatButton x:Name="Answer" Grid.Column="2" Style="{StaticResource AccentButtonStyle}" MinHeight="40" CornerRadius="20"/>
+            <local:ChatButton x:Name="HangUp" Grid.Column="3" Background="{ThemeResource SystemFillColorCriticalBrush}" Foreground="White" MinHeight="40" CornerRadius="20"/>
         </Grid>
         <TextBlock x:Name="Hints" Grid.Row="3" FontSize="11" Opacity=".8" Margin="10,3,10,0" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"/>
         <Grid Grid.Row="4" Margin="11,7,11,11" ColumnSpacing="7">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <TextBox x:Name="Composer" MinHeight="42" MaxHeight="94" MaxLength="4096" CornerRadius="21" Padding="13,9,8,8"
                      TextWrapping="Wrap" AcceptsReturn="True" TextReadingOrder="DetectFromContent" VerticalContentAlignment="Center"/>
-            <Button x:Name="Send" Grid.Column="1" Width="42" Height="42" Padding="0" CornerRadius="21" VerticalAlignment="Bottom"
+            <local:ChatButton x:Name="Send" Grid.Column="1" Width="42" Height="42" Padding="0" CornerRadius="21" VerticalAlignment="Bottom"
                     Style="{StaticResource AccentButtonStyle}">
-                <FontIcon Glyph="&#xE724;" FontSize="17"/>
-            </Button>
+                <icon:SymbolIcon Symbol="Send" FontSize="17"/>
+            </local:ChatButton>
         </Grid>
     </Grid>
 </UserControl>

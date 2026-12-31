@@ -117,7 +117,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         }
         if (pinChanged)
         {
-            PinIcon.Glyph = peer.Pinned ? "\uE77A" : "\uE718";
+            PinIcon.Symbol = peer.Pinned ? FluentIcons.Common.Symbol.PinOff : FluentIcons.Common.Symbol.Pin;
             Label(Pin, peer.Pinned ? T("Unpin from taskbar", "برداشتن از نوار وظیفه") : T("Pin to taskbar", "سنجاق به نوار وظیفه"));
         }
         PeerName.Text = Avatar.DisplayName = peer.DisplayName;

@@ -121,7 +121,7 @@ internal sealed partial class TaskbarProfileHost
         {
             var id = peer.PeerId;
             var item = new MenuFlyoutItem { Text = peer.DisplayName };
-            if (peer.Pinned) item.Icon = new SymbolIcon(Symbol.Pin);
+            if (peer.Pinned) item.Icon = new FluentIcons.WinUI.SymbolIcon { Symbol = FluentIcons.Common.Symbol.Pin };
             item.Click += (_, _) => SelectContact(id);
             menu.Items.Add(item);
         }

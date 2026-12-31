@@ -27,6 +27,8 @@ internal static class QuickChatMotion
 // A focusable companion-owned window. The avatar island itself never activates Explorer.
 internal sealed class QuickChatWindow : IDisposable
 {
+    private const uint DwmBorderColor = 34;
+    private const uint DwmColorNone = 0xFFFFFFFE;
     private readonly Window _window = new();
     private readonly Action<ChatCommand?> _send;
     private readonly Action<int> _cycle;
@@ -48,10 +50,15 @@ internal sealed class QuickChatWindow : IDisposable
         presenter.SetBorderAndTitleBar(false, false);
         presenter.IsAlwaysOnTop = true;
         _window.AppWindow.SetPresenter(presenter);
+        uint noBorder = DwmColorNone;
+        _ = DwmSetWindowAttribute(_handle, DwmBorderColor, ref noBorder, sizeof(uint));
         if (DesktopAcrylicController.IsSupported()) _window.SystemBackdrop = new DesktopAcrylicBackdrop();
         _window.Activated += Activated;
         _window.AppWindow.Closing += Closing;
     }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmSetWindowAttribute(nint window, uint attribute, ref uint value, uint size);
 
     internal void Show(QuickChatPlacement placement, QuickChatSession session, ChatState state, TaskbarContact contact,
         bool english, bool multiple)

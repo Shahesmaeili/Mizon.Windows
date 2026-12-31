@@ -1,5 +1,7 @@
 # Mizon development requirements
 
+- Use FluentIcons for all application and companion UI icons. Use the platform-specific FluentIcons package and replace legacy glyphs in controls touched by a task.
+
 - Follow the existing project's naming, layering, localization, disposal and UI conventions.
 - Put feature-owned Windows files in `Features/<Area>`, app-window and routing code in `Shell`, and reusable primitives in `Shared`. Match namespaces to their owning folder and use the app's `GlobalUsings.cs` for ubiquitous imports. Keep cross-feature imports explicit.
 - All Windows features and shipped companions must support native ARM64 alongside x64. Keep .NET 11 NativeAOT publishing, matching MSIX/COM architectures and native dependency selection working for both. Check NuGet runtime assets and external native SDKs or drivers before adding a dependency. Build and verify both targets for distribution changes, and report any ARM64 hardware behavior that was not exercised. See [the Windows build requirements](docs/ai/PROJECT.md#runtime-and-build-configuration).
