@@ -17,7 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Infrastructure\Localization\AppLanguagePreference.cs;..\Shell\Navigation\AppActivationRoute.cs;..\Shell\Navigation\AppDeepLinkCatalog.cs;..\Integrations\Explorer\ExplorerMenuSnapshot.cs;..\Integrations\Explorer\ExplorerMenuStore.cs" Link="Integration\%(Filename)%(Extension)" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.1-experimental" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="$(MizonWindowsAppSdkVersion)" />
     <Content Include="Assets\Music.ico;Assets\Playlists.ico" TargetPath="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

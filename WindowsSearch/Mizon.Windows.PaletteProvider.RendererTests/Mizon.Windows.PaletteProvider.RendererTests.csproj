@@ -18,7 +18,7 @@
   <ItemGroup>
     <!-- Use Mizon's existing SDK. Only the explicit image-reselection mode
          creates its own non-activating offscreen diagnostic window. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.1-experimental" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="$(MizonWindowsAppSdkVersion)" />
     <Compile Include="..\Mizon.Windows.PaletteProvider\NativeMethods.cs;..\Mizon.Windows.PaletteProvider\NativeObject.cs;..\Mizon.Windows.PaletteProvider\CompletedOperation.cs;..\Mizon.Windows.PaletteProvider\Log.cs;..\Mizon.Windows.PaletteProvider\PaletteResultModels.cs;..\Mizon.Windows.PaletteProvider\PaletteCardTemplate.cs;..\Mizon.Windows.PaletteProvider\PalettePreviewData.cs" Link="Production\%(Filename)%(Extension)" />
     <Compile Include="..\Mizon.Windows.PaletteProvider\PaletteCapabilityDemoState.cs;..\Mizon.Windows.PaletteProvider\ComApartment.cs" Link="Production\%(Filename)%(Extension)" />
   </ItemGroup>

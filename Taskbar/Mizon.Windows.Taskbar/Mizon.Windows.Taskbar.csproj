@@ -29,7 +29,7 @@
     <Compile Include="..\..\Features\Profiles\PresenceAvatar.cs" Link="Features\Profiles\PresenceAvatar.cs" />
     <Compile Include="..\..\Features\Profiles\PresenceAvatarMetrics.cs" Link="Features\Profiles\PresenceAvatarMetrics.cs" />
     <Compile Include="..\..\Features\Settings\AppearanceAcrylicBackdrop.cs" Link="Features\Settings\AppearanceAcrylicBackdrop.cs" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.1-experimental" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="$(MizonWindowsAppSdkVersion)" />
     <PackageReference Include="FluentIcons.WinUI" Version="2.2.346-ci" />
     <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
   </ItemGroup>
