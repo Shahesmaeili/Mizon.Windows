@@ -24,3 +24,9 @@ Windows 1.0.135 loads track artwork from the authenticated music response, using
 Quick Chat watches player state, audible track and queue identity only while needed. Explicit pause and resume commands validate the displayed message and reuse the active source.
 The synthetic companion test covers shared song and queue state, switching tracks, pausing either card and detaching listeners.
 Static checks only. Pending executable integration, visual transitions, input devices and real audio.
+
+## Track seeking in Quick Chat
+1.0.136 projects the active source position from a monotonic sample and resynchronizes against the main player.
+Only a matching message, peer, track and bounded time can seek. Paused seeks retain pause. No HTTP or schema change.
+Added synthetic clock and paused seek checks. Checked syntax and targeted symbols only. No build or live UI test.
+Pending real mouse, pen, touch, controller, stream seek and background playback tests. See AGENTS.md for the warning policy.

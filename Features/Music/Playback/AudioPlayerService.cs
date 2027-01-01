@@ -1072,6 +1072,7 @@ public class AudioPlayerService : IAudioPlayerService, IDisposable
             UpdateSmtcTimeline(position, force: true);
             UpdateTaskbarProgress(position, force: true);
         }
+        PositionUpdated?.Invoke(this, new(position));
     }
 
     private void SeekSources(TimeSpan position)

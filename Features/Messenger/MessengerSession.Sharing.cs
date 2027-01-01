@@ -12,7 +12,8 @@ internal sealed partial class MessengerSession
     private bool _startingPlaylist;
     private CancellationTokenSource? _coverLifetime;
     private readonly HashSet<string> _requestedCovers = [];
-    internal Func<Action<Guid, Guid>, Action>? WatchPlayback { get; set; }
+    internal Action<Guid, long>? SeekTrack { get; set; }
+    internal Func<Action<Guid, Guid, ChatTimeline?>, Action>? WatchPlayback { get; set; }
     internal Func<MessengerMediaLink, bool, CancellationToken, Task<bool>>? ControlCurrent { get; set; }
     private Action? _stopPlaybackWatch;
 
@@ -39,11 +40,16 @@ internal sealed partial class MessengerSession
         {
             if (MessengerMediaLink.Parse(line.Text) is not { } media ||
                 (!media.Playlist.HasValue && !media.IsTrack) || !_requestedCovers.Add(media.Link)) continue;
-            _stopPlaybackWatch ??= WatchPlayback?.Invoke((track, playlist) =>
+            _stopPlaybackWatch ??= WatchPlayback?.Invoke((track, playlist, sample) =>
             {
-                if (Active && State.SelectedPeerId == peer &&
-                    (State.PlayingTrack != track || State.PlayingPlaylist != playlist))
-                    Publish(State with { PlayingTrack = track, PlayingPlaylist = playlist, PlaylistFailed = false });
+                if (!Active || State.SelectedPeerId != peer) return;
+                var previous = State.Timeline;
+                bool changed = State.PlayingTrack != track || State.PlayingPlaylist != playlist;
+                if (!changed && previous?.Track == sample?.Track && previous?.DurationMs == sample?.DurationMs &&
+                    (sample == null || Math.Abs(previous!.At(sample.SampleTick, track == sample.Track) - sample.PositionMs)
+                        <= (track == sample.Track ? 180 : 0))) return;
+                Publish(State with { PlayingTrack = track, PlayingPlaylist = playlist, Timeline = sample,
+                    PlaylistFailed = !changed && State.PlaylistFailed });
             });
             _coverLifetime ??= CancellationTokenSource.CreateLinkedTokenSource(_token);
             _ = FetchCoverAsync(media, _coverLifetime.Token);

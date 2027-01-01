@@ -174,10 +174,17 @@ internal sealed partial class MessengerSession
             if (command.Action == "refresh") { Refresh(); LoadHistory(false); return; }
             if (peer == Guid.Empty || peer == _owner) return;
             if (command.Action is "open" or "close") { Select(peer, command.Action == "open"); return; }
-            if (command.Action is "openMedia" or "playMedia" or "pauseMedia")
+            if (command.Action is "openMedia" or "playMedia" or "pauseMedia" or "seekMedia")
             {
                 var line = State.Messages.FirstOrDefault(m => m.Sequence == command.Sequence && m.MessageId == command.MessageId);
                 if (peer != State.SelectedPeerId || line == null || MessengerMediaLink.Parse(line.Text) is not { } media) return;
+                if (command.Action == "seekMedia")
+                {
+                    if (media.Track is Guid id && State.Timeline is { } timeline && timeline.Track == id &&
+                        command.PositionMs >= 0 && command.PositionMs <= timeline.DurationMs)
+                        SeekTrack?.Invoke(id, command.PositionMs);
+                    return;
+                }
                 if (command.Action != "openMedia")
                 {
                     if (!media.IsTrack && !media.Playlist.HasValue) return;

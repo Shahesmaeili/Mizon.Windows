@@ -129,29 +129,42 @@ public partial class App : Application
     private JumpListService? _jumpList;
     private ExplorerMenuService? _explorerMenu;
     internal MessengerHost Messenger { get; private set; } = null!;
-    private Action WatchChatPlayback(Action<Guid, Guid> update)
+    private Action WatchChatPlayback(Action<Guid, Guid, ChatTimeline?> update)
     {
         var music = Services.GetRequiredService<MusicPageViewModel>();
         var playlist = Services.GetRequiredService<MusicPlaylistPlaybackService>();
         var audio = Services.GetRequiredService<IAudioPlayerService>();
-        var dispatcher = MainMizonWindow.DispatcherQueue;
+        var dispatcher = MainMizonWindow!.DispatcherQueue;
         var disposed = false;
         int queued = 0;
+        long lastPositionTick = 0;
         void Refresh(object? sender, EventArgs args)
         {
+            // The UI extrapolates between samples. Never enqueue every decoder tick.
+            if (args is PositionUpdatedEventArgs && audio.AudioPlayerState == AudioPlayerState.Playing)
+            {
+                long now = Environment.TickCount64;
+                if (now - Interlocked.Read(ref lastPositionTick) < 100) return;
+                Interlocked.Exchange(ref lastPositionTick, now);
+            }
             if (Interlocked.Exchange(ref queued, 1) != 0) return;
             dispatcher.TryEnqueue(() =>
             {
                 Interlocked.Exchange(ref queued, 0);
                 if (disposed) return;
                 bool playing = audio.AudioPlayerState == AudioPlayerState.Playing;
-                update(playing ? music.ActivePlaybackMusicId : default, playing ? playlist.ActivePlaylistId : default);
+                var id = music.ActivePlaybackMusicId;
+                var duration = (long)audio.TrackDuration.TotalMilliseconds;
+                var sample = id != Guid.Empty && duration > 0 && audio.AudioPlayerState != AudioPlayerState.Idle
+                    ? new ChatTimeline(id, (long)audio.Position.TotalMilliseconds, duration, Environment.TickCount64) : null;
+                update(playing ? id : default, playing ? playlist.ActivePlaylistId : default, sample);
             });
         }
         void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
         {
             if (args.PropertyName == nameof(MusicPageViewModel.ActivePlaybackMusicId)) Refresh(sender, args);
         }
+        audio.PositionUpdated += Refresh;
         audio.StateUpdated += Refresh;
         playlist.PlaybackNavigationChanged += Refresh;
         music.PropertyChanged += Changed;
@@ -159,6 +172,7 @@ public partial class App : Application
         return () =>
         {
             disposed = true;
+            audio.PositionUpdated -= Refresh;
             audio.StateUpdated -= Refresh;
             playlist.PlaybackNavigationChanged -= Refresh;
             music.PropertyChanged -= Changed;
@@ -318,11 +332,29 @@ public partial class App : Application
             Services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>(),
             Services.GetRequiredService<ProfilePresenceService>().SetQuickChatOpen);
         Messenger.WatchPlayback = WatchChatPlayback;
+        Messenger.SeekTrack = (id, milliseconds) =>
+        {
+            var music = Services.GetRequiredService<MusicPageViewModel>();
+            var audio = Services.GetRequiredService<IAudioPlayerService>();
+            if (music.ActivePlaybackMusicId != id || music.IsPictureInPicturePlaybackBusy ||
+                audio.AudioPlayerState == AudioPlayerState.Idle || milliseconds < 0 ||
+                milliseconds > audio.TrackDuration.TotalMilliseconds) return;
+            audio.SeekTo(TimeSpan.FromMilliseconds(milliseconds));
+        };
         Messenger.ControlCurrent = async (media, pause, token) =>
         {
             var music = Services.GetRequiredService<MusicPageViewModel>();
             var audio = Services.GetRequiredService<IAudioPlayerService>();
             var current = music.ActivePlaybackMusicId;
+            if (!pause && media.Track is Guid song && (current != song || audio.AudioPlayerState == AudioPlayerState.Idle) &&
+                navigationService.CurrentMainPage is HomePage { CanOpenDestination: true } &&
+                navigationService.CurrentInternalPage is not MusicsPage)
+            {
+                if (music.IsPictureInPicturePlaybackBusy) return true;
+                Services.GetRequiredService<MusicPlaylistPlaybackService>().Cancel();
+                await music.PlayFromPlaylistAsync(song, token, null);
+                return true;
+            }
             if (current == Guid.Empty || audio.AudioPlayerState == AudioPlayerState.Idle ||
                 (media.Track != current && media.Playlist != Services.GetRequiredService<MusicPlaylistPlaybackService>().ActivePlaylistId))
                 return false;

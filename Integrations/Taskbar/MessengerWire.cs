@@ -26,10 +26,16 @@ internal sealed record ChatPeer(Guid PeerId, string DisplayName, string? AvatarP
 }
 internal sealed record ChatLine(long Sequence, Guid MessageId, Guid SenderId, Guid RecipientId, string Text, DateTimeOffset SentAt);
 internal sealed record ChatCall(Guid PeerId, Guid CallId, string State, bool Video);
+internal sealed record ChatTimeline(Guid Track, long PositionMs, long DurationMs, long SampleTick)
+{
+    internal long At(long now, bool running) => Math.Clamp(PositionMs +
+        (running ? Math.Max(0, now - SampleTick) : 0), 0, Math.Max(0, DurationMs));
+}
 internal sealed record ChatState(Guid AccountId, bool Connected, ChatPeer[] Peers, Guid SelectedPeerId, ChatLine[] Messages,
     bool Typing, bool HasOlder, ChatCall? Call, string? Error, bool Loading, ChatCall? CallIssue = null)
 {
     public System.Collections.Generic.Dictionary<string, string>? MediaCovers { get; init; }
+    public ChatTimeline? Timeline { get; init; }
     public Guid PlayingTrack { get; init; }
     public Guid PlayingPlaylist { get; init; }
     public bool PlaylistFailed { get; init; }
@@ -45,7 +51,7 @@ internal sealed record ChatState(Guid AccountId, bool Connected, ChatPeer[] Peer
     }
 }
 internal sealed record ChatCommand(string Action, Guid PeerId, string? Text = null, Guid MessageId = default,
-    long Sequence = 0, bool Enabled = false);
+    long Sequence = 0, bool Enabled = false, long PositionMs = -1);
 
 [JsonSerializable(typeof(ChatState))]
 [JsonSerializable(typeof(ChatCommand))]

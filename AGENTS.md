@@ -1,5 +1,7 @@
 # Mizon development requirements
 
+- Keep the Windows solution and all companion projects warning-free across build and publish configurations. Fix compiler, analyzer, XAML, NuGet, trimming and NativeAOT warnings at their source. Do not hide them with blanket suppressions. Informational evaluation-only notices for intentionally used preview controls or APIs (for example XAML WMC1501 for WrapPanel) are exempt. Other diagnostics from preview packages still require review and correction.
+
 - Use FluentIcons for all application and companion UI icons. Use the platform-specific FluentIcons package and replace legacy glyphs in controls touched by a task.
 
 - Follow the existing project's naming, layering, localization, disposal and UI conventions.

@@ -19,6 +19,11 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     private readonly Action<int> _cycle;
     private readonly QuickChatSession _session;
     private readonly DispatcherQueueTimer _timer;
+    private readonly DispatcherQueueTimer _timelineTimer;
+    private readonly List<(Guid Track, Slider Bar, TextBlock Clock)> _timelines = [];
+    private bool _settingTimeline;
+    private ChatCommand? _pendingSeek;
+    private long _seekDue;
     private QuickChatHeaderBlur? _headerGlass;
     private ChatState _state = null!;
     private ChatPeer _peer = null!;
@@ -65,6 +70,9 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         AddHandler(PointerPressedEvent, new PointerEventHandler(Interacted), true);
         PreviewKeyDown += KeyPressed;
         History.ViewChanged += (_, e) => { if (!e.IsIntermediate) CheckRead(); };
+        _timelineTimer = DispatcherQueue.CreateTimer();
+        _timelineTimer.Interval = TimeSpan.FromMilliseconds(50);
+        _timelineTimer.Tick += TimelineTick;
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromSeconds(1);
         _timer.Tick += Tick;
@@ -74,6 +82,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
         if (_disposed) return;
+        if (_state is not null) RefreshTimelines();
         _headerGlass ??= new(HeaderBlur, HeaderFallback, History);
         UpdateHistoryViewport();
         if (_active) FocusComposer();
@@ -114,6 +123,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         if (_disposed || _session.Selected != PeerId || contact.Peer is not { } peer) return;
         var localize = _state is null || english != _english;
         var pinChanged = localize || _peer.Pinned != peer.Pinned;
+        if (_state?.Timeline?.Track != state.Timeline?.Track) _pendingSeek = null;
         _state = state;
         _peer = peer;
         _english = english;
@@ -161,6 +171,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
             T("Start the conversation", "گفتگو را آغاز کنید") : "";
         UpdateComposer();
         UpdateLines(localize);
+        RefreshTimelines();
         foreach (var (media, button) in _playbackButtons)
         {
             bool playing = media.IsPlaying(state);
@@ -181,6 +192,78 @@ public sealed partial class QuickChatView : UserControl, IDisposable
                     bitmap.UriSource = uri;
                 }
         CheckRead();
+    }
+
+    private void AddTimeline(StackPanel content, Guid track, ChatLine line)
+    {
+        var bar = new Slider { Minimum = 0, Maximum = 1000, StepFrequency = 1, SmallChange = 10,
+            LargeChange = 50, Width = 176, Height = 34, IsThumbToolTipEnabled = false,
+            FlowDirection = FlowDirection.LeftToRight };
+        var clock = new TextBlock { FontSize = 11, Opacity = .84, FlowDirection = FlowDirection.LeftToRight };
+        if (line.SenderId == _state.AccountId) clock.Style = Resources["SentText"].As<Style>();
+        AutomationProperties.SetName(bar, T("Seek in song", "جابه‌جایی در آهنگ"));
+        bar.ValueChanged += (_, args) =>
+        {
+            if (_settingTimeline || _disposed || _session.Selected != PeerId ||
+                _state.Timeline is not { } timeline || timeline.Track != track) return;
+            long position = (long)Math.Round(args.NewValue * timeline.DurationMs / bar.Maximum);
+            _pendingSeek = new("seekMedia", PeerId, MessageId: line.MessageId, Sequence: line.Sequence, PositionMs: position);
+            _seekDue = Environment.TickCount64 + 100;
+            clock.Text = FormatTime(position, timeline.DurationMs);
+            _timelineTimer.Start();
+        };
+        _timelines.Add((track, bar, clock));
+        content.Children.Add(bar);
+        content.Children.Add(clock);
+    }
+
+    private static string FormatTime(long position, long duration) =>
+        $"{position / 60000}:{position / 1000 % 60:00} / {duration / 60000}:{duration / 1000 % 60:00}";
+
+    private void TimelineTick(DispatcherQueueTimer sender, object args) => RefreshTimelines();
+
+    private void RefreshTimelines()
+    {
+        var sample = _state.Timeline;
+        long now = Environment.TickCount64;
+        bool running = sample != null && _state.PlayingTrack == sample.Track;
+        bool visible = false;
+        _settingTimeline = true;
+        try
+        {
+            foreach (var (track, bar, clock) in _timelines)
+            {
+                if (sample == null || sample.Track != track || sample.DurationMs <= 0)
+                {
+                    if (bar.IsEnabled || bar.Value != 0) { bar.IsEnabled = false; bar.Value = 0; }
+                    if (clock.Tag != null) { clock.Text = ""; clock.Tag = null; }
+                    clock.Visibility = Visibility.Collapsed;
+                    continue;
+                }
+                visible = true;
+                bar.IsEnabled = true;
+                clock.Visibility = Visibility.Visible;
+                var position = _pendingSeek?.PositionMs ?? sample.At(now, running);
+                if (_pendingSeek == null) bar.Value = position * bar.Maximum / sample.DurationMs;
+                if (clock.Tag is not long second || second != position / 1000)
+                {
+                    clock.Tag = position / 1000;
+                    clock.Text = FormatTime(position, sample.DurationMs);
+                }
+            }
+        }
+        finally { _settingTimeline = false; }
+        if (!visible) _pendingSeek = null;
+        if (_pendingSeek is { } command && now >= _seekDue)
+        {
+            _pendingSeek = null;
+            if (!_disposed && _session.Selected == command.PeerId) _dispatch(command);
+        }
+        if (visible && (running || _pendingSeek != null) && IsLoaded && !_disposed)
+        {
+            if (!_timelineTimer.IsRunning) _timelineTimer.Start();
+        }
+        else _timelineTimer.Stop();
     }
 
     private static void ArtworkOpened(object sender, RoutedEventArgs args)
@@ -254,7 +337,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         var oldOffset = History.VerticalOffset;
         var append = !force && _seen == _peer.PeerReadThrough && _state.Messages.AsSpan().StartsWith(_lines);
         var start = append ? _lines.Length : 0;
-        if (!append) { Lines.Children.Clear(); _artwork.Clear(); _playbackButtons.Clear(); _receipts.Clear(); }
+        if (!append) { Lines.Children.Clear(); _artwork.Clear(); _playbackButtons.Clear(); _timelines.Clear(); _pendingSeek = null; _receipts.Clear(); }
         _lines = _state.Messages;
         _seen = _peer.PeerReadThrough;
         var culture = System.Globalization.CultureInfo.GetCultureInfo(Language);
@@ -309,6 +392,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
                 var caption = new TextBlock { Text = media.Caption, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .86 };
                 if (outgoing) caption.Style = Resources["SentText"].As<Style>();
                 content.Children.Add(caption);
+                if (media.Track is Guid track) AddTimeline(content, track, line);
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
                 void ActionButton(string action, string label, FluentIcons.Common.Symbol icon)
                 {
@@ -451,11 +535,13 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         PreviewKeyDown -= KeyPressed;
         RemoveHandler(PointerPressedEvent, new PointerEventHandler(Interacted));
         Composer.TextChanged -= ComposerChanged;
+        _timelineTimer.Stop();
+        _timelineTimer.Tick -= TimelineTick;
         _timer.Tick -= Tick;
         _headerGlass?.Dispose();
         _headerGlass = null;
         Busy.IsActive = false;
         Avatar.Source = null;
-        Lines.Children.Clear(); _artwork.Clear(); _playbackButtons.Clear();
+        Lines.Children.Clear(); _artwork.Clear(); _playbackButtons.Clear(); _timelines.Clear(); _pendingSeek = null;
     }
 }

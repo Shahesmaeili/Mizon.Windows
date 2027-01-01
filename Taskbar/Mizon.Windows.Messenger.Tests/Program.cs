@@ -59,12 +59,14 @@ static async Task RunAsync()
     }
 
     var played = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
-    Action<Guid, Guid>? playback = null;
+    Action<Guid, Guid, ChatTimeline?>? playback = null;
+    var seek = new TaskCompletionSource<(Guid, long)>(TaskCreationOptions.RunContinuationsAsynchronously);
+    host.SeekTrack = (track, ms) => seek.TrySetResult((track, ms));
     host.WatchPlayback = notify => { playback = notify; return () => playback = null; };
     host.ControlCurrent = (media, pause, _) =>
     {
         if (!pause || !media.IsPlaying(host.State!)) return Task.FromResult(false);
-        playback!(Guid.Empty, Guid.Empty);
+        playback!(Guid.Empty, Guid.Empty, host.State!.Timeline);
         return Task.FromResult(true);
     };
     host.PlayPlaylist = (id, _) => Task.FromResult(played.TrySetResult(id));
@@ -138,11 +140,18 @@ static async Task RunAsync()
         var songKey = Guid.NewGuid();
         await hub.SendAsync("MessengerMessage", new DirectMessage(5, songKey, peer, ChatHub.Owner, song.Message, DateTimeOffset.UtcNow), token);
         await Until("track card received", s => s.Messages.Any(m => m.MessageId == songKey));
-        playback!(songId, shared.Playlist!.Value);
+        var anchor = new ChatTimeline(songId, 1000, 120000, Environment.TickCount64);
+        if (anchor.At(anchor.SampleTick + 500, true) != 1500 || anchor.At(anchor.SampleTick + 500, false) != 1000)
+            throw new InvalidOperationException("Unexpected playback clock.");
+        playback!(songId, shared.Playlist!.Value, anchor);
         await Until("both cards follow playback", s => song.IsPlaying(s) && shared.IsPlaying(s));
         client.Send(new("pauseMedia", peer, MessageId: songKey, Sequence: 5));
         await Until("track pause resets both buttons", s => !song.IsPlaying(s) && !shared.IsPlaying(s));
-        playback!(Guid.NewGuid(), shared.Playlist.Value);
+        client.Send(new("seekMedia", peer, MessageId: shareId, Sequence: 4, PositionMs: 30));
+        client.Send(new("seekMedia", peer, MessageId: songKey, Sequence: 5, PositionMs: 120001));
+        client.Send(new("seekMedia", peer, MessageId: songKey, Sequence: 5, PositionMs: 42000));
+        if (await seek.Task.WaitAsync(token) != (songId, 42000)) throw new InvalidOperationException("Invalid paused seek.");
+        playback!(Guid.NewGuid(), shared.Playlist.Value, null);
         await Until("next song keeps playlist active", s => !song.IsPlaying(s) && shared.IsPlaying(s));
         client.Send(new("pauseMedia", peer, MessageId: shareId, Sequence: 4));
         await Until("playlist pause", s => !shared.IsPlaying(s));

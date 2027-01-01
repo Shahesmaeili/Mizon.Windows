@@ -74,7 +74,7 @@ internal sealed partial class MessengerSession : IDisposable
         var notify = State.Connected != snapshot.Connected || State.Peers != snapshot.Peers;
         bool changed = State.Messages != snapshot.Messages;
         if (State.SelectedPeerId != snapshot.SelectedPeerId)
-            snapshot = snapshot with { MediaCovers = null, PlayingTrack = default, PlayingPlaylist = default, PlaylistFailed = false };
+            snapshot = snapshot with { MediaCovers = null, PlayingTrack = default, PlayingPlaylist = default, Timeline = null, PlaylistFailed = false };
         State = snapshot;
         _pipe.Publish(snapshot);
         if (changed && snapshot.Messages.Length > 0) QueueMediaCovers(snapshot);
