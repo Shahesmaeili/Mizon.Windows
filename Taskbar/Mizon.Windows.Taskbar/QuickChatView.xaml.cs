@@ -26,6 +26,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     private bool _pendingLayout, _jumpToLatest;
     private int _layoutVersion;
     private ChatLine[] _lines = [];
+    private readonly List<(Guid Id, Image Image)> _artwork = [];
     private readonly List<(long Sequence, TextBlock Label, string LocalTime)> _receipts = [];
     private long _seen;
     internal Guid PeerId { get; }
@@ -159,7 +160,24 @@ public sealed partial class QuickChatView : UserControl, IDisposable
             T("Start the conversation", "گفتگو را آغاز کنید") : "";
         UpdateComposer();
         UpdateLines(localize);
+        if (state.PlaylistCovers is { } covers)
+            foreach (var (id, image) in _artwork)
+                if (image.Source is null && covers.TryGetValue(id, out var path) &&
+                    Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.IsFile)
+                {
+                    var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = 320 };
+                    image.ImageOpened += ArtworkOpened;
+                    image.Source = bitmap;
+                    bitmap.UriSource = uri;
+                }
         CheckRead();
+    }
+
+    private static void ArtworkOpened(object sender, RoutedEventArgs args)
+    {
+        if (sender is not Image image) return;
+        image.ImageOpened -= ArtworkOpened;
+        if (image.IsLoaded) QuickChatMotion.Reveal(image);
     }
 
     private void UpdateComposer()
@@ -185,6 +203,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
                 "offline" => T("Disconnected", "اتصال قطع شد"),
                 "send" when _session.Failed => T("Message not sent", "پیام ارسال نشد"),
                 "failed" => T("Couldn’t load messages", "دریافت پیام‌ها ناموفق بود"),
+                _ when _state.PlaylistFailed => T("Playlist unavailable or empty", "پلی‌لیست خالی است یا در دسترس نیست"),
                 _ => callIssue switch
                 {
                     "unavailable" => T("This contact is unavailable for calls right now.", "مخاطب فعلاً برای تماس در دسترس نیست."),
@@ -225,7 +244,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         var oldOffset = History.VerticalOffset;
         var append = !force && _seen == _peer.PeerReadThrough && _state.Messages.AsSpan().StartsWith(_lines);
         var start = append ? _lines.Length : 0;
-        if (!append) { Lines.Children.Clear(); _receipts.Clear(); }
+        if (!append) { Lines.Children.Clear(); _artwork.Clear(); _receipts.Clear(); }
         _lines = _state.Messages;
         _seen = _peer.PeerReadThrough;
         var culture = System.Globalization.CultureInfo.GetCultureInfo(Language);
@@ -258,6 +277,22 @@ public sealed partial class QuickChatView : UserControl, IDisposable
             var content = new StackPanel { Spacing = 5 };
             if (MessengerMediaLink.Parse(line.Text) is { } media)
             {
+                if (media.Playlist is Guid playlistId)
+                {
+                    var artwork = new Image { Stretch = Stretch.UniformToFill };
+                    _artwork.Add((playlistId, artwork));
+                    content.Children.Add(new Border
+                    {
+                        CornerRadius = new CornerRadius(10), Width = 132, Height = 132,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Child = new Grid { Children = {
+                            new FluentIcons.WinUI.SymbolIcon { Symbol = FluentIcons.Common.Symbol.MusicNote1,
+                                FontSize = 34, Opacity = .6, HorizontalAlignment = HorizontalAlignment.Center,
+                                VerticalAlignment = VerticalAlignment.Center },
+                            artwork
+                        } }
+                    });
+                }
                 body.Text = media.Title;
                 body.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
                 content.Children.Add(body);
@@ -277,7 +312,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
                     };
                     actions.Children.Add(button);
                 }
-                if (media.IsTrack) ActionButton("playMedia", T("Play", "پخش"), FluentIcons.Common.Symbol.Play);
+                if (media.IsTrack || media.Playlist.HasValue) ActionButton("playMedia", media.IsTrack ? T("Play", "پخش") : T("Play playlist", "پخش پلی‌لیست"), FluentIcons.Common.Symbol.Play);
                 ActionButton("openMedia", T("Details", "جزئیات"), FluentIcons.Common.Symbol.Open);
                 content.Children.Add(actions);
             }
@@ -410,6 +445,6 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         _headerGlass = null;
         Busy.IsActive = false;
         Avatar.Source = null;
-        Lines.Children.Clear();
+        Lines.Children.Clear(); _artwork.Clear();
     }
 }

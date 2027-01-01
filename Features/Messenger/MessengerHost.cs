@@ -11,6 +11,7 @@ internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, Me
     private MessengerSession? _session;
     internal event Action? ContactsChanged;
 
+    internal Func<Guid, CancellationToken, Task<bool>>? PlayPlaylist { get; set; }
     internal MessengerSession? Session => _session;
     internal Action<MessengerMediaLink, bool>? OpenMedia { get; set; }
     internal ChatState? State => _session?.CurrentState;
@@ -25,6 +26,7 @@ internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, Me
         _session = new(dispatcher, api, downloader, socket, owner, session, quickChatOpen);
         _session.ContactsChanged += NotifyContacts;
         _session.OpenMedia = OpenMedia;
+        _session.PlayPlaylist = PlayPlaylist;
         _session.Start();
     }
 

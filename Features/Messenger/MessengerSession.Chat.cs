@@ -37,6 +37,10 @@ internal sealed partial class MessengerSession
     private void CancelHistory()
     {
         ++_typingRevision;
+        _coverLifetime?.Cancel();
+        _coverLifetime?.Dispose();
+        _coverLifetime = null;
+        _requestedCovers.Clear();
         _history?.Cancel();
         _history = null;
     }
@@ -168,8 +172,11 @@ internal sealed partial class MessengerSession
             if (command.Action is "openMedia" or "playMedia")
             {
                 var line = State.Messages.FirstOrDefault(m => m.Sequence == command.Sequence && m.MessageId == command.MessageId);
-                if (peer == State.SelectedPeerId && line != null && MessengerMediaLink.Parse(line.Text) is { } media &&
-                    (command.Action == "openMedia" || media.IsTrack)) OpenMedia?.Invoke(media, command.Action == "playMedia");
+                if (peer != State.SelectedPeerId || line == null || MessengerMediaLink.Parse(line.Text) is not { } media) return;
+                if (command.Action == "playMedia" && media.Playlist is Guid playlist)
+                    await StartPlaylistAsync(peer, playlist);
+                else if (command.Action == "openMedia" || media.IsTrack)
+                    OpenMedia?.Invoke(media, command.Action == "playMedia");
                 return;
             }
             if (!Connected || !State.Peers.Any(p => p.PeerId == peer)) return;

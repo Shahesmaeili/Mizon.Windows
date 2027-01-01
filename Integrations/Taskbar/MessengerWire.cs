@@ -29,6 +29,8 @@ internal sealed record ChatCall(Guid PeerId, Guid CallId, string State, bool Vid
 internal sealed record ChatState(Guid AccountId, bool Connected, ChatPeer[] Peers, Guid SelectedPeerId, ChatLine[] Messages,
     bool Typing, bool HasOlder, ChatCall? Call, string? Error, bool Loading, ChatCall? CallIssue = null)
 {
+    public System.Collections.Generic.Dictionary<Guid, string>? PlaylistCovers { get; init; }
+    public bool PlaylistFailed { get; init; }
     internal long UnreadOutsideInbox { get; init; }
     internal uint TotalUnread
     {

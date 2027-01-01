@@ -72,8 +72,12 @@ internal sealed partial class MessengerSession : IDisposable
             snapshot.SelectedPeerId != issue.PeerId))
             snapshot = snapshot with { CallIssue = null };
         var notify = State.Connected != snapshot.Connected || State.Peers != snapshot.Peers;
+        bool changed = State.Messages != snapshot.Messages;
+        if (State.SelectedPeerId != snapshot.SelectedPeerId)
+            snapshot = snapshot with { PlaylistCovers = null, PlaylistFailed = false };
         State = snapshot;
         _pipe.Publish(snapshot);
+        if (changed && snapshot.Messages.Length > 0) QueuePlaylistCovers(snapshot);
         if (notify) ContactsChanged?.Invoke();
     }
 

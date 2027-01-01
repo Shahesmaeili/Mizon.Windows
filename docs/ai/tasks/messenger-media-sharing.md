@@ -11,3 +11,10 @@ Deploy the server before the updated SDK and Windows app. Windows uses the exist
 Movie and series cards use four local entries. MCP exposes the unread total under existing Messenger read access only.
 Checked changed C# syntax, JSON, XML and whitespace. No build, live messages, performance measurements or UI automation.
 Pending synthetic regression suite, two-account access checks, Xbox input, animations, native badges and ARM64 verification.
+
+## Playlist card playback and artwork
+Windows 1.0.134 resolves the first track cover with viewer credentials, limits concurrent loads,
+and cancels lookups on conversation changes. The play command resolves the displayed message
+by conversation, id and sequence and starts the existing playlist service. No new API or access grant.
+Added a synthetic playback routing case. Static syntax, XAML manifest and targeted semantic checks only.
+Pending live playback, offline, permission changes, gamepad, x64/ARM64 and deployment checks.

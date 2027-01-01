@@ -281,6 +281,11 @@ public partial class App : Application
         Messenger = new(MainMizonWindow.DispatcherQueue, mizonApi,
             Services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>(),
             Services.GetRequiredService<ProfilePresenceService>().SetQuickChatOpen);
+        Messenger.PlayPlaylist = async (id, token) =>
+        {
+            if (navigationService.CurrentMainPage is not HomePage { CanOpenDestination: true }) return false;
+            return await Services.GetRequiredService<MusicPlaylistPlaybackService>().StartAsync(id, token);
+        };
         Messenger.OpenMedia = (media, play) =>
         {
             if (media.Playlist is Guid playlist) ReceiveActivation(new AppActivationRequest(PlaylistPublicId: playlist));

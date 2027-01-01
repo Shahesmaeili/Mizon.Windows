@@ -58,6 +58,8 @@ static async Task RunAsync()
         }
     }
 
+    var played = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
+    host.PlayPlaylist = (id, _) => Task.FromResult(played.TrySetResult(id));
     host.Start(socket, ChatHub.Owner, 1);
     client.Start();
     try
@@ -117,6 +119,12 @@ static async Task RunAsync()
         await Until("explicit accept opens media", s => s.Call?.State == "accepted" && MessengerCallWindow.Live == 1);
         await hub.SendAsync("MessengerCall", peer, call, "ended", true, token);
         await Until("remote hangup disposes media", s => s.Call == null && MessengerCallWindow.Live == 0);
+        var shareId = Guid.NewGuid();
+        var shared = new MessengerMediaLink("Playlist", "2 tracks", $"mizon://playlist/{Guid.NewGuid():D}");
+        await hub.SendAsync("MessengerMessage", new DirectMessage(4, shareId, peer, ChatHub.Owner, shared.Message, DateTimeOffset.UtcNow), token);
+        await Until("playlist card received", s => s.Messages.Any(m => m.MessageId == shareId));
+        client.Send(new("playMedia", peer, MessageId: shareId, Sequence: 4));
+        if (await played.Task.WaitAsync(token) != shared.Playlist) throw new InvalidOperationException("Wrong shared playlist.");
         client.Send(new("close", peer));
         await Until("close clears timeline", s => s.SelectedPeerId == Guid.Empty && s.Messages.Length == 0);
         if (!host.Select(peer, true)) throw new InvalidOperationException("Host select failed.");
