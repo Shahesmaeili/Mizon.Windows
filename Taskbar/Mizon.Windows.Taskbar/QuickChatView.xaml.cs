@@ -26,7 +26,8 @@ public sealed partial class QuickChatView : UserControl, IDisposable
     private bool _pendingLayout, _jumpToLatest;
     private int _layoutVersion;
     private ChatLine[] _lines = [];
-    private readonly List<(Guid Id, Image Image)> _artwork = [];
+    private readonly List<(string Link, Image Image)> _artwork = [];
+    private readonly List<(MessengerMediaLink Media, ChatButton Button)> _playbackButtons = [];
     private readonly List<(long Sequence, TextBlock Label, string LocalTime)> _receipts = [];
     private long _seen;
     internal Guid PeerId { get; }
@@ -160,7 +161,16 @@ public sealed partial class QuickChatView : UserControl, IDisposable
             T("Start the conversation", "گفتگو را آغاز کنید") : "";
         UpdateComposer();
         UpdateLines(localize);
-        if (state.PlaylistCovers is { } covers)
+        foreach (var (media, button) in _playbackButtons)
+        {
+            bool playing = media.IsPlaying(state);
+            if (button.Tag is bool old && old == playing && !localize) continue;
+            button.Tag = playing;
+            ((FluentIcons.WinUI.SymbolIcon)button.Content).Symbol = playing
+                ? FluentIcons.Common.Symbol.Pause : FluentIcons.Common.Symbol.Play;
+            Label(button, playing ? T("Pause", "مکث") : media.IsTrack ? T("Play", "پخش") : T("Play playlist", "پخش پلی‌لیست"));
+        }
+        if (state.MediaCovers is { } covers)
             foreach (var (id, image) in _artwork)
                 if (image.Source is null && covers.TryGetValue(id, out var path) &&
                     Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.IsFile)
@@ -244,7 +254,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         var oldOffset = History.VerticalOffset;
         var append = !force && _seen == _peer.PeerReadThrough && _state.Messages.AsSpan().StartsWith(_lines);
         var start = append ? _lines.Length : 0;
-        if (!append) { Lines.Children.Clear(); _artwork.Clear(); _receipts.Clear(); }
+        if (!append) { Lines.Children.Clear(); _artwork.Clear(); _playbackButtons.Clear(); _receipts.Clear(); }
         _lines = _state.Messages;
         _seen = _peer.PeerReadThrough;
         var culture = System.Globalization.CultureInfo.GetCultureInfo(Language);
@@ -277,10 +287,10 @@ public sealed partial class QuickChatView : UserControl, IDisposable
             var content = new StackPanel { Spacing = 5 };
             if (MessengerMediaLink.Parse(line.Text) is { } media)
             {
-                if (media.Playlist is Guid playlistId)
+                if (media.Playlist.HasValue || media.IsTrack)
                 {
                     var artwork = new Image { Stretch = Stretch.UniformToFill };
-                    _artwork.Add((playlistId, artwork));
+                    _artwork.Add((media.Link, artwork));
                     content.Children.Add(new Border
                     {
                         CornerRadius = new CornerRadius(10), Width = 132, Height = 132,
@@ -304,11 +314,12 @@ public sealed partial class QuickChatView : UserControl, IDisposable
                 {
                     var button = new ChatButton { Content = new FluentIcons.WinUI.SymbolIcon { Symbol = icon, FontSize = 16 },
                         Width = 40, Height = 40, Padding = new Thickness(0) };
+                    if (action == "playMedia") _playbackButtons.Add((media, button));
                     Label(button, label);
                     button.Click += (_, _) =>
                     {
                         if (!_disposed && _session.Selected == PeerId)
-                            _dispatch(new(action, PeerId, MessageId: line.MessageId, Sequence: line.Sequence));
+                            _dispatch(new(action == "playMedia" && media.IsPlaying(_state) ? "pauseMedia" : action, PeerId, MessageId: line.MessageId, Sequence: line.Sequence));
                     };
                     actions.Children.Add(button);
                 }
@@ -445,6 +456,6 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         _headerGlass = null;
         Busy.IsActive = false;
         Avatar.Source = null;
-        Lines.Children.Clear(); _artwork.Clear();
+        Lines.Children.Clear(); _artwork.Clear(); _playbackButtons.Clear();
     }
 }

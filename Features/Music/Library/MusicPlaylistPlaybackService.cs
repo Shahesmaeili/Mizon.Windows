@@ -322,6 +322,9 @@ public sealed class MusicPlaylistPlaybackService : IDisposable
             IsCurrent(session, session.Cancellation);
     }
 
+    internal Guid ActivePlaylistId => _session is { } session && session.CurrentMusic != Guid.Empty &&
+        session.CurrentMusic == _music.ActivePlaybackMusicId ? session.PlaylistId : Guid.Empty;
+
     public event EventHandler? PlaybackNavigationChanged;
     private void UpdateNavigation()
     {

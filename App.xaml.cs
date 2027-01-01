@@ -129,6 +129,42 @@ public partial class App : Application
     private JumpListService? _jumpList;
     private ExplorerMenuService? _explorerMenu;
     internal MessengerHost Messenger { get; private set; } = null!;
+    private Action WatchChatPlayback(Action<Guid, Guid> update)
+    {
+        var music = Services.GetRequiredService<MusicPageViewModel>();
+        var playlist = Services.GetRequiredService<MusicPlaylistPlaybackService>();
+        var audio = Services.GetRequiredService<IAudioPlayerService>();
+        var dispatcher = MainMizonWindow.DispatcherQueue;
+        var disposed = false;
+        int queued = 0;
+        void Refresh(object? sender, EventArgs args)
+        {
+            if (Interlocked.Exchange(ref queued, 1) != 0) return;
+            dispatcher.TryEnqueue(() =>
+            {
+                Interlocked.Exchange(ref queued, 0);
+                if (disposed) return;
+                bool playing = audio.AudioPlayerState == AudioPlayerState.Playing;
+                update(playing ? music.ActivePlaybackMusicId : default, playing ? playlist.ActivePlaylistId : default);
+            });
+        }
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(MusicPageViewModel.ActivePlaybackMusicId)) Refresh(sender, args);
+        }
+        audio.StateUpdated += Refresh;
+        playlist.PlaybackNavigationChanged += Refresh;
+        music.PropertyChanged += Changed;
+        Refresh(null, EventArgs.Empty);
+        return () =>
+        {
+            disposed = true;
+            audio.StateUpdated -= Refresh;
+            playlist.PlaybackNavigationChanged -= Refresh;
+            music.PropertyChanged -= Changed;
+        };
+    }
+
     private void UpdateMessengerBadge()
     {
         var state = Messenger.State;
@@ -281,6 +317,20 @@ public partial class App : Application
         Messenger = new(MainMizonWindow.DispatcherQueue, mizonApi,
             Services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>(),
             Services.GetRequiredService<ProfilePresenceService>().SetQuickChatOpen);
+        Messenger.WatchPlayback = WatchChatPlayback;
+        Messenger.ControlCurrent = async (media, pause, token) =>
+        {
+            var music = Services.GetRequiredService<MusicPageViewModel>();
+            var audio = Services.GetRequiredService<IAudioPlayerService>();
+            var current = music.ActivePlaybackMusicId;
+            if (current == Guid.Empty || audio.AudioPlayerState == AudioPlayerState.Idle ||
+                (media.Track != current && media.Playlist != Services.GetRequiredService<MusicPlaylistPlaybackService>().ActivePlaylistId))
+                return false;
+
+            if ((audio.AudioPlayerState == AudioPlayerState.Playing) == pause)
+                await music.TogglePictureInPictureAsync(current, token);
+            return true;
+        };
         Messenger.PlayPlaylist = async (id, token) =>
         {
             if (navigationService.CurrentMainPage is not HomePage { CanOpenDestination: true }) return false;

@@ -74,10 +74,10 @@ internal sealed partial class MessengerSession : IDisposable
         var notify = State.Connected != snapshot.Connected || State.Peers != snapshot.Peers;
         bool changed = State.Messages != snapshot.Messages;
         if (State.SelectedPeerId != snapshot.SelectedPeerId)
-            snapshot = snapshot with { PlaylistCovers = null, PlaylistFailed = false };
+            snapshot = snapshot with { MediaCovers = null, PlayingTrack = default, PlayingPlaylist = default, PlaylistFailed = false };
         State = snapshot;
         _pipe.Publish(snapshot);
-        if (changed && snapshot.Messages.Length > 0) QueuePlaylistCovers(snapshot);
+        if (changed && snapshot.Messages.Length > 0) QueueMediaCovers(snapshot);
         if (notify) ContactsChanged?.Invoke();
     }
 
@@ -105,7 +105,7 @@ internal sealed partial class MessengerSession : IDisposable
         _online = false;
         ++_epoch;
         StopMedia();
-        CancelHistory();
+        CancelHistory(keepPlayback: true);
         Publish(State with
         {
             Peers = State.Peers.Select(p => p with { Online = false }).ToArray(),

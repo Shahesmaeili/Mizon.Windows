@@ -11,6 +11,8 @@ internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, Me
     private MessengerSession? _session;
     internal event Action? ContactsChanged;
 
+    internal Func<Action<Guid, Guid>, Action>? WatchPlayback { get; set; }
+    internal Func<MessengerMediaLink, bool, CancellationToken, Task<bool>>? ControlCurrent { get; set; }
     internal Func<Guid, CancellationToken, Task<bool>>? PlayPlaylist { get; set; }
     internal MessengerSession? Session => _session;
     internal Action<MessengerMediaLink, bool>? OpenMedia { get; set; }
@@ -27,6 +29,8 @@ internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, Me
         _session.ContactsChanged += NotifyContacts;
         _session.OpenMedia = OpenMedia;
         _session.PlayPlaylist = PlayPlaylist;
+        _session.WatchPlayback = WatchPlayback;
+        _session.ControlCurrent = ControlCurrent;
         _session.Start();
     }
 

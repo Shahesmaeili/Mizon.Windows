@@ -59,6 +59,14 @@ static async Task RunAsync()
     }
 
     var played = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
+    Action<Guid, Guid>? playback = null;
+    host.WatchPlayback = notify => { playback = notify; return () => playback = null; };
+    host.ControlCurrent = (media, pause, _) =>
+    {
+        if (!pause || !media.IsPlaying(host.State!)) return Task.FromResult(false);
+        playback!(Guid.Empty, Guid.Empty);
+        return Task.FromResult(true);
+    };
     host.PlayPlaylist = (id, _) => Task.FromResult(played.TrySetResult(id));
     host.Start(socket, ChatHub.Owner, 1);
     client.Start();
@@ -125,8 +133,22 @@ static async Task RunAsync()
         await Until("playlist card received", s => s.Messages.Any(m => m.MessageId == shareId));
         client.Send(new("playMedia", peer, MessageId: shareId, Sequence: 4));
         if (await played.Task.WaitAsync(token) != shared.Playlist) throw new InvalidOperationException("Wrong shared playlist.");
+        var songId = Guid.NewGuid();
+        var song = new MessengerMediaLink("Song", "Album", $"mizon://music/{songId:D}");
+        var songKey = Guid.NewGuid();
+        await hub.SendAsync("MessengerMessage", new DirectMessage(5, songKey, peer, ChatHub.Owner, song.Message, DateTimeOffset.UtcNow), token);
+        await Until("track card received", s => s.Messages.Any(m => m.MessageId == songKey));
+        playback!(songId, shared.Playlist!.Value);
+        await Until("both cards follow playback", s => song.IsPlaying(s) && shared.IsPlaying(s));
+        client.Send(new("pauseMedia", peer, MessageId: songKey, Sequence: 5));
+        await Until("track pause resets both buttons", s => !song.IsPlaying(s) && !shared.IsPlaying(s));
+        playback!(Guid.NewGuid(), shared.Playlist.Value);
+        await Until("next song keeps playlist active", s => !song.IsPlaying(s) && shared.IsPlaying(s));
+        client.Send(new("pauseMedia", peer, MessageId: shareId, Sequence: 4));
+        await Until("playlist pause", s => !shared.IsPlaying(s));
         client.Send(new("close", peer));
         await Until("close clears timeline", s => s.SelectedPeerId == Guid.Empty && s.Messages.Length == 0);
+        if (playback != null) throw new InvalidOperationException("Playback listener was retained.");
         if (!host.Select(peer, true)) throw new InvalidOperationException("Host select failed.");
         await Until("select via host", s => s.SelectedPeerId == peer);
     }

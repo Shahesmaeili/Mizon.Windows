@@ -104,6 +104,7 @@ public partial class MusicPageViewModel
     private void OnTrackPlaybackStarted(Guid musicPublicId)
     {
         _playingMusicPublicId = musicPublicId;
+        OnPropertyChanged(nameof(ActivePlaybackMusicId));
         if (_musicLoadCancellationTokenSource is { } load)
             _ = PublishNowPlayingWhenReadyAsync(musicPublicId, load.Token);
         RememberPlayingVoiceVariant(musicPublicId);

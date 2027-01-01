@@ -17,6 +17,8 @@ internal sealed record MessengerMediaLink(string Title, string Caption, string L
     internal Guid? Playlist => Link.StartsWith("mizon://playlist/", StringComparison.Ordinal) &&
         Guid.TryParseExact(Link.AsSpan("mizon://playlist/".Length), "D", out var id) && id != Guid.Empty ? id : null;
 
+    internal Guid? Track => TryMusic(Link, out var id, out var video) && !video ? id : null;
+    internal bool IsPlaying(ChatState state) => Track == state.PlayingTrack || Playlist == state.PlayingPlaylist;
     internal bool IsTrack => Link.StartsWith("mizon://music/", StringComparison.Ordinal) && !Link.Contains('?');
     internal string Message => $"{Clean(Title)}\n{Clean(Caption)}\n{Link}";
     private static string Clean(string value) => new string(value.Where(c => !char.IsControl(c)).ToArray()).Trim();

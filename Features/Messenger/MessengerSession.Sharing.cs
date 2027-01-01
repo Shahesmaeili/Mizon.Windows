@@ -11,7 +11,10 @@ internal sealed partial class MessengerSession
     internal Func<Guid, CancellationToken, Task<bool>>? PlayPlaylist { get; set; }
     private bool _startingPlaylist;
     private CancellationTokenSource? _coverLifetime;
-    private readonly HashSet<Guid> _requestedCovers = [];
+    private readonly HashSet<string> _requestedCovers = [];
+    internal Func<Action<Guid, Guid>, Action>? WatchPlayback { get; set; }
+    internal Func<MessengerMediaLink, bool, CancellationToken, Task<bool>>? ControlCurrent { get; set; }
+    private Action? _stopPlaybackWatch;
 
     private async Task StartPlaylistAsync(Guid peer, Guid id)
     {
@@ -29,18 +32,25 @@ internal sealed partial class MessengerSession
         if (!started && Active && State.SelectedPeerId == peer) Publish(State with { PlaylistFailed = true });
     }
 
-    private void QueuePlaylistCovers(ChatState snapshot)
+    private void QueueMediaCovers(ChatState snapshot)
     {
+        var peer = snapshot.SelectedPeerId;
         foreach (var line in snapshot.Messages.Reverse())
         {
-            if (!line.Text.Contains("mizon://playlist/", StringComparison.Ordinal) ||
-                MessengerMediaLink.Parse(line.Text)?.Playlist is not Guid id || !_requestedCovers.Add(id)) continue;
+            if (MessengerMediaLink.Parse(line.Text) is not { } media ||
+                (!media.Playlist.HasValue && !media.IsTrack) || !_requestedCovers.Add(media.Link)) continue;
+            _stopPlaybackWatch ??= WatchPlayback?.Invoke((track, playlist) =>
+            {
+                if (Active && State.SelectedPeerId == peer &&
+                    (State.PlayingTrack != track || State.PlayingPlaylist != playlist))
+                    Publish(State with { PlayingTrack = track, PlayingPlaylist = playlist, PlaylistFailed = false });
+            });
             _coverLifetime ??= CancellationTokenSource.CreateLinkedTokenSource(_token);
-            _ = FetchCoverAsync(id, _coverLifetime.Token);
+            _ = FetchCoverAsync(media, _coverLifetime.Token);
         }
     }
 
-    private async Task FetchCoverAsync(Guid id, CancellationToken token)
+    private async Task FetchCoverAsync(MessengerMediaLink media, CancellationToken token)
     {
         try
         {
@@ -49,21 +59,32 @@ internal sealed partial class MessengerSession
             try
             {
                 // Resolve artwork using the viewer's access, never a path or URL from the message.
-                var response = await _api.SendRequestAsync(new MusicPlaylistDetailsOperation(new()
-                    { MusicPlaylistPublicId = id, PageSize = 1 }), token);
-                if (!response.IsSuccess || response.Content?.Musics.FirstOrDefault()?.CoverMediaPublicId is not Guid cover) return;
+                Guid? artwork;
+                if (media.Playlist is Guid id)
+                {
+                    var response = await _api.SendRequestAsync(new MusicPlaylistDetailsOperation(new()
+                        { MusicPlaylistPublicId = id, PageSize = 1 }), token);
+                    artwork = response.IsSuccess ? response.Content?.Musics.FirstOrDefault()?.CoverMediaPublicId : null;
+                }
+                else if (media.Track is Guid track)
+                {
+                    var song = await _api.SendRequestAsync(new MusicOperation(new() { MusicPublicId = track }), token);
+                    artwork = song.IsSuccess ? song.Content?.MusicCover?.MediaPublicId : null;
+                }
+                else return;
+                if (artwork is not Guid cover || cover == Guid.Empty) return;
                 var result = await _api.SendRequestAsync(new MediaOperation(new MediaRequest { MediaPublicId = cover }), token);
                 if (!result.IsSuccess || result.Content is not { } content) return;
                 var path = await _downloader.DownloadToCacheAsync(content, new Uri(content.StoragePath), cancellationToken: token);
                 if (!Active || token.IsCancellationRequested || string.IsNullOrEmpty(path)) return;
-                var covers = State.PlaylistCovers is { } current ? new Dictionary<Guid, string>(current) : new();
-                covers[id] = path;
-                Publish(State with { PlaylistCovers = covers });
+                var covers = State.MediaCovers is { } current ? new Dictionary<string, string>(current) : new();
+                covers[media.Link] = path;
+                Publish(State with { MediaCovers = covers });
             }
             finally { _downloads.Release(); }
         }
         catch (OperationCanceledException) { }
-        catch (Exception error) { AppLog.Information($"Playlist artwork unavailable ({error.GetType().Name})."); }
+        catch (Exception error) { AppLog.Information($"Shared artwork unavailable ({error.GetType().Name})."); }
     }
 
     internal Action<MessengerMediaLink, bool>? OpenMedia { get; set; }

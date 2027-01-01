@@ -34,9 +34,14 @@ internal sealed partial class MessengerSession
         return true;
     }
 
-    private void CancelHistory()
+    private void CancelHistory(bool keepPlayback = false)
     {
         ++_typingRevision;
+        if (!keepPlayback)
+        {
+            _stopPlaybackWatch?.Invoke();
+            _stopPlaybackWatch = null;
+        }
         _coverLifetime?.Cancel();
         _coverLifetime?.Dispose();
         _coverLifetime = null;
@@ -169,10 +174,17 @@ internal sealed partial class MessengerSession
             if (command.Action == "refresh") { Refresh(); LoadHistory(false); return; }
             if (peer == Guid.Empty || peer == _owner) return;
             if (command.Action is "open" or "close") { Select(peer, command.Action == "open"); return; }
-            if (command.Action is "openMedia" or "playMedia")
+            if (command.Action is "openMedia" or "playMedia" or "pauseMedia")
             {
                 var line = State.Messages.FirstOrDefault(m => m.Sequence == command.Sequence && m.MessageId == command.MessageId);
                 if (peer != State.SelectedPeerId || line == null || MessengerMediaLink.Parse(line.Text) is not { } media) return;
+                if (command.Action != "openMedia")
+                {
+                    if (!media.IsTrack && !media.Playlist.HasValue) return;
+                    bool pause = command.Action == "pauseMedia";
+                    if (ControlCurrent is { } control && await control(media, pause, _token)) return;
+                    if (pause || !Active || peer != State.SelectedPeerId) return;
+                }
                 if (command.Action == "playMedia" && media.Playlist is Guid playlist)
                     await StartPlaylistAsync(peer, playlist);
                 else if (command.Action == "openMedia" || media.IsTrack)

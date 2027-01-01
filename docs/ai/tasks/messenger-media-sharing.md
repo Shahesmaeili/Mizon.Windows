@@ -18,3 +18,9 @@ and cancels lookups on conversation changes. The play command resolves the displ
 by conversation, id and sequence and starts the existing playlist service. No new API or access grant.
 Added a synthetic playback routing case. Static syntax, XAML manifest and targeted semantic checks only.
 Pending live playback, offline, permission changes, gamepad, x64/ARM64 and deployment checks.
+
+## Synchronized media cards
+Windows 1.0.135 loads track artwork from the authenticated music response, using the same bounded downloader as playlist previews.
+Quick Chat watches player state, audible track and queue identity only while needed. Explicit pause and resume commands validate the displayed message and reuse the active source.
+The synthetic companion test covers shared song and queue state, switching tracks, pausing either card and detaching listeners.
+Static checks only. Pending executable integration, visual transitions, input devices and real audio.
