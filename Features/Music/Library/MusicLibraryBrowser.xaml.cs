@@ -327,6 +327,16 @@ public sealed partial class MusicLibraryBrowser : UserControl, IDisposable
         _returnCover.Dispose();
         _returnCover = null;
     }
+    private async void SharePlaylist_Click(object sender, RoutedEventArgs args)
+    {
+        var id = Details.PublicId;
+        if (id == Guid.Empty || !Details.HasLoaded || Details.HasError) return;
+        await global::Mizon.Windows.Messenger.MediaShareDialog.ShowAsync(this,
+            new(Details.Title, global::Mizon.Windows.Infrastructure.Localization.LocalizationService.Current.IsPersian
+                ? $"پلی‌لیست · {Details.MusicsCount} آهنگ" : $"Playlist · {Details.MusicsCount} tracks", $"mizon://playlist/{id:D}"),
+            cover: Details.CoverImage, valid: () => Details.PublicId == id);
+    }
+
     private async void Play_Click(object sender, RoutedEventArgs args)
     {
         if (_playlistId is Guid id) await PlayAsync(id);

@@ -20,6 +20,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\Shared\Imaging\ImageReveal.cs" Link="Shared\Imaging\ImageReveal.cs" />
+    <Compile Include="..\..\Integrations\Taskbar\MessengerMediaLink.cs" Link="Integrations\Taskbar\MessengerMediaLink.cs" />
     <Compile Include="..\..\Integrations\Taskbar\MessengerWire.cs" Link="Integrations\Taskbar\MessengerWire.cs" />
     <Compile Include="..\..\Integrations\Taskbar\MessengerClient.cs" Link="Integrations\Taskbar\MessengerClient.cs" />
     <Compile Include="..\..\Features\Authentication\Gamepad\*.cs" Link="Gamepad\%(Filename)%(Extension)" />

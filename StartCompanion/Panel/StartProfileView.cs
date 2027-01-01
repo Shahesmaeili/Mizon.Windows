@@ -56,7 +56,7 @@ internal sealed partial class StartProfileView
         AutomationProperties.SetLiveSetting(navigationText, Windows.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Grid.SetRow(footer, 2);
         root.Children.Add(footer);
-        destinations = [Link("music"), Link("movies"), Link("apps"), Link("vpn")];
+        destinations = [Link("music"), Link("movies"), Link("chat"), Link("vpn")];
         SetLabels(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fa");
         content.Children.Add(signIn);
         foreach (var destination in destinations) content.Children.Add(destination);
@@ -113,7 +113,7 @@ internal sealed partial class StartProfileView
         AutomationProperties.SetName(signIn, signInLabel);
         destinations[0].Content = persian ? "موسیقی" : "Music";
         destinations[1].Content = persian ? "فیلم و سریال" : "Movies & series";
-        destinations[2].Content = persian ? "اپ‌ها" : "Apps";
+        destinations[2].Content = persian ? "چت" : "Chat";
         destinations[3].Content = "VPN";
         StyleDestinations();
         LocalizeFeatures();
@@ -132,6 +132,7 @@ internal sealed partial class StartProfileView
         }
         if (revision == account.Revision) return;
         revision = account.Revision;
+        chatUnread = account.Unread;
         SetLabels(account.Persian);
         packageFamily = account.PackageFamily;
         displayName.Text = account.Name;

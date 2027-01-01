@@ -129,6 +129,13 @@ public partial class App : Application
     private JumpListService? _jumpList;
     private ExplorerMenuService? _explorerMenu;
     internal MessengerHost Messenger { get; private set; } = null!;
+    private void UpdateMessengerBadge()
+    {
+        var state = Messenger.State;
+        var count = state?.TotalUnread ?? 0;
+        WelcomeTaskbarActivity.SetUnread(count);
+        TaskbarProfileBridge.PublishUnread(state?.AccountId, count);
+    }
     private NearbyDeviceDiscoveryService? _discoveryService;
     private AppDeepLinkResultDispatcher? _deepLinkResults;
     private AppActivationEnvelope? _pendingResultActivation;
@@ -274,6 +281,20 @@ public partial class App : Application
         Messenger = new(MainMizonWindow.DispatcherQueue, mizonApi,
             Services.GetRequiredService<Mizon.API.Client.Operations.Media.MediaDownloader>(),
             Services.GetRequiredService<ProfilePresenceService>().SetQuickChatOpen);
+        Messenger.OpenMedia = (media, play) =>
+        {
+            if (media.Playlist is Guid playlist) ReceiveActivation(new AppActivationRequest(PlaylistPublicId: playlist));
+            else if (MessengerMediaLink.TryMusic(media.Link, out var id, out var video))
+                ReceiveActivation(new AppActivationRequest(MusicPublicId: id, MusicAction: video ? MusicActivationAction.Video :
+                    play ? MusicActivationAction.Play : MusicActivationAction.Details));
+            else if (navigationService.CurrentMainPage is HomePage { CanOpenDestination: true })
+            {
+                navigationService.InternalNavigate(typeof(SectionLandingPage), new() { ["Section"] = "movies", ["Media"] = media.Link });
+                if (MainMizonWindow is MainWindow window) window.ActivateExistingWindow();
+            }
+        };
+        Messenger.ContactsChanged += UpdateMessengerBadge;
+        UpdateMessengerBadge();
         var authentication = new McpAuthenticationService(navigationService, localStorageService);
         var deepLinkNavigation = new AppDeepLinkNavigation(navigationService, localStorageService, authentication);
         _deepLinkResults = new AppDeepLinkResultDispatcher(deepLinkNavigation);
@@ -342,6 +363,7 @@ public partial class App : Application
         _jumpList = null;
         _explorerMenu?.Dispose();
         Messenger?.Stop();
+        if (Messenger is not null) Messenger.ContactsChanged -= UpdateMessengerBadge;
         _explorerMenu = null;
         _discoveryService?.Dispose();
         _discoveryService = null;

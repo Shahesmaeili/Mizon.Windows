@@ -280,7 +280,10 @@
                     </controls2:AuthActionButton>
                     <TextBlock x:Name="LibraryHint" Grid.Column="1" Text="مرتب‌شده بر اساس آخرین تغییرات" HorizontalAlignment="Right" TextAlignment="Right" FlowDirection="RightToLeft" FontSize="11" Opacity="0.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     <Grid x:Name="PlaylistActions" Grid.Column="1" Visibility="Collapsed" ColumnSpacing="8" HorizontalAlignment="Right">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <controls2:AuthActionButton Grid.Column="3" Click="SharePlaylist_Click" Style="{StaticResource LibraryAction}" Width="38" Padding="0" AutomationProperties.Name="اشتراک‌گذاری پلی‌لیست" ToolTipService.ToolTip="اشتراک‌گذاری">
+                            <icon:SymbolIcon Symbol="Share" FontSize="16"/>
+                        </controls2:AuthActionButton>
                         <controls2:AuthActionButton x:Name="AllPlaylistsButton" Style="{StaticResource LibraryAction}" Click="AllPlaylists_Click" AutomationProperties.Name="همهٔ پلی‌لیست‌های من" ToolTipService.ToolTip="همهٔ پلی‌لیست‌های من">
                             <StackPanel Orientation="Horizontal" Spacing="7"><TextBlock x:Name="AllPlaylistsLabel" Text="پلی‌لیست‌های من"/><icon:SymbolIcon Symbol="MusicNote1" FontSize="15"/></StackPanel>
                         </controls2:AuthActionButton>

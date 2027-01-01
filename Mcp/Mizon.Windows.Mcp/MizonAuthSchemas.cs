@@ -168,6 +168,7 @@ internal static class MizonAuthSchemas
             "selectedPeerId" => "ID of the open conversation, if any.",
             "typing" => "Whether the contact in the selected conversation is currently typing.",
             "callStatus" => "Incoming, outgoing or accepted call, absent when idle.",
+            "totalUnread" => "Unread messages for this account including unpinned conversations outside the inbox page.",
             "callIssue" => "Temporary call outcome in the selected conversation. Unavailable means the invitation could not be delivered. Check connected separately for Messenger connectivity.",
             "callPeerId" => "Public ID of the other participant during a call.",
             "videoCall" => "Whether the current call includes video. Absent when idle.",

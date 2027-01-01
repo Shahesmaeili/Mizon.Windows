@@ -188,7 +188,7 @@ namespace Mizon.Windows.Shell
             {
                 MusicPage => nameof(MusicPage),
                 SectionLandingPage { Destination: "movies" } => "MoviesPage",
-                SectionLandingPage { Destination: "apps" } => "AppsPage",
+                global::Mizon.Windows.Messenger.ChatPage => "ChatPage",
                 VPNPage => nameof(VPNPage),
                 _ => null
             };
@@ -667,7 +667,7 @@ namespace Mizon.Windows.Shell
                 var tag = request.Destination switch
                 {
                     "home" or "music" => nameof(MusicPage), "movies" => "MoviesPage",
-                    "apps" => "AppsPage", "vpn" => nameof(VPNPage), _ => null
+                    "chat" or "apps" => "ChatPage", "vpn" => nameof(VPNPage), _ => null
                 };
                 if (tag is null) return false;
                 NavigateActivation(() => NavigateSection(tag));
@@ -720,9 +720,14 @@ namespace Mizon.Windows.Shell
             {
                 if (InternalFrame.Content is not VPNPage) ViewModel.NavigationService.InternalNavigate(typeof(VPNPage));
             }
-            else if (tag is "MoviesPage" or "AppsPage")
+            else if (tag == "ChatPage")
             {
-                var destination = tag == "MoviesPage" ? "movies" : "apps";
+                if (InternalFrame.Content is not global::Mizon.Windows.Messenger.ChatPage)
+                    ViewModel.NavigationService.InternalNavigate(typeof(global::Mizon.Windows.Messenger.ChatPage));
+            }
+            else if (tag == "MoviesPage")
+            {
+                const string destination = "movies";
                 if (InternalFrame.Content is not SectionLandingPage page || page.Destination != destination)
                     ViewModel.NavigationService.InternalNavigate(typeof(SectionLandingPage), new() { ["Section"] = destination });
             }

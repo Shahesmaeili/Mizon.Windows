@@ -43,12 +43,24 @@ internal sealed class WelcomeTaskbarActivity : IDisposable
         if (_shown) _write(false);
     }
 
+    private static uint? _unread;
+    private static bool _welcome;
+
+    internal static void SetUnread(uint count)
+    {
+        if (_unread == count) return;
+        _unread = count;
+        if (!WriteBadge(_welcome)) _unread = null;
+    }
+
     private static bool WriteBadge(bool active)
     {
+        _welcome = active;
         try
         {
             var badges = BadgeNotificationManager.Current;
-            if (active) badges.SetBadgeAsGlyph(BadgeNotificationGlyph.Activity);
+            if (_unread is > 0) badges.SetBadgeAsCount(_unread.Value);
+            else if (active) badges.SetBadgeAsGlyph(BadgeNotificationGlyph.Activity);
             else badges.ClearBadge();
             return true;
         }

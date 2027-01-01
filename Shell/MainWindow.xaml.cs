@@ -118,7 +118,8 @@ public sealed partial class MainWindow : Window
                 ClientProfilePage => "پروفایل کاربر",
                 VPNPage => "VPN",
                 SettingsPage => LocalizationService.Current.IsPersian ? "تنظیمات" : "Settings",
-                SectionLandingPage page => page.Destination == "apps" ? "برنامه‌ها" : "فیلم و سریال",
+                global::Mizon.Windows.Messenger.ChatPage => "چت",
+                SectionLandingPage => "فیلم و سریال",
                 _ => "موسیقی"
             },
             _ => null

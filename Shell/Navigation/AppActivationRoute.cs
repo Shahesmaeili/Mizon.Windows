@@ -55,7 +55,7 @@ internal sealed partial record AppActivationRequest(
             if (SearchQuery is { } query) return IsValidSearch(query) ? "search" : null;
             if (Destination == "settings")
                 return SettingsSection is null || AppDeepLinkCatalog.IsSettingsSection(SettingsSection) ? "settings" : null;
-            return Destination is "home" or "music" or "movies" or "apps" or "vpn"
+            return Destination is "home" or "music" or "movies" or "chat" or "vpn"
                 or "login" or "register" or "playlists" or "activities" ? Destination : null;
         }
     }
@@ -109,13 +109,14 @@ internal sealed partial record AppActivationRequest(
         if (parts.Length <= offset) return new();
         var query = queryIndex < 0 ? string.Empty : original[queryIndex..];
         var destination = parts[offset].ToLowerInvariant();
+        if (destination == "apps") destination = "chat";
         var length = parts.Length - offset;
         if (length == 1)
         {
             if (destination == "search")
                 return TryGetSearchQuery(query, out var search) ? new(SearchQuery: search) : new();
             if (query.Length != 0) return new();
-            return destination is "home" or "music" or "movies" or "apps" or "vpn"
+            return destination is "home" or "music" or "movies" or "chat" or "vpn"
                 or "login" or "register" or "playlists" or "activities" or "settings"
                 ? new(destination) : new();
         }

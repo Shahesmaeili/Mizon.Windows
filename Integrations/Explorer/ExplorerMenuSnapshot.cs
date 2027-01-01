@@ -54,7 +54,7 @@ internal sealed record ExplorerMenuSnapshot(string Session, string Language, Dat
 
     internal static bool TryGetDestination(string? uri, out AppActivationRequest request) =>
         AppActivationRequest.TryParse(uri, out request)
-        && request.RouteKey is ("home" or "music" or "movies" or "apps" or "vpn" or "playlists"
+        && request.RouteKey is ("home" or "music" or "movies" or "chat" or "vpn" or "playlists"
             or "playlist" or "music-details" or "music-video" or "client" or "person" or "activities" or "settings")
         && request.ToUri() == uri;
 

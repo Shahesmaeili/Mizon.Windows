@@ -12,6 +12,13 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Threading.Channels;
 
+var playlistId = Guid.NewGuid();
+var card = new MessengerMediaLink("لیست من", "۳ آهنگ", $"mizon://playlist/{playlistId:D}");
+if (MessengerMediaLink.Parse(card.Message) is not { IsTrack: false, Playlist: Guid parsed } || parsed != playlistId ||
+    MessengerMediaLink.Parse(card.Message + "?action=play") != null ||
+    MessengerMediaLink.Parse("Title\nInfo\nhttps://example.com") != null ||
+    MessengerMediaLink.Parse($"Title\nInfo\nmizon://playlist/{Guid.Empty:D}") != null)
+    throw new InvalidOperationException("Playlist cards must round-trip without arbitrary activation.");
 var loop = new UiLoop();
 SynchronizationContext.SetSynchronizationContext(loop);
 var test = RunAsync();
@@ -58,6 +65,9 @@ static async Task RunAsync()
         await socket.StartAsync(token);
         await Until("signed-in owner excluded, two distinct pins", s => s.Connected && s.Peers.Length == 2 &&
             s.Peers.All(p => p.Pinned && p.PeerId != s.AccountId) && s.Peers[0].PeerId != s.Peers[1].PeerId);
+        var recipients = await host.Session!.RecipientsAsync(0, token);
+        if (recipients.Length != 1 || recipients[0].PeerId != peer || recipients[0].LastSeen == null)
+            throw new InvalidOperationException("Recipient metadata lost.");
         client.Send(new("open", peer));
         await Until("open via companion and load", s => s.SelectedPeerId == peer && !s.Loading && s.Messages.Length == 1);
         var hub = server.Services.GetRequiredService<IHubContext<ChatHub>>().Clients.All;
@@ -136,6 +146,9 @@ public sealed class ChatHub : Hub
     internal static volatile string InviteResult = "unavailable";
     private static long _read;
     public OnlineClientCount GetOnlineClientCount() => new(2, 1);
+    public MessengerPeer[] MessengerShareTargets(int offset) => offset == 0
+        ? [new MessengerPeer(Peer, "fixture", null, false, 0, false, 1, 0, 0) { LastSeen = DateTimeOffset.UtcNow }]
+        : [];
     public MessengerPeer[] MessengerInbox(bool seed) => new[] { Owner, Peer, Second }
         .Select(id => new MessengerPeer(id, "fixture", null, true, 0, true, Math.Max(1, _read), _read, 0)).ToArray();
     public DirectMessage[] MessengerHistory(Guid peer, long before, int limit) =>

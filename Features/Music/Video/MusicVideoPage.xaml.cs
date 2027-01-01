@@ -39,6 +39,14 @@ public sealed partial class MusicVideoPage : Page
     internal Guid MusicVideoPublicId { get; private set; }
     public LocalizationService Localization => LocalizationService.Current;
 
+    private async void ShareVideo_Click(object sender, RoutedEventArgs args)
+    {
+        var id = MusicPublicId;
+        if (id == Guid.Empty || string.IsNullOrWhiteSpace(TrackTitle.Text)) return;
+        await global::Mizon.Windows.Messenger.MediaShareDialog.ShowAsync(this,
+            new(TrackTitle.Text, "Music video", $"mizon://music/{id:D}?action=video"), valid: () => MusicPublicId == id);
+    }
+
     public MusicVideoPage()
     {
         var services = ((App)Application.Current).Services;
@@ -59,6 +67,7 @@ public sealed partial class MusicVideoPage : Page
         Localization.PropertyChanged += OnLanguageChanged;
         MusicPublicId = args.Parameter is Dictionary<string, object> parameters &&
             parameters.TryGetValue(PageConstants.MUSIC_ID, out var value) && value is Guid musicId ? musicId : Guid.Empty;
+        ShareVideoAction.Visibility = MusicPublicId != Guid.Empty ? Visibility.Visible : Visibility.Collapsed;
         _messageKey = null;
         VideoMessage.Visibility = Visibility.Collapsed;
         VideoLoading.IsActive = true;

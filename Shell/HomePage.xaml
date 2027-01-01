@@ -86,11 +86,11 @@ Color="Transparent" />
                             </StackPanel>
                         </NavigationViewItem.Content>
                     </NavigationViewItem>
-                    <NavigationViewItem Tag="AppsPage" common:CursorExtensions.Cursor="Hand">
+                    <NavigationViewItem Tag="ChatPage" common:CursorExtensions.Cursor="Hand">
                         <NavigationViewItem.Content>
                             <StackPanel Orientation="Horizontal">
-                                <icon:SymbolIcon FontSize="18" IconVariant="Color" Symbol="Apps"/>
-                                <TextBlock Margin="8,0,0,0" Text="Apps"/>
+                                <icon:SymbolIcon FontSize="18" IconVariant="Color" Symbol="Chat"/>
+                                <TextBlock Margin="8,0,0,0" Text="Chat"/>
                             </StackPanel>
                         </NavigationViewItem.Content>
                     </NavigationViewItem>

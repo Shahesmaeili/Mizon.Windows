@@ -10,11 +10,36 @@ using System.Buffers.Binary;
 namespace Mizon.Windows.Messenger;
 
 internal sealed record ChatPeer(Guid PeerId, string DisplayName, string? AvatarPath, bool Online, int Unread, bool Pinned,
-    long LastSequence, long ReadThrough, long PeerReadThrough);
+    long LastSequence, long ReadThrough, long PeerReadThrough, DateTimeOffset? LastSeen = null)
+{
+    internal string Presence(bool english)
+    {
+        if (Online) return english ? "Online" : "آنلاین";
+        if (LastSeen is not { } date) return english ? "Offline" : "آفلاین";
+        var local = date.ToLocalTime();
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(english ? "en-US" : "fa-IR");
+        var day = local.Date == DateTime.Today ? (english ? "today" : "امروز")
+            : local.Date == DateTime.Today.AddDays(-1) ? (english ? "yesterday" : "دیروز")
+            : local.ToString(english ? "MMM d, yyyy" : "yyyy/MM/dd", culture);
+        return (english ? "Last seen " : "آخرین بازدید ") + day + " · " + local.ToString("HH:mm", culture);
+    }
+}
 internal sealed record ChatLine(long Sequence, Guid MessageId, Guid SenderId, Guid RecipientId, string Text, DateTimeOffset SentAt);
 internal sealed record ChatCall(Guid PeerId, Guid CallId, string State, bool Video);
 internal sealed record ChatState(Guid AccountId, bool Connected, ChatPeer[] Peers, Guid SelectedPeerId, ChatLine[] Messages,
-    bool Typing, bool HasOlder, ChatCall? Call, string? Error, bool Loading, ChatCall? CallIssue = null);
+    bool Typing, bool HasOlder, ChatCall? Call, string? Error, bool Loading, ChatCall? CallIssue = null)
+{
+    internal long UnreadOutsideInbox { get; init; }
+    internal uint TotalUnread
+    {
+        get
+        {
+            long total = Math.Clamp(UnreadOutsideInbox, 0L, (long)uint.MaxValue);
+            foreach (var peer in Peers) total += Math.Max(0, peer.Unread);
+            return (uint)Math.Min(total, uint.MaxValue);
+        }
+    }
+}
 internal sealed record ChatCommand(string Action, Guid PeerId, string? Text = null, Guid MessageId = default,
     long Sequence = 0, bool Enabled = false);
 

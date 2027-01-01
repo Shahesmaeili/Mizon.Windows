@@ -165,6 +165,13 @@ internal sealed partial class MessengerSession
             if (command.Action == "refresh") { Refresh(); LoadHistory(false); return; }
             if (peer == Guid.Empty || peer == _owner) return;
             if (command.Action is "open" or "close") { Select(peer, command.Action == "open"); return; }
+            if (command.Action is "openMedia" or "playMedia")
+            {
+                var line = State.Messages.FirstOrDefault(m => m.Sequence == command.Sequence && m.MessageId == command.MessageId);
+                if (peer == State.SelectedPeerId && line != null && MessengerMediaLink.Parse(line.Text) is { } media &&
+                    (command.Action == "openMedia" || media.IsTrack)) OpenMedia?.Invoke(media, command.Action == "playMedia");
+                return;
+            }
             if (!Connected || !State.Peers.Any(p => p.PeerId == peer)) return;
             if (command.Action == "pin")
             {

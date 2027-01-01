@@ -90,9 +90,9 @@
       }
     },
     {
-      "id": "Mizon.OpenApps",
-      "description": "برنامه‌ها در میزون",
-      "icon": "ms-resource://Files/Assets/JumpList/FullSize/Apps.png",
+      "id": "Mizon.OpenChat",
+      "description": "چت در میزون",
+      "icon": "ms-resource://Files/Assets/JumpList/FullSize/Chat.png",
       "displaysUI": true,
       "usesGenerativeAI": false,
       "isAvailable": false,
@@ -103,7 +103,7 @@
       "inputCombinations": [
         {
           "inputs": [],
-          "description": "باز کردن بخش برنامه‌های میزون"
+          "description": "باز کردن چت میزون"
         }
       ],
       "invocation": {
@@ -222,9 +222,9 @@
       }
     },
     {
-      "id": "Mizon.OpenApps.English",
-      "description": "Apps in Mizon",
-      "icon": "ms-resource://Files/Assets/JumpList/FullSize/Apps.png",
+      "id": "Mizon.OpenChat.English",
+      "description": "Chat in Mizon",
+      "icon": "ms-resource://Files/Assets/JumpList/FullSize/Chat.png",
       "displaysUI": true,
       "usesGenerativeAI": false,
       "isAvailable": false,
@@ -235,7 +235,7 @@
       "inputCombinations": [
         {
           "inputs": [],
-          "description": "Open the Mizon apps section"
+          "description": "Open Mizon Chat"
         }
       ],
       "invocation": {

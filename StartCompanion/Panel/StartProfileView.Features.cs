@@ -259,9 +259,10 @@ internal sealed partial class StartProfileView
         return shelf;
     }
 
+    private uint chatUnread;
     private void StyleDestinations()
     {
-        string[] symbols = ["music_note_2", "movies_and_tv", "apps", "shield"];
+        string[] symbols = ["music_note_2", "movies_and_tv", "chat", "shield"];
         for (var index = 0; index < destinations.Length; index++)
         {
             var button = destinations[index];
@@ -269,6 +270,18 @@ internal sealed partial class StartProfileView
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(Icon(symbols[index], 16));
             row.Children.Add(StartPanelFonts.Render(new TextBlock { Text = label, FontSize = 12, FontFamily = NewsFont(), Foreground = White, VerticalAlignment = VerticalAlignment.Center }));
+            if (index == 2 && chatUnread > 0)
+            {
+                var count = chatUnread > 99 ? "99+" : chatUnread.ToString();
+                row.Children.Add(new Border
+                {
+                    MinWidth = 18, Height = 18, Padding = new Thickness(5, 0, 5, 0), CornerRadius = new CornerRadius(9),
+                    Background = Ink(255, 207, 32, 61), VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = count, Foreground = White, FontSize = 11,
+                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                });
+                label += " · " + chatUnread;
+            }
             button.Content = row;
             AutomationProperties.SetName(button, label);
         }

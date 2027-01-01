@@ -119,12 +119,13 @@ internal sealed partial class MessengerSession : IDisposable
         int index = Array.FindIndex(_inbox, x => x.PeerId == peerId);
         if (index < 0 || _inbox[index].Online == online) return;
         _inbox[index] = _inbox[index] with { Online = online };
+        if (!online) Refresh();
         Publish(State with { Peers = Peers() });
     });
 
     private ChatPeer[] Peers() => _inbox.Select(p => new ChatPeer(p.PeerId, p.DisplayName,
         p.ProfileMediaId is { } id ? _avatars.GetValueOrDefault(id) : null, p.Online, p.Unread,
-        p.Pinned, p.LastSequence, p.ReadThrough, p.PeerReadThrough)).ToArray();
+        p.Pinned, p.LastSequence, p.ReadThrough, p.PeerReadThrough, p.LastSeen)).ToArray();
 
     private async Task RefreshAsync()
     {
@@ -138,7 +139,8 @@ internal sealed partial class MessengerSession : IDisposable
             if (!Connected || epoch != _epoch) return;
             _inbox = inbox.Where(p => p.PeerId != Guid.Empty && p.PeerId != _owner).DistinctBy(p => p.PeerId).Take(101).ToArray();
             var reconnect = !State.Connected;
-            var next = State with { Peers = Peers(), Connected = true, Error = State.Error == "offline" ? null : State.Error };
+            var next = State with { Peers = Peers(), Connected = true, Error = State.Error == "offline" ? null : State.Error,
+                UnreadOutsideInbox = inbox.FirstOrDefault()?.UnreadOutsideInbox ?? 0 };
             if (next.SelectedPeerId != Guid.Empty && !next.Peers.Any(p => p.PeerId == next.SelectedPeerId))
             {
                 CancelHistory();
@@ -195,7 +197,7 @@ internal sealed partial class MessengerSession : IDisposable
                 if (Active && !string.IsNullOrEmpty(path))
                 {
                     _avatars[id] = path;
-                    Publish(State with { Peers = Peers() });
+                    if (_inbox.Any(peer => peer.ProfileMediaId == id)) Publish(State with { Peers = Peers() });
                 }
             }
             finally { _downloads.Release(); }

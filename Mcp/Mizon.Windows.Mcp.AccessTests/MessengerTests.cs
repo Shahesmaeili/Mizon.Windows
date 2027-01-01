@@ -34,7 +34,8 @@ internal static partial class Program
         var state = new ChatState(account, true,
             [new(contact, "private sentinel", "private sentinel", true, 3, true, 10, 7, 10)],
             Guid.Empty, [new(10, Guid.NewGuid(), contact, account, "private sentinel", DateTimeOffset.UtcNow)],
-            true, false, new(contact, Guid.NewGuid(), "incoming", true), "private sentinel", false);
+            true, false, new(contact, Guid.NewGuid(), "incoming", true), "private sentinel", false)
+            { UnreadOutsideInbox = 7 };
         var open = new McpRequest { Operation = "set_messenger_chat", Messenger = new(contact, true) };
         var close = open with { Messenger = new(contact, false) };
         const string read = "get_messenger_state";
@@ -57,7 +58,7 @@ internal static partial class Program
             await host.Approve(id, false, false, false, messengerRead: true);
             var snapshot = await peer.Call(read);
             Assert(snapshot is { Success: true, Messenger: { Connected: true, Typing: false, SelectedPeerId: null,
-                Peers: [{ Pinned: true, Unread: 3, Online: true }], CallStatus: "incoming", VideoCall: true } }
+                Peers: [{ Pinned: true, Unread: 3, Online: true }], TotalUnread: 10, CallStatus: "incoming", VideoCall: true } }
                 && snapshot.Messenger.Peers[0].PeerId == contact && snapshot.Messenger.CallPeerId == contact &&
                 !snapshot.ToString().Contains("private sentinel"), "Read returns only chat metadata");
             Assert(!(await peer.Call(open)).Success && host.Messenger.Changes == 0, "Read cannot change chat");

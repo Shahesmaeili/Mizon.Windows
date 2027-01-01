@@ -61,7 +61,7 @@ internal sealed class McpMessengerService(MessengerHost host) : IMcpMessengerSer
                 Success = true, Code = "ok",
                 Message = openOrClose ? "Chat selection applied." : "Messenger status available.",
                 Messenger = new(state.Connected, state.Loading, peers, selected, selected.HasValue && state.Typing,
-                    call?.State, call?.PeerId, call?.Video, issue)
+                    call?.State, call?.PeerId, call?.Video, issue, state.TotalUnread)
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }

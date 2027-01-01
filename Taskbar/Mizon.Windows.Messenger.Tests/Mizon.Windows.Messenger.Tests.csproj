@@ -9,6 +9,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../../../Mizon.API/Mizon.API.Client/Mizon.API.Client.csproj" />
-    <Compile Include="../../Integrations/Taskbar/Messenger*.cs;../../Features/Messenger/*.cs" />
+    <Compile Include="../../Integrations/Taskbar/Messenger*.cs;../../Features/Messenger/*.cs" Exclude="../../Features/Messenger/ChatPage.cs;../../Features/Messenger/MediaShareDialog.cs" />
   </ItemGroup>
 </Project>

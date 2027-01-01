@@ -26,7 +26,7 @@ Check(Parse($"mizon://client/{id}").ClientPublicId == id, "client public id rout
 Check(Parse($"mizon://person/{id}").PersonPublicId == id && Parse($"mizon://person/{id}").RequiresAuthentication,
     "artist public id route opens a signed-in profile");
 Check(Parse($"mizon://playlist/{id}").PlaylistPublicId == id, "existing playlist public id route");
-foreach (var destination in new[] { "music", "movies", "apps", "vpn", "login", "register" })
+foreach (var destination in new[] { "music", "movies", "chat", "vpn", "login", "register" })
     Check(Parse("mizon://" + destination).Destination == destination, "existing section " + destination);
 foreach (var destination in new[] { "login", "register" })
 {
@@ -108,7 +108,7 @@ var expectedDestinations = new Dictionary<string, (string Destination, string Ic
     ["Mizon.OpenRegister"] = ("register", "PersonAdd", false),
     ["Mizon.OpenMusic"] = ("music", "Headphones", true),
     ["Mizon.OpenMovies"] = ("movies", "Video", true),
-    ["Mizon.OpenApps"] = ("apps", "Apps", true),
+    ["Mizon.OpenChat"] = ("chat", "Chat", true),
     ["Mizon.OpenVpn"] = ("vpn", "Shield", true)
 };
 var expectedActions = expectedDestinations.Keys.Concat(expectedDestinations.Keys.Select(key => key + ".English"))

@@ -43,6 +43,17 @@ public sealed partial class MusicsPage
 
     private bool TryShareTrack()
     {
+        if (!IsMusicDetailsActive || MusicPublicId == Guid.Empty || _trackShareRequest != null) return false;
+        var id = MusicPublicId;
+        var item = new global::Mizon.Windows.Messenger.MessengerMediaLink(ViewModel.Title,
+            string.Join(" · ", new[] { ViewModel.AlbumTitle, ViewModel.Duration }), $"mizon://music/{id:D}");
+        _ = global::Mizon.Windows.Messenger.MediaShareDialog.ShowAsync(this, item, () => TryWindowsShare(),
+            VisibleCoverSource, () => IsMusicDetailsActive && MusicPublicId == id);
+        return true;
+    }
+
+    private bool TryWindowsShare()
+    {
         if (_trackShareRequest is not null || !IsMusicDetailsActive || ViewModel.GetTrackLink() is not { } link ||
             App.MainMizonWindow is not { } window) return false;
 

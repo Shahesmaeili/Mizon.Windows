@@ -19,6 +19,7 @@ internal static class TaskbarProfileBridge
     private static readonly TaskbarProfilePublisher Publisher = new(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".mizon", "TaskbarProfile"),
         Path.Combine(AppContext.BaseDirectory, "Taskbar", "Payload"));
+    internal static void PublishUnread(Guid? owner, uint count) => Publisher.PublishUnread(owner, count);
     internal static long CurrentSession => Publisher.CurrentSession;
     internal static string? CompanionExecutable => Publisher.CompanionExecutable;
     internal static void SetPackageFamilyName(string? packageFamilyName) => Publisher.SetPackageFamilyName(packageFamilyName);
@@ -40,6 +41,7 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
     private long _session, _revision = DateTime.UtcNow.Ticks;
     private bool _authenticated, _writing, _launching, _launched;
     private Snapshot? _pending, _current;
+    private (Guid? Owner, uint Count) _unread;
     private Task _writeTask = Task.CompletedTask, _launchTask = Task.CompletedTask;
     private readonly long _mainProcessStartTimeUtcTicks = GetProcessStartTimeUtcTicks();
     private bool _presenceOnline;
@@ -110,7 +112,18 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
                     FullName = profileFullName, IsOnline = _presenceOnline, PresenceUpdatedAtUtcTicks = _presenceUpdatedAtUtcTicks,
                     LanguageTag = _languageTag, OnlinePresenceLabel = _onlinePresenceLabel, OfflinePresenceLabel = _offlinePresenceLabel
                 };
-            Queue(snapshot);
+            Queue(snapshot with { Unread = clientPublicId.HasValue && _unread.Owner == clientPublicId ? _unread.Count : 0 });
+        }
+    }
+
+    internal void PublishUnread(Guid? owner, uint count)
+    {
+        lock (Gate)
+        {
+            _unread = (owner, count);
+            if (_current is not { IsAuthenticated: true } current || current.Unread == count ||
+                (count != 0 && current.ClientPublicId != owner)) return;
+            Queue(current with { Revision = NextRevision(), Unread = count });
         }
     }
 
@@ -223,7 +236,7 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
                     using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     using (var writer = new Utf8JsonWriter(stream))
                     {
-                        writer.WriteStartObject(); writer.WriteNumber("version", 1); writer.WriteNumber("revision", snapshot.Revision);
+                        writer.WriteStartObject(); writer.WriteNumber("version", 1); writer.WriteNumber("revision", snapshot.Revision); writer.WriteNumber("unread", snapshot.Unread);
                         writer.WriteBoolean("isAuthenticated", snapshot.IsAuthenticated);
                         if (snapshot.ClientPublicId is { } id) writer.WriteString("clientPublicId", id); else writer.WriteNull("clientPublicId");
                         writer.WriteString("fullName", snapshot.FullName); writer.WriteString("displayName", snapshot.DisplayName); writer.WriteString("imagePath", snapshot.ImagePath);
@@ -380,5 +393,5 @@ internal sealed class TaskbarProfilePublisher(string directoryPath, string paylo
     private sealed record Snapshot(long Session, long Revision, bool IsAuthenticated, Guid? ClientPublicId, string DisplayName, string? ImagePath,
         Guid? MoodPublicId = null, string? MoodEmoji = null, string? MoodTitle = null, string? MoodAnimationPath = null, string? MoodEffectPath = null,
         bool IsOnline = false, long PresenceUpdatedAtUtcTicks = 0, string LanguageTag = "fa-IR",
-        string OnlinePresenceLabel = "آنلاین", string OfflinePresenceLabel = "آفلاین", string? PackageFamilyName = null, string? FullName = null);
+        string OnlinePresenceLabel = "آنلاین", string OfflinePresenceLabel = "آفلاین", string? PackageFamilyName = null, string? FullName = null, uint Unread = 0);
 }

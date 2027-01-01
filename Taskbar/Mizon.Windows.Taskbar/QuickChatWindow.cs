@@ -87,7 +87,11 @@ internal sealed class QuickChatWindow : IDisposable
         _visible = true;
         if (opening)
         {
-            if (QuickChatMotion.Settings.AnimationsEnabled) ApplyReveal();
+            if (QuickChatMotion.Settings.AnimationsEnabled)
+            {
+                SetFrameRendering(false);
+                ApplyReveal();
+            }
             _send(new("visibility", contact.Id, Enabled: true));
         }
         if (state.Call is { State: "incoming" })
@@ -130,12 +134,19 @@ internal sealed class QuickChatWindow : IDisposable
         else Animate();
     }
 
+    private void SetFrameRendering(bool enabled)
+    {
+        uint policy = enabled ? 0u : 1u; // DWMWA_NCRENDERING_POLICY: use window style / disabled
+        _ = DwmSetWindowAttribute(_handle, 2, ref policy, sizeof(uint));
+    }
+
     private void Animate()
     {
         if (!QuickChatMotion.Settings.AnimationsEnabled) { Finish(); return; }
         _start = Environment.TickCount64;
         _from = _progress;
         if (_animating) return;
+        if (!_visible) SetFrameRendering(false);
         _animating = true;
         CompositionTarget.Rendering += Render;
     }
@@ -205,7 +216,11 @@ internal sealed class QuickChatWindow : IDisposable
         // Leave no region, inset or second XAML outline on the resting window.
         if (_hasRevealRegion && Native.SetWindowRgn(_handle, 0, true) != 0) _hasRevealRegion = false;
         if (_view is not null) _view.Opacity = 1;
-        if (_visible) ApplyFrame();
+        if (_visible)
+        {
+            SetFrameRendering(true);
+            ApplyFrame();
+        }
     }
 
     private void ClearView()

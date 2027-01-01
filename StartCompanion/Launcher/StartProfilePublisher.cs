@@ -26,6 +26,7 @@ internal sealed class StartProfilePublisher : IDisposable
                 writer.Write(Limit(current.Name, 256));
                 writer.Write(Limit(current.Photo ?? string.Empty, 2048));
                 writer.Write(Limit(current.PackageFamily ?? string.Empty, 255));
+                writer.Write(current.Unread);
             }
         }
         finally { gate.ReleaseMutex(); }
@@ -60,7 +61,8 @@ internal sealed class StartProfilePublisher : IDisposable
                 data.TryGetProperty("imagePath", out var path) ? path.GetString() : null,
                 data.TryGetProperty("languageTag", out var tag) &&
                 tag.GetString()?.StartsWith("fa", StringComparison.OrdinalIgnoreCase) == true,
-                data.TryGetProperty("packageFamilyName", out var family) ? family.GetString() : null);
+                data.TryGetProperty("packageFamilyName", out var family) ? family.GetString() : null,
+                data.TryGetProperty("unread", out var unread) && unread.TryGetUInt32(out var count) ? count : 0);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or
             ArgumentException or InvalidOperationException or KeyNotFoundException or

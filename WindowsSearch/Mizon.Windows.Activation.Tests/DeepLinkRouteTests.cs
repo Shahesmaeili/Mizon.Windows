@@ -7,7 +7,7 @@ internal static class DeepLinkRouteTests
     {
         var publicId = Guid.Parse("0195dd3c-9a3e-7c4a-8c6f-2e9c0f6b1a72");
         var commentId = Guid.Parse("0195dd3c-9a3e-7c4a-8c6f-2e9c0f6b1a73");
-        var expectedKeys = new[] { "home", "login", "register", "music", "movies", "apps", "vpn", "playlists",
+        var expectedKeys = new[] { "home", "login", "register", "music", "movies", "chat", "vpn", "playlists",
             "playlist", "music-details", "music-play", "music-download", "music-video", "music-comment", "client", "person", "story", "activities", "settings", "search" };
         check(AppDeepLinkCatalog.Entries.Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal).SetEquals(expectedKeys),
             "catalog describes all supported destinations without unknown routes");

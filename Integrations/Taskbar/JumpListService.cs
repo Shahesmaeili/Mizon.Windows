@@ -19,7 +19,7 @@ public sealed class JumpListService : IDisposable
     [
         new("music", "Music", "Headphones"),
         new("movies", "Movies", "Video"),
-        new("apps", "Apps", "Apps"),
+        new("chat", "Chat", "Chat"),
         new("vpn", "Vpn", "Shield")
     ];
     private static readonly JumpListEntry[] AccountEntries =

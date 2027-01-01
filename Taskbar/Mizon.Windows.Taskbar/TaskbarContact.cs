@@ -69,7 +69,7 @@ internal sealed class TaskbarContact : IDisposable
         Peer = peer;
         _english = english;
         var status = ringing ? english ? "Incoming call" : "تماس ورودی"
-            : peer.Online ? english ? "Online" : "آنلاین" : english ? "Offline" : "آفلاین";
+            : peer.Presence(english);
         _avatar.DisplayName = peer.DisplayName;
         _avatar.StatusText = status;
         _avatar.IsOnline = peer.Online;

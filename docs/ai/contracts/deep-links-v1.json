@@ -64,12 +64,12 @@
       "timeoutSeconds": 50
     },
     {
-      "routeKey": "apps",
-      "canonicalUri": "mizon://apps",
+      "routeKey": "chat",
+      "canonicalUri": "mizon://chat",
       "inputs": [
-        "mizon://apps",
-        "mizon://localhost/apps",
-        "mizon://S-1-5-21-123-1001/localhost/apps"
+        "mizon://chat",
+        "mizon://localhost/chat",
+        "mizon://S-1-5-21-123-1001/localhost/chat"
       ],
       "requiresAuthentication": true,
       "completionStage": "opened",

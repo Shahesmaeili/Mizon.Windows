@@ -41,7 +41,7 @@ internal static class JumpListChecks
         Require(JumpList.Last.Items.Count == 4 && JumpList.Last.Items[0].DisplayName == "موسیقی"
             && JumpList.Last.Items[0].GroupName == "بخش‌های میزون", "only current locale and signed-in navigation survive a pending refresh");
         foreach (var item in JumpList.Last.Items)
-            Require(JumpListService.GetRequestedDestination(item.Arguments) is "music" or "movies" or "apps" or "vpn",
+            Require(JumpListService.GetRequestedDestination(item.Arguments) is "music" or "movies" or "chat" or "vpn",
                 "localized entries still activate the same known destination");
 
         service.Dispose();

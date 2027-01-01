@@ -23,13 +23,13 @@ internal static class AppActionCatalog
             new("Mizon.OpenRegister", "register", "fa-IR", false),
             new("Mizon.OpenMusic", "music", "fa-IR", true),
             new("Mizon.OpenMovies", "movies", "fa-IR", true),
-            new("Mizon.OpenApps", "apps", "fa-IR", true),
+            new("Mizon.OpenChat", "chat", "fa-IR", true),
             new("Mizon.OpenVpn", "vpn", "fa-IR", true),
             new("Mizon.OpenLogin.English", "login", "en-US", false),
             new("Mizon.OpenRegister.English", "register", "en-US", false),
             new("Mizon.OpenMusic.English", "music", "en-US", true),
             new("Mizon.OpenMovies.English", "movies", "en-US", true),
-            new("Mizon.OpenApps.English", "apps", "en-US", true),
+            new("Mizon.OpenChat.English", "chat", "en-US", true),
             new("Mizon.OpenVpn.English", "vpn", "en-US", true)
         });
 

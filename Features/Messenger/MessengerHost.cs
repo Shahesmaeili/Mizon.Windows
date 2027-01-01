@@ -11,6 +11,8 @@ internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, Me
     private MessengerSession? _session;
     internal event Action? ContactsChanged;
 
+    internal MessengerSession? Session => _session;
+    internal Action<MessengerMediaLink, bool>? OpenMedia { get; set; }
     internal ChatState? State => _session?.CurrentState;
     internal bool Select(Guid peerId, bool open) => _session?.Select(peerId, open) == true;
     internal Task<bool> PinAsync(Guid peerId, bool pin) => _session?.PinAsync(peerId, pin) ?? Task.FromResult(false);
@@ -22,6 +24,7 @@ internal sealed class MessengerHost(DispatcherQueue dispatcher, MizonApi api, Me
         Stop();
         _session = new(dispatcher, api, downloader, socket, owner, session, quickChatOpen);
         _session.ContactsChanged += NotifyContacts;
+        _session.OpenMedia = OpenMedia;
         _session.Start();
     }
 

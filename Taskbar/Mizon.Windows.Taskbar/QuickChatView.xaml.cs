@@ -143,7 +143,7 @@ public sealed partial class QuickChatView : UserControl, IDisposable
         PeerName.Text = Avatar.DisplayName = peer.DisplayName;
         Avatar.Source = contact.Source;
         Avatar.IsOnline = peer.Online;
-        Avatar.StatusText = peer.Online ? T("Online", "آنلاین") : T("Offline", "آفلاین");
+        Avatar.StatusText = peer.Presence(english);
         var status = state.Typing ? T("Typing…", "در حال نوشتن…") : Avatar.StatusText;
         if (Status.Text != status)
         {
@@ -255,11 +255,39 @@ public sealed partial class QuickChatView : UserControl, IDisposable
             if (outgoing) _receipts.Add((line.Sequence, stamp, localTime));
             if (outgoing) body.Style = stamp.Style = Resources["SentText"].As<Style>();
             AutomationProperties.SetName(body, (outgoing ? T("You", "شما") : _peer.DisplayName) + ", " + line.Text);
+            var content = new StackPanel { Spacing = 5 };
+            if (MessengerMediaLink.Parse(line.Text) is { } media)
+            {
+                body.Text = media.Title;
+                body.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+                content.Children.Add(body);
+                var caption = new TextBlock { Text = media.Caption, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .86 };
+                if (outgoing) caption.Style = Resources["SentText"].As<Style>();
+                content.Children.Add(caption);
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+                void ActionButton(string action, string label, FluentIcons.Common.Symbol icon)
+                {
+                    var button = new ChatButton { Content = new FluentIcons.WinUI.SymbolIcon { Symbol = icon, FontSize = 16 },
+                        Width = 40, Height = 40, Padding = new Thickness(0) };
+                    Label(button, label);
+                    button.Click += (_, _) =>
+                    {
+                        if (!_disposed && _session.Selected == PeerId)
+                            _dispatch(new(action, PeerId, MessageId: line.MessageId, Sequence: line.Sequence));
+                    };
+                    actions.Children.Add(button);
+                }
+                if (media.IsTrack) ActionButton("playMedia", T("Play", "پخش"), FluentIcons.Common.Symbol.Play);
+                ActionButton("openMedia", T("Details", "جزئیات"), FluentIcons.Common.Symbol.Open);
+                content.Children.Add(actions);
+            }
+            else content.Children.Add(body);
+            content.Children.Add(stamp);
             var bubble = new Border
             {
                 Tag = line.MessageId, Padding = new(12, 7, 12, 6), Style = Resources[outgoing ? "Sent" : "Received"].As<Style>(),
                 Margin = outgoing ? new(42, 0, 0, 0) : new(0, 0, 42, 0),
-                Child = new StackPanel { Spacing = 1, Children = { body, stamp } }
+                Child = content
             };
             Lines.Children.Add(bubble);
             if (append && index == _lines.Length - 1) QuickChatMotion.Reveal(bubble);

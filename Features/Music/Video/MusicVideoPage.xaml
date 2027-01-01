@@ -11,6 +11,9 @@
             <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0">
                 <icon:SymbolIcon Symbol="Video" FontSize="22" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                  VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
+                <Button Click="ShareVideo_Click" x:Name="ShareVideoAction" Visibility="Collapsed" AutomationProperties.Name="Share music video">
+                    <icon:SymbolIcon Symbol="Share" FontSize="16"/>
+                </Button>
                 <StackPanel>
                     <TextBlock Text="{x:Bind Text('MusicVideo', Localization.Revision), Mode=OneWay}" FontSize="13"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>

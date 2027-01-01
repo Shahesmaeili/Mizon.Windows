@@ -16,7 +16,7 @@ internal static class AppDeepLinkCatalog
         new("register", "mizon://register", false, "Open the registration form without submitting it or signing out."),
         new("music", "mizon://music", true, "Open music discovery."),
         new("movies", "mizon://movies", true, "Open the current movies and series landing page."),
-        new("apps", "mizon://apps", true, "Open the current apps landing page."),
+        new("chat", "mizon://chat", true, "Open the Messenger inbox."),
         new("vpn", "mizon://vpn", true, "Open the VPN page without changing its connection."),
         new("playlists", "mizon://playlists", true, "Open all music playlists for the signed-in account."),
         new("playlist", "mizon://playlist/{publicId}", true, "Open a music playlist by its public ID."),
@@ -62,7 +62,7 @@ internal static class AppDeepLinkCatalog
             "story" => new(StoryPublicId: publicId),
             "search" => new(SearchQuery: searchQuery!.Trim()),
             "settings" => new("settings", SettingsSection: settingsSection?.ToLowerInvariant()),
-            "home" or "login" or "register" or "music" or "movies" or "apps" or "vpn" or "playlists" or "activities" => new(key),
+            "home" or "login" or "register" or "music" or "movies" or "chat" or "vpn" or "playlists" or "activities" => new(key),
             _ => new()
         };
         if (request.HasDestination) return true;

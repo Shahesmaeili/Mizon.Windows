@@ -176,7 +176,7 @@ public sealed partial class MusicsPage : IMcpMusicDetailsPage
         IsMusicDetailsActive && ViewModel.Reactions.FirstOrDefault(row => row.MusicReactionTypePublicId == id) is { } reaction
             ? ViewModel.ToggleTrackReactionAsync(reaction, token) : Task.FromResult(false);
 
-    bool IMcpMusicDetailsPage.ApplyShareAction(string action) => action == "copy_link" ? TryCopyActiveTrack() : TryShareTrack();
+    bool IMcpMusicDetailsPage.ApplyShareAction(string action) => action == "copy_link" ? TryCopyActiveTrack() : TryWindowsShare();
     bool IMcpMusicDetailsPage.SetInsightPanel(string panel) =>
         IsMusicDetailsActive && (panel switch
         {

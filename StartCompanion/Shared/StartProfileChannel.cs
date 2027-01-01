@@ -34,7 +34,7 @@ internal static class StartProfileChannel
                 var name = reader.ReadString();
                 var path = reader.ReadString();
                 var family = reader.ReadString();
-                account = new(revision, name, path.Length > 0 ? path : null, persian, family.Length > 0 ? family : null);
+                account = new(revision, name, path.Length > 0 ? path : null, persian, family.Length > 0 ? family : null, reader.ReadUInt32());
                 return true;
             }
             finally { mutex.ReleaseMutex(); }
@@ -51,5 +51,5 @@ internal static class StartProfileChannel
         catch (AbandonedMutexException) { return true; }
     }
 
-    internal readonly record struct Account(long Revision, string Name, string? Photo, bool Persian, string? PackageFamily);
+    internal readonly record struct Account(long Revision, string Name, string? Photo, bool Persian, string? PackageFamily, uint Unread = 0);
 }
